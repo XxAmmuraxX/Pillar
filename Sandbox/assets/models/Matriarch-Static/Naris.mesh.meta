@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Naris.mesh",
+    "hash": "1c35caaca1c909d4"
+  },
+  "formatVersion": 1,
+  "id": "1e525e9d0c41a2d6",
+  "type": "mesh"
+}

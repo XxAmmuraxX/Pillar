@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Capillary.002.mesh",
+    "hash": "057b8c0f431bc330"
+  },
+  "formatVersion": 1,
+  "id": "fc4eba72af82251d",
+  "type": "mesh"
+}

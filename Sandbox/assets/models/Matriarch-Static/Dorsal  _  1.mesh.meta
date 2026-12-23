@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Dorsal  /  1.mesh",
+    "hash": "d8056eeddb8ba749"
+  },
+  "formatVersion": 1,
+  "id": "1d8ca2c77750515d",
+  "type": "mesh"
+}

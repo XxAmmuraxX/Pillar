@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Eave.mesh",
+    "hash": "1b34f21fd0cde8e0"
+  },
+  "formatVersion": 1,
+  "id": "00fa8c3d2db33d90",
+  "type": "mesh"
+}

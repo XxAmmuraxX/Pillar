@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Vestige.mesh",
+    "hash": "ee92c75bc6b0c07e"
+  },
+  "formatVersion": 1,
+  "id": "d30e61a6f014fe58",
+  "type": "mesh"
+}

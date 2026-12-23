@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Glint.mesh",
+    "hash": "791e8d582828b12f"
+  },
+  "formatVersion": 1,
+  "id": "9914fee3f38eeb4f",
+  "type": "mesh"
+}

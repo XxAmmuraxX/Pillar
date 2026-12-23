@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Tarsus  4.1.mesh",
+    "hash": "1edaad3ad222e69c"
+  },
+  "formatVersion": 1,
+  "id": "94705becdfe0566a",
+  "type": "mesh"
+}

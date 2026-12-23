@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Chamber  •  membrane.mesh",
+    "hash": "1c4ead96fb241548"
+  },
+  "formatVersion": 1,
+  "id": "ee1bfaac41a88d1d",
+  "type": "mesh"
+}

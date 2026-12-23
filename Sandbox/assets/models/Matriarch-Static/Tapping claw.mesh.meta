@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Tapping claw.mesh",
+    "hash": "2deb598dc0def936"
+  },
+  "formatVersion": 1,
+  "id": "c4b10a04bc420f86",
+  "type": "mesh"
+}

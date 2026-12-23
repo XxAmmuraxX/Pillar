@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Matriarch-Static.prefab.json",
+    "hash": "2b048b71d2770fdb"
+  },
+  "formatVersion": 1,
+  "id": "bbd55d4efd6f9937",
+  "type": "prefab"
+}
