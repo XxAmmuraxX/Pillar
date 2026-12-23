@@ -4,6 +4,7 @@
 #include "Pillar/Renderer/FrameProfiler.h"
 #include "Pillar/Renderer/GraphicsDevice.h"
 #include <chrono>
+#include <cstdint>
 #include <memory>
 
 namespace Pillar {

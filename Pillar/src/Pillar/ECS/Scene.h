@@ -3,6 +3,7 @@
 #include "Pillar/Core.h"
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
+#include <cstdint>
 #include <string>
 #include <memory>
 #include <unordered_map>

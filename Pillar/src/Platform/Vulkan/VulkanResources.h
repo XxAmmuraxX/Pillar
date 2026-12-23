@@ -5,6 +5,7 @@
 #include "Pillar/Renderer/UniformBuffer.h"
 #include "Pillar/Renderer/Framebuffer.h"
 #include "Pillar/Renderer/Texture.h"
+#include <cstdint>
 
 namespace Pillar::VK {
 

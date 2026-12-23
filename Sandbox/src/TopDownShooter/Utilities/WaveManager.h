@@ -4,6 +4,7 @@
 #include <Pillar/ECS/Entity.h>
 #include <Pillar/Logger.h>
 #include <glm/glm.hpp>
+#include <algorithm>
 #include <vector>
 #include <functional>
 #include <random>

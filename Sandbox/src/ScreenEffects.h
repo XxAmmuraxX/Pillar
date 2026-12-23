@@ -9,6 +9,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
 
 // Draws a scene with the effects that are switched on, and has a panel for them.

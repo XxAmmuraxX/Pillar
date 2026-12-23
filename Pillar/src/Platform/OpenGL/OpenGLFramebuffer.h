@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Pillar/Renderer/Framebuffer.h"
+#include <cstdint>
 
 namespace Pillar {
 

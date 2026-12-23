@@ -4,6 +4,7 @@
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Physics/VelocityComponent.h"
 #include "Pillar/ECS/Components/Gameplay/BulletComponent.h"
+#include <cstdint>
 
 namespace Pillar {
 

@@ -9,6 +9,7 @@
 #include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <algorithm>
+#include <cstdint>
 #include <vector>
 
 class Lighting2DDemoLayer : public Pillar::Layer

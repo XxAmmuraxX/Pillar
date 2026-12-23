@@ -3,6 +3,7 @@
 #include "Renderer3DFixture.h"
 #include "Pillar/Renderer/SunShadows.h"
 
+#include <algorithm>
 #include <cmath>
 #include <random>
 

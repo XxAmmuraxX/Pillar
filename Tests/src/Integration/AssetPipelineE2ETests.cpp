@@ -13,6 +13,7 @@
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/Utils/AssetManager.h"
 #include <process.h> // _getpid, so that several test runs can go on at the same time
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <cmath>

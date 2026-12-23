@@ -2,6 +2,7 @@
 
 #include "Pillar/Renderer/UniformBuffer.h"
 #include "Platform/OpenGL/OpenGLDynamicBuffer.h"
+#include <cstdint>
 
 namespace Pillar {
 

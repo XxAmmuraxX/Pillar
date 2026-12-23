@@ -9,6 +9,7 @@
 
 #include <imgui.h>
 #include <glm/glm.hpp>
+#include <algorithm>
 #include <filesystem>
 
 namespace PillarEditor {

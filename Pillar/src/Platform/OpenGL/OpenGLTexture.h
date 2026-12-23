@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Pillar/Renderer/Texture.h"
+#include <cstdint>
 
 namespace Pillar {
 

@@ -2,6 +2,7 @@
 
 #include "Pillar/Assets/AssetID.h"
 #include <nlohmann/json.hpp>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>

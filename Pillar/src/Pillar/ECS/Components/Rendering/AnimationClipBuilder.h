@@ -3,6 +3,7 @@
 #include "AnimationClip.h"
 #include "AnimationFrame.h"
 #include "Pillar/Assets/AssetRegistry.h"
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <vector>

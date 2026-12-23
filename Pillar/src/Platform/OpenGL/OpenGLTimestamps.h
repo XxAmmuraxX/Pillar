@@ -3,6 +3,7 @@
 #include "Pillar/Renderer/GraphicsDevice.h"
 
 #include <array>
+#include <cstdint>
 
 namespace Pillar {
 

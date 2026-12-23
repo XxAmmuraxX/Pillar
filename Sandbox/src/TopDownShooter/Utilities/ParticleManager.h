@@ -8,6 +8,8 @@
 #include <Pillar/ECS/Components/Gameplay/ParticleEmitterComponent.h>
 #include <Pillar/Logger.h>
 #include <glm/glm.hpp>
+#include <cmath>
+#include <cstdint>
 
 namespace Game {
 

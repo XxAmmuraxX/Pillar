@@ -14,6 +14,7 @@
 #include <glad/gl.h>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <vector>
 

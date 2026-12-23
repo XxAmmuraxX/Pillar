@@ -7,6 +7,7 @@
 #include <Pillar/Renderer/Renderer2D.h>
 
 #include "../Components/BulletTrailComponent.h"
+#include <cmath>
 
 namespace Game {
 

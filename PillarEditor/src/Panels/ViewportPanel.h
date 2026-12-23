@@ -10,6 +10,7 @@
 #include "Pillar/Renderer/Renderer3D.h"
 #include "Pillar/Application.h"
 #include <glm/glm.hpp>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>

@@ -13,6 +13,7 @@
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 #include "Pillar/ECS/Components/Gameplay/XPGemComponent.h"
 #include <process.h> // _getpid, so that several test runs can go on at the same time
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 

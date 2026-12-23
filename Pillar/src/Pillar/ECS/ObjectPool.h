@@ -2,6 +2,7 @@
 
 #include "Pillar/Core.h"
 #include "Entity.h"
+#include <cstdint>
 #include <vector>
 #include <unordered_set>
 #include <functional>
