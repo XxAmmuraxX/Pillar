@@ -13,6 +13,7 @@
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
 #include "Pillar/ECS/Components/Rendering/Light2DComponent.h"
@@ -583,6 +584,19 @@ namespace PillarEditor {
         sun.AddComponent<Pillar::DirectionalLightComponent>();
         FinishAdding(sun);
         return sun;
+    }
+
+    Pillar::Entity EditorLayer::CreateLampEntity(Pillar::LampShape shape)
+    {
+        const bool spot = shape == Pillar::LampShape::Spot;
+        auto lamp = m_ActiveScene->CreateEntity(spot ? "Spotlight" : "Lamp");
+        auto& transform = lamp.GetComponent<Pillar::TransformComponent>();
+        transform.Position = { 0.0f, 3.0f, 0.0f };
+        transform.Rotation = glm::quat(glm::radians(glm::vec3(-90.0f, 0.0f, 0.0f))); // Down
+        lamp.AddComponent<Pillar::LampComponent>().Shape = shape;
+        FinishAdding(lamp);
+        m_ViewportPanel->Set3D(true);
+        return lamp;
     }
 
     Pillar::Entity EditorLayer::Create3DCameraEntity()
@@ -1159,6 +1173,10 @@ namespace PillarEditor {
                     CreateMeshEntity("Plane", Pillar::BuiltinAssets::Plane);
                 if (ImGui::MenuItem("Sun"))
                     CreateSunEntity();
+                if (ImGui::MenuItem("Lamp"))
+                    CreateLampEntity(Pillar::LampShape::Point);
+                if (ImGui::MenuItem("Spotlight"))
+                    CreateLampEntity(Pillar::LampShape::Spot);
                 if (ImGui::MenuItem("3D Camera"))
                     Create3DCameraEntity();
 

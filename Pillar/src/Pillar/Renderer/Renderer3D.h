@@ -5,6 +5,7 @@
 
 #include <glm/glm.hpp>
 #include <cstdint>
+#include <functional>
 #include <memory>
 
 namespace Pillar {
@@ -38,6 +39,23 @@ namespace Pillar {
         float Intensity = 1.0f; // 1 shows a white surface facing the sun as nearly white.
         glm::vec3 AmbientColor{ 0.75f, 0.85f, 1.0f };
         float AmbientIntensity = 0.3f; // Keeps the sides that face away from the sun from being black.
+        bool CastsShadows = true;
+        // Nothing farther from the camera shows a shadow. Shorter makes the near ones sharper.
+        float ShadowDistance = 60.0f;
+    };
+
+    // A light with a place, such as a bulb or a torch.
+    struct SceneLamp
+    {
+        glm::vec3 Position{ 0.0f };
+        glm::vec3 Direction{ 0.0f, 0.0f, -1.0f }; // The way a spot shines. Any length.
+        glm::vec3 Color{ 1.0f };
+        float Intensity = 1.0f; // As bright at a distance of 1 as a sun of this intensity.
+        float Range = 10.0f;    // Lights nothing farther away.
+        // Of a spot, in radians from the middle of its beam. Without them it shines everywhere.
+        float InnerAngle = 0.0f;
+        float OuterAngle = 0.0f;
+        bool HasPlace = true;   // Without a place it is one more sun, which only uses the direction.
     };
 
     // Draws meshes. They are collected first, then sorted and drawn in as few draw calls as
@@ -46,18 +64,22 @@ namespace Pillar {
     // depth, into the pass that the rest of the scene is drawn in.
     //
     //   Renderer3D::BeginScene(view, light);
+    //   Renderer3D::AddLamp(lamp);
     //   Renderer3D::DrawMesh(mesh, 0, material, transform);
     //   Renderer3D::EndScene(commands, { width, height }); // Between render passes.
     //   commands.BeginRenderPass(pass);
     //   Renderer3D::Composite(commands);                   // Then 2D content, for example.
     //
     // SceneRenderer does all of this for a Scene.
+    struct MeshList; // The meshes that one thread has collected
     class PIL_API Renderer3D
     {
     public:
         // The top three rows of an object's matrix, as in WorldTransformComponent.
         using Transform = glm::mat3x4;
         static constexpr uint32_t NoObject = 0xffffffff;
+        // How many can light one picture. Past that, the ones farthest from the camera go out.
+        static constexpr uint32_t MaxLamps = 128;
 
         // For measuring what each step saves, and for finding out which one breaks something.
         struct Options
@@ -70,6 +92,9 @@ namespace Pillar {
             // ones, can show faint steps.
             bool SmallTarget = false;
             float Resolution = 1.0f;  // Size of the image the meshes are drawn into, from 0.25 to 1.
+            uint32_t Samples = 4;     // 4 smooths the edges of meshes. 1 leaves them jagged but is faster.
+            bool Shadows = true;
+            uint32_t ShadowMapSize = 4096; // Pixels on a side, from 256 to 8192. More makes sharper shadows.
         };
         static Options& GetOptions();
 
@@ -78,21 +103,35 @@ namespace Pillar {
             uint32_t Meshes = 0; // Parts given to DrawMesh.
             uint32_t Culled = 0; // Of those, how many the camera can't see.
             uint32_t DrawCalls = 0;
+            uint32_t Lamps = 0;  // How many light something the camera may see.
+            uint32_t ShadowDrawCalls = 0; // For the sun's shadow map. Not part of DrawCalls.
         };
         // Of the last finished scene.
         static const Stats& GetStats();
 
         static void BeginScene(const SceneView& view, const SceneLight& light = {});
+        // The order of lamps and meshes doesn't matter. Each pixel only pays for the lamps near it.
+        static void AddLamp(const SceneLamp& lamp);
         // The mesh and the material must live until EndScene. The object number is what
         // DrawObjectNumbers writes.
         static void DrawMesh(const Mesh& mesh, uint32_t subMesh, Material& material, const Transform& transform,
-                             uint32_t object = NoObject);
+                             uint32_t object = NoObject, bool castsShadow = true);
         static void DrawMesh(const Mesh& mesh, uint32_t subMesh, Material& material, const glm::mat4& transform,
-                             uint32_t object = NoObject)
+                             uint32_t object = NoObject, bool castsShadow = true)
         {
-            DrawMesh(mesh, subMesh, material, Transform(glm::transpose(transform)), object);
+            DrawMesh(mesh, subMesh, material, Transform(glm::transpose(transform)), object, castsShadow);
         }
-        // Records a render pass that draws everything. The size is that of the final image.
+
+        // For thousands of objects. Calls collect(list, begin, end) for ranges that together cover
+        // 0 to count, at the same time on several threads. It draws into the list with BeginObject
+        // and DrawPart, and must not change anything that the other calls use.
+        static void DrawMeshes(size_t count, const std::function<void(MeshList&, size_t, size_t)>& collect);
+        // Returns false if nothing of the object can matter to the picture. Its parts can then be
+        // left out, so that nobody has to look for their materials.
+        static bool BeginObject(MeshList& list, const Mesh& mesh, uint32_t parts, const Transform& transform, uint32_t object, bool castsShadow);
+        static void DrawPart(MeshList& list, uint32_t subMesh, Material& material);
+
+        // Records the render passes that draw everything. The size is that of the final image.
         static void EndScene(CommandList& commands, Extent2D size);
         // Puts the finished scene into the current render pass. Its target needs depth. Returns
         // false if there was nothing to draw.

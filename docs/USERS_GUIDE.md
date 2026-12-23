@@ -1,10 +1,11 @@
 # Pillar Engine - User's Guide
 
-A comprehensive guide to using the Pillar Engine for 2D game development.
+How to make 2D and 3D games with the Pillar Engine.
 
 ## Table of Contents
 
 1. [Getting Started](#getting-started)
+   - [Make a game without the editor](#make-a-game-without-the-editor)
 2. [Project Structure](#project-structure)
 3. [Core Concepts](#core-concepts)
 4. [Creating Your First Application](#creating-your-first-application)
@@ -36,6 +37,114 @@ Before using Pillar Engine, ensure you have:
 1. Create a new layer class inheriting from `Pillar::Layer`
 2. Override `OnAttach()`, `OnUpdate()`, `OnEvent()`, and `OnImGuiRender()`
 3. Push your layer in `CreateApplication()`
+
+### Make a game without the editor
+
+The editor is a convenience, not a requirement. A game is a normal C++ program that uses Pillar, and
+everything the editor does can be done in code. Start from a game that already works:
+[templates/GemRun](../templates/GemRun/src/main.cpp) is a small 3D game in one file of about 200 lines,
+with a camera, a sun, shadows, movement, winning, losing and text on the screen.
+
+**1. Build and start it.** In the engine's folder, in any PowerShell window:
+
+```powershell
+.\templates\GemRun\build.ps1 -Run
+```
+
+The first time takes up to ten minutes, because the engine is built too. After that it takes seconds.
+
+**2. Change something.** Open `templates/GemRun/src/main.cpp`, change a colour in `OnAttach()` or a
+number in `MovePlayer()`, and run the same command again.
+
+**3. Make it your own.** For a game with a folder of its own, install the engine once as an SDK, copy
+`templates/GemRun` to wherever you like, and build the copy:
+
+```powershell
+.\scripts\build-sdk.ps1 -Config Release
+```
+
+```powershell
+$env:PILLAR_SDK_DIR = "C:\path\to\Pillar\sdk\PillarSDK-0.1.0-Windows-x64"
+```
+
+```powershell
+.\build.ps1 -Run
+```
+
+`templates/EmptyProject` is the same thing for a 2D game, with more build options.
+
+#### The four things every game has
+
+| | What it does | In Gem Run |
+|---|---|---|
+| **Application** | Opens the window, runs the loop | the last ten lines |
+| **Layer** | Your code: `OnAttach()` once at the start, `OnUpdate(dt)` for every frame | `GameLayer` |
+| **Scene** | Holds the objects. An object is an `Entity` with components, such as a place, a shape or a light | `StartRound()` |
+| **`SceneRenderer::Render(scene, background)`** | Draws the scene through its camera | the end of `OnUpdate()` |
+
+A picture needs a camera to see through and something to see. 3D shapes also need light:
+
+```cpp
+auto scene = std::make_unique<Pillar::Scene>("My scene");
+
+Pillar::Entity camera = scene->CreateEntity("Camera");
+camera.AddComponent<Pillar::CameraComponent>().Projection = Pillar::CameraProjection::Perspective;
+auto& place = camera.GetComponent<Pillar::TransformComponent>();
+place.Position = { 0.0f, 3.0f, 6.0f };
+place.LookAt({ 0.0f, 0.0f, 0.0f });
+
+Pillar::Entity sun = scene->CreateEntity("Sun");
+sun.AddComponent<Pillar::DirectionalLightComponent>();
+sun.GetComponent<Pillar::TransformComponent>().LookAt({ 0.5f, -1.0f, -0.5f });
+
+Pillar::Entity box = scene->CreateEntity("Box");
+box.AddComponent<Pillar::MeshRendererComponent>(Pillar::BuiltinAssets::Cube);
+
+// For every frame, in OnUpdate():
+Pillar::SceneRenderer::Render(*scene, { 0.4f, 0.6f, 0.9f, 1.0f });
+```
+
+#### Using your own files
+
+Put them into a folder called `assets`. A program inside the engine's folder uses `Sandbox/assets`.
+Any other uses the `assets` folder next to the `.exe`, and the template's build copies yours there.
+Files are found by their path in that folder:
+
+```cpp
+auto& assets = Pillar::AssetRegistry::Get();
+
+// A picture
+player.AddComponent<Pillar::SpriteComponent>().TextureID = assets.Resolve("textures/player.png");
+
+// A sound
+auto jump = Pillar::AudioClip::Create("jump.wav"); // assets/audio/jump.wav
+jump->Play();
+
+// A scene made in the editor
+Pillar::SceneSerializer(scene.get()).Deserialize(Pillar::AssetManager::GetAssetsDirectory() + "/scenes/level1.json");
+```
+
+A **model** from Blender (`.glb` or `.gltf`) is converted once into meshes, materials and a prefab.
+After that, only the prefab is needed. Lamps and suns in the file come along:
+
+```cpp
+const auto folder = std::filesystem::u8path(Pillar::AssetManager::GetAssetsDirectory()) / "models" / "ship";
+const auto prefab = folder / "ship.prefab.json"; // Named after the model file
+if (!std::filesystem::exists(prefab))
+{
+    std::string error;
+    if (const auto model = Pillar::ImportModel("C:/models/ship.glb", error))
+        Pillar::WriteModel(*model, folder);
+    else
+        PIL_ERROR("{}", error);
+}
+Pillar::Entity ship = Pillar::PrefabSerializer(scene.get()).DeserializeFromFile(prefab.u8string());
+```
+
+#### What is missing in 3D
+
+3D shapes don't collide yet: Pillar's physics are 2D. Gem Run compares distances instead, which is
+enough for many small games. Models with skeletal animation are shown standing still.
 
 ---
 
@@ -145,9 +254,10 @@ void GameLayer::OnUpdate(float dt)
     // Update camera
     m_CameraController.OnUpdate(dt);
     
-    // BeginScene supplies the clear color and targets the current window frame.
-    Pillar::Renderer2D::BeginScene(m_Camera, {0.1f, 0.1f, 0.1f, 1.0f});
-    // Draw...
+    // Clears the window and draws every sprite of the scene.
+    const auto& camera = m_CameraController.GetCamera();
+    Pillar::Renderer2D::BeginScene(camera, {0.1f, 0.1f, 0.1f, 1.0f});
+    Pillar::SceneRenderer::DrawSprites(*m_Scene, { camera.GetViewMatrix(), camera.GetProjectionMatrix() });
     Pillar::Renderer2D::EndScene();
 }
 
@@ -213,7 +323,7 @@ transform.SetRotationZDegrees(45.0f);
 // Sprite
 auto& sprite = player.AddComponent<Pillar::SpriteComponent>();
 sprite.Color = {1.0f, 1.0f, 1.0f, 1.0f};
-sprite.Texture = Pillar::Texture2D::Create("player.png");
+sprite.TextureID = Pillar::AssetRegistry::Get().Resolve("textures/player.png");
 sprite.Size = {64.0f, 64.0f};
 
 // Velocity
@@ -266,31 +376,64 @@ In the editor, drag one entity onto another in the Scene Hierarchy. Drop it on t
 
 ## Rendering
 
-Pillar’s recommended 2D rendering API is `Renderer2DBackend`, which uses the batch renderer internally.
+Usually `SceneRenderer::Render(scene, background)` is all you need: it draws the 3D shapes and the
+sprites of a scene through its camera. `Renderer2D` draws single shapes on top, or a 2D game without
+a scene.
 
-### Using Renderer2DBackend
+### Lights in 3D
+
+```cpp
+// The sun. It lights everything from one direction and casts shadows. The strongest one is the
+// sun, all others only add light.
+auto& sun = entity.AddComponent<Pillar::DirectionalLightComponent>();
+sun.Intensity = 1.0f;
+sun.ShadowDistance = 60.0f; // Shorter makes near shadows sharper
+sun.CastsShadows = true;
+
+// A lamp. It shines from the entity's place and reaches no farther than Range.
+auto& lamp = entity.AddComponent<Pillar::LampComponent>();
+lamp.Color = { 1.0f, 0.8f, 0.5f };
+lamp.Intensity = 5.0f;
+lamp.Range = 10.0f;
+lamp.Shape = Pillar::LampShape::Spot; // Only shines the way the entity faces. Point is all around
+```
+
+Up to 128 lamps can light one picture, and each pixel only pays for the ones that reach it. Lamps
+don't cast shadows. An object can opt out with `MeshRendererComponent::CastsShadows = false`.
+
+### Speed or beauty
+
+```cpp
+auto& options = Pillar::Renderer3D::GetOptions();
+options.Samples = 1;           // Jagged edges, but less work. Normally 4.
+options.ShadowMapSize = 2048;  // Blurrier shadows. Normally 4096.
+options.Shadows = false;
+options.Resolution = 0.75f;    // Draws the 3D part smaller and enlarges it
+```
+
+### Using Renderer2D
 
 ```cpp
 void GameLayer::OnUpdate(float dt)
 {
     // Begin scene with camera
-    Pillar::Renderer2DBackend::ResetStats();
-    Pillar::Renderer2DBackend::BeginScene(m_CameraController.GetCamera());
+    Pillar::Renderer2D::ResetStats();
+    Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
     
     // Draw colored quad
-    Pillar::Renderer2DBackend::DrawQuad({0.0f, 0.0f}, {1.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f});
+    Pillar::Renderer2D::DrawQuad({0.0f, 0.0f}, {1.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f});
     
     // Draw textured quad
-    Pillar::Renderer2DBackend::DrawQuad({2.0f, 0.0f}, {1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, m_Texture);
+    Pillar::Renderer2D::DrawQuad({2.0f, 0.0f}, {1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, m_Texture);
     
     // Draw rotated quad
-    Pillar::Renderer2DBackend::DrawRotatedQuad({-2.0f, 0.0f}, {1.0f, 1.0f}, glm::radians(45.0f), {0.0f, 1.0f, 0.0f, 1.0f});
+    Pillar::Renderer2D::DrawRotatedQuad({-2.0f, 0.0f}, {1.0f, 1.0f}, glm::radians(45.0f), {0.0f, 1.0f, 0.0f, 1.0f});
     
-    Pillar::Renderer2DBackend::EndScene();
+    Pillar::Renderer2D::EndScene();
 
     // Optional: read stats (useful for perf HUDs)
-    // uint32_t drawCalls = Pillar::Renderer2DBackend::GetDrawCallCount();
-    // uint32_t quads = Pillar::Renderer2DBackend::GetQuadCount();
+    // uint32_t drawCalls = Pillar::Renderer2D::GetDrawCallCount();
+    // uint32_t quads = Pillar::Renderer2D::GetQuadCount();
 }
 ```
 
@@ -299,9 +442,9 @@ void GameLayer::OnUpdate(float dt)
 ### Debug Shapes
 
 ```cpp
-Pillar::Renderer2DBackend::DrawLine({0.0f, 0.0f}, {2.0f, 1.0f}, {1, 1, 0, 1}, 2.0f);
-Pillar::Renderer2DBackend::DrawRect({0.0f, 0.0f}, {2.0f, 1.0f}, {0, 1, 1, 1}, 2.0f);
-Pillar::Renderer2DBackend::DrawCircle({0.0f, 0.0f}, 1.0f, {1, 0, 1, 1}, 2.0f);
+Pillar::Renderer2D::DrawLine({0.0f, 0.0f}, {2.0f, 1.0f}, {1, 1, 0, 1}, 2.0f);
+Pillar::Renderer2D::DrawRect({0.0f, 0.0f}, {2.0f, 1.0f}, {0, 1, 1, 1}, 2.0f);
+Pillar::Renderer2D::DrawCircle({0.0f, 0.0f}, 1.0f, {1, 0, 1, 1}, 2.0f);
 ```
 
 ### Loading Textures
@@ -479,8 +622,10 @@ entity.AddComponent<Pillar::ColliderComponent>(collider);
 ### Physics System Update
 
 ```cpp
-// PhysicsSystem handles Box2D integration
-m_PhysicsSystem.OnUpdate(dt, m_Scene->GetRegistry());
+Pillar::PhysicsSystem m_PhysicsSystem; // Box2D: gravity, collisions and joints in X and Y
+
+m_PhysicsSystem.OnAttach(m_Scene.get()); // Once
+m_PhysicsSystem.OnUpdate(dt);            // For every frame
 ```
 
 ### Collision Filtering
@@ -676,7 +821,9 @@ void GameLayer::OnImGuiRender()
 
 | Class | Purpose |
 |-------|---------|
-| `Renderer2DBackend` | Recommended batched 2D rendering API |
+| `SceneRenderer` | Draws a whole scene: 3D shapes, then sprites |
+| `Renderer2D` | Draws single sprites, lines and shapes |
+| `Renderer3D` | Draws single meshes, and holds the 3D options |
 | `OrthographicCamera` | 2D camera |
 | `OrthographicCameraController` | Camera input handling |
 | `Texture2D` | 2D texture |

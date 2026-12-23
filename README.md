@@ -16,7 +16,7 @@
 ## Features
 
 - **Rendering System** - OpenGL and optional Vulkan 1.3 backends with batched sprites, lighting and post-processing
-- **3D** - Meshes, materials, a sun, cameras and sprites in one scene, with culling, instancing and detail levels
+- **3D** - Meshes, materials, cameras and sprites in one scene. A sun with shadows, lamps and smooth edges, with culling, instancing and detail levels
 - **Editor** - 2D and 3D scenes, undo, prefabs, and import of glTF models from Blender and other programs
 - **Audio System** - OpenAL-Soft backend with 2D/3D spatial audio, WAV loading, and volume/pitch controls
 - **Entity Component System** - EnTT-based ECS with scene management and component architecture
@@ -128,7 +128,7 @@ Pillar/
    .\scripts\build-sdk.ps1 -Config Release -CreateZip
    ```
 
-2. Use the template project in `templates/EmptyProject/` as a starting point
+2. Start from a template: `templates/GemRun/` is a small 3D game in one file, `templates/EmptyProject/` an empty 2D one. The [User's Guide](docs/USERS_GUIDE.md#make-a-game-without-the-editor) explains how
 
 ### Basic Example
 

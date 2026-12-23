@@ -55,6 +55,7 @@ add_executable(PillarTests
     src/Assets/ModelAssetsTests.cpp
     src/Assets/ModelImporterTests.cpp
     src/Assets/TextureCookerTests.cpp
+    src/Assets/ParallelForTests.cpp
 
     # ===================
     # ECS Tests
@@ -91,6 +92,8 @@ add_executable(PillarTests
     src/Renderer/RenderPassTests.cpp
     src/Renderer/AttachmentTests.cpp
     src/Renderer/Renderer3DTests.cpp
+    src/Renderer/LampTests.cpp
+    src/Renderer/SunShadowTests.cpp
     src/Renderer/DrawOrderTests.cpp
     src/Renderer/SceneRendererTests.cpp
     src/Renderer/PixelReadbackTests.cpp

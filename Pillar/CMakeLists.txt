@@ -54,6 +54,8 @@ add_library(Pillar STATIC
     src/Pillar/Renderer/Renderer3D.cpp
     src/Pillar/Renderer/SortKeys.cpp
     src/Pillar/Renderer/ViewVolume.cpp
+    src/Pillar/Renderer/LampGrid.cpp
+    src/Pillar/Renderer/SunShadows.cpp
     src/Pillar/Renderer/Renderer3D.h
     src/Pillar/Renderer/Shader.cpp
     src/Pillar/Renderer/ShaderSource.cpp

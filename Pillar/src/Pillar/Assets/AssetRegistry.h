@@ -86,6 +86,10 @@ namespace Pillar {
         const std::shared_ptr<Mesh>& GetMesh(AssetID id);
         // A material that can't be loaded gives the default one.
         const std::shared_ptr<Material>& GetMaterial(AssetID id);
+        // What GetMesh and GetMaterial would give, but without loading anything, so that several
+        // threads can ask at once. Null if it takes loading, and a pointer to null if that failed.
+        const std::shared_ptr<Mesh>* FindLoadedMesh(AssetID id) const;
+        const std::shared_ptr<Material>* FindLoadedMaterial(AssetID id) const;
 
         // Starts reading textures and meshes on other threads, so that their first use doesn't hold
         // up the game. Materials and animations are loaded at once, and their textures on the other

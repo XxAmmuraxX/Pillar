@@ -267,6 +267,12 @@ namespace Pillar {
         commands.BindIndexBuffer(*m_Indices);
     }
 
+    void Mesh::BindPositions(CommandList& commands) const
+    {
+        commands.BindVertexBuffer(*m_Positions, 0);
+        commands.BindIndexBuffer(*m_Indices);
+    }
+
     void Mesh::Draw(CommandList& commands, uint32_t subMesh, uint32_t level, uint32_t instanceCount, uint32_t firstInstance) const
     {
         if (level >= m_Levels.size() || subMesh >= m_Levels[level].SubMeshes.size())

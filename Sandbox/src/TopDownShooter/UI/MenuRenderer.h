@@ -7,6 +7,7 @@
 #include <Pillar/Utils/AssetManager.h>
 #include "../Core/GameState.h"
 #include "../Components/PowerUpComponent.h"
+#include "../Utilities/GameSprites.h"
 
 namespace Game {
 
@@ -46,8 +47,7 @@ namespace Game {
         MenuRenderer()
         {
             // Load main menu background texture (SCRAPYARD SALVATION wasteland vista)
-            m_MainMenuBackground = Pillar::Texture2D::Create(
-                Pillar::AssetManager::GetTexturePath("UI/Main Menu/background.png"));
+            m_MainMenuBackground = GetPicture(Pictures::MenuBackground);
         }
 
         void SetCallbacks(

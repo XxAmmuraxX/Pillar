@@ -227,6 +227,7 @@ namespace Pillar::VK {
                 vkDestroySampler(Handle, sampler, nullptr);
             for (auto& [filter, sampler] : TargetSamplers)
                 vkDestroySampler(Handle, sampler, nullptr);
+            vkDestroySampler(Handle, CompareSampler, nullptr);
             vkDestroyCommandPool(Handle, UploadPool, nullptr);
             DestroyAllocator();
             vkDestroyDevice(Handle, nullptr);

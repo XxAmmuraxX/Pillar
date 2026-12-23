@@ -190,6 +190,8 @@ private:
 		const Variant noDetail{ "no detail levels", [] { options.DetailLevels = false; } };
 		const Variant smallTarget{ "small target", [] { options.SmallTarget = true; } };
 		const Variant halfSize{ "half resolution", [] { options.Resolution = 0.5f; } };
+		const Variant noShadows{ "no shadows", [] { options.Shadows = false; } };
+		const Variant jagged{ "jagged edges", [] { options.Samples = 1; } };
 
 		const Variant noMapping{ "no mapped buffers", [] { Renderer::GetOptions().MappedBuffers = false; } };
 		const Variant noStateCache{ "no state cache", [] { Renderer::GetOptions().StateCache = false; } };
@@ -213,8 +215,13 @@ private:
 				view.Projection = OrthographicProjection(-6.4f, 6.4f, -3.6f, 3.6f, -200.0f, 200.0f);
 				return view;
 			} });
-		m_Scenes.push_back({ "cubes 10k, 1 material", { normal, noCulling, noInstancing },
+		m_Scenes.push_back({ "cubes 10k, 1 material", { normal, noCulling, noInstancing, noShadows, jagged },
 			[](Scene& scene) { BuildCubes(scene, 10000, 1); }, &ViewField });
+		m_Scenes.push_back({ "cubes 10k, 100 lamps", { normal },
+			[](Scene& scene) { BuildCubes(scene, 10000, 1); AddLamps(scene, 100); }, &ViewField });
+		for (const int count : { 1, 500 })
+			m_Scenes.push_back({ "cubes 100k, " + std::to_string(count) + (count == 1 ? " material" : " materials"), { normal, noShadows },
+				[=](Scene& scene) { BuildCubes(scene, 100000, count, 640.0f); }, &ViewField });
 		m_Scenes.push_back({ "cubes 10k, 500 materials", materials,
 			[](Scene& scene) { BuildCubes(scene, 10000, 500); }, &ViewField });
 		for (const int moving : { 0, 10, 100 })
@@ -222,8 +229,8 @@ private:
 			m_Scenes.push_back({ "trees 10k, " + std::to_string(moving) + "% moving", { normal },
 				&BuildTrees, &ViewField, [=](Scene& scene, float time) { MoveTrees(scene, time, moving); } });
 		}
-		m_Scenes.push_back({ "detailed meshes 3k", { normal, noDetail }, &BuildDetailed, &ViewField });
-		m_Scenes.push_back({ "large surfaces", { normal, smallTarget, halfSize }, &BuildSurfaces, &ViewSurfaces });
+		m_Scenes.push_back({ "detailed meshes 3k", { normal, noDetail, noShadows, jagged }, &BuildDetailed, &ViewField });
+		m_Scenes.push_back({ "large surfaces", { normal, smallTarget, halfSize, noShadows, jagged }, &BuildSurfaces, &ViewSurfaces });
 		if (const std::string model = GetArgument("--model", ""); !model.empty())
 			m_Scenes.push_back({ "model x 400", { normal, noCulling, noInstancing, noDetail },
 				[=](Scene& scene) { BuildModel(scene, model); }, &ViewField });
@@ -300,11 +307,11 @@ private:
 		return { glm::translate(glm::mat4(1.0f), -position), Pillar::OrthographicProjection(-64.0f, 64.0f, -36.0f, 36.0f, -200.0f, 200.0f) };
 	}
 
-	// Objects spread over a square with sides of 200.
-	static glm::vec3 FieldPosition(int index, int count)
+	// Objects spread over a square.
+	static glm::vec3 FieldPosition(int index, int count, float size = 200.0f)
 	{
 		const int side = static_cast<int>(std::ceil(std::sqrt(static_cast<float>(count))));
-		return { (index % side + 0.5f) / side * 200.0f - 100.0f, 0.0f, (index / side + 0.5f) / side * 200.0f - 100.0f };
+		return { (index % side + 0.5f) / side * size - size * 0.5f, 0.0f, (index / side + 0.5f) / side * size - size * 0.5f };
 	}
 
 	// Turns once around while standing in the middle, so most of the field is out of view.
@@ -316,7 +323,7 @@ private:
 		         Pillar::PerspectiveProjection(glm::radians(60.0f), 16.0f / 9.0f, 0.1f) };
 	}
 
-	static void BuildCubes(Pillar::Scene& scene, int count, int materialCount)
+	static void BuildCubes(Pillar::Scene& scene, int count, int materialCount, float size = 200.0f)
 	{
 		using namespace Pillar;
 		const auto materials = MakeMaterials(materialCount);
@@ -324,9 +331,22 @@ private:
 		{
 			Entity entity = scene.CreateEntity("Cube");
 			auto& transform = entity.GetComponent<TransformComponent>();
-			transform.Position = FieldPosition(i, count);
+			transform.Position = FieldPosition(i, count, size);
 			transform.Rotation = glm::angleAxis(Random() * glm::two_pi<float>(), glm::vec3(0, 1, 0));
 			entity.AddComponent<MeshRendererComponent>(BuiltinAssets::Cube).MaterialIDs = { materials[i % materialCount] };
+		}
+	}
+
+	static void AddLamps(Pillar::Scene& scene, int count)
+	{
+		using namespace Pillar;
+		for (int i = 0; i < count; ++i)
+		{
+			Entity entity = scene.CreateEntity("Lamp");
+			entity.GetComponent<TransformComponent>().Position = FieldPosition(i, count) + glm::vec3(0, 2, 0);
+			auto& lamp = entity.AddComponent<LampComponent>();
+			lamp.Color = { Random(), Random(), Random() };
+			lamp.Range = 15.0f;
 		}
 	}
 

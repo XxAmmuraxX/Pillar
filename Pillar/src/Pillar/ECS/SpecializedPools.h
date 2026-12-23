@@ -83,6 +83,8 @@ public:
 	ParticlePool() = default;
 	~ParticlePool() = default;
 
+	float ZIndex = 0.0f; // SpriteComponent::ZIndex of every particle spawned from now on
+
 	/**
 	 * @brief Initialize the particle pool
 	 * @param scene The scene that will owner the particles

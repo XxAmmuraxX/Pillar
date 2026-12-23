@@ -404,6 +404,7 @@ Most games never call this: put objects in a scene and use [SceneRenderer](#scen
 
 ```cpp
 Pillar::Renderer3D::BeginScene({ viewMatrix, projection }, light);
+Pillar::Renderer3D::AddLamp({ { 0.0f, 3.0f, 0.0f } });          // At this place
 Pillar::Renderer3D::DrawMesh(*mesh, 0, *material, transform);   // Part 0 of the mesh
 Pillar::Renderer3D::EndScene(commands, { width, height });      // Between render passes
 
@@ -420,6 +421,19 @@ Pillar::Renderer3D::Composite(commands);
 | `DetailLevels`, `DetailError` | on, 1 pixel | Uses simpler versions of meshes that are small on screen |
 | `SmallTarget` | off | Half the bytes per pixel when nothing is see-through. Smooth gradients can show faint steps |
 | `Resolution` | 1 | Size of the 3D image, from 0.25 to 1. Sprites and text stay sharp |
+| `Samples` | 4 | Smooths the edges of meshes. 1 leaves them jagged and is faster |
+| `Shadows` | on | Shadows from the sun |
+| `ShadowMapSize` | 4096 | Pixels on a side, from 256 to 8192. More makes sharper shadows |
+
+`DrawMeshes` shares the collecting between the processor's cores. It pays off from a few thousand objects, and SceneRenderer always uses it.
+
+```cpp
+Pillar::Renderer3D::DrawMeshes(objects.size(), [&](Pillar::MeshList& list, size_t begin, size_t end) {
+    for (size_t i = begin; i < end; ++i) // Other ranges run at the same time
+        if (Pillar::Renderer3D::BeginObject(list, *objects[i].Mesh, 1, objects[i].Rows, uint32_t(i), true))
+            Pillar::Renderer3D::DrawPart(list, 0, *objects[i].Material);
+});
+```
 
 ### Graphics device and resource creation
 
@@ -452,8 +466,8 @@ says whether the GPU can read the format.
 
 Configure with `PILLAR_ENABLE_VULKAN=ON` as described in the [build instructions](../README.md#optional-vulkan-backend).
 `GraphicsDevice::IsBackendBuilt(RendererAPI::Vulkan)` reports compile-time availability.
-Choose the backend before window creation. Explicit properties take precedence over
-the `PILLAR_RENDERER=vulkan` launch override.
+Choose the backend before window creation. `PILLAR_RENDERER=vulkan` selects Vulkan for every
+window whose `WindowProps::API` the program does not set itself.
 
 ```cpp
 Pillar::WindowProps props("My game", 1280, 720);
@@ -707,6 +721,8 @@ alpha and no negative values. `R32UInt` holds whole numbers such as object ids: 
 writes a `uint`, `RenderPassInfo::ClearIntegerValue` clears it, and it can be neither blended nor
 sampled. `RenderFormat::None` omits an attachment; pipelines with depth or stencil state require a
 depth-stencil attachment.
+`AttachmentFormats::Samples` can be 1 or 4. A framebuffer with 4 keeps four values per pixel. Only a
+shader can read it, with `texelFetch` from a `sampler2DMS`, and has to combine them itself.
 `DepthStencil` and `Depth` (no stencil) are 32-bit float wherever the GPU can store it. An OpenGL
 window normally has 24-bit depth, so draw 3D with long view distances into a framebuffer.
 
@@ -758,6 +774,9 @@ cmd->BindDescriptorSet(1, materialSet);
 - `DescriptorWrite::DepthAttachment(binding, framebuffer, element)` reads a framebuffer's depth in a
   later pass, from `.r` of a `sampler2D` and without filtering. Binding fails if the last pass into
   that framebuffer set `DiscardDepth`, or if nothing was drawn since it was created or resized.
+- `DescriptorWrite::ShadowMap(binding, framebuffer, element)` reads a depth through a
+  `sampler2DShadow`, which compares it with a depth you give: 1 where nothing is in front, 0 in full
+  shadow. Outside the map, nothing is in front.
 - Each pipeline bind resets the sets and push constants. Bind all nonempty sets and write
   the declared push range before drawing. The range starts at zero, must cover the block,
   and accepts exactly its declared size up to 128 bytes.
@@ -922,7 +941,8 @@ scene.SetWorldPosition(sword, {4.0f, 2.0f});
 | `AnimationComponent` | Animation playback control |
 | `MeshRendererComponent` | 3D mesh with one material per part |
 | `CameraComponent` | In-game camera, orthographic (2D) or perspective (3D) |
-| `DirectionalLightComponent` | The sun: light from one direction, plus light from the sky |
+| `DirectionalLightComponent` | The sun: light from one direction with shadows, plus light from the sky |
+| `LampComponent` | A lamp or spotlight that lights meshes around it |
 | `Light2DComponent` | 2D light source |
 | `ShadowCaster2DComponent` | Shadow casting geometry |
 
@@ -953,9 +973,9 @@ crate.GetComponent<Pillar::TransformComponent>().Position = { 0.0f, 0.5f, -3.0f 
 
 `BuiltinAssets` has `Cube`, `Sphere`, `Plane` and `DefaultMaterial`. `MaterialIDs` holds one material for each part of the mesh; a mesh with more parts uses the last one for the rest.
 
-#### Cameras and the sun
+#### Cameras, the sun and lamps
 
-Both look along the object's local -Z, so turn the object to aim them. +Y is up and distances are metres.
+They all look along the object's local -Z, so turn the object to aim them. +Y is up and distances are metres.
 
 ```cpp
 Pillar::Entity camera = scene.CreateEntity("Camera");
@@ -967,9 +987,20 @@ lens.FieldOfView = glm::radians(60.0f);   // From the bottom to the top of the p
 Pillar::Entity sun = scene.CreateEntity("Sun");
 sun.GetComponent<Pillar::TransformComponent>().Rotation = glm::quat(glm::vec3(glm::radians(-50.0f), 0.5f, 0.0f));
 sun.AddComponent<Pillar::DirectionalLightComponent>().Intensity = 1.2f;
+
+Pillar::Entity torch = scene.CreateEntity("Torch");
+torch.GetComponent<Pillar::TransformComponent>().Position = { 0.0f, 2.0f, 0.0f };
+auto& lamp = torch.AddComponent<Pillar::LampComponent>();
+lamp.Shape = Pillar::LampShape::Spot;     // Point shines all around
+lamp.Intensity = 8.0f;                    // 1 is as bright at a distance of 1 as a sun of strength 1
+lamp.Range = 15.0f;                       // Nothing farther away is lit
 ```
 
-New cameras are orthographic. A scene without a sun gets light from above.
+- New cameras are orthographic. A scene without a sun gets light from above, with shadows.
+- The strongest `DirectionalLightComponent` is the sun. Others add light without shadows.
+- `ShadowDistance` (60) is how far from the camera there are shadows. Shorter makes near ones sharper.
+- `MeshRendererComponent::CastsShadows = false` leaves an object out of the shadows. See-through materials cast none, and neither do lamps.
+- Each part of the picture only pays for the lamps that reach it. 128 can light one picture; if there are more, the farthest go out.
 
 #### AnimationComponent
 
@@ -1107,6 +1138,7 @@ void OnUpdate(float deltaTime) override
 - Meshes come first, then sprites. A sprite is hidden behind solid meshes but covers see-through ones.
 - An orthographic camera shows sprites in the order of `ZIndex`. A perspective camera shows them from far to near.
 - The 2D lights only light sprites, and only when they are drawn through `Lighting2D`.
+- `Render(scene, background)` does all of the code above in one call: it finds the camera, fills the background and draws. It returns false if the scene has no camera.
 - `PrepareMeshes` and `DrawSprites` are the steps of `Render`, for drawing something else in between.
 
 ### Object Pooling

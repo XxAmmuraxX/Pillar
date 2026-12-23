@@ -7,6 +7,7 @@
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
 #include "Pillar/ECS/SceneRenderer.h"
@@ -103,6 +104,43 @@ namespace PillarEditor {
                     DrawWorldLine(corner(i), corner(i | axis), color);
     }
 
+    void ViewportPanel::DrawWorldCircle(const glm::vec3& center, const glm::vec3& right, const glm::vec3& up, uint32_t color)
+    {
+        constexpr int parts = 48;
+        glm::vec3 last = center + right;
+        for (int i = 1; i <= parts; ++i)
+        {
+            const float angle = glm::two_pi<float>() * i / parts;
+            const glm::vec3 next = center + right * std::cos(angle) + up * std::sin(angle);
+            DrawWorldLine(last, next, color);
+            last = next;
+        }
+    }
+
+    // How far a lamp shines, and for a spotlight, its beam.
+    void ViewportPanel::DrawLampShape(entt::entity entity, uint32_t color)
+    {
+        const auto& lamp = m_Scene->GetRegistry().get<Pillar::LampComponent>(entity);
+        const glm::mat4 world = m_Scene->ComputeWorldTransform(entity);
+        const glm::vec3 center(world[3]);
+        if (lamp.Shape == Pillar::LampShape::Point)
+        {
+            const glm::vec3 x(lamp.Range, 0, 0), y(0, lamp.Range, 0), z(0, 0, lamp.Range);
+            DrawWorldCircle(center, x, y, color);
+            DrawWorldCircle(center, y, z, color);
+            DrawWorldCircle(center, z, x, color);
+            return;
+        }
+        const glm::vec3 forward = -glm::normalize(glm::vec3(world[2]));
+        const glm::vec3 right = glm::normalize(glm::vec3(world[0])), up = glm::normalize(glm::vec3(world[1]));
+        for (const float angle : { lamp.InnerAngle, lamp.OuterAngle })
+            DrawWorldCircle(center + forward * (lamp.Range * std::cos(angle)), right * (lamp.Range * std::sin(angle)),
+                            up * (lamp.Range * std::sin(angle)), color);
+        const glm::vec3 along = forward * std::cos(lamp.OuterAngle);
+        for (const glm::vec3 side : { right, -right, up, -up })
+            DrawWorldLine(center, center + (along + side * std::sin(lamp.OuterAngle)) * lamp.Range, color);
+    }
+
     // The part of the world that the camera shows, up to a short distance.
     void ViewportPanel::DrawCameraShape(entt::entity entity, uint32_t color)
     {
@@ -176,13 +214,19 @@ namespace PillarEditor {
                 }
             }
 
+            for (auto [entity, lamp, transform] : registry.view<Pillar::LampComponent, Pillar::TransformComponent>().each())
+                if (isSelected(entity))
+                    DrawLampShape(entity, kSelected);
+
             // Objects without a picture get a dot that is easy to click
             for (auto [entity, tag, transform] : registry.view<Pillar::TagComponent, Pillar::TransformComponent>().each())
             {
                 ImVec2 position;
                 if (HasPicture(entity) || !WorldToScreenImGui(m_Scene->GetWorldPosition(entity), position))
                     continue;
-                const glm::vec4 color = registry.all_of<Pillar::DirectionalLightComponent>(entity) ? glm::vec4(1.0f, 0.85f, 0.4f, 1.0f) : GetEntityColor(tag.Tag);
+                glm::vec4 color = registry.all_of<Pillar::DirectionalLightComponent>(entity) ? glm::vec4(1.0f, 0.85f, 0.4f, 1.0f) : GetEntityColor(tag.Tag);
+                if (const auto* lamp = registry.try_get<Pillar::LampComponent>(entity))
+                    color = glm::vec4(lamp->Color, 1.0f);
                 drawList->AddCircleFilled(position, 6.0f, ImGui::ColorConvertFloat4ToU32(ImVec4(color.r, color.g, color.b, 1.0f)));
                 drawList->AddCircle(position, 6.5f, isSelected(entity) ? kSelected : IM_COL32(0, 0, 0, 160), 0, isSelected(entity) ? 2.5f : 1.0f);
             }

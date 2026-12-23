@@ -51,8 +51,9 @@ namespace Pillar {
         OpenGLState::BindFramebuffer(m_PassFramebufferID);
         OpenGLState::SetViewport(size.Width, size.Height);
         OpenGLState::Enable(GL_SCISSOR_TEST, false);
-        // Dear ImGui relies on this too: it draws with whatever is set.
+        // Dear ImGui relies on these too: it draws with whatever is set.
         OpenGLState::SetColorWrite(true);
+        OpenGLState::Enable(GL_POLYGON_OFFSET_FILL, false);
 
         GLbitfield clearMask = 0;
         if (info.ClearColor)
@@ -197,7 +198,7 @@ namespace Pillar {
                         return false;
                     if (m_KeepsState)
                         SaveTextureUnit(slot);
-                    OpenGLState::BindTexture(slot, image);
+                    OpenGLState::BindTexture(slot, image, write.Compare ? m_OpenGL.GetCompareSampler() : 0);
                 }
             }
         }
@@ -264,6 +265,9 @@ namespace Pillar {
         s.ScissorEnabled = glIsEnabled(GL_SCISSOR_TEST) == GL_TRUE;
         s.StencilEnabled = glIsEnabled(GL_STENCIL_TEST) == GL_TRUE;
         s.CullEnabled = glIsEnabled(GL_CULL_FACE) == GL_TRUE;
+        s.DepthBiasEnabled = glIsEnabled(GL_POLYGON_OFFSET_FILL) == GL_TRUE;
+        glGetFloatv(GL_POLYGON_OFFSET_FACTOR, &s.DepthBiasSlope);
+        glGetFloatv(GL_POLYGON_OFFSET_UNITS, &s.DepthBiasUnits);
 
         glGetIntegerv(GL_BLEND_SRC_RGB, &s.BlendSrcRGB);
         glGetIntegerv(GL_BLEND_DST_RGB, &s.BlendDstRGB);
@@ -331,6 +335,8 @@ namespace Pillar {
         if (s.ScissorEnabled) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
         if (s.StencilEnabled) glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
         if (s.CullEnabled) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
+        if (s.DepthBiasEnabled) glEnable(GL_POLYGON_OFFSET_FILL); else glDisable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(s.DepthBiasSlope, s.DepthBiasUnits);
 
         glBlendFuncSeparate((GLenum)s.BlendSrcRGB, (GLenum)s.BlendDstRGB, (GLenum)s.BlendSrcAlpha, (GLenum)s.BlendDstAlpha);
         glBlendEquationSeparate((GLenum)s.BlendEqRGB, (GLenum)s.BlendEqAlpha);

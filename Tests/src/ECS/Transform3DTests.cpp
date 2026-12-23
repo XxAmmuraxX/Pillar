@@ -197,6 +197,31 @@ TEST(Transform3DTests, WorldTransformMatchesTransform)
 	EXPECT_EQ(second.GetComponent<WorldTransformComponent>().GetMatrix(), glm::mat4(1.0f));
 }
 
+TEST(Transform3DTests, ThousandsOfWorldTransformsAreAllRight)
+{
+	// Enough to be shared between threads
+	Scene scene;
+	std::vector<Entity> entities;
+	for (int i = 0; i < 10000; ++i)
+	{
+		entities.push_back(scene.CreateEntity("Object"));
+		entities.back().GetComponent<TransformComponent>().Position.x = static_cast<float>(i);
+	}
+	entities[7000].SetParent(entities[3]);
+	WorldTransformSystem::Update(scene);
+
+	// An object without a transform leaves its old world transform behind.
+	entities[5].RemoveComponent<TransformComponent>();
+	entities.push_back(scene.CreateEntity("Added later"));
+	entities.back().GetComponent<TransformComponent>().Position.x = 10000.0f;
+	entities[3].GetComponent<TransformComponent>().Position.y = 2.0f;
+	WorldTransformSystem::Update(scene);
+
+	for (int i = 0; i <= 10000; ++i)
+		if (i != 5)
+			EXPECT_EQ(entities[i].GetComponent<WorldTransformComponent>().GetPosition(), glm::vec3(i, i == 3 || i == 7000 ? 2 : 0, 0)) << i;
+}
+
 TEST(Transform3DTests, WorldTransformIsNeverSaved)
 {
 	Scene scene;
@@ -290,6 +315,29 @@ TEST(Transform3DTests, CopiesAreExact)
 
 	EXPECT_EQ(scene->DuplicateEntity(entity).GetComponent<TransformComponent>(), TiltedTransform());
 	EXPECT_EQ(Scene::Copy(scene)->FindEntityByName("Tilted").GetComponent<TransformComponent>(), TiltedTransform());
+}
+
+TEST(Transform3DTests, LookAtFacesThePoint)
+{
+	TransformComponent transform;
+	ExpectNear(transform.GetForward(), { 0, 0, -1 });
+	transform.Position = { 1, 2, 3 };
+	for (const glm::vec3 way : { glm::vec3(1, 0, 0), glm::vec3(0, 0, 1), glm::vec3(3, -4, 2), glm::vec3(0, 5, 0), glm::vec3(0, -5, 0) })
+	{
+		for (const glm::vec3 up : { glm::vec3(0, 1, 0), glm::vec3(0, 0, 1), glm::vec3(1, 0, 0) })
+		{
+			transform.LookAt(transform.Position + way, up);
+			ExpectNear(transform.GetForward(), glm::normalize(way));
+			EXPECT_NEAR(glm::length(transform.Rotation), 1.0f, 1e-5f);
+			// Not tilted to the side
+			const glm::vec3 right = transform.Rotation * glm::vec3(1, 0, 0);
+			EXPECT_NEAR(glm::dot(right, up) * glm::length(glm::cross(way, up)), 0.0f, 1e-5f);
+			EXPECT_GE(glm::dot(transform.Rotation * glm::vec3(0, 1, 0), up), -1e-5f);
+		}
+	}
+	const glm::quat before = transform.Rotation;
+	transform.LookAt(transform.Position); // No direction
+	EXPECT_EQ(transform.Rotation, before);
 }
 
 TEST(Transform3DTests, PhysicsChangesOnlyTheFlatPart)

@@ -16,6 +16,10 @@ namespace Pillar {
 	// Draws the meshes and sprites of a scene together. The editor and games both use this, so
 	// they show the same picture.
 	//
+	//   SceneRenderer::Render(scene, backgroundColor); // Through the scene's camera, to the window
+	//
+	// or, for another point of view or another target:
+	//
 	//   if (const auto view = SceneRenderer::FindCamera(scene, width / height))
 	//       SceneRenderer::Render(scene, *view, pass);
 	//
@@ -29,12 +33,15 @@ namespace Pillar {
 	public:
 		// What the first camera marked as primary sees.
 		static std::optional<SceneView> FindCamera(Scene& scene, float aspectRatio);
-		// The first DirectionalLightComponent, or a light from above for a scene without one.
+		// The strongest DirectionalLightComponent, or a light from above for a scene without one.
 		static SceneLight FindLight(Scene& scene);
 
 		// Records and submits everything. The pass gives the target and what to clear; its depth is
 		// always cleared.
 		static void Render(Scene& scene, const SceneView& view, const RenderPassInfo& pass = {});
+		// Fills the window with what the scene's camera sees. Without a camera, only the background
+		// is drawn, and the result is false.
+		static bool Render(Scene& scene, const glm::vec4& background);
 
 		// The steps of Render, for drawing something else in between.
 		// 1. Between render passes: the meshes go into an image of the given size.
@@ -48,6 +55,9 @@ namespace Pillar {
 		// Gives the visible meshes to Renderer3D, with the number of their entity. PrepareMeshes
 		// does this too. For drawing them some other way, such as Renderer3D::DrawObjectNumbers.
 		static void CollectMeshes(Scene& scene);
+		// Gives every LampComponent to Renderer3D, and every DirectionalLightComponent that is not
+		// the sun.
+		static void CollectLamps(Scene& scene);
 	};
 
 } // namespace Pillar

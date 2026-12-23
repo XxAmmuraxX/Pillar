@@ -689,6 +689,18 @@ namespace Pillar {
         return mesh->second;
     }
 
+    const std::shared_ptr<Mesh>* AssetRegistry::FindLoadedMesh(AssetID id) const
+    {
+        const auto mesh = m_Meshes.find(id);
+        return mesh != m_Meshes.end() ? &mesh->second : nullptr;
+    }
+
+    const std::shared_ptr<Material>* AssetRegistry::FindLoadedMaterial(AssetID id) const
+    {
+        const auto material = m_Materials.find(id);
+        return material != m_Materials.end() ? &material->second : nullptr;
+    }
+
     const std::shared_ptr<Material>& AssetRegistry::GetMaterial(AssetID id)
     {
         static const std::shared_ptr<Material> none;

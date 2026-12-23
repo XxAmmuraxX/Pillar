@@ -1,12 +1,10 @@
 # Pillar renderer handover
 
-**23 December 2026 · Steps 1–6 and phases 0–8 of the [3D roadmap](3D_ROADMAP.md) complete · Windows x64**
+**23 December 2026 · Steps 1–6 and phases 0–9 of the [3D roadmap](3D_ROADMAP.md) complete · Windows x64**
 
-Pillar draws 2D and 3D scenes on OpenGL or Vulkan from one set of shaders. Scenes hold meshes, materials, a sun, cameras and sprites. The editor has a 3D view and imports glTF models. What was measured, what was not and what comes next is in the [roadmap](3D_ROADMAP.md).
+Pillar draws 2D and 3D scenes on OpenGL or Vulkan from one set of shaders. Scenes hold meshes, materials, a sun with shadows, lamps, cameras and sprites. The editor has a 3D view and imports glTF models. What was measured, what was not and what comes next is in the [roadmap](3D_ROADMAP.md).
 
 This document covers the layer below that: devices, pipelines, command lists and frames. For using the engine, read the [API reference](API_REFERENCE.md).
-
-> **Workspace warning.** This handover describes the working tree on `master` at base commit `2bd7fa9`. The renderer changes are uncommitted. Several essential files, including the Vulkan directory, shared renderer headers and tests, are untracked. A clone of that commit or a plain `git diff` will omit them. Review `git status --short --untracked-files=all` alongside `git diff HEAD` before transferring the work. Preserve unrelated edits in this checkout. The local SDK and build outputs under `build/` are ignored.
 
 ## Current goals
 

@@ -93,6 +93,9 @@ namespace Pillar {
         // Depth is reversed (near 1, far 0; see Projection.h), so the greater value is closer.
         CompareOp DepthCompare = CompareOp::Greater;
 
+        // Added to the depth of every triangle, times how steeply its depth changes from pixel to
+        // pixel. Below 0 pushes it away, which keeps surfaces from casting shadows on themselves.
+        float DepthBiasSlope = 0.0f;
         bool ColorWrite = true;
         StencilState Stencil;
 

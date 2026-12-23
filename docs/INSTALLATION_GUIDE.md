@@ -95,6 +95,9 @@ game executable during the post-build step. For other CMake targets, call
 `pillar_copy_runtime_dependencies(<your-target>)` after `find_package(Pillar CONFIG REQUIRED)`.
 Keep the third-party license files with redistributed SDK/runtime files.
 
+`templates/GemRun` is a small finished 3D game to learn from. The
+[User's Guide](USERS_GUIDE.md#make-a-game-without-the-editor) walks through it.
+
 ### Step 2: Create a New Game Project from the Template
 
 > **Important:** The Pillar SDK is built in **Release** mode. Your game must also be built in Release mode to avoid linker errors.

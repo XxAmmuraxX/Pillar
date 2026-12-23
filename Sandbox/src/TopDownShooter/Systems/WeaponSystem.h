@@ -23,6 +23,7 @@
 #include "../Utilities/GameUtils.h"
 #include "../Utilities/EffectFactory.h"
 #include "../Utilities/AudioManager.h"
+#include "../Utilities/GameSprites.h"
 
 namespace Game {
 
@@ -45,7 +46,7 @@ namespace Game {
         {
             m_Scene = scene;
             // Cache bullet texture to avoid loading for every bullet
-            m_BulletTexture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("Soul_Orb.png"));
+            m_BulletTexture = GetPicture(Pictures::Bullet);
         }
 
         void OnDetach() override
@@ -195,8 +196,7 @@ namespace Game {
             sprite.Texture = m_BulletTexture;
             sprite.Size = glm::vec2(0.4f, 0.4f);  // Larger bullets for visibility
             sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
-            sprite.Layer = "Projectiles";
-            sprite.OrderInLayer = 5;
+            sprite.ZIndex = DrawOrder::Projectiles + 5.0f;
             sprite.Visible = true;
 
             // Configure velocity max speed

@@ -10,17 +10,18 @@ The team chose the best end result over the quickest route for each design quest
 
 | Phase | What | Status |
 |---|---|---|
-| Done | Textured cube on both backends | Built, not committed |
-| Done | Sprite batcher keeps draw order | Built, not committed |
-| 0 | Foundations: right GPU, precise depth, timers | Built, not committed |
-| 1 | 3D transform | Built, not committed |
-| 2 | Parents and children | Built, not committed |
-| 3 | Asset registry | Built, not committed |
-| 4 | Meshes, materials, cameras and mesh rendering | Built, not committed |
-| 5 | 3D editor | Built, not committed |
-| 6 | glTF import | Built, not committed |
-| 7 | Measure and widen test coverage | Built, not committed. Still open: an AMD card, and the first run of the new CI job |
-| 8 | Instancing and other tuning | Built, not committed |
+| Done | Textured cube on both backends | Done |
+| Done | Sprite batcher keeps draw order | Done |
+| 0 | Foundations: right GPU, precise depth, timers | Done |
+| 1 | 3D transform | Done |
+| 2 | Parents and children | Done |
+| 3 | Asset registry | Done |
+| 4 | Meshes, materials, cameras and mesh rendering | Done |
+| 5 | 3D editor | Done |
+| 6 | glTF import | Done |
+| 7 | Measure and widen test coverage | Done. Still open: an AMD card, and a green run of the new CI job |
+| 8 | Instancing and other tuning | Done |
+| 9 | Lamps, sun shadows, smooth edges, many objects | Built, not committed |
 
 The [optimisation report](research/reports/Pillar%203D%20rendering%20optimisation.md) explains the numbers and data layouts used below, with the evidence for each.
 
@@ -148,8 +149,7 @@ How it differs from the plan: components hold the ID and ask the registry when d
 
 Known limits:
 - Sprites are drawn after all meshes, so a sprite behind a see-through mesh covers it.
-- One sun lights the meshes. The 2D lights only light sprites.
-- Meshes cast no shadows yet.
+- The 2D lights only light sprites. Lamps and the sun only light meshes.
 
 ## Phase 5: 3D editor
 
@@ -186,7 +186,7 @@ Known limits: no animation, no skins, and occlusion maps are left out with a war
 - [ ] Test on one recent AMD card before claiming support. Not possible on this laptop.
 - [x] Move disk and decode work to background jobs if measurements show stalls. They did: one large picture held up the game for 30 to 180 ms.
 - [x] Test resizing, minimize and restore, repeated asset replacement and memory pressure.
-- [ ] Add a Vulkan CI job and keep the OpenGL-only build. CI checks counts (draws, triangles, bytes), never times. The job is written (`vulkan` in `.github/workflows/build.yml`) but has never run, because that takes a push.
+- [ ] Add a Vulkan CI job and keep the OpenGL-only build. CI checks counts (draws, triangles, bytes), never times. The job is written (`vulkan` in `.github/workflows/build.yml`). Its first run stopped while configuring, because ImGuizmo's newest version brings a CMake file that uses the same target name as ours. That is fixed, but no run has passed yet.
 
 ## Phase 8: Instancing and other tuning
 
@@ -235,11 +235,81 @@ The Vulkan barriers have no switch. Old and new builds were compared: about 1 mi
 
 Loading the sample game's 210 assets one by one takes 0.6 to 0.7 s. Loading all its textures in the background takes 0.2 s, and the longest frame meanwhile is 4 to 29 ms.
 
+## Phase 9: Lamps, sun shadows, smooth edges and many objects
+
+- [x] Lamps and spotlights (`LampComponent`), up to 128 per picture. The picture is cut into 32 x 18 tiles and the distance into 64 slices. Each has one bit per lamp, filled in by the CPU, and a pixel only looks at lamps whose bit is set in both its tile and its slice.
+- [x] Import the lamps and suns of a glTF file (`KHR_lights_punctual`).
+- [x] Shadows from the sun: four shadow maps in one 4096 x 4096 picture, each for a part of the view that is farther away and larger. One map for orthographic cameras.
+- [x] Smooth edges: four samples per pixel, averaged after the tone curve so that very bright edges are smooth too. Holes in cut-out materials get them as well.
+- [x] Controls for all of it in the editor, saved with scenes and prefabs.
+- [x] Measure where the time goes with 100,000 objects before deciding on multi-draw indirect.
+- [x] Collect, sort and update many objects on several processor cores.
+- [x] A small 3D game made without the editor, [templates/GemRun](../templates/GemRun/README.md), that also builds against the installed SDK.
+- [x] The sample game draws its sprites through the engine and loads each picture once.
+
+**Done when:** the Matriarch scene shows its own lamps with shadows and smooth edges on both backends and both GPUs, and all tests pass.
+
+### Why the GPU doesn't write its own draw calls
+
+The plan was multi-draw indirect. Measuring came first. This is one frame of 100,000 cubes before this phase's tuning (CPU, RTX laptop, Vulkan):
+
+| Step | Time | Share |
+|---|---|---|
+| Work out where every object is | 3.2 ms | 29% |
+| Look up its mesh and material, check whether it is in view | 6.0 ms | 55% |
+| Sort | 0.7 ms | 6% |
+| Lists for the shadow map | 0.5 ms | 5% |
+| **Write the draw calls** | **0.3 ms** | **3%** |
+
+Multi-draw indirect replaces only the last line. So the first two were made faster instead: objects out of view are dropped before their material is looked up, and the work is shared between cores from 1,000 objects on. This helps on every GPU and both backends:
+
+| CPU time per frame | Before | After |
+|---|---|---|
+| 10,000 cubes, 1 material | 1.4 ms | 0.7 ms |
+| 100,000 cubes, 1 material | 10.9 ms | 2.5 ms |
+| 100,000 cubes, 500 materials | 12.8 ms | 2.9 ms |
+
+**Look at this again** when a real scene spends more than 5 ms collecting and drawing meshes. It then has to be the full version, where the GPU keeps the objects and also decides what is in view. That needs compute shaders, storage buffers and indirect draws in both backends.
+
+### Measured on 23 December 2026, phase 9
+
+Release build, 1920x1080, everything on, as CPU ms / GPU ms. These replace the numbers of phase 8 for meshes, because shadows and smooth edges are now part of every picture.
+
+| Scene | RTX, OpenGL | RTX, Vulkan | Intel, OpenGL | Intel, Vulkan |
+|---|---|---|---|---|
+| 10,000 cubes, 1 material | 0.80 / 0.59 | 0.72 / 0.59 | 3.3 / 13.0 | 2.1 / 13.5 |
+| The same with 100 lamps | 0.78 / 0.65 | 0.70 / 0.64 | 3.3 / 16.1 | 2.5 / 16.3 |
+| 100,000 cubes, 1 material | 2.5 / 0.87 | 2.5 / 0.80 | 9.1 / 15.7 | 8.6 / 15.8 |
+| 100,000 cubes, 500 materials | 3.9 / 0.87 | 2.9 / 0.86 | 12.6 / 18.1 | 10.5 / 17.9 |
+| 3,000 detailed meshes | 0.53 / 1.6 | 0.57 / 1.5 | 1.8 / 24.0 | 1.8 / 24.4 |
+| Large lit surfaces | 0.29 / 0.54 | 0.19 / 0.56 | 1.3 / 15.5 | 0.76 / 16.9 |
+
+GPU time saved by switching something off:
+
+| Switched off | Scene | RTX | Intel |
+|---|---|---|---|
+| Shadows | 10,000 cubes | 42% | 27% to 36% |
+| Shadows | 3,000 detailed meshes | 69% to 73% | 35% to 42% |
+| Smooth edges | 10,000 cubes | 34% to 36% | 41% to 52% |
+| Smooth edges | Large lit surfaces | 31% to 34% | 29% to 37% |
+| Full resolution (3D at half size) | Large lit surfaces | 44% to 49% | 51% to 57% |
+
+The Matriarch scene (896,000 triangles, 7 lamps and 2 suns) at 1600x900 on Vulkan takes 0.8 ms on the RTX. The Intel chip needs 23 ms, or 5 ms without shadows, lamps and smooth edges. **A game that should run at 60 pictures per second on such a chip has to offer those as settings.** They are in `Renderer3D::GetOptions()`.
+
+The shadow map draws simpler versions of meshes than the picture does, where its pixels are too coarse to show the difference. That halved the cost of the shadows of detailed meshes on the RTX, from 2.0 to 1.1 ms.
+
+Known limits:
+- Only the strongest sun casts shadows. Lamps cast none, so their light goes through walls.
+- See-through materials cast no shadow.
+- Past 128 lamps in view, the farthest go out.
+- Smooth edges only smooth the outlines of shapes. Shiny surfaces can still sparkle.
+- Pictures with four samples can't be drawn straight into a window; the engine always goes through its own image.
+
 ## Not planned yet
 
 Skeletal animation, 3D physics and a render graph. A render graph is worth revisiting once there are several drawing passes.
 
-After Phase 8, in this order: tiled light lists filled on the CPU, 3 to 4 sun shadow cascades, 4x MSAA with a sharp pixel-art shader, and multi-draw indirect. Slug text can be added at any time. If bloom is built, use a chain of half-size images.
+Good next steps: shadows from lamps, a pixel-art shader that stays sharp when sprites turn, and collisions in 3D, which games miss most. Slug text can be added at any time. If bloom is built, use a chain of half-size images.
 
 Skip for now: everything marked Skip in Group C of the report.
 
@@ -282,3 +352,10 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-23 | Drawing order is found with a radix sort of the 64-bit keys, for meshes and sprites alike | Faster for thousands of items, and equal keys keep their order, so nothing flickers |
 | 2026-12-23 | Each low-level speed-up can be switched off while running | To measure it, and to find out quickly whether it causes a problem |
 | 2026-12-23 | The Vulkan barrier grouping has no switch and stays, although it gains almost nothing today | Keeping both ways would complicate every pass. It pays off once there are more passes, such as shadows |
+| 2026-12-23 | Lamps are found with one bit per lamp in each tile and each depth slice, filled in by the CPU | No compute shaders needed, it can't overflow like lists do, and a lamp in the background costs little for what is in front of it |
+| 2026-12-23 | Shadow maps are fitted to balls around parts of the view, and move in whole pixels | Edges of shadows stay still when the camera moves or turns. Costs some sharpness |
+| 2026-12-23 | Four samples per pixel are on by default, and the tone curve comes before the averaging | Averaging bright light first leaves edges as jagged as before |
+| 2026-12-23 | A half-size 3D picture is smoothed at its own size before it is enlarged | Doing both at once read 32 values per pixel and was 20% slower than full size on the Intel chip. Now it saves over half |
+| 2026-12-23 | No multi-draw indirect. Collecting on several cores instead | Writing draw calls was 3% of the CPU time with 100,000 objects. See phase 9 for when to look again |
+| 2026-12-23 | An installed SDK brings the Vulkan files that games link with | Games made with it needed a Vulkan SDK of their own to build |
+| 2026-12-23 | `PILLAR_RENDERER` counts for every program that doesn't choose a backend itself | Programs with their own window title ignored it |

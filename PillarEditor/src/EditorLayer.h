@@ -89,6 +89,7 @@ namespace PillarEditor {
         void OpenAsset(const std::filesystem::path& file);
         Pillar::Entity CreateMeshEntity(const std::string& name, Pillar::AssetID mesh);
         Pillar::Entity CreateSunEntity();
+        Pillar::Entity CreateLampEntity(Pillar::LampShape shape);
         Pillar::Entity Create3DCameraEntity();
 
         bool OnKeyPressed(Pillar::KeyPressedEvent& e);

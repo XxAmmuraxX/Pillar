@@ -117,7 +117,7 @@ This creates:
 $env:PILLAR_SDK_DIR = "C:\path\to\sdk\PillarSDK-0.1.0-Windows-x64"
 [System.Environment]::SetEnvironmentVariable("PILLAR_SDK_DIR", $env:PILLAR_SDK_DIR, "User")
 
-# Copy a template project
+# Copy a template project. GemRun is a small finished 3D game: build it with .\build.ps1 -Run
 Copy-Item -Recurse "$env:PILLAR_SDK_DIR\templates\EmptyProject" MyGame
 cd MyGame
 

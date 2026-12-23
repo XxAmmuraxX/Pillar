@@ -19,7 +19,8 @@ namespace Pillar
 		bool VSync;
 		bool Fullscreen;
 		bool Resizable;
-		RendererAPI API = GraphicsDevice::DefaultAPI;
+		// OpenGL, unless the environment variable PILLAR_RENDERER is "vulkan" when the program starts.
+		RendererAPI API = GraphicsDevice::GetLaunchAPI();
 		WindowProps(const std::string& title = "Pillar Engine",
 			unsigned int width = 1280,
 			unsigned int height = 720,

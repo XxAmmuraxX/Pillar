@@ -24,6 +24,11 @@ namespace Pillar {
             PIL_CORE_ERROR("Framebuffer needs a colour format, a depth format or one of each");
             return nullptr;
         }
+        if (spec.Attachments.Samples != 1 && spec.Attachments.Samples != 4)
+        {
+            PIL_CORE_ERROR("A framebuffer has 1 or 4 samples per pixel, not {}", spec.Attachments.Samples);
+            return nullptr;
+        }
         return CreateFramebufferImpl(spec);
     }
 

@@ -28,6 +28,7 @@ namespace PillarEditor {
         void DrawCameraComponent(Pillar::Entity entity);
         void DrawMeshRendererComponent(Pillar::Entity entity);
         void DrawDirectionalLightComponent(Pillar::Entity entity);
+        void DrawLampComponent(Pillar::Entity entity);
         void DrawAnimationComponent(Pillar::Entity entity);
         void DrawLight2DComponent(Pillar::Entity entity);
         void DrawShadowCaster2DComponent(Pillar::Entity entity);

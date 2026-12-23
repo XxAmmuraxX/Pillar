@@ -249,6 +249,7 @@ endfunction()
 add_subdirectory(Pillar)
 add_subdirectory(Sandbox)
 add_subdirectory(PillarEditor)
+add_subdirectory(templates/GemRun)
 
 # Only include tests in the build (users can disable tests for faster SDK builds)
 option(PILLAR_BUILD_TESTS "Build the test suite" ON)
@@ -296,6 +297,12 @@ if(PILLAR_ENABLE_SDK_INSTALL)
       LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}/$<CONFIG>"
       RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/$<CONFIG>"
     )
+  endif()
+
+  # So that games made with the SDK need no Vulkan SDK.
+  if(PILLAR_ENABLE_VULKAN)
+    install(FILES "${Vulkan_LIBRARY}" "${PILLAR_SHADERC}" DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+    install(FILES "${PILLAR_SHADERC_DLL}" DESTINATION "${CMAKE_INSTALL_BINDIR}")
   endif()
 
   if(TARGET PillarEditor)

@@ -36,6 +36,11 @@ namespace Pillar {
         { "MeshNumberFragment", ShaderStage::Fragment, EmbeddedShaders::MeshNumberFragment },
         { "MeshCompositeVertex", ShaderStage::Vertex, EmbeddedShaders::MeshCompositeVertex },
         { "MeshCompositeFragment", ShaderStage::Fragment, EmbeddedShaders::MeshCompositeFragment },
+        { "MeshCompositeSamplesFragment", ShaderStage::Fragment, EmbeddedShaders::MeshCompositeSamplesFragment },
+        { "MeshShadowVertex", ShaderStage::Vertex, EmbeddedShaders::MeshShadowVertex },
+        { "MeshShadowFragment", ShaderStage::Fragment, EmbeddedShaders::MeshShadowFragment },
+        { "MeshShadowCutoutVertex", ShaderStage::Vertex, EmbeddedShaders::MeshShadowCutoutVertex },
+        { "MeshShadowCutoutFragment", ShaderStage::Fragment, EmbeddedShaders::MeshShadowCutoutFragment },
     };
 
 }

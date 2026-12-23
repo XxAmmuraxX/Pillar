@@ -14,6 +14,7 @@ namespace Pillar {
 		// and the default material if there is none.
 		std::vector<AssetID> MaterialIDs;
 		bool Visible = true;
+		bool CastsShadows = true;
 
 		MeshRendererComponent() = default;
 		MeshRendererComponent(const MeshRendererComponent&) = default;

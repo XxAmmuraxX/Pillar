@@ -49,6 +49,9 @@ namespace Pillar {
             bool ScissorEnabled = false;
             bool StencilEnabled = false;
             bool CullEnabled = false;
+            bool DepthBiasEnabled = false;
+            float DepthBiasSlope = 0.0f;
+            float DepthBiasUnits = 0.0f;
 
             int32_t BlendSrcRGB = 0;
             int32_t BlendDstRGB = 0;

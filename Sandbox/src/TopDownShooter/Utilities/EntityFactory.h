@@ -24,6 +24,7 @@
 #include "../Components/BossComponent.h"
 #include "../Components/HazardComponent.h"
 #include "CollisionCategories.h"
+#include "GameSprites.h"
 
 #include <Pillar/ECS/Components/Physics/VelocityComponent.h>
 
@@ -32,16 +33,6 @@ namespace Game {
     class EntityFactory
     {
     public:
-        // Each picture is loaded once and shared by everything that shows it. Reading the file for
-        // every spawn would hold up the game, and sprites with different textures don't batch as well.
-        static std::shared_ptr<Pillar::Texture2D> GetTexture(const std::string& name)
-        {
-            auto& assets = Pillar::AssetRegistry::Get();
-            if (const auto id = assets.FindByPath("textures/" + name))
-                return assets.GetTexture(id);
-            return Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath(name)); // No .meta file
-        }
-
         // Create player entity at specified position
         static Pillar::Entity CreatePlayer(Pillar::Scene& scene, const glm::vec2& position)
         {
@@ -55,10 +46,9 @@ namespace Game {
             // Sprite - Red mage player character
             auto& sprite = player.AddComponent<Pillar::SpriteComponent>();
             sprite.Size = glm::vec2(1.5f, 1.5f);  // Larger player for visibility
-            sprite.Texture = GetTexture("red_mage_wearing_a_hood/rotations/south.png");
+            sprite.Texture = GetPicture(Pictures::Player);
             sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // White tint (no color change)
-            sprite.Layer = "Player";
-            sprite.OrderInLayer = 10;
+            sprite.ZIndex = DrawOrder::Player;
 
             // Physics - Dynamic body with fixed rotation
             auto& rb = player.AddComponent<Pillar::RigidbodyComponent>(b2_dynamicBody);
@@ -120,8 +110,7 @@ namespace Game {
             auto& sprite = wall.AddComponent<Pillar::SpriteComponent>();
             sprite.Size = size;
             sprite.Color = glm::vec4(0.15f, 0.12f, 0.10f, 1.0f);  // Dark industrial gray-brown
-            sprite.Layer = "Environment";
-            sprite.OrderInLayer = -10;
+            sprite.ZIndex = DrawOrder::Walls;
 
             // Static body - does not move
             auto& rb = wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
@@ -168,25 +157,24 @@ namespace Game {
 
             // Sprite with color variation based on type
             auto& sprite = enemy.AddComponent<Pillar::SpriteComponent>();
-            sprite.Layer = "Enemies";
-            sprite.OrderInLayer = 5;
+            sprite.ZIndex = DrawOrder::Enemies;
 
             // Load textures and configure size/animation based on enemy type
             // Sizes increased for better visibility
             switch (type)
             {
                 case EnemyType::Chaser:
-                    sprite.Texture = GetTexture("hoodzy.png");
+                    sprite.Texture = GetPicture(Pictures::Chaser);
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
                     sprite.Size = glm::vec2(1.8f, 1.8f);  // Increased from 1.0
                     break;
                 case EnemyType::Shooter:
-                    sprite.Texture = GetTexture("evil_archer/rotations/south.png");
+                    sprite.Texture = GetPicture(Pictures::Shooter);
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
                     sprite.Size = glm::vec2(1.8f, 1.8f);  // Increased from 1.0
                     break;
                 case EnemyType::Swarm:
-                    sprite.Texture = GetTexture("goblin_with_a_sword/rotations/south.png");
+                    sprite.Texture = GetPicture(Pictures::Swarmer);
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
                     sprite.Size = glm::vec2(1.4f, 1.4f);  // Increased from 0.8
                     break;
@@ -298,17 +286,17 @@ namespace Game {
             {
                 case PowerUpType::Health:
                     // MED-STIM: Cracked syringe with glowing green fluid
-                    sprite.Texture = GetTexture("powerups/medstim.png");
+                    sprite.Texture = GetPicture(Pictures::Medstim);
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // No tint, use texture colors
                     break;
                 case PowerUpType::SpeedBoost:
                     // ADRENALINE SHOT: Yellow auto-injector
-                    sprite.Texture = GetTexture("powerups/adrenaline.png");
+                    sprite.Texture = GetPicture(Pictures::Adrenaline);
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // No tint
                     break;
                 case PowerUpType::Magnet:
                     // SALVAGE BEACON: Blinking antenna
-                    sprite.Texture = GetTexture("Coins.png");
+                    sprite.Texture = GetPicture(Pictures::Coins);
                     sprite.Color = glm::vec4(0.6f, 0.2f, 0.8f, 1.0f);  // Toxic purple tint
                     break;
                 default:
@@ -316,8 +304,7 @@ namespace Game {
                     sprite.Color = PowerUpComponent::GetColorForType(type);
                     break;
             }
-            sprite.Layer = "PowerUps";
-            sprite.OrderInLayer = 3;
+            sprite.ZIndex = DrawOrder::PowerUps;
 
             // Power-up component
             auto& powerUpComp = powerUp.AddComponent<PowerUpComponent>();
@@ -400,8 +387,7 @@ namespace Game {
             auto& sprite = orb.AddComponent<Pillar::SpriteComponent>();
             sprite.Size = glm::vec2(XPOrbComponent::GetSizeForValue(xpValue));
             sprite.Color = XPOrbComponent::GetColorForValue(xpValue);
-            sprite.Layer = "Effects";
-            sprite.OrderInLayer = 2;
+            sprite.ZIndex = DrawOrder::Effects;
 
             // XP component
             auto& xpComp = orb.AddComponent<XPOrbComponent>();
@@ -455,20 +441,19 @@ namespace Game {
             switch (type)
             {
                 case BossType::Behemoth:
-                    sprite.Texture = GetTexture("Large_Behemoth/rotations/south.png");
+                    sprite.Texture = GetPicture(Pictures::Behemoth);
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // No tint needed
                     break;
                 case BossType::Swarm_Queen:
-                    sprite.Texture = GetTexture("goblin_queen_with_a_staff/rotations/south.png");
+                    sprite.Texture = GetPicture(Pictures::Queen);
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // No tint needed
                     break;
                 case BossType::Devastator:
-                    sprite.Texture = GetTexture("monster_with_a_bow/rotations/south.png");
+                    sprite.Texture = GetPicture(Pictures::Archer);
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // No tint needed
                     break;
             }
-            sprite.Layer = "Bosses";
-            sprite.OrderInLayer = 20;
+            sprite.ZIndex = DrawOrder::Bosses;
 
             // Add boss animations
             auto& anim = boss.AddComponent<Pillar::AnimationComponent>();
@@ -544,8 +529,7 @@ namespace Game {
             auto& sprite = barrel.AddComponent<Pillar::SpriteComponent>();
             sprite.Size = glm::vec2(0.8f, 1.0f);
             sprite.Color = glm::vec4(0.8f, 0.2f, 0.1f, 1.0f);  // Red
-            sprite.Layer = "Environment";
-            sprite.OrderInLayer = 0;
+            sprite.ZIndex = DrawOrder::Barrels;
 
             // Hazard component
             auto& hazard = barrel.AddComponent<HazardComponent>(HazardType::ExplosiveBarrel);
@@ -600,8 +584,7 @@ namespace Game {
             auto& sprite = trap.AddComponent<Pillar::SpriteComponent>();
             sprite.Size = glm::vec2(1.0f, 1.0f);
             sprite.Color = glm::vec4(0.5f, 0.5f, 0.5f, 1.0f);  // Gray metal
-            sprite.Layer = "Ground";
-            sprite.OrderInLayer = -5;
+            sprite.ZIndex = DrawOrder::Hazards;
 
             trap.AddComponent<HazardComponent>(HazardType::SpikeTrap);
 
@@ -624,8 +607,7 @@ namespace Game {
             auto& sprite = field.AddComponent<Pillar::SpriteComponent>();
             sprite.Size = glm::vec2(radius * 2.0f, radius * 2.0f);
             sprite.Color = glm::vec4(0.3f, 0.3f, 0.8f, 0.4f);  // Blue translucent
-            sprite.Layer = "Ground";
-            sprite.OrderInLayer = -5;
+            sprite.ZIndex = DrawOrder::Hazards;
 
             auto& hazard = field.AddComponent<HazardComponent>(HazardType::SlowField);
             hazard.DamageRadius = radius;
@@ -650,8 +632,7 @@ namespace Game {
             auto& sprite = pool.AddComponent<Pillar::SpriteComponent>();
             sprite.Size = glm::vec2(radius * 2.0f, radius * 2.0f);
             sprite.Color = glm::vec4(0.2f, 0.7f, 0.2f, 0.5f);  // Green translucent
-            sprite.Layer = "Ground";
-            sprite.OrderInLayer = -5;
+            sprite.ZIndex = DrawOrder::Hazards;
 
             auto& hazard = pool.AddComponent<HazardComponent>(HazardType::PoisonPool);
             hazard.DamageRadius = radius;
@@ -700,8 +681,7 @@ namespace Game {
             auto& sprite = zone.AddComponent<Pillar::SpriteComponent>();
             sprite.Size = glm::vec2(radius * 2.0f, radius * 2.0f);
             sprite.Color = glm::vec4(1.0f, 0.4f, 0.1f, 0.6f);  // Orange/fire
-            sprite.Layer = "Ground";
-            sprite.OrderInLayer = -5;
+            sprite.ZIndex = DrawOrder::Hazards;
 
             auto& hazard = zone.AddComponent<HazardComponent>(HazardType::DamageZone);
             hazard.DamageRadius = radius;

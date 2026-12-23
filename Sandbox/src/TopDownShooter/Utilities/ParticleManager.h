@@ -37,6 +37,7 @@ namespace Game {
 
             m_Scene = scene;
             m_ParticlePool.Init(scene, poolCapacity);
+            m_ParticlePool.ZIndex = DrawOrder::Particles;
 
             // Create particle systems
             m_ParticleSystem = new Pillar::ParticleSystem();

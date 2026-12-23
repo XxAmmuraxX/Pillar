@@ -2,6 +2,8 @@
 
 #include "Pillar/Assets/AssetMeta.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/Renderer/Material.h"
 #include "Pillar/Renderer/Mesh.h"
 #include <cstdint>
@@ -47,6 +49,8 @@ namespace Pillar {
         TransformComponent Transform; // Relative to the parent.
         int Parent = -1;              // Always earlier in the list.
         int Mesh = -1;                // Several nodes can show the same mesh.
+        std::optional<LampComponent> Lamp;
+        std::optional<DirectionalLightComponent> Sun;
     };
 
     // Everything that a model file contains, still in memory.

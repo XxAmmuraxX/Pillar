@@ -72,6 +72,23 @@ namespace Pillar {
 		void SetRotationZDegrees(float degrees) { SetRotationZ(glm::radians(degrees)); }
 		void RotateZDegrees(float deltaDegrees) { RotateZ(glm::radians(deltaDegrees)); }
 
+		// Which way the object faces: its local -Z, as cameras and lights use it.
+		glm::vec3 GetForward() const { return Rotation * glm::vec3(0.0f, 0.0f, -1.0f); }
+		// Turns the object to face a point. Like Position, the point is relative to the parent.
+		void LookAt(const glm::vec3& target, const glm::vec3& up = { 0.0f, 1.0f, 0.0f })
+		{
+			const glm::vec3 offset = target - Position;
+			const float distance = glm::length(offset);
+			if (distance < 1e-6f)
+				return;
+			const glm::vec3 back = -offset / distance;
+			glm::vec3 right = glm::cross(up, back);
+			if (glm::dot(right, right) < 1e-8f) // Straight along up: any side will do. Prefer the X axis.
+				right = glm::cross(std::abs(back.z) < 0.9f ? glm::vec3(0.0f, 0.0f, back.y > 0.0f ? -1.0f : 1.0f) : glm::vec3(0.0f, 1.0f, 0.0f), back);
+			right = glm::normalize(right);
+			Rotation = glm::normalize(glm::quat_cast(glm::mat3(right, glm::cross(back, right), back)));
+		}
+
 		// Scale
 		glm::vec2 GetScale2D() const { return { Scale.x, Scale.y }; }
 		void SetScale(const glm::vec3& scale) { Scale = scale; }

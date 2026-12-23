@@ -5,7 +5,6 @@
 #include "Pillar/Renderer/Renderer.h"
 #include "Pillar/Renderer/CommandList.h"
 #include "Pillar/Audio/AudioEngine.h"
-#include "Platform/Environment.h"
 #include <stdexcept>
 #include <chrono>
 #include <thread>
@@ -18,16 +17,7 @@ namespace Pillar
 	Application* Application::s_Instance = nullptr;
 	std::vector<std::string> Application::s_Arguments;
 
-	// Only default-constructed applications use the launch override.
-	static WindowProps LaunchWindowProps()
-	{
-		WindowProps props;
-		if (ReadEnvironmentVariable("PILLAR_RENDERER") == "vulkan")
-			props.API = RendererAPI::Vulkan;
-		return props;
-	}
-
-	Application::Application() : Application(LaunchWindowProps()) {}
+	Application::Application() : Application(WindowProps()) {}
 
 	Application::Application(const WindowProps& props)
 	{

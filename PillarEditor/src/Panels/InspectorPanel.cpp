@@ -14,6 +14,7 @@
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/AnimationComponent.h"
 #include "Pillar/ECS/Components/Rendering/Light2DComponent.h"
@@ -194,6 +195,12 @@ namespace PillarEditor {
         if (entity.HasComponent<Pillar::DirectionalLightComponent>())
         {
             DrawDirectionalLightComponent(entity);
+        }
+
+        // Lamp Component
+        if (entity.HasComponent<Pillar::LampComponent>())
+        {
+            DrawLampComponent(entity);
         }
 
         // Camera Component
@@ -2995,6 +3002,15 @@ namespace PillarEditor {
                 }
             }
 
+            if (!entity.HasComponent<Pillar::LampComponent>())
+            {
+                if (ImGui::Selectable("Lamp (3D)"))
+                {
+                    entity.AddComponent<Pillar::LampComponent>();
+                    ImGui::CloseCurrentPopup();
+                }
+            }
+
             if (!entity.HasComponent<Pillar::Light2DComponent>())
             {
                 if (ImGui::Selectable("Light 2D"))
@@ -3795,6 +3811,7 @@ namespace PillarEditor {
     template bool InspectorPanel::DrawComponentHeader<Pillar::SpriteComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::MeshRendererComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::DirectionalLightComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::LampComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::CameraComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::AnimationComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::VelocityComponent>(const char*, Pillar::Entity, bool);

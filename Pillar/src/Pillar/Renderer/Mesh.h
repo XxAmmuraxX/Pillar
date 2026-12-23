@@ -116,6 +116,8 @@ namespace Pillar {
 
         // Binds vertex buffer slots 0 and 1 and the index buffer. Per-instance data can use slot 2.
         void Bind(CommandList& commands) const;
+        // Without the attributes, for shaders that only need to know where the surface is.
+        void BindPositions(CommandList& commands) const;
         // Draws one submesh of a level. Bind the mesh first.
         void Draw(CommandList& commands, uint32_t subMesh, uint32_t level = 0,
                   uint32_t instanceCount = 1, uint32_t firstInstance = 0) const;

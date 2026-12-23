@@ -15,6 +15,7 @@
 #include "Components/Rendering/ShadowCaster2DComponent.h"
 #include "Components/Rendering/CameraComponent.h"
 #include "Components/Rendering/DirectionalLightComponent.h"
+#include "Components/Rendering/LampComponent.h"
 #include "Components/Rendering/MeshRendererComponent.h"
 #include "Components/Rendering/AnimationComponent.h"
 #include "Components/Audio/AudioSourceComponent.h"
@@ -595,7 +596,8 @@ namespace Pillar {
 					{ "mesh", m.MeshID },
 					{ "meshPath", AssetRegistry::Get().GetPath(m.MeshID) },
 					{ "materials", materials },
-					{ "visible", m.Visible }
+					{ "visible", m.Visible },
+					{ "castsShadows", m.CastsShadows }
 				};
 			},
 			[](Entity e, const json& j) {
@@ -605,6 +607,7 @@ namespace Pillar {
 					for (const auto& material : *materials)
 						m.MaterialIDs.push_back(JsonHelpers::DeserializeAsset(material, "material", "materialPath"));
 				m.Visible = j.value("visible", true);
+				m.CastsShadows = j.value("castsShadows", true);
 			},
 			[](Entity src, Entity dst) {
 				if (src.HasComponent<MeshRendererComponent>())
@@ -620,7 +623,9 @@ namespace Pillar {
 					{ "color", JsonHelpers::SerializeVec3(l.Color) },
 					{ "intensity", l.Intensity },
 					{ "ambientColor", JsonHelpers::SerializeVec3(l.AmbientColor) },
-					{ "ambientIntensity", l.AmbientIntensity }
+					{ "ambientIntensity", l.AmbientIntensity },
+					{ "castsShadows", l.CastsShadows },
+					{ "shadowDistance", l.ShadowDistance }
 				};
 			},
 			[](Entity e, const json& j) {
@@ -629,10 +634,40 @@ namespace Pillar {
 				l.Intensity = j.value("intensity", l.Intensity);
 				if (j.contains("ambientColor")) l.AmbientColor = JsonHelpers::DeserializeVec3(j["ambientColor"]);
 				l.AmbientIntensity = j.value("ambientIntensity", l.AmbientIntensity);
+				l.CastsShadows = j.value("castsShadows", l.CastsShadows);
+				l.ShadowDistance = j.value("shadowDistance", l.ShadowDistance);
 			},
 			[](Entity src, Entity dst) {
 				if (src.HasComponent<DirectionalLightComponent>())
 					dst.AddComponent<DirectionalLightComponent>(src.GetComponent<DirectionalLightComponent>());
+			}
+		);
+
+		registry.Register<LampComponent>("lamp",
+			[](Entity e) -> json {
+				if (!e.HasComponent<LampComponent>()) return nullptr;
+				const auto& l = e.GetComponent<LampComponent>();
+				return json{
+					{ "shape", l.Shape == LampShape::Spot ? "spot" : "point" },
+					{ "color", JsonHelpers::SerializeVec3(l.Color) },
+					{ "intensity", l.Intensity },
+					{ "range", l.Range },
+					{ "innerAngle", l.InnerAngle },
+					{ "outerAngle", l.OuterAngle }
+				};
+			},
+			[](Entity e, const json& j) {
+				auto& l = e.AddComponent<LampComponent>();
+				l.Shape = j.value("shape", std::string("point")) == "spot" ? LampShape::Spot : LampShape::Point;
+				if (j.contains("color")) l.Color = JsonHelpers::DeserializeVec3(j["color"]);
+				l.Intensity = j.value("intensity", l.Intensity);
+				l.Range = j.value("range", l.Range);
+				l.InnerAngle = j.value("innerAngle", l.InnerAngle);
+				l.OuterAngle = j.value("outerAngle", l.OuterAngle);
+			},
+			[](Entity src, Entity dst) {
+				if (src.HasComponent<LampComponent>())
+					dst.AddComponent<LampComponent>(src.GetComponent<LampComponent>());
 			}
 		);
 

@@ -9,6 +9,7 @@
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/Renderer/Mesh.h"
 
@@ -103,6 +104,50 @@ namespace PillarEditor {
             ImGui::ColorEdit3("##AmbientColor", &light.AmbientColor.x);
             Label("Strength", "0 leaves every side that faces away from the sun black");
             ImGui::DragFloat("##AmbientIntensity", &light.AmbientIntensity, 0.005f, 0.0f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            Label("Shadows");
+            ImGui::Checkbox("##CastsShadows", &light.CastsShadows);
+            if (light.CastsShadows)
+            {
+                Label("Up to", "How far from the camera there are shadows. Shorter makes the near ones sharper.");
+                ImGui::DragFloat("##ShadowDistance", &light.ShadowDistance, 0.5f, 1.0f, 5000.0f, "%.0f", ImGuiSliderFlags_AlwaysClamp);
+            }
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+
+    void InspectorPanel::DrawLampComponent(Pillar::Entity entity)
+    {
+        ImGui::PushID("LampComponent");
+        const bool open = DrawComponentHeader<Pillar::LampComponent>("Lamp (3D)", entity);
+        if (!open && !entity.HasComponent<Pillar::LampComponent>())
+            return; // Component was removed
+
+        if (open)
+        {
+            auto& lamp = entity.GetComponent<Pillar::LampComponent>();
+            int shape = static_cast<int>(lamp.Shape);
+            Label("Kind", "Lamp: shines in every direction.\nSpotlight: shines where the object points.");
+            if (ImGui::Combo("##Shape", &shape, "Lamp\0" "Spotlight\0"))
+                lamp.Shape = static_cast<Pillar::LampShape>(shape);
+            Label("Colour");
+            ImGui::ColorEdit3("##Color", &lamp.Color.x);
+            Label("Strength", "1 is as bright as the sun at a distance of 1. Twice as far away is a quarter of that.");
+            ImGui::DragFloat("##Intensity", &lamp.Intensity, 0.05f, 0.0f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            Label("Range", "Nothing farther away is lit. Small ranges are faster to draw.");
+            ImGui::DragFloat("##Range", &lamp.Range, 0.05f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            if (lamp.Shape == Pillar::LampShape::Spot)
+            {
+                // Shown as the angle of the whole beam, as in Blender.
+                float outer = glm::degrees(lamp.OuterAngle) * 2.0f, inner = glm::degrees(lamp.InnerAngle) * 2.0f;
+                Label("Beam angle", "How wide the whole beam is");
+                if (ImGui::DragFloat("##OuterAngle", &outer, 0.5f, 1.0f, 179.0f, "%.0f degrees", ImGuiSliderFlags_AlwaysClamp))
+                    lamp.OuterAngle = glm::radians(outer * 0.5f);
+                Label("Bright middle", "How wide the part with the full strength is. From there it fades to the edge.");
+                if (ImGui::DragFloat("##InnerAngle", &inner, 0.5f, 0.0f, 179.0f, "%.0f degrees", ImGuiSliderFlags_AlwaysClamp))
+                    lamp.InnerAngle = glm::radians(inner * 0.5f);
+                lamp.InnerAngle = std::min(lamp.InnerAngle, lamp.OuterAngle);
+            }
             ImGui::TreePop();
         }
         ImGui::PopID();
@@ -219,6 +264,8 @@ namespace PillarEditor {
             auto& renderer = entity.GetComponent<Pillar::MeshRendererComponent>();
             Label("Visible");
             ImGui::Checkbox("##Visible", &renderer.Visible);
+            Label("Shadow", "Whether it casts one. See-through materials never do.");
+            ImGui::Checkbox("##CastsShadows", &renderer.CastsShadows);
             Label("Mesh", "The shape");
             AssetField("##Mesh", Pillar::AssetType::Mesh, renderer.MeshID);
 

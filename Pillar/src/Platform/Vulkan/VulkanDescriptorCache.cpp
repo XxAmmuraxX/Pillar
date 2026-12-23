@@ -44,7 +44,7 @@ namespace Pillar::VK {
     {
         Wanted.clear();
         for (const auto& d : contents)
-            Wanted.insert(Wanted.end(), { uint64_t(d.Binding) << 32 | d.Element, d.Resource, d.Buffer.offset, d.Buffer.range });
+            Wanted.insert(Wanted.end(), { uint64_t(d.Compare) << 63 | uint64_t(d.Binding) << 32 | d.Element, d.Resource, d.Buffer.offset, d.Buffer.range });
 
         auto& [sets, byAge] = Groups[layout];
         if (auto found = sets.find(Wanted); found != sets.end())
