@@ -3,6 +3,7 @@
 #include "Pillar/Assets/MeshFile.h"
 #include "Pillar/Logger.h"
 #include "Pillar/Utils/Hash.h"
+#include <algorithm>
 #include <cstring>
 #include <cwchar>
 #include <tuple>
@@ -19,6 +20,16 @@ namespace Pillar {
         const auto record = meta.Json.find(RecordKey);
         const auto text = record != meta.Json.end() && record->is_object() ? record->value(key, nlohmann::ordered_json()) : nullptr;
         return text.is_string() ? text.get<std::string>() : std::string();
+    }
+
+    // Git can change the line endings of a text file on its way to another computer. Nobody has
+    // changed the file then, so they don't count.
+    static std::string HashContent(std::vector<uint8_t> content, const std::string& extension)
+    {
+        const std::string_view text = ".json";
+        if (extension.size() >= text.size() && extension.compare(extension.size() - text.size(), text.size(), text) == 0)
+            content.erase(std::remove(content.begin(), content.end(), static_cast<uint8_t>('\r')), content.end());
+        return AssetFiles::ToHex(HashBytes(content.data(), content.size()));
     }
 
     static bool Exists(const std::filesystem::path& path)
@@ -108,7 +119,7 @@ namespace Pillar {
         for (int number = 2; !m_Written.insert(part).second; ++number)
             part = first + " " + std::to_string(number);
 
-        const std::string hash = AssetFiles::ToHex(HashBytes(content.data(), content.size()));
+        const std::string hash = HashContent(content, extension);
         const auto save = [&](const std::filesystem::path& path, AssetMeta& meta, bool replace) {
             const auto writeFile = [&] {
                 if (AssetFiles::WriteAtomic(path, content.data(), content.size()))
@@ -136,8 +147,8 @@ namespace Pillar {
         auto& [path, meta] = earlier->second;
         if (!Exists(path))
             return save(path, meta, false);
-        const auto current = AssetFiles::Read(path);
-        const std::string currentHash = current ? AssetFiles::ToHex(HashBytes(current->data(), current->size())) : "";
+        auto current = AssetFiles::Read(path);
+        const std::string currentHash = current ? HashContent(std::move(*current), extension) : "";
         const std::string lastHash = ReadRecord(meta, HashKey);
         if (currentHash == hash && lastHash == hash)
             return meta.ID;

@@ -113,6 +113,25 @@ TEST_F(ImportFolderTests, OtherFilesAreLeftAlone)
     EXPECT_EQ(Snapshot(), before);
 }
 
+TEST_F(ImportFolderTests, OtherLineEndingsAreNoChange)
+{
+    const auto import = [this](const std::string& content) {
+        return Import({ { "Paint", ".material.json", content, {} }, { "Hull", ".mesh", content, {} } });
+    };
+    const auto ids = import("{\n}\n");
+    Write("ship/Paint.material.json", "{\r\n}\r\n");
+    EXPECT_EQ(import("{\n}\n"), ids);
+    EXPECT_TRUE(Warnings.empty());
+    EXPECT_EQ(import("{\n\n}\n"), ids);
+    EXPECT_TRUE(Warnings.empty());
+    EXPECT_EQ(Read("ship/Paint.material.json"), "{\n\n}\n");
+
+    // In a file that isn't text, every byte counts.
+    Write("ship/Hull.mesh", "{\r\n\r\n}\r\n");
+    EXPECT_EQ(import("{\n\n}\n"), ids);
+    EXPECT_EQ(Warnings.size(), 1u);
+}
+
 TEST_F(ImportFolderTests, FilesChangedByHandAreKept)
 {
     const AssetID id = ImportOne("one");
