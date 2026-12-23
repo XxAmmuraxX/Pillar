@@ -6,6 +6,7 @@
 #include "Pillar/Renderer/GraphicsDevice.h"
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <stdexcept>

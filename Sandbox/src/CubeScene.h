@@ -95,10 +95,17 @@ public:
 		return m_Pipeline != nullptr;
 	}
 
+	bool Draw(Pillar::CommandList& commands, uint32_t view, const Pillar::PerspectiveCamera& camera,
+	          const std::vector<Cube>& cubes)
+	{
+		// Not a default value below: GCC refuses that inside the class that defines Light.
+		return Draw(commands, view, camera, cubes, Light{});
+	}
+
 	// Records into the current render pass, whose target must have a depth attachment.
 	// Call once per view in each frame.
 	bool Draw(Pillar::CommandList& commands, uint32_t view, const Pillar::PerspectiveCamera& camera,
-	          const std::vector<Cube>& cubes, const Light& light = {})
+	          const std::vector<Cube>& cubes, const Light& light)
 	{
 		if (!m_Pipeline || view >= ViewCount)
 			return false;

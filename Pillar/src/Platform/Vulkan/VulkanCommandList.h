@@ -3,6 +3,7 @@
 #include "VulkanPipeline.h"
 #include "VulkanResources.h"
 #include "Pillar/Renderer/CommandList.h"
+#include <cstdint>
 
 namespace Pillar::VK {
 

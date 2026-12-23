@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Pillar.h"
+#include <cstdint>
 #include <memory>
 
 namespace RenderingDemo {

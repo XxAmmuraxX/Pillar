@@ -3,6 +3,7 @@
 #include "EditorPanel.h"
 #include "Pillar/ECS/Entity.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include <cstdint>
 #include <string>
 
 namespace PillarEditor {

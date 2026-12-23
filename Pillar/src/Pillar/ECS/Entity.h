@@ -6,6 +6,7 @@
 #include "Components/Core/UUIDComponent.h"
 #include "Components/Core/TagComponent.h"
 #include <entt/entt.hpp>
+#include <cstdint>
 #include <utility>
 
 namespace Pillar {

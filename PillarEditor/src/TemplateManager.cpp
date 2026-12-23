@@ -2,7 +2,9 @@
 #include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/ComponentRegistry.h"
 #include "Pillar/Logger.h"
+#include <algorithm>
 #include <fstream>
+#include <stdexcept>
 #include <nlohmann/json.hpp>
 
 using json = nlohmann::json;

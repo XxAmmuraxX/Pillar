@@ -11,6 +11,7 @@
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include <imgui.h>
 #include <glm/gtc/matrix_transform.hpp>
+#include <cstdint>
 #include <memory>
 #include <vector>
 #include <string>

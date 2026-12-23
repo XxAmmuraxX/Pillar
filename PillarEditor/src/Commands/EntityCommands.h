@@ -3,6 +3,7 @@
 #include "SceneCommand.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/PrefabSerializer.h"
+#include <cstdint>
 #include <string>
 #include <vector>
 

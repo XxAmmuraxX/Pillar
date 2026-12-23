@@ -2,6 +2,7 @@
 
 #include "VulkanDevice.h"
 #include "Pillar/Renderer/Pipeline.h"
+#include <cstdint>
 
 namespace Pillar::VK {
 

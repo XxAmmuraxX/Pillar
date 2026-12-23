@@ -3,6 +3,7 @@
 #include "Pillar/Assets/CookedCache.h"
 
 #include <windows.h>
+#include <stdexcept>
 
 using namespace Pillar;
 using Bytes = std::vector<uint8_t>;

@@ -2,6 +2,7 @@
 #include "Pillar/Input.h"
 #include "Pillar/KeyCodes.h"
 #include "Pillar/Logger.h"
+#include <algorithm>
 
 namespace Pillar {
 

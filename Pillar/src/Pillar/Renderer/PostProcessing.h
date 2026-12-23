@@ -8,6 +8,7 @@
 #include "Pillar/Renderer/CommandList.h"
 #include <glm/glm.hpp>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <vector>
 #include <string>

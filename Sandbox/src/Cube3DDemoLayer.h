@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 // Two overlapping textured cubes, drawn to the window and to an offscreen view.
 class Cube3DDemoLayer : public Pillar::Layer

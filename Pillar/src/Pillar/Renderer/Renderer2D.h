@@ -5,6 +5,7 @@
 #include "Pillar/Renderer/CommandList.h"
 #include "Pillar/Renderer/Texture.h"
 #include <glm/glm.hpp>
+#include <cstdint>
 #include <memory>
 
 namespace Pillar {

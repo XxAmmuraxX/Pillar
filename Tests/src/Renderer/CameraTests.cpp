@@ -3,6 +3,7 @@
 // construction, transform updates, zoom/rotation behavior, and event handling.
 #include "Pillar/Renderer/OrthographicCamera.h"
 #include "Pillar/Renderer/PerspectiveCamera.h"
+#include <cmath>
 #include <limits>
 #include "Pillar/Renderer/OrthographicCameraController.h"
 #include "Pillar/Events/MouseEvent.h"

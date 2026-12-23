@@ -2,6 +2,7 @@
 
 #include "Pillar/Renderer/PixelReadback.h"
 
+#include <cstdint>
 #include <deque>
 #include <memory>
 #include <vector>
