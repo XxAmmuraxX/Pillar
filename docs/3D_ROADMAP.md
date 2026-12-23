@@ -21,7 +21,7 @@ The team chose the best end result over the quickest route for each design quest
 | 6 | glTF import | Done |
 | 7 | Measure and widen test coverage | Done. Still open: an AMD card, and a green run of the new CI job |
 | 8 | Instancing and other tuning | Done |
-| 9 | Lamps, sun shadows, smooth edges, many objects | Built, not committed |
+| 9 | Lamps, sun shadows, smooth edges, many objects | Done |
 
 The [optimisation report](research/reports/Pillar%203D%20rendering%20optimisation.md) explains the numbers and data layouts used below, with the evidence for each.
 
@@ -360,3 +360,4 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-23 | No multi-draw indirect. Collecting on several cores instead | Writing draw calls was 3% of the CPU time with 100,000 objects. See phase 9 for when to look again |
 | 2026-12-23 | An installed SDK brings the Vulkan files that games link with | Games made with it needed a Vulkan SDK of their own to build |
 | 2026-12-23 | `PILLAR_RENDERER` counts for every program that doesn't choose a backend itself | Programs with their own window title ignored it |
+| 2026-12-23 | The sun keeps four large shadow maps | Tried side by side with fewer, smaller and cheaper ones. Two small maps for the far parts also look good and can be taken when a game needs the time |
