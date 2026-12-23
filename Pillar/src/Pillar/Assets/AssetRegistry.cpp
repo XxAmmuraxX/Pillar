@@ -98,8 +98,7 @@ namespace Pillar {
         const auto missing = std::move(m_Missing);
         Close();
         m_Missing = missing; // Code may name files before the folder is opened.
-        std::error_code error;
-        m_Root = std::filesystem::absolute(root, error).lexically_normal();
+        m_Root = AssetFiles::GetAbsolutePath(root).lexically_normal();
         if (!m_Root.has_filename()) // "assets/" and "assets" are the same folder
             m_Root = m_Root.parent_path();
         if (Scan())
@@ -305,9 +304,7 @@ namespace Pillar {
 
     std::wstring AssetRegistry::GetRelativePath(const std::filesystem::path& path) const
     {
-        std::error_code error;
-        // absolute() also drops what Windows ignores, such as a dot at the end.
-        auto full = std::filesystem::absolute(m_Root / path, error).lexically_normal();
+        auto full = AssetFiles::GetAbsolutePath(m_Root / path).lexically_normal();
         if (!full.has_filename()) // "textures/"
             full = full.parent_path();
         const std::wstring relative = GetPathInside(m_Root, full);
@@ -315,10 +312,10 @@ namespace Pillar {
             return relative;
 
         // The same folder may be reached through a link or a short 8.3 name.
-        const auto folder = std::filesystem::canonical(full.parent_path(), error);
-        if (error)
+        const auto folder = AssetFiles::GetRealPath(full.parent_path());
+        if (folder.empty())
             return {};
-        return GetPathInside(std::filesystem::canonical(m_Root, error), folder / full.filename());
+        return GetPathInside(AssetFiles::GetRealPath(m_Root), folder / full.filename());
     }
 
     const AssetRegistry::File* AssetRegistry::Find(AssetID id) const
@@ -336,7 +333,6 @@ namespace Pillar {
     AssetID AssetRegistry::FindByStoredPath(const std::string& storedPath) const
     {
         std::filesystem::path path;
-        std::error_code error;
         try
         {
             path = std::filesystem::u8path(storedPath);
@@ -347,7 +343,7 @@ namespace Pillar {
         }
 
         // As written first: absolute, or relative to the working folder.
-        std::vector<std::filesystem::path> candidates{ std::filesystem::absolute(path, error) };
+        std::vector<std::filesystem::path> candidates{ AssetFiles::GetAbsolutePath(path) };
         switch (GetAssetTypeFromName(path))
         {
         case AssetType::Texture:
