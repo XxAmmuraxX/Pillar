@@ -247,6 +247,11 @@ function(pillar_copy_vulkan_runtime target)
     endif()
 endfunction()
 
+if(MINGW)
+    # The usual object format can number 32,767 sections. A file full of components has more.
+    add_compile_options(-Wa,-mbig-obj)
+endif()
+
 # Add subdirectories
 add_subdirectory(Pillar)
 add_subdirectory(Sandbox)

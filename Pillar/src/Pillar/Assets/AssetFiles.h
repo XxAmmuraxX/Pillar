@@ -23,6 +23,14 @@ namespace Pillar::AssetFiles {
     // Upper case by the same simple rules Windows uses to compare file names.
     std::wstring FoldCase(std::wstring_view text);
 
+    // std::filesystem has both of these, but on Windows GCC's version keeps a dot at the end
+    // of a name and doesn't follow links.
+
+    // The full path without what Windows ignores, such as a dot at the end.
+    std::filesystem::path GetAbsolutePath(const std::filesystem::path& path);
+    // The real place behind links and short 8.3 names. Empty when nothing is there.
+    std::filesystem::path GetRealPath(const std::filesystem::path& path);
+
     // Empty when the file can't be read.
     std::optional<std::vector<uint8_t>> Read(const std::filesystem::path& file);
 

@@ -56,6 +56,33 @@ namespace Pillar::AssetFiles {
         return upper;
     }
 
+    std::filesystem::path GetAbsolutePath(const std::filesystem::path& path)
+    {
+        // The first call returns the size with the null at the end, the second one without it.
+        std::wstring full(GetFullPathNameW(path.c_str(), 0, nullptr, nullptr), L'\0');
+        full.resize(GetFullPathNameW(path.c_str(), static_cast<DWORD>(full.size()), full.data(), nullptr));
+        return full;
+    }
+
+    std::filesystem::path GetRealPath(const std::filesystem::path& path)
+    {
+        // Asks for no access, so it also works for files that others have locked.
+        const HANDLE file = CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                        OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS /* folders too */, nullptr);
+        if (file == INVALID_HANDLE_VALUE)
+            return {};
+        std::wstring real(GetFinalPathNameByHandleW(file, nullptr, 0, 0), L'\0');
+        real.resize(GetFinalPathNameByHandleW(file, real.data(), static_cast<DWORD>(real.size()), 0));
+        CloseHandle(file);
+
+        // It comes as "\\?\C:\folder" or "\\?\UNC\server\folder".
+        if (real.rfind(L"\\\\?\\UNC\\", 0) == 0)
+            real.replace(0, 8, L"\\\\");
+        else if (real.rfind(L"\\\\?\\", 0) == 0)
+            real.erase(0, 4);
+        return real;
+    }
+
     std::optional<std::vector<uint8_t>> Read(const std::filesystem::path& file)
     {
         std::ifstream in(file, std::ios::binary | std::ios::ate);
