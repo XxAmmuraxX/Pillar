@@ -3,6 +3,7 @@
   "frames": [
     {
       "duration": 0.10000000149011612,
+      "texture": "826e1c7363112f37",
       "texturePath": "textures/red_mage_wearing_a_hood/rotations/west.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]

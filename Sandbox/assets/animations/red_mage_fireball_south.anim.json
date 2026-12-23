@@ -3,36 +3,42 @@
   "frames": [
     {
       "duration": 0.08000000119209290,
+      "texture": "27e7c9063cc4960e",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/fireball/south/frame_000.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.08000000119209290,
+      "texture": "360c160aec29d83a",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/fireball/south/frame_001.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.08000000119209290,
+      "texture": "103cbd6200dc808e",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/fireball/south/frame_002.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.08000000119209290,
+      "texture": "48d66bcdc800c396",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/fireball/south/frame_003.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.08000000119209290,
+      "texture": "b66d1589ee8d986c",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/fireball/south/frame_004.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.08000000119209290,
+      "texture": "82091daa030cb4e8",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/fireball/south/frame_005.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]

@@ -3,48 +3,56 @@
   "frames": [
     {
       "duration": 0.10000000149011612,
+      "texture": "1b9614ead87985de",
       "texturePath": "textures/goblin_queen_with_a_staff/animations/scary-walk/south/frame_000.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "66497078a6c2d3a3",
       "texturePath": "textures/goblin_queen_with_a_staff/animations/scary-walk/south/frame_001.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "b72e2eecb84ca959",
       "texturePath": "textures/goblin_queen_with_a_staff/animations/scary-walk/south/frame_002.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "d68799bc91f7fb7b",
       "texturePath": "textures/goblin_queen_with_a_staff/animations/scary-walk/south/frame_003.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "54015abd22eba7d2",
       "texturePath": "textures/goblin_queen_with_a_staff/animations/scary-walk/south/frame_004.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "bdf7dc2d15b21c89",
       "texturePath": "textures/goblin_queen_with_a_staff/animations/scary-walk/south/frame_005.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "5259f860c307c6d3",
       "texturePath": "textures/goblin_queen_with_a_staff/animations/scary-walk/south/frame_006.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "e91af2703dd5c4b3",
       "texturePath": "textures/goblin_queen_with_a_staff/animations/scary-walk/south/frame_007.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]

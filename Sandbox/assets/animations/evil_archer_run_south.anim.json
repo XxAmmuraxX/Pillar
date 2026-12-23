@@ -3,36 +3,42 @@
   "frames": [
     {
       "duration": 0.10000000149011612,
+      "texture": "bb8658d5bfb46350",
       "texturePath": "textures/evil_archer/animations/running-6-frames/south/frame_000.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "50daa2e07ceb76d8",
       "texturePath": "textures/evil_archer/animations/running-6-frames/south/frame_001.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "c838b36bdef1a768",
       "texturePath": "textures/evil_archer/animations/running-6-frames/south/frame_002.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "361fc0181be14f38",
       "texturePath": "textures/evil_archer/animations/running-6-frames/south/frame_003.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "86a508030c38d384",
       "texturePath": "textures/evil_archer/animations/running-6-frames/south/frame_004.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "b060fab2939615b8",
       "texturePath": "textures/evil_archer/animations/running-6-frames/south/frame_005.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]

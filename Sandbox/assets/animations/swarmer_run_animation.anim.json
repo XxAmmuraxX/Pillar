@@ -3,6 +3,7 @@
   "frames": [
     {
       "duration": 0.05000000074505806,
+      "texture": "434fe862ccb62f0a",
       "texturePath": "textures/e_run.png",
       "uvMax": [
         0.25,
@@ -15,6 +16,7 @@
     },
     {
       "duration": 0.05000000074505806,
+      "texture": "434fe862ccb62f0a",
       "texturePath": "textures/e_run.png",
       "uvMax": [
         0.375,
@@ -27,6 +29,7 @@
     },
     {
       "duration": 0.05000000074505806,
+      "texture": "434fe862ccb62f0a",
       "texturePath": "textures/e_run.png",
       "uvMax": [
         0.5,
@@ -39,6 +42,7 @@
     },
     {
       "duration": 0.05000000074505806,
+      "texture": "434fe862ccb62f0a",
       "texturePath": "textures/e_run.png",
       "uvMax": [
         0.625,
@@ -51,6 +55,7 @@
     },
     {
       "duration": 0.05000000074505806,
+      "texture": "434fe862ccb62f0a",
       "texturePath": "textures/e_run.png",
       "uvMax": [
         0.75,
@@ -63,6 +68,7 @@
     },
     {
       "duration": 0.05000000074505806,
+      "texture": "434fe862ccb62f0a",
       "texturePath": "textures/e_run.png",
       "uvMax": [
         0.875,
@@ -75,6 +81,7 @@
     },
     {
       "duration": 0.05000000074505806,
+      "texture": "434fe862ccb62f0a",
       "texturePath": "textures/e_run.png",
       "uvMax": [
         1.0,

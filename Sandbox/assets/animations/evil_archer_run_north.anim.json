@@ -3,6 +3,7 @@
   "frames": [
     {
       "duration": 0.10000000149011612,
+      "texture": "ea535e39980de97c",
       "texturePath": "textures/evil_archer/rotations/north.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]

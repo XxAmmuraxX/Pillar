@@ -3,6 +3,7 @@
   "frames": [
     {
       "duration": 0.10000000149011612,
+      "texture": "6a8bbaf18b96af3e",
       "texturePath": "textures/monster_with_a_bow/rotations/west.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]

@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "id": "3a6d9e3c8db6bbc0",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "pixelArt",
+    "compress": false
+  }
+}
