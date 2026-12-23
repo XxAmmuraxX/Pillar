@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Sedan | R front | radial tyre.mesh",
+    "hash": "61631f796a2820fc"
+  },
+  "formatVersion": 1,
+  "id": "95c6e12829e78c27",
+  "type": "mesh"
+}

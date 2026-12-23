@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Sedan | Greenhouse.mesh",
+    "hash": "75afe6f86f6cda10"
+  },
+  "formatVersion": 1,
+  "id": "95a036d09ecfe371",
+  "type": "mesh"
+}

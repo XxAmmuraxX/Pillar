@@ -246,6 +246,7 @@ Loading the sample game's 210 assets one by one takes 0.6 to 0.7 s. Loading all 
 - [x] Collect, sort and update many objects on several processor cores.
 - [x] A small 3D game made without the editor, [templates/GemRun](../templates/GemRun/README.md), that also builds against the installed SDK.
 - [x] The sample game draws its sprites through the engine and loads each picture once.
+- [x] Screen effects over a 3D scene: a grainy print and a three-colour version, with a demo scene in the sample project.
 
 **Done when:** the Matriarch scene shows its own lamps with shadows and smooth edges on both backends and both GPUs, and all tests pass.
 

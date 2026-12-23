@@ -1,0 +1,2615 @@
+{
+  "entities": [
+    {
+      "tag": "Matriarch-Street",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14806159900644062845
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "lamp": {
+        "color": [
+          1.0,
+          0.7661283016204834,
+          0.5610856413841248
+        ],
+        "innerAngle": 0.3499999940395355,
+        "intensity": 23.050569534301758,
+        "outerAngle": 0.5,
+        "range": 96.02201843261719,
+        "shape": "point"
+      },
+      "tag": "Car highlights",
+      "transform": {
+        "position": [
+          -4.300000190734863,
+          6.0,
+          -1.600000023841858
+        ],
+        "rotation": [
+          -0.4806734025478363,
+          -0.1699032187461853,
+          -0.0955221876502037,
+          0.8549628853797913
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3631383728319235006
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "34919d9dbf659dcc",
+        "meshPath": "models/Matriarch-Street/East _ House 01.mesh",
+        "visible": true
+      },
+      "tag": "East | House 01",
+      "transform": {
+        "position": [
+          14.449999809265137,
+          0.0,
+          -1.600000023841858
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7961098695235749624
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "f98712233c6ca161",
+        "meshPath": "models/Matriarch-Street/East _ House 02.mesh",
+        "visible": true
+      },
+      "tag": "East | House 02",
+      "transform": {
+        "position": [
+          12.460561752319336,
+          0.0,
+          -16.010000228881836
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9693640875329011832
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "56f9e76b882b627e",
+        "meshPath": "models/Matriarch-Street/East _ House 03.mesh",
+        "visible": true
+      },
+      "tag": "East | House 03",
+      "transform": {
+        "position": [
+          12.806825637817383,
+          0.0,
+          -30.739999771118164
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 640299968431810419
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "9f6f4e15f660f1f0",
+        "meshPath": "models/Matriarch-Street/East _ House 04.mesh",
+        "visible": true
+      },
+      "tag": "East | House 04",
+      "transform": {
+        "position": [
+          12.157221794128418,
+          0.0,
+          -45.470001220703125
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10338367299637188274
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "ce9d9dc04cd8e0ab",
+        "meshPath": "models/Matriarch-Street/East _ House 05.mesh",
+        "visible": true
+      },
+      "tag": "East | House 05",
+      "transform": {
+        "position": [
+          13.57046890258789,
+          0.0,
+          -60.20000076293945
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2763739761986908675
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "e71d56f14836677d",
+        "meshPath": "models/Matriarch-Street/East _ House 06.mesh",
+        "visible": true
+      },
+      "tag": "East | House 06",
+      "transform": {
+        "position": [
+          12.882919311523438,
+          0.0,
+          -74.93000030517578
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12569255510206022956
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          }
+        ],
+        "mesh": "fa5fb914d9329031",
+        "meshPath": "models/Matriarch-Street/East _ House 07.mesh",
+        "visible": true
+      },
+      "tag": "East | House 07",
+      "transform": {
+        "position": [
+          13.96823501586914,
+          0.0,
+          -89.66000366210938
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18000519686547227560
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          }
+        ],
+        "mesh": "1c5affd189511716",
+        "meshPath": "models/Matriarch-Street/East _ House 08.mesh",
+        "visible": true
+      },
+      "tag": "East | House 08",
+      "transform": {
+        "position": [
+          12.682000160217285,
+          0.0,
+          -104.38999938964844
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12196174971367692868
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          }
+        ],
+        "mesh": "6e5fa04887a0519c",
+        "meshPath": "models/Matriarch-Street/East _ House 09.mesh",
+        "visible": true
+      },
+      "tag": "East | House 09",
+      "transform": {
+        "position": [
+          13.226158142089844,
+          0.0,
+          -119.12000274658203
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8546703174237767055
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          }
+        ],
+        "mesh": "1776b9eb30ebec7d",
+        "meshPath": "models/Matriarch-Street/East _ House 10.mesh",
+        "visible": true
+      },
+      "tag": "East | House 10",
+      "transform": {
+        "position": [
+          13.292084693908691,
+          0.0,
+          -133.85000610351562
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14576440754481282295
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "08b7a709b462a3a4",
+        "meshPath": "models/Matriarch-Street/Far bank _ East.mesh",
+        "visible": true
+      },
+      "tag": "Far bank | East",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18079972207149833258
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "a2f9b1a70aa81aff",
+        "meshPath": "models/Matriarch-Street/Far bank _ West.mesh",
+        "visible": true
+      },
+      "tag": "Far bank | West",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3967657751431151306
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          }
+        ],
+        "mesh": "9a910e23284e6d6e",
+        "meshPath": "models/Matriarch-Street/Horizon _ Tree line.mesh",
+        "visible": true
+      },
+      "tag": "Horizon | Tree line",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7103982724714486440
+    },
+    {
+      "directionalLight": {
+        "ambientColor": [
+          0.76,
+          0.8,
+          1.0
+        ],
+        "ambientIntensity": 0.2,
+        "castsShadows": true,
+        "color": [
+          1.0,
+          0.8750814199447632,
+          0.685055136680603
+        ],
+        "intensity": 1.95,
+        "shadowDistance": 60.0
+      },
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "tag": "Last light",
+      "transform": {
+        "position": [
+          -18.0,
+          12.40999984741211,
+          5.199999809265137
+        ],
+        "rotation": [
+          -0.2304612100124359,
+          -0.575495183467865,
+          -0.1733076423406601,
+          0.7652825713157654
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14656540586447871102
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "lamp": {
+        "color": [
+          1.0,
+          0.8367490172386169,
+          0.6964856386184692
+        ],
+        "innerAngle": 0.3499999940395355,
+        "intensity": 15,
+        "outerAngle": 0.5,
+        "range": 45.128211975097656,
+        "shape": "point"
+      },
+      "tag": "Mask bounce",
+      "transform": {
+        "position": [
+          -13.0,
+          10.0,
+          9.0
+        ],
+        "rotation": [
+          0.0,
+          -0.3051774501800537,
+          0.0,
+          0.9522954821586609
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2860011401905524927
+    },
+    {
+      "directionalLight": {
+        "ambientColor": [
+          0.76,
+          0.8,
+          1.0
+        ],
+        "ambientIntensity": 0.2,
+        "castsShadows": true,
+        "color": [
+          1.0,
+          0.8384155631065369,
+          0.6943609714508057
+        ],
+        "intensity": 0.45,
+        "shadowDistance": 60.0
+      },
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "tag": "Rim",
+      "transform": {
+        "position": [
+          5.0,
+          17.0,
+          -12.0
+        ],
+        "rotation": [
+          -0.08688516169786453,
+          0.8790977001190186,
+          0.4344260096549988,
+          0.1758195161819458
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9349640579928580679
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fd66dc54bbbd4500",
+            "materialPath": "models/Matriarch-Street/Suburb _ After rain.material.json"
+          }
+        ],
+        "mesh": "f6833a7881065894",
+        "meshPath": "models/Matriarch-Street/Road _ Puddles.mesh",
+        "visible": true
+      },
+      "tag": "Road | Puddles",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16659613336840868186
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "lamp": {
+        "color": [
+          1.0,
+          0.8797844052314758,
+          0.61472088098526
+        ],
+        "innerAngle": 0.3499999940395355,
+        "intensity": 6.205922603607178,
+        "outerAngle": 0.5,
+        "range": 49.82337951660156,
+        "shape": "point"
+      },
+      "tag": "Roof glint",
+      "transform": {
+        "position": [
+          -14.0,
+          9.0,
+          4.0
+        ],
+        "rotation": [
+          -0.12907584011554718,
+          -0.28713682293891907,
+          -0.03908102959394455,
+          0.948348343372345
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18031012126095230621
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "tag": "Sedan | 1978 Crown • scale 5.2 m",
+      "transform": {
+        "position": [
+          -3.0,
+          0.0,
+          -4.5
+        ],
+        "rotation": [
+          0.0,
+          -0.24192194640636444,
+          0.0,
+          0.9702957272529602
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17953899508928422121
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "lamp": {
+        "color": [
+          1.0,
+          0.8532224297523499,
+          0.6460766196250916
+        ],
+        "innerAngle": 0.3499999940395355,
+        "intensity": 6.535216808319092,
+        "outerAngle": 0.5,
+        "range": 51.12813949584961,
+        "shape": "point"
+      },
+      "tag": "Sidewalk highlights",
+      "transform": {
+        "position": [
+          11.0,
+          6.0,
+          10.0
+        ],
+        "rotation": [
+          -0.3521549701690674,
+          0.07715953886508942,
+          0.029145237058401108,
+          0.9323002696037292
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8096701786990560367
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "7940fa551ccd5876",
+        "meshPath": "models/Matriarch-Street/Sidewalk _ East.mesh",
+        "visible": true
+      },
+      "tag": "Sidewalk | East",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14281906089258075661
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "a478c488c894a945",
+        "meshPath": "models/Matriarch-Street/Sidewalk _ West.mesh",
+        "visible": true
+      },
+      "tag": "Sidewalk | West",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13490663980699970050
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "lamp": {
+        "color": [
+          0.701410710811615,
+          0.8152506351470947,
+          1.0
+        ],
+        "innerAngle": 0.3499999940395355,
+        "intensity": 5,
+        "outerAngle": 0.5,
+        "range": 135.79563903808594,
+        "shape": "point"
+      },
+      "tag": "Skylight",
+      "transform": {
+        "position": [
+          0.0,
+          15.0,
+          21.0
+        ],
+        "rotation": [
+          -0.11660569161176682,
+          0.0,
+          0.0,
+          0.9931783080101013
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16397293313765946333
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "lamp": {
+        "color": [
+          1.0,
+          0.5926193594932556,
+          0.2716997563838959
+        ],
+        "innerAngle": 0.3499999940395355,
+        "intensity": 6.965831279754639,
+        "outerAngle": 0.5,
+        "range": 52.78572082519531,
+        "shape": "point"
+      },
+      "tag": "Street glow",
+      "transform": {
+        "position": [
+          2.0,
+          5.0,
+          -17.0
+        ],
+        "rotation": [
+          0.0,
+          -0.9943796992301941,
+          -0.1058730036020279,
+          4.7989825446848045e-08
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9265715879266169973
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "lamp": {
+        "color": [
+          1.0,
+          0.809468150138855,
+          0.5730573534965515
+        ],
+        "innerAngle": 0.3499999940395355,
+        "intensity": 7.497767925262451,
+        "outerAngle": 0.5,
+        "range": 54.764102935791016,
+        "shape": "point"
+      },
+      "tag": "Under eaves",
+      "transform": {
+        "position": [
+          -8.0,
+          6.0,
+          4.0
+        ],
+        "rotation": [
+          -0.08813456445932388,
+          0.44503724575042725,
+          0.04406732693314552,
+          0.8900743126869202
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 945470883896183580
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          }
+        ],
+        "mesh": "df6dcf5e9a93f70c",
+        "meshPath": "models/Matriarch-Street/Utility _ East.mesh",
+        "visible": true
+      },
+      "tag": "Utility | East",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5250242996298057851
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          }
+        ],
+        "mesh": "411adbf40b25d72d",
+        "meshPath": "models/Matriarch-Street/Utility _ West.mesh",
+        "visible": true
+      },
+      "tag": "Utility | West",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15119420310705862811
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          }
+        ],
+        "mesh": "0f4afd8314b06584",
+        "meshPath": "models/Matriarch-Street/Vegetation _ East.mesh",
+        "visible": true
+      },
+      "tag": "Vegetation | East",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1847878979322547364
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          }
+        ],
+        "mesh": "da46cff03de6840a",
+        "meshPath": "models/Matriarch-Street/Vegetation _ West.mesh",
+        "visible": true
+      },
+      "tag": "Vegetation | West",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7270738119449100463
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "5f9e6b8f1afabd1d",
+            "materialPath": "models/Matriarch-Street/Suburb _ lamp.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "61554e9f8b75c594",
+        "meshPath": "models/Matriarch-Street/West _ House 01.mesh",
+        "visible": true
+      },
+      "tag": "West | House 01",
+      "transform": {
+        "position": [
+          -11.800000190734863,
+          0.0,
+          1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5017144119577647013
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "08fb7530b37e8ca6",
+        "meshPath": "models/Matriarch-Street/West _ House 02.mesh",
+        "visible": true
+      },
+      "tag": "West | House 02",
+      "transform": {
+        "position": [
+          -12.721715927124023,
+          0.0,
+          -13.609999656677246
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8106163188977207075
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "7acfccabdf239db2",
+        "meshPath": "models/Matriarch-Street/West _ House 03.mesh",
+        "visible": true
+      },
+      "tag": "West | House 03",
+      "transform": {
+        "position": [
+          -13.08876895904541,
+          0.0,
+          -28.34000015258789
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3206628433214051112
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "8765c4d320db7864",
+        "meshPath": "models/Matriarch-Street/West _ House 04.mesh",
+        "visible": true
+      },
+      "tag": "West | House 04",
+      "transform": {
+        "position": [
+          -12.983596801757812,
+          0.0,
+          -43.06999969482422
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3811275215451854814
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "bfcd4cde20f07ade",
+        "meshPath": "models/Matriarch-Street/West _ House 05.mesh",
+        "visible": true
+      },
+      "tag": "West | House 05",
+      "transform": {
+        "position": [
+          -12.800968170166016,
+          0.0,
+          -57.79999923706055
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16295214759971945981
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "79c5cce68fdc8da0",
+            "materialPath": "models/Matriarch-Street/Suburb _ gold.material.json"
+          }
+        ],
+        "mesh": "3886b3e84be51d63",
+        "meshPath": "models/Matriarch-Street/West _ House 06.mesh",
+        "visible": true
+      },
+      "tag": "West | House 06",
+      "transform": {
+        "position": [
+          -12.727322578430176,
+          0.0,
+          -72.52999877929688
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6458968372154786227
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          }
+        ],
+        "mesh": "450eeee1deb1626c",
+        "meshPath": "models/Matriarch-Street/West _ House 07.mesh",
+        "visible": true
+      },
+      "tag": "West | House 07",
+      "transform": {
+        "position": [
+          -13.154449462890625,
+          0.0,
+          -87.26000213623047
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3027908686555357377
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          }
+        ],
+        "mesh": "e4be6993075311c3",
+        "meshPath": "models/Matriarch-Street/West _ House 08.mesh",
+        "visible": true
+      },
+      "tag": "West | House 08",
+      "transform": {
+        "position": [
+          -14.001757621765137,
+          0.0,
+          -101.98999786376953
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14141065311683250270
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          }
+        ],
+        "mesh": "cc732c003e5612ab",
+        "meshPath": "models/Matriarch-Street/West _ House 09.mesh",
+        "visible": true
+      },
+      "tag": "West | House 09",
+      "transform": {
+        "position": [
+          -13.217548370361328,
+          0.0,
+          -116.72000122070312
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5213338456392680750
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 14806159900644062845
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "50cb76bc6152def2",
+            "materialPath": "models/Matriarch-Street/Suburb _ shade.material.json"
+          },
+          {
+            "material": "76ac6400613e95e3",
+            "materialPath": "models/Matriarch-Street/Suburb _ ink.material.json"
+          },
+          {
+            "material": "5c30b4dc6996712b",
+            "materialPath": "models/Matriarch-Street/Suburb _ slate.material.json"
+          }
+        ],
+        "mesh": "6a63258c9a62f2b4",
+        "meshPath": "models/Matriarch-Street/West _ House 10.mesh",
+        "visible": true
+      },
+      "tag": "West | House 10",
+      "transform": {
+        "position": [
+          -12.474349021911621,
+          0.0,
+          -131.4499969482422
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10518641972702705014
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          }
+        ],
+        "mesh": "a3634b6179c69992",
+        "meshPath": "models/Matriarch-Street/Sedan _ Bonnet & deck.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | Bonnet & deck",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5869258164579738511
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "36022ef60c4d23ff",
+            "materialPath": "models/Matriarch-Street/Sedan _ Dusk paint.material.json"
+          }
+        ],
+        "mesh": "5bdead48dc0dfda9",
+        "meshPath": "models/Matriarch-Street/Sedan _ Coachwork • wheel arches.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | Coachwork • wheel arches",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9802497634642713868
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "36022ef60c4d23ff",
+            "materialPath": "models/Matriarch-Street/Sedan _ Dusk paint.material.json"
+          }
+        ],
+        "mesh": "95a036d09ecfe371",
+        "meshPath": "models/Matriarch-Street/Sedan _ Greenhouse.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | Greenhouse",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7811579142239982761
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          },
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          },
+          {
+            "material": "36022ef60c4d23ff",
+            "materialPath": "models/Matriarch-Street/Sedan _ Dusk paint.material.json"
+          }
+        ],
+        "mesh": "9cceb61d9cadc7c1",
+        "meshPath": "models/Matriarch-Street/Sedan _ Impact bumpers & plates.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | Impact bumpers & plates",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 649890228219075536
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          },
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          }
+        ],
+        "mesh": "19e44a702ad7a8fd",
+        "meshPath": "models/Matriarch-Street/Sedan _ L front _ radial tyre.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | L front | radial tyre",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9406814338254227309
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "36022ef60c4d23ff",
+            "materialPath": "models/Matriarch-Street/Sedan _ Dusk paint.material.json"
+          },
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          },
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          }
+        ],
+        "mesh": "bd01b7b94270fa99",
+        "meshPath": "models/Matriarch-Street/Sedan _ L front _ slotted hub.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | L front | slotted hub",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10687894934987477401
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          },
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          }
+        ],
+        "mesh": "413bf75569dfad89",
+        "meshPath": "models/Matriarch-Street/Sedan _ L rear _ radial tyre.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | L rear | radial tyre",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4663067024441020660
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "36022ef60c4d23ff",
+            "materialPath": "models/Matriarch-Street/Sedan _ Dusk paint.material.json"
+          },
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          },
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          }
+        ],
+        "mesh": "45603f3aeb0daab0",
+        "meshPath": "models/Matriarch-Street/Sedan _ L rear _ slotted hub.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | L rear | slotted hub",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7282828752485208133
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          },
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          },
+          {
+            "material": "ff11aa0f86a859ed",
+            "materialPath": "models/Matriarch-Street/Sedan _ Amber markers.material.json"
+          }
+        ],
+        "mesh": "bf93a72059486e6e",
+        "meshPath": "models/Matriarch-Street/Sedan _ Quad lamps & split grille.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | Quad lamps & split grille",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13440325158471923055
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          },
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          }
+        ],
+        "mesh": "95c6e12829e78c27",
+        "meshPath": "models/Matriarch-Street/Sedan _ R front _ radial tyre.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | R front | radial tyre",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10417392918022489694
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "36022ef60c4d23ff",
+            "materialPath": "models/Matriarch-Street/Sedan _ Dusk paint.material.json"
+          },
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          },
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          }
+        ],
+        "mesh": "455b1a20a2de9f6d",
+        "meshPath": "models/Matriarch-Street/Sedan _ R front _ slotted hub.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | R front | slotted hub",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8203478867518552726
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          },
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          }
+        ],
+        "mesh": "76d3975da38c4aa4",
+        "meshPath": "models/Matriarch-Street/Sedan _ R rear _ radial tyre.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | R rear | radial tyre",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3676399076103512900
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "36022ef60c4d23ff",
+            "materialPath": "models/Matriarch-Street/Sedan _ Dusk paint.material.json"
+          },
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          },
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          }
+        ],
+        "mesh": "498acab92b886073",
+        "meshPath": "models/Matriarch-Street/Sedan _ R rear _ slotted hub.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | R rear | slotted hub",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 106372020249395789
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          },
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          },
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "ff11aa0f86a859ed",
+            "materialPath": "models/Matriarch-Street/Sedan _ Amber markers.material.json"
+          }
+        ],
+        "mesh": "4830449c4303a9f5",
+        "meshPath": "models/Matriarch-Street/Sedan _ Rocker trim • coach lines • door handles.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | Rocker trim • coach lines • door handles",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11800100945918086673
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          },
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          }
+        ],
+        "mesh": "2b54ac7fc9b5bd4b",
+        "meshPath": "models/Matriarch-Street/Sedan _ Side glass • B pillars • drip rails.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | Side glass • B pillars • drip rails",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15262118265455396332
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          }
+        ],
+        "mesh": "1a8c3eb1a65eae06",
+        "meshPath": "models/Matriarch-Street/Sedan _ Undercarriage.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | Undercarriage",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6417856683125225491
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          }
+        ],
+        "mesh": "82a03d6388756d3a",
+        "meshPath": "models/Matriarch-Street/Sedan _ Vinyl roof.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | Vinyl roof",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6017463126831405813
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          },
+          {
+            "material": "ac64b1dec61ff47d",
+            "materialPath": "models/Matriarch-Street/Sedan _ Rubber & recesses.material.json"
+          },
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "4a32089061654925",
+            "materialPath": "models/Matriarch-Street/Sedan _ Cobalt reflections.material.json"
+          }
+        ],
+        "mesh": "1957ab6730d75840",
+        "meshPath": "models/Matriarch-Street/Sedan _ Windscreens & wipers.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | Windscreens & wipers",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8472647271671189077
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 17953899508928422121
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "7c682fdd6671f6f8",
+            "materialPath": "models/Matriarch-Street/Sedan _ Brushed steel.material.json"
+          },
+          {
+            "material": "36022ef60c4d23ff",
+            "materialPath": "models/Matriarch-Street/Sedan _ Dusk paint.material.json"
+          },
+          {
+            "material": "94ed9dcbb3a6c056",
+            "materialPath": "models/Matriarch-Street/Sedan _ Sunlit trim.material.json"
+          }
+        ],
+        "mesh": "9a4116a77cf078f5",
+        "meshPath": "models/Matriarch-Street/Sedan _ Wing mirrors.mesh",
+        "visible": true
+      },
+      "tag": "Sedan | Wing mirrors",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14069350585305742466
+    }
+  ],
+  "prefab": {
+    "name": "Matriarch-Street",
+    "root": 14806159900644062845,
+    "schema": "prefab",
+    "version": "2.0.0"
+  }
+}

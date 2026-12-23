@@ -83,6 +83,7 @@ add_executable(PillarTests
     src/Renderer/RenderBackendTests.cpp
     src/Renderer/ShaderSourceTests.cpp
     src/Renderer/CubeSceneTests.cpp
+    src/Renderer/ScreenEffectTests.cpp
     src/Renderer/DepthTests.cpp
     src/Renderer/FrameStatsTests.cpp
     src/Renderer/VertexInputTests.cpp
@@ -139,7 +140,7 @@ add_executable(PillarTests
     src/Integration/PrefabSerializationTests.cpp
 )
 
-# CubeScene.h is the sandbox prototype scene that CubeSceneTests renders on each backend.
+# Render the Sandbox scenes on each backend.
 target_include_directories(PillarTests PRIVATE ${PROJECT_SOURCE_DIR}/Sandbox/src)
 
 # Set output directory

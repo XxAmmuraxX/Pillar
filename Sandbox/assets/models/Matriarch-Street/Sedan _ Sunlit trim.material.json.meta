@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Sedan | Sunlit trim.material.json",
+    "hash": "01920e6e106b25b1"
+  },
+  "formatVersion": 1,
+  "id": "94ed9dcbb3a6c056",
+  "type": "material"
+}

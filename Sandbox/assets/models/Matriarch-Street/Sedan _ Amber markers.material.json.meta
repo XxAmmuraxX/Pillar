@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Sedan | Amber markers.material.json",
+    "hash": "8e4f4a910d90a782"
+  },
+  "formatVersion": 1,
+  "id": "ff11aa0f86a859ed",
+  "type": "material"
+}

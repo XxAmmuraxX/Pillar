@@ -16,6 +16,22 @@ namespace Pillar {
             float Intensity;
         };
 
+        struct alignas(16) GrainGradientParams
+        {
+            float Intensity;
+            float Grain;
+            float GrainSize;
+            float Exposure;
+            std::array<glm::vec4, 7> Stops;
+        };
+
+        struct alignas(16) ThresholdParams
+        {
+            glm::vec4 ShadowsLow;
+            glm::vec4 MidtonesHigh;
+            glm::vec4 HighlightsIntensity;
+        };
+
         struct alignas(16) VignetteParams
         {
             float Intensity;
@@ -78,6 +94,66 @@ namespace Pillar {
         cmd.BindPipeline(*m_Pipeline);
         cmd.BindDescriptorSet(0, input);
         cmd.SetPushConstants(GrayscaleParams{ GetIntensity() });
+        DrawFullscreen(cmd);
+    }
+
+    // ========================================================================
+    // GrainGradientEffect
+    // ========================================================================
+
+    GrainGradientEffect::~GrainGradientEffect() = default;
+
+    void GrainGradientEffect::Init()
+    {
+        m_Pipeline = CreateFullscreenPipeline(
+            Shader::Create(EmbeddedShaders::FullscreenVertex, EmbeddedShaders::GrainGradientFragment),
+            "GrainGradientEffect", sizeof(GrainGradientParams));
+
+        if (m_Pipeline)
+            PIL_CORE_INFO("PostProcessing: GrainGradientEffect initialized");
+    }
+
+    void GrainGradientEffect::Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)
+    {
+        if (!IsEnabled() || !m_Pipeline)
+            return;
+
+        cmd.BindPipeline(*m_Pipeline);
+        cmd.BindDescriptorSet(0, input);
+        GrainGradientParams params{ GetIntensity(), m_Grain, m_GrainSize, m_Exposure, {} };
+        for (size_t i = 0; i < params.Stops.size(); ++i)
+            params.Stops[i] = glm::vec4(m_Palette.Stops[i], 1.0f);
+        cmd.SetPushConstants(params);
+        DrawFullscreen(cmd);
+    }
+
+    // ========================================================================
+    // ThresholdEffect
+    // ========================================================================
+
+    ThresholdEffect::~ThresholdEffect() = default;
+
+    void ThresholdEffect::Init()
+    {
+        m_Pipeline = CreateFullscreenPipeline(
+            Shader::Create(EmbeddedShaders::FullscreenVertex, EmbeddedShaders::ThresholdFragment),
+            "ThresholdEffect", sizeof(ThresholdParams));
+
+        if (m_Pipeline)
+            PIL_CORE_INFO("PostProcessing: ThresholdEffect initialized");
+    }
+
+    void ThresholdEffect::Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)
+    {
+        if (!IsEnabled() || !m_Pipeline)
+            return;
+
+        cmd.BindPipeline(*m_Pipeline);
+        cmd.BindDescriptorSet(0, input);
+        cmd.SetPushConstants(ThresholdParams{
+            glm::vec4(m_Palette.Shadows, m_Cutoffs.x),
+            glm::vec4(m_Palette.Midtones, m_Cutoffs.y),
+            glm::vec4(m_Palette.Highlights, GetIntensity()) });
         DrawFullscreen(cmd);
     }
 
@@ -185,11 +261,16 @@ namespace Pillar {
         m_QuadIndices = IndexBuffer::Create(quadIndices, 6);
         m_Commands = CommandList::Create();
 
+        m_Copy = std::make_shared<GrayscaleEffect>();
+        m_Copy->SetIntensity(0.0f);
+        m_Copy->Init();
+
         PIL_CORE_INFO("PostProcessStack: Initialized ({}x{})", width, height);
     }
 
     void PostProcessStack::Shutdown()
     {
+        m_Copy.reset();
         m_Commands.reset();
         m_QuadVertices.reset();
         m_QuadIndices.reset();
@@ -227,22 +308,18 @@ namespace Pillar {
 
     void PostProcessStack::ProcessInternal(const std::shared_ptr<Framebuffer>& inputFramebuffer)
     {
-        if (!inputFramebuffer || !m_Enabled || m_Effects.empty() || !m_Commands)
+        if (!inputFramebuffer || !m_Enabled || !m_Commands)
             return;
 
-        // Find the last enabled effect to determine when to render to screen
-        int lastEnabledEffectIndex = -1;
-        for (int i = (int)m_Effects.size() - 1; i >= 0; --i)
-        {
-            if (m_Effects[i]->IsEnabled())
-            {
-                lastEnabledEffectIndex = i;
-                break;
-            }
-        }
+        std::vector<PostProcessEffect*> effects;
+        for (const auto& effect : m_Effects)
+            if (effect->IsEnabled())
+                effects.push_back(effect.get());
+        if (effects.empty())
+            effects.push_back(m_Copy.get());
 
-        if (lastEnabledEffectIndex == -1)
-            return; // No enabled effects
+        if (inputFramebuffer->GetWidth() != m_Width || inputFramebuffer->GetHeight() != m_Height)
+            Resize(inputFramebuffer->GetWidth(), inputFramebuffer->GetHeight());
 
         CommandList& cmd = *m_Commands;
         if (!cmd.Begin())
@@ -251,14 +328,10 @@ namespace Pillar {
         auto currentInput = inputFramebuffer;
         bool pingPong = false;
 
-        for (size_t i = 0; i < m_Effects.size(); ++i)
+        for (size_t i = 0; i < effects.size(); ++i)
         {
-            auto& effect = m_Effects[i];
-            if (!effect->IsEnabled())
-                continue;
-
             // The last effect renders to the frame's main target. Earlier effects ping-pong offscreen.
-            const bool isLastEffect = (i == static_cast<size_t>(lastEnabledEffectIndex));
+            const bool isLastEffect = i + 1 == effects.size();
             auto outputFB = isLastEffect ? nullptr : m_PingPongFB[pingPong ? 1 : 0];
 
             RenderPassInfo pass;
@@ -273,7 +346,7 @@ namespace Pillar {
             cmd.BindVertexBuffer(*m_QuadVertices);
             cmd.BindIndexBuffer(*m_QuadIndices);
 
-            effect->Apply(cmd, input);
+            effects[i]->Apply(cmd, input);
 
             cmd.EndRenderPass();
 

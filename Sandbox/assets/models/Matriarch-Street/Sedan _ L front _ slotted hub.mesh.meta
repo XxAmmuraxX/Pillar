@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Sedan | L front | slotted hub.mesh",
+    "hash": "157d754aefe53d35"
+  },
+  "formatVersion": 1,
+  "id": "bd01b7b94270fa99",
+  "type": "mesh"
+}

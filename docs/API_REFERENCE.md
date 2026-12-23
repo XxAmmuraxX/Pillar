@@ -322,9 +322,25 @@ Pillar::PostProcessStack stack;
 stack.Init(width, height);
 stack.AddEffect(vignette); // AddEffect calls Init()
 
-// Apply effects; the last enabled effect renders to the screen
+// Draw the scene into an image, then put the effects over it. The last one renders to the screen.
+Pillar::RenderPassInfo pass;
+pass.Target = sceneFramebuffer.get();
+pass.ClearColor = true;
+Pillar::SceneRenderer::Render(scene, view, pass);
 stack.Process(sceneFramebuffer);
 ```
+
+| Effect | What it does |
+|---|---|
+| `GrayscaleEffect` | Takes the colours away. |
+| `VignetteEffect` | Darkens the corners. |
+| `ChromaticAberrationEffect` | Coloured fringes towards the edges. |
+| `GrainGradientEffect` | A grainy print in seven inks, from dark to bright: `SetPalette`, `SetGrain`, `SetGrainSize`, `SetExposure`. |
+| `ThresholdEffect` | Three colours only: `SetPalette`, and `SetThresholds(low, high)` for where the middle one starts and ends. |
+
+All have `SetEnabled` and `SetIntensity`. With every effect off, the picture reaches the screen as it
+is. The stack follows the size of the picture, so only the framebuffer has to be resized.
+The sandbox shows them on a real scene: set `PILLAR_DEMO=matriarch`.
 
 The stack takes a shared framebuffer and binds the fullscreen quad buffers. Custom effects
 implement `Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)`.

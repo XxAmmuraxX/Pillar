@@ -21,6 +21,8 @@ namespace Pillar {
         { "BatchQuadFragment", ShaderStage::Fragment, EmbeddedShaders::BatchQuadFragment },
         { "FullscreenVertex", ShaderStage::Vertex, EmbeddedShaders::FullscreenVertex },
         { "GrayscaleFragment", ShaderStage::Fragment, EmbeddedShaders::GrayscaleFragment },
+        { "GrainGradientFragment", ShaderStage::Fragment, EmbeddedShaders::GrainGradientFragment },
+        { "ThresholdFragment", ShaderStage::Fragment, EmbeddedShaders::ThresholdFragment },
         { "VignetteFragment", ShaderStage::Fragment, EmbeddedShaders::VignetteFragment },
         { "ChromaticAberrationFragment", ShaderStage::Fragment, EmbeddedShaders::ChromaticAberrationFragment },
         { "LightVertex", ShaderStage::Vertex, EmbeddedShaders::LightVertex },

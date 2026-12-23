@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Sedan | Rubber & recesses.material.json",
+    "hash": "dc9a4278295d6e34"
+  },
+  "formatVersion": 1,
+  "id": "ac64b1dec61ff47d",
+  "type": "material"
+}

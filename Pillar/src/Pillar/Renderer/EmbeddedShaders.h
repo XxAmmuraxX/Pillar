@@ -159,6 +159,76 @@ void main()
 }
 )";
 
+    // The grain belongs to the paper: it depends on the place in the picture only, counted from the
+    // bottom left on both backends.
+    constexpr const char* GrainGradientFragment = R"(#version 450 core
+
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 0) out vec4 o_Color;
+PIL_TEXTURE(0, 0) sampler2D u_Texture;
+PIL_PUSH_CONSTANTS GrainGradientParams
+{
+    float u_Intensity;
+    float u_Grain;
+    float u_GrainSize;
+    float u_Exposure;
+    vec4 u_Stops[7];
+};
+
+float speckle(uvec2 cell)
+{
+    uint h = cell.x * 1597334677u + cell.y * 3812015801u;
+    h = (h ^ (h >> 16u)) * 2246822519u;
+    h = (h ^ (h >> 13u)) * 3266489917u;
+    return float(h ^ (h >> 16u)) * (1.0 / 4294967296.0) - 0.5;
+}
+
+vec3 ink(float value)
+{
+    vec3 c = mix(u_Stops[0].rgb, u_Stops[1].rgb, smoothstep(0.02, 0.235, value));
+    c = mix(c, u_Stops[2].rgb, smoothstep(0.21, 0.36, value));
+    c = mix(c, u_Stops[3].rgb, smoothstep(0.36, 0.46, value));
+    c = mix(c, u_Stops[4].rgb, smoothstep(0.45, 0.535, value));
+    c = mix(c, u_Stops[5].rgb, smoothstep(0.515, 0.68, value));
+    return mix(c, u_Stops[6].rgb, smoothstep(0.68, 0.96, value));
+}
+
+void main()
+{
+    vec4 source = texture(u_Texture, v_TexCoord);
+    // The picture already holds what the screen shows, so this is brightness as people see it.
+    float value = dot(source.rgb, vec3(0.2126, 0.7152, 0.0722)) * u_Exposure;
+    vec2 p = v_TexCoord * vec2(textureSize(u_Texture, 0)) / u_GrainSize;
+    float grain = speckle(uvec2(p)) + 0.45 * speckle(uvec2(p * 0.47));
+    // Strongest in the middle tones, where the inks meet.
+    float weight = 1.0 - smoothstep(0.18, 0.55, abs(value - 0.5));
+    vec3 printColor = ink(value + grain * u_Grain * 0.29 * weight);
+    o_Color = vec4(mix(source.rgb, printColor, u_Intensity), source.a);
+}
+)";
+
+    constexpr const char* ThresholdFragment = R"(#version 450 core
+
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 0) out vec4 o_Color;
+PIL_TEXTURE(0, 0) sampler2D u_Texture;
+PIL_PUSH_CONSTANTS ThresholdParams
+{
+    vec4 u_ShadowsLow;
+    vec4 u_MidtonesHigh;
+    vec4 u_HighlightsIntensity;
+};
+
+void main()
+{
+    vec4 source = texture(u_Texture, v_TexCoord);
+    float value = dot(source.rgb, vec3(0.2126, 0.7152, 0.0722));
+    vec3 band = value < u_ShadowsLow.w ? u_ShadowsLow.rgb :
+                value < u_MidtonesHigh.w ? u_MidtonesHigh.rgb : u_HighlightsIntensity.rgb;
+    o_Color = vec4(mix(source.rgb, band, u_HighlightsIntensity.w), source.a);
+}
+)";
+
     // ========================================================================
     // Post-Processing: Vignette Effect
     // ========================================================================
