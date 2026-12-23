@@ -171,6 +171,7 @@ FetchContent_Declare(
   imguizmo
   GIT_REPOSITORY https://github.com/CedricGuillemet/ImGuizmo.git
   GIT_TAG 5b473bc30438dc128520b90b688745bca85c4a91 # pinned upstream commit
+  SOURCE_SUBDIR src # Without a CMakeLists.txt, so that its own imguizmo target is not added.
 )
 
 # Make dependencies available (except glad - we'll handle it specially)
@@ -202,7 +203,10 @@ target_include_directories(imgui PUBLIC
 target_link_libraries(imgui PUBLIC glfw glad_gl_core_46)
 
 # Create ImGuizmo library
-set(IMGUIZMO_DIR ${imguizmo_SOURCE_DIR})
+set(IMGUIZMO_DIR ${imguizmo_SOURCE_DIR}/src)
+if(NOT EXISTS "${IMGUIZMO_DIR}/ImGuizmo.cpp")
+    set(IMGUIZMO_DIR ${imguizmo_SOURCE_DIR}) # FETCHCONTENT_SOURCE_DIR_IMGUIZMO names the folder itself.
+endif()
 add_library(imguizmo STATIC
     ${IMGUIZMO_DIR}/ImGuizmo.cpp
 )
@@ -382,7 +386,7 @@ if(PILLAR_ENABLE_SDK_INSTALL)
   # ImGuizmo headers (for transform gizmos in editor/game)
   if(DEFINED imguizmo_SOURCE_DIR)
     install(FILES
-      "${imguizmo_SOURCE_DIR}/ImGuizmo.h"
+      "${IMGUIZMO_DIR}/ImGuizmo.h"
       DESTINATION "include/thirdparty/imguizmo"
     )
   endif()
