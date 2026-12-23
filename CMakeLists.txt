@@ -181,6 +181,8 @@ FetchContent_MakeAvailable(spdlog glfw glm stb imgui imguizmo entt box2d openal 
 FetchContent_MakeAvailable(glad)
 
 # Generate GLAD loader for OpenGL 4.6 Core
+# with the Python checked above. GLAD would search again, and could find another one without jinja2.
+set(Python_EXECUTABLE "${Python3_EXECUTABLE}")
 glad_add_library(glad_gl_core_46 REPRODUCIBLE API gl:core=4.6)
 
 # Create imgui library from sources
