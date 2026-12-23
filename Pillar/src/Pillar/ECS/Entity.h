@@ -103,6 +103,14 @@ namespace Pillar {
 
 		Scene* GetScene() const { return m_Scene; }
 
+		// Parents and children: see Scene::SetParent.
+		bool SetParent(Entity parent, bool keepWorldTransform = true)
+		{
+			return m_Scene && m_Scene->SetParent(*this, parent, keepWorldTransform);
+		}
+		Entity GetParent() const { return m_Scene ? m_Scene->GetParent(*this) : Entity(); }
+		std::vector<Entity> GetChildren() const { return m_Scene ? m_Scene->GetChildren(*this) : std::vector<Entity>(); }
+
 		// Validity check - checks both handle and scene, plus whether entity exists in registry
 		bool IsValid() const
 		{
@@ -148,10 +156,11 @@ void Scene::ForEach(Func&& fn)
 template<typename Func>
 void Scene::EachEntity(Func&& fn)
 {
-	m_Registry.each([&](auto entityHandle)
+	auto view = m_Registry.view<entt::entity>();
+	for (auto entityHandle : view)
 	{
 		fn(Entity{ entityHandle, this });
-	});
+	}
 }
 
 } // namespace Pillar

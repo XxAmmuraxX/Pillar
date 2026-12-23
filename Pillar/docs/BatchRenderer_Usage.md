@@ -16,7 +16,7 @@ The Batch Renderer 2D is a high-performance GPU-accelerated rendering system tha
 | Metric | Value |
 |--------|-------|
 | Max Quads Per Batch | 10,000 |
-| Max Texture Slots | 32 (hardware dependent) |
+| Max Texture Slots | 32 descriptors per batch |
 | Supported Primitives | Quads (textured & colored) |
 | Rotation Support | ✅ Yes |
 | Z-Ordering | ✅ Yes (textured quads only) |
@@ -31,8 +31,8 @@ The Batch Renderer 2D is a high-performance GPU-accelerated rendering system tha
 ```cpp
 #include "Pillar/Renderer/Renderer2D.h"
 
-// In OnUpdate(float dt)
-Renderer2D::BeginScene(camera);
+// In OnUpdate(float dt), within the Application-managed frame
+Renderer2D::BeginScene(camera, {0.1f, 0.1f, 0.1f, 1.0f});
 
 // Draw colored quad
 Renderer2D::DrawQuad(
@@ -72,10 +72,11 @@ auto currentAPI = Renderer2D::GetAPI();
 ### Initialization
 
 ```cpp
-// Called automatically by Application
-Renderer2D::Init(Renderer2D::API::Batch);
+// Called automatically by Application via Renderer::Init(window),
+// which creates the graphics backend first
+Renderer2D::Init();
 
-// Shutdown (automatic on app exit)
+// Shutdown (automatic on app exit via Renderer::Shutdown())
 Renderer2D::Shutdown();
 ```
 
@@ -83,6 +84,10 @@ Renderer2D::Shutdown();
 
 ```cpp
 void BeginScene(const OrthographicCamera& camera);
+// Record into a caller-owned CommandList that is already inside a render pass
+void BeginScene(const OrthographicCamera& camera, CommandList& commandList);
+void BeginScene(const glm::mat4& viewProjection, const RenderPassInfo& pass = {});  // any other camera
+void BeginScene(const glm::mat4& viewProjection, CommandList& commandList);
 void EndScene();
 ```
 
@@ -90,6 +95,10 @@ void EndScene();
 - Must call `BeginScene()` before any draw calls
 - Must call `EndScene()` after all draw calls
 - Pairs must match (no nested scenes)
+- `BeginScene(camera)` draws to the current frame's main target; `BeginScene(camera, framebuffer, clearColor)` explicitly targets an offscreen framebuffer
+- Each owned scene records one explicit render pass. The caller's OpenGL state survives it only with `Renderer::GetOptions().StateCache` off
+- `BeginScene(camera, cmd)` records into `cmd`'s current pass; `EndScene()` flushes but leaves the pass and list open for the caller (this is how `Lighting2D` renders its scene pass)
+- Batches always render with alpha blending and depth test/write off; z-ordering is submission order
 
 ### Draw Commands
 
@@ -262,46 +271,37 @@ Renderer2D::EndScene();
 ```
 
 **Features:**
-- ✅ Automatic sorting by texture (minimizes texture swaps)
-- ✅ Automatic sorting by Z-index (correct layering)
-- ✅ Rotation support (uses TransformComponent.Rotation)
+- ✅ Automatic sorting by Z-index (correct layering, whatever the textures)
+- ✅ Rotation support (uses the turn around Z from `TransformComponent`)
 - ✅ Scaling support (multiplies sprite size by transform scale)
 
 ---
 
 ## Performance Tips
 
-### 1. Minimize Texture Swaps
+### 1. Keep Each Batch Under 32 Textures
 
-**Bad:** (5,000 draw calls)
+Quads are drawn in the order you submit them, and a later quad covers an earlier
+one. One draw call can mix up to 31 textures plus plain colored quads, so there is
+no need to group draws by texture:
+
 ```cpp
+// 1 draw call, and the sprites overlap in submission order
 for (int i = 0; i < 10000; ++i) {
     auto texture = (i % 2 == 0) ? texture1 : texture2;
     Renderer2D::DrawQuad(pos, size, color, texture);
 }
 ```
 
-**Good:** (2 draw calls)
-```cpp
-// Draw all texture1 quads first
-for (int i = 0; i < 5000; ++i) {
-    Renderer2D::DrawQuad(pos, size, color, texture1);
-}
-
-// Then all texture2 quads
-for (int i = 0; i < 5000; ++i) {
-    Renderer2D::DrawQuad(pos, size, color, texture2);
-}
-```
-
-**Best:** Use SpriteRenderSystem (automatic sorting)
+Every texture beyond the 31st, and every quad beyond the 10,000th, starts another
+draw call. Only scenes with more textures than that gain from grouping draws.
 
 ### 2. Use Texture Atlases
 
 Combine multiple sprites into one texture to reduce draw calls.
 
 ```cpp
-// Instead of 100 different textures (100 draw calls)
+// Instead of 100 different textures (4 or more draw calls)
 // Use 1 texture atlas with 100 sprites (1 draw call)
 auto atlas = Texture2D::Create("sprites_atlas.png");
 
@@ -320,13 +320,14 @@ for (int i = 0; i < 100; ++i) {
 }
 ```
 
-### 3. Batch by Material
+### 3. Submit Back to Front
 
-Group draws by texture, then by other properties:
+There is no depth test, so submit backgrounds first and overlays last:
 
 ```cpp
-// 1. Draw all opaque sprites (sorted by texture)
-// 2. Draw all transparent sprites (sorted by depth)
+// 1. Draw the background
+// 2. Draw the world, sorted by layer
+// 3. Draw overlays
 ```
 
 ### 4. Use Object Pooling
@@ -356,7 +357,7 @@ void OnImGuiRender() {
     
     // Aim for:
     // - Draw calls < 10 for best performance
-    // - Draw calls = unique texture count (ideal)
+    // - Draw calls = 1 per 10,000 quads or 31 textures (ideal)
     ImGui::End();
 }
 ```
@@ -511,8 +512,8 @@ void OnUpdate(float dt) {
 
 **Check:**
 1. How many draw calls? Aim for < 10
-2. Are you sorting by texture?
-3. Using too many unique textures? (max 32 per batch)
+2. Are you calling `Flush()` when it is not needed?
+3. Using too many unique textures? (31 per batch, plus white)
 4. Try Basic renderer to see if batching helps
 
 ### Problem: Textures Not Showing
@@ -526,10 +527,9 @@ void OnUpdate(float dt) {
 ### Problem: Z-Ordering Issues
 
 **Check:**
-1. Using vec3 position for textured quads?
-2. Z values are different for each layer?
-3. Camera near/far planes include your Z range?
-4. SpriteRenderSystem is sorting correctly?
+1. Are quads submitted back to front? Submission order decides what is on top; the Z value does not.
+2. Do sprites drawn through SpriteRenderSystem have different `ZIndex` values?
+3. Camera near/far planes include your Z range? (quads outside it are clipped)
 
 ---
 
@@ -539,81 +539,107 @@ void OnUpdate(float dt) {
 
 ```
 1. BeginScene()
-   - Clear batch data
+   - Reset statistics and the quad list
    - Store camera matrix
    - Reset texture slot index
 
 2. DrawQuad()
-   - Get/assign texture slot
-   - Find or create batch for this texture
-   - Add 4 vertices to batch
-   - If batch full (10,000 quads), flush
+   - If the batch is full (10,000 quads), flush
+   - Get/assign a texture slot; if all slots are taken, flush first
+   - Append one instance, carrying the slot, to the one ordered list
 
 3. EndScene()
-   - Flush remaining batches
+   - Flush the remaining quads
 
 4. Flush()
-   - Upload vertex data to GPU (glBufferSubData)
-   - Bind all textures to slots
-   - For each batch:
-     - Draw indexed triangles (6 indices per quad)
-     - Increment draw call counter
+   - Upload the list (one SetData per flush)
+   - Bind the BatchRenderer2D pipeline, push the view-projection matrix, bind textures
+   - DrawIndexed(6, 0, 0, quads, firstInstance) once via the CommandList
 ```
+
+With `Renderer::GetOptions().InstancedSprites` off, a quad is four vertices of 28 bytes instead and a
+flush draws `quads * 6` indices. Both ways give the same picture.
 
 ### Memory Layout
 
-**Vertex Structure (32 bytes):**
+**Instance Structure (60 bytes):**
 ```cpp
-struct QuadVertex {
-    glm::vec3 Position;   // 12 bytes
-    glm::vec4 Color;      // 16 bytes
-    glm::vec2 TexCoord;   //  8 bytes
-    float TexIndex;       //  4 bytes
-};  // Total: 40 bytes
+struct QuadInstance {
+    glm::vec3 Corner;       // 12 bytes, bottom left
+    glm::vec3 Right;        // 12 bytes, from there to the bottom right
+    glm::vec3 Up;           // 12 bytes, from there to the top left
+    uint32_t Color;         //  4 bytes, RGBA with 8 bits each
+    glm::vec2 TexCoordMin;  //  8 bytes, at the bottom left
+    glm::vec2 TexCoordMax;  //  8 bytes, at the top right
+    int32_t TexIndex;       //  4 bytes
+};  // Total: 60 bytes
 ```
 
+Two sides instead of a size and an angle, because quads can also be tilted and skewed.
+The public functions take `glm::vec4` colors. Values outside 0 to 1 are clamped when the instance is
+written, before the shader multiplies the color with the texture.
+
 **Buffer Sizes:**
-- Vertex Buffer: 10,000 quads × 4 vertices × 40 bytes = 1.6 MB
+- Instances: 10,000 quads × 60 bytes = 600 KB per frame in flight, more if a frame needs it
 - Index Buffer: 10,000 quads × 6 indices × 4 bytes = 240 KB
 
 ### Shader Code
 
-**Vertex Shader (GLSL 410):**
+**Vertex Shader (GLSL 450):**
 ```glsl
-layout(location = 0) in vec3 a_Position;
-layout(location = 1) in vec4 a_Color;
-layout(location = 2) in vec2 a_TexCoord;
-layout(location = 3) in float a_TexIndex;
+layout(location = 0) in vec3 a_Corner;
+layout(location = 1) in vec3 a_Right;
+layout(location = 2) in vec3 a_Up;
+layout(location = 3) in vec4 a_Color;
+layout(location = 4) in vec4 a_TexCoords;
+layout(location = 5) in int a_TexIndex;
 
-uniform mat4 u_ViewProjection;
+// Push constants, set with CommandList::SetPushConstants
+PIL_PUSH_CONSTANTS SceneParams
+{
+    mat4 u_ViewProjection;
+};
 
-out vec4 v_Color;
-out vec2 v_TexCoord;
-out float v_TexIndex;
+layout(location = 0) out vec4 v_Color;
+layout(location = 1) out vec2 v_TexCoord;
+layout(location = 2) flat out int v_TexIndex;
 
 void main() {
+    // The indices 0, 1, 2, 2, 3, 0 go around the quad
+    bvec2 corner = bvec2(PIL_VERTEX_INDEX == 1 || PIL_VERTEX_INDEX == 2, PIL_VERTEX_INDEX >= 2);
     v_Color = a_Color;
-    v_TexCoord = a_TexCoord;
+    v_TexCoord = mix(a_TexCoords.xy, a_TexCoords.zw, corner);
     v_TexIndex = a_TexIndex;
-    gl_Position = u_ViewProjection * vec4(a_Position, 1.0);
+    gl_Position = u_ViewProjection * vec4(a_Corner + float(corner.x) * a_Right + float(corner.y) * a_Up, 1.0);
 }
 ```
 
-**Fragment Shader (GLSL 410):**
+**Fragment Shader (GLSL 450):**
 ```glsl
-layout(location = 0) out vec4 color;
+layout(location = 0) in vec4 v_Color;
+layout(location = 1) in vec2 v_TexCoord;
+layout(location = 2) flat in int v_TexIndex;
 
-in vec4 v_Color;
-in vec2 v_TexCoord;
-in float v_TexIndex;
+layout(location = 0) out vec4 o_Color;
 
-uniform sampler2D u_Textures[32];
+// Set 0, binding 0 contains the entire texture array
+PIL_TEXTURE(0, 0) sampler2D u_Textures[32];
 
 void main() {
-    int texIndex = int(v_TexIndex);
-    color = texture(u_Textures[texIndex], v_TexCoord) * v_Color;
+    o_Color = SampleSlot(v_TexIndex, v_TexCoord) * v_Color;
 }
 ```
+
+`SampleSlot` picks the texture. Vulkan indexes the array with `PIL_NONUNIFORM`.
+OpenGL only allows an index that is constant across a draw, so it uses a `switch`
+over constant indices. See `EmbeddedShaders.h` for the full source.
+
+The batch pipeline declares a vertex push range for the view-projection matrix
+and one fragment array of 32 sampled textures. Each flush creates a complete
+descriptor set, filling unused elements with the white texture. Submitted sets
+retain sprite textures through the end of the frame.
+
+The `PIL_*` macros are defined by the active backend (see `Pillar/Renderer/ShaderSource.h`).
 
 ---
 
@@ -625,8 +651,8 @@ void main() {
 2. **Primitive Type:** Only quads supported (no lines, circles)
    - **Workaround:** Use multiple quads to approximate shapes
 
-3. **Z-Ordering:** Only works with vec3 position (textured quads)
-   - **Reason:** Colored quads use vec2 overload for performance
+3. **Z-Ordering:** Z does not reorder quads; submission order does
+   - **Workaround:** Sort before drawing, or use SpriteRenderSystem
 
 4. **Shader Customization:** Embedded shaders cannot be hot-reloaded
    - **Future:** External shader file support planned
@@ -636,14 +662,14 @@ void main() {
 ## Best Practices
 
 ✅ **DO:**
-- Group draws by texture
+- Submit quads back to front
 - Use texture atlases when possible
 - Reset stats each frame for accurate metrics
 - Use SpriteRenderSystem for automatic optimization
 - Profile with statistics (aim for < 10 draw calls)
 
 ❌ **DON'T:**
-- Mix textured and colored quads randomly
+- Call `Flush()` to keep draw order (it is already kept)
 - Create new textures every frame
 - Ignore draw call count warnings
 - Use > 32 unique textures in one scene

@@ -96,6 +96,17 @@ TEST_F(AudioEngineTests, BusVolume_AppliesToTrackedSource) {
     EXPECT_NEAR(source->GetVolume(), 0.4f, 1e-3f);
 }
 
+TEST_F(AudioEngineTests, MasterVolume_IsAppliedByListenerOnly) {
+    AudioEngine::Init();
+
+    auto source = AudioEngine::CreateSource();
+    ASSERT_NE(source, nullptr);
+    AudioEngine::SetSourceVolume(source, 0.8f);
+    AudioEngine::SetMasterVolume(0.5f);
+
+    EXPECT_NEAR(source->GetVolume(), 0.8f, 1e-3f);
+}
+
 TEST_F(AudioEngineTests, BusMute_ForcesZeroGain) {
     AudioEngine::Init();
 
@@ -266,6 +277,17 @@ TEST_F(AudioSourceTests, NoBuffer_PlayDoesNotCrash) {
     source->Play();
     // State should still be stopped since there's nothing to play
     EXPECT_TRUE(source->IsStopped());
+}
+
+TEST_F(AudioSourceTests, SurvivesAudioEngineShutdown)
+{
+    auto source = AudioEngine::CreateSource();
+    ASSERT_NE(source, nullptr);
+
+    AudioEngine::Shutdown();
+    source->Stop();
+    EXPECT_EQ(source->GetState(), AudioState::Stopped);
+    source.reset();
 }
 
 // ==================== WavLoader Tests ====================

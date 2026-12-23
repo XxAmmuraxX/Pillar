@@ -128,7 +128,7 @@ void GameLayer::OnAttach()
     
     // Create entities
     auto player = m_Scene->CreateEntity("Player");
-    player.GetComponent<Pillar::TransformComponent>().Position = {0.0f, 0.0f};
+    player.GetComponent<Pillar::TransformComponent>().SetPosition(0.0f, 0.0f);
     
     auto& sprite = player.AddComponent<Pillar::SpriteComponent>();
     sprite.Color = {0.2f, 0.8f, 0.3f, 1.0f};
@@ -145,12 +145,10 @@ void GameLayer::OnUpdate(float dt)
     // Update camera
     m_CameraController.OnUpdate(dt);
     
-    // Clear screen
-    Pillar::RenderCommand::SetClearColor({0.1f, 0.1f, 0.1f, 1.0f});
-    Pillar::RenderCommand::Clear();
-    
-    // Render scene
-    // (Your rendering code here)
+    // BeginScene supplies the clear color and targets the current window frame.
+    Pillar::Renderer2D::BeginScene(m_Camera, {0.1f, 0.1f, 0.1f, 1.0f});
+    // Draw...
+    Pillar::Renderer2D::EndScene();
 }
 
 void GameLayer::OnEvent(Pillar::Event& event)
@@ -208,9 +206,9 @@ Pillar::Entity enemy = m_Scene->CreateEntityWithUUID(12345, "Enemy");
 ```cpp
 // Transform (added by default)
 auto& transform = player.GetComponent<Pillar::TransformComponent>();
-transform.Position = {100.0f, 50.0f};
-transform.Scale = {2.0f, 2.0f};
-transform.Rotation = 45.0f;
+transform.SetPosition(100.0f, 50.0f);
+transform.SetScale(2.0f, 2.0f);
+transform.SetRotationZDegrees(45.0f);
 
 // Sprite
 auto& sprite = player.AddComponent<Pillar::SpriteComponent>();
@@ -252,8 +250,17 @@ m_Scene->GetRegistry().view<TransformComponent, SpriteComponent>()
 ### Destroying Entities
 
 ```cpp
-m_Scene->DestroyEntity(player);
+m_Scene->DestroyEntity(player);  // Its children go with it
 ```
+
+### Attaching Entities
+
+```cpp
+sword.SetParent(player);  // The sword now moves, turns and scales with the player
+sword.SetParent({});      // Let go: it stays where it is
+```
+
+In the editor, drag one entity onto another in the Scene Hierarchy. Drop it on the empty space below the list, or right-click it and choose **Detach from Parent**, to let go.
 
 ---
 
@@ -626,7 +633,7 @@ void GameLayer::OnImGuiRender()
    auto bullet = bulletPool.Spawn(position, direction, speed, damage);
    ```
 
-2. **Batch Draw Calls** - `Renderer2DBackend` batches by texture
+2. **Batch Draw Calls** - `Renderer2D` draws up to 10,000 quads and 31 textures per call, in submission order
 
 3. **Minimize Component Queries** - Cache frequently accessed components
 

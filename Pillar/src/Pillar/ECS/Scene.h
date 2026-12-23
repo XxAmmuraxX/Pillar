@@ -2,8 +2,10 @@
 
 #include "Pillar/Core.h"
 #include <entt/entt.hpp>
+#include <glm/glm.hpp>
 #include <string>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 namespace Pillar {
@@ -36,14 +38,41 @@ namespace Pillar {
 		// Entity management
 		Entity CreateEntity(const std::string& name = "Entity");
 		Entity CreateEntityWithUUID(uint64_t uuid, const std::string& name = "Entity");
-		void DestroyEntity(Entity entity);
-		Entity DuplicateEntity(Entity entity);
+		void DestroyEntity(Entity entity); // Its children go with it.
+		Entity DuplicateEntity(Entity entity); // Its children are copied too.
 
 		// Entity queries
 		Entity FindEntityByName(const std::string& name);
 		Entity FindEntityByUUID(uint64_t uuid);
 		std::vector<Entity> GetAllEntities();
 		size_t GetEntityCount() const;
+
+		// Parents and children. A child moves, turns and scales with its parent.
+		//
+		// Pass an empty Entity as the parent to detach. With keepWorldTransform the child stays
+		// where it is in the world; without it, its transform is read as relative to the new parent.
+		// Returns false, and changes nothing, if the child would end up inside itself.
+		bool SetParent(Entity child, Entity parent, bool keepWorldTransform = true);
+		Entity GetParent(Entity entity);
+		std::vector<Entity> GetChildren(Entity entity);
+		std::vector<Entity> GetEntityAndDescendants(Entity entity); // Parents before their children.
+
+		// Where an object is in the world, through all its parents. Always up to date, at the cost
+		// of one small matrix per parent. An object without a parent just gives its own transform.
+		glm::mat4 ComputeWorldTransform(entt::entity entity);
+		glm::mat4 ComputeParentTransform(entt::entity entity);
+		glm::vec3 GetWorldPosition(entt::entity entity);
+		float GetWorldRotationZ(entt::entity entity); // Radians.
+
+		// Place an object in the world by changing its own transform. World depth stays the same.
+		void SetWorldPosition(entt::entity entity, const glm::vec2& position);
+		void SetWorldRotationZ(entt::entity entity, float radians);
+		void TranslateInWorld(entt::entity entity, const glm::vec3& delta);
+		void TranslateInWorld(entt::entity entity, const glm::vec2& delta) { TranslateInWorld(entity, glm::vec3(delta, 0.0f)); }
+
+		// Orders the HierarchyComponents so that a loop over them meets every parent before its
+		// children. Does nothing if they already are.
+		void SortParentsFirst();
 
 		// Entity iteration helpers
 		template<typename... Components, typename Func>
@@ -84,10 +113,30 @@ namespace Pillar {
 		}
 
 	private:
+		void ConnectSignals();
+		void DisconnectSignals();
 		void OnRigidbodyDestroyed(entt::registry& registry, entt::entity entity);
+		void OnUUIDConstructed(entt::registry& registry, entt::entity entity);
+		void OnUUIDDestroyed(entt::registry& registry, entt::entity entity);
+		void OnHierarchyConstructed(entt::registry& registry, entt::entity entity);
+		void OnHierarchyDestroyed(entt::registry& registry, entt::entity entity);
+
+		// Swaps everything that describes the entities. The name, state and systems stay.
+		void SwapEntities(Scene& other);
+
+		void LinkParents(); // Turns parent IDs into direct links, if any changed.
+		entt::entity GetParentHandle(entt::entity entity);
+		void AddToChildList(entt::entity parent, entt::entity child);
+		void RemoveFromChildList(entt::entity parent, entt::entity child);
+		void CopyComponents(Entity from, Entity to);
 
 	private:
 		entt::registry m_Registry;
+		std::unordered_map<uint64_t, entt::entity> m_EntitiesByUUID;
+		std::unordered_map<entt::entity, std::vector<entt::entity>> m_Children; // Only for objects that have some.
+		bool m_LinksChanged = false;
+		bool m_OrderChanged = false;
+		bool m_HasMissingParents = false;
 		std::string m_Name;
 		std::string m_FilePath;
 		SceneState m_State = SceneState::Edit;

@@ -9,6 +9,11 @@ LayerStack::LayerStack()
 
 LayerStack::~LayerStack()
 {
+	Clear();
+}
+
+void LayerStack::Clear()
+{
 	for (Layer* layer : m_Layers)
 	{
 		if (layer)
@@ -18,6 +23,7 @@ LayerStack::~LayerStack()
 		}
 	}
 	m_Layers.clear();
+	m_LayerInsertIndex = 0;
 }
 
 void LayerStack::PushLayer(Layer* layer)

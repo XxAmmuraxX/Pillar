@@ -1,13 +1,12 @@
 #include "ImGuiLayer.h"
 
 #include "imgui.h"
-#include "backends/imgui_impl_glfw.h"
-#include "backends/imgui_impl_opengl3.h"
 
 #include "Pillar/Application.h"
-
-#include <glad/gl.h>
-#include <GLFW/glfw3.h>
+#include "Pillar/Renderer/CommandList.h"
+#include "Pillar/Renderer/Renderer.h"
+#include <stdexcept>
+#include "Platform/ImGuiBackend.h"
 
 namespace Pillar {
 
@@ -16,9 +15,7 @@ namespace Pillar {
     {
     }
 
-    ImGuiLayer::~ImGuiLayer()
-    {
-    }
+    ImGuiLayer::~ImGuiLayer() = default;
 
     void ImGuiLayer::OnAttach()
     {
@@ -38,14 +35,6 @@ namespace Pillar {
         // Enable Docking
         io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
         
-        // Multi-Viewport / Platform Windows
-        // This makes ImGui windows able to detach into separate OS windows.
-        // For games (Sandbox) this is usually undesirable because HUD/menu UI can appear as a separate window.
-        // Keep it opt-in (used by the Editor).
-        #if defined(PIL_IMGUI_ENABLE_VIEWPORTS)
-        io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
-        #endif
-
         // Configure ImGui ini file for docking layout persistence
         io.IniFilename = "imgui.ini";
 
@@ -55,26 +44,50 @@ namespace Pillar {
         // When viewports are enabled we tweak WindowRounding/WindowBg
         // so platform windows can look identical to regular ones.
         ImGuiStyle& style = ImGui::GetStyle();
-        if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
+        if (m_ViewportsEnabled)
         {
+            io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
             style.WindowRounding = 0.0f;
             style.Colors[ImGuiCol_WindowBg].w = 1.0f;
         }
 
         Application& app = Application::Get();
-        GLFWwindow* window = static_cast<GLFWwindow*>(app.GetWindow().GetNativeWindow());
 
         // Setup Platform/Renderer backends
-        ImGui_ImplGlfw_InitForOpenGL(window, true);
-        ImGui_ImplOpenGL3_Init("#version 410");
+        m_RendererBackend = ImGuiRendererBackend::Create(app.GetWindow());
+        m_Commands = CommandList::Create();
+        if (!m_RendererBackend || !m_Commands)
+            throw std::runtime_error("Unable to initialize the ImGui renderer");
+    }
+
+    void ImGuiLayer::SetViewportsEnabled(bool enabled)
+    {
+        m_ViewportsEnabled = enabled;
+        if (!ImGui::GetCurrentContext())
+        {
+            return;
+        }
+
+        ImGuiIO& io = ImGui::GetIO();
+        if (enabled)
+        {
+            io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+            ImGuiStyle& style = ImGui::GetStyle();
+            style.WindowRounding = 0.0f;
+            style.Colors[ImGuiCol_WindowBg].w = 1.0f;
+        }
+        else
+        {
+            io.ConfigFlags &= ~ImGuiConfigFlags_ViewportsEnable;
+        }
     }
 
     void ImGuiLayer::OnDetach()
     {
         PIL_CORE_INFO("ImGuiLayer::OnDetach");
 
-        ImGui_ImplOpenGL3_Shutdown();
-        ImGui_ImplGlfw_Shutdown();
+        m_Commands.reset();
+        m_RendererBackend.reset();
         ImGui::DestroyContext();
     }
 
@@ -92,8 +105,7 @@ namespace Pillar {
 
     void ImGuiLayer::Begin()
     {
-        ImGui_ImplOpenGL3_NewFrame();
-        ImGui_ImplGlfw_NewFrame();
+        m_RendererBackend->NewFrame();
         ImGui::NewFrame();
     }
 
@@ -103,16 +115,19 @@ namespace Pillar {
 
         // Rendering
         ImGui::Render();
-        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        m_Commands->Begin();
+        RenderPassInfo pass;
+        pass.Name = "ImGui";
+        pass.DiscardDepth = true; // The frame's last pass.
+        m_Commands->BeginRenderPass(pass);
+        m_RendererBackend->RenderDrawData(*m_Commands, ImGui::GetDrawData());
+        m_Commands->EndRenderPass();
+        m_Commands->End();
+        Renderer::Submit(*m_Commands);
 
         // Update and Render additional Platform Windows
         if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
-        {
-            GLFWwindow* backup_current_context = glfwGetCurrentContext();
-            ImGui::UpdatePlatformWindows();
-            ImGui::RenderPlatformWindowsDefault();
-            glfwMakeContextCurrent(backup_current_context);
-        }
+            m_RendererBackend->RenderPlatformWindows();
     }
 
     void ImGuiLayer::OnEvent(Event& event)

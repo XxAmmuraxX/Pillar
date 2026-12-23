@@ -1,5 +1,6 @@
 #include "PhysicsSyncSystem.h"
 #include "Pillar/ECS/Scene.h"
+#include "Pillar/ECS/Components/Core/HierarchyComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 
@@ -12,30 +13,28 @@ namespace Pillar {
 
 	void PhysicsSyncSystem::SyncTransformsFromBox2D()
 	{
-		// Get all entities with both Transform and Rigidbody
-		auto view = m_Scene->GetRegistry().view<TransformComponent, RigidbodyComponent>();
-
-		for (auto entity : view)
+		// Box2D is flat: depth and tilt are not its to change.
+		auto sync = [this](entt::entity entity, const RigidbodyComponent& rigidbody)
 		{
-			auto& transform = view.get<TransformComponent>(entity);
-			auto& rigidbody = view.get<RigidbodyComponent>(entity);
-
-			if (rigidbody.Body)
+			if (rigidbody.Body && rigidbody.BodyType == b2_dynamicBody)
 			{
-				// READ from Box2D (Source of Truth) for dynamic and kinematic bodies
-				// Static bodies don't move, so no need to sync
-				if (rigidbody.BodyType != b2_staticBody)
-				{
-					const b2Vec2& pos = rigidbody.Body->GetPosition();
-					float angle = rigidbody.Body->GetAngle();
-
-					// WRITE to EnTT (for rendering)
-					transform.Position = { pos.x, pos.y };
-					transform.Rotation = angle;
-					transform.Dirty = true; // Mark for matrix recalc
-				}
+				const b2Vec2& position = rigidbody.Body->GetPosition();
+				m_Scene->SetWorldPosition(entity, { position.x, position.y });
+				m_Scene->SetWorldRotationZ(entity, rigidbody.Body->GetAngle());
 			}
-		}
+		};
+
+		auto& registry = m_Scene->GetRegistry();
+		auto roots = registry.view<RigidbodyComponent, TransformComponent>(entt::exclude<HierarchyComponent>);
+		for (auto entity : roots)
+			sync(entity, roots.get<RigidbodyComponent>(entity));
+
+		// A child is stored relative to its parent, so the parent has to be in its new place first.
+		m_Scene->SortParentsFirst();
+		auto children = registry.view<HierarchyComponent, RigidbodyComponent, TransformComponent>();
+		children.use<HierarchyComponent>();
+		for (auto entity : children)
+			sync(entity, children.get<RigidbodyComponent>(entity));
 	}
 
 } // namespace Pillar

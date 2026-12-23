@@ -1,10 +1,38 @@
 #include "OpenGLFramebuffer.h"
+#include "Platform/OpenGL/OpenGLState.h"
 #include "Pillar/Logger.h"
 #include <glad/gl.h>
 
 namespace Pillar {
 
-    static const uint32_t s_MaxFramebufferSize = 8192;
+    static GLenum ToGLFormat(RenderFormat format)
+    {
+        switch (format)
+        {
+            case RenderFormat::RGBA8:        return GL_RGBA8;
+            case RenderFormat::RGBA16F:      return GL_RGBA16F;
+            case RenderFormat::R11G11B10F:   return GL_R11F_G11F_B10F;
+            case RenderFormat::R32UInt:      return GL_R32UI;
+            case RenderFormat::Depth:        return GL_DEPTH_COMPONENT32F;
+            case RenderFormat::DepthStencil: return GL_DEPTH32F_STENCIL8;
+            case RenderFormat::None:         break;
+        }
+        return GL_NONE;
+    }
+
+    static GLuint CreateAttachment(RenderFormat format, uint32_t width, uint32_t height)
+    {
+        GLuint texture = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &texture);
+        glTextureStorage2D(texture, 1, ToGLFormat(format), width, height);
+        // Mixing two depths or two whole numbers gives a value that belongs to neither pixel.
+        const GLint filter = IsDepthFormat(format) || format == RenderFormat::R32UInt ? GL_NEAREST : GL_LINEAR;
+        glTextureParameteri(texture, GL_TEXTURE_MIN_FILTER, filter);
+        glTextureParameteri(texture, GL_TEXTURE_MAG_FILTER, filter);
+        glTextureParameteri(texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        return texture;
+    }
 
     OpenGLFramebuffer::OpenGLFramebuffer(const FramebufferSpecification& spec)
         : m_Specification(spec)
@@ -14,69 +42,57 @@ namespace Pillar {
 
     OpenGLFramebuffer::~OpenGLFramebuffer()
     {
+        Release();
+    }
+
+    void OpenGLFramebuffer::Release()
+    {
         glDeleteFramebuffers(1, &m_RendererID);
         glDeleteTextures(1, &m_ColorAttachment);
-        glDeleteRenderbuffers(1, &m_DepthAttachment);
+        glDeleteTextures(1, &m_DepthAttachment);
+        m_ColorAttachment = 0;
+        m_DepthAttachment = 0;
+        OpenGLState::Forget();
     }
 
     void OpenGLFramebuffer::Invalidate()
     {
-        // Clean up existing framebuffer if it exists
-        if (m_RendererID)
+        Release();
+        m_DepthReadable = false;
+        glCreateFramebuffers(1, &m_RendererID);
+
+        const AttachmentFormats& formats = m_Specification.Attachments;
+        if (formats.Color != RenderFormat::None)
         {
-            glDeleteFramebuffers(1, &m_RendererID);
-            glDeleteTextures(1, &m_ColorAttachment);
-            glDeleteRenderbuffers(1, &m_DepthAttachment);
-            m_ColorAttachment = 0;
-            m_DepthAttachment = 0;
+            m_ColorAttachment = CreateAttachment(formats.Color, m_Specification.Width, m_Specification.Height);
+            glNamedFramebufferTexture(m_RendererID, GL_COLOR_ATTACHMENT0, m_ColorAttachment, 0);
+        }
+        else
+        {
+            glNamedFramebufferDrawBuffer(m_RendererID, GL_NONE);
+            glNamedFramebufferReadBuffer(m_RendererID, GL_NONE);
         }
 
-        // Create framebuffer
-        glGenFramebuffers(1, &m_RendererID);
-        glBindFramebuffer(GL_FRAMEBUFFER, m_RendererID);
-
-        // Create color attachment texture
-        glGenTextures(1, &m_ColorAttachment);
-        glBindTexture(GL_TEXTURE_2D, m_ColorAttachment);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_Specification.Width, m_Specification.Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_ColorAttachment, 0);
-
-        // Create depth/stencil renderbuffer attachment
-        glGenRenderbuffers(1, &m_DepthAttachment);
-        glBindRenderbuffer(GL_RENDERBUFFER, m_DepthAttachment);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, m_Specification.Width, m_Specification.Height);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_DepthAttachment);
+        if (formats.DepthStencil != RenderFormat::None)
+        {
+            const bool stencil = formats.DepthStencil == RenderFormat::DepthStencil;
+            m_DepthAttachment = CreateAttachment(formats.DepthStencil, m_Specification.Width, m_Specification.Height);
+            glNamedFramebufferTexture(m_RendererID, stencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT,
+                m_DepthAttachment, 0);
+        }
 
         // Check framebuffer completeness
-        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        if (glCheckNamedFramebufferStatus(m_RendererID, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         {
             PIL_CORE_ERROR("Framebuffer is incomplete!");
         }
 
-        // Unbind framebuffer
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
         PIL_CORE_INFO("Framebuffer created: {}x{}", m_Specification.Width, m_Specification.Height);
-    }
-
-    void OpenGLFramebuffer::Bind()
-    {
-        glBindFramebuffer(GL_FRAMEBUFFER, m_RendererID);
-        glViewport(0, 0, m_Specification.Width, m_Specification.Height);
-    }
-
-    void OpenGLFramebuffer::Unbind()
-    {
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
 
     void OpenGLFramebuffer::Resize(uint32_t width, uint32_t height)
     {
-        if (width == 0 || height == 0 || width > s_MaxFramebufferSize || height > s_MaxFramebufferSize)
+        if (width == 0 || height == 0 || width > MaxSize || height > MaxSize)
         {
             PIL_CORE_WARN("Attempted to resize framebuffer to {}x{}", width, height);
             return;

@@ -1,11 +1,10 @@
 #pragma once
 
-#include "Command.h"
-#include "Pillar/ECS/Entity.h"
-#include "Pillar/ECS/Scene.h"
-#include "Pillar/ECS/SceneSerializer.h"
-#include <nlohmann/json.hpp>
+#include "SceneCommand.h"
+#include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/PrefabSerializer.h"
 #include <string>
+#include <vector>
 
 namespace PillarEditor {
 
@@ -31,7 +30,7 @@ namespace PillarEditor {
 
             // Create the entity
             Pillar::Entity entity = m_Scene->CreateEntity(m_EntityName);
-            m_EntityID = entity.GetHandle();
+            m_EntityID = static_cast<entt::entity>(entity);
 
             // If we have serialized data (from redo), restore it
             if (!m_SerializedData.empty())
@@ -76,92 +75,125 @@ namespace PillarEditor {
     };
 
     /**
-     * @brief Command for deleting an entity
-     * 
-     * Stores all entity data to allow recreation.
+     * @brief Makes an entity that was just added, and everything below it, something that can be undone
      */
-    class DeleteEntityCommand : public Command
+    class AddEntityCommand : public SceneCommand
     {
     public:
-        DeleteEntityCommand(Pillar::Scene* scene, Pillar::Entity entity)
-            : m_Scene(scene)
-            , m_EntityID(entity.GetHandle())
+        AddEntityCommand(EditorLayer* editor, Pillar::Entity entity)
+            : SceneCommand(editor)
+            , m_EntityID(entity.GetUUID())
         {
-            // Store entity data before deletion
-            if (entity.HasComponent<Pillar::TagComponent>())
-            {
-                m_EntityName = entity.GetComponent<Pillar::TagComponent>().Tag;
-            }
-
-            // Store transform
-            if (entity.HasComponent<Pillar::TransformComponent>())
-            {
-                auto& tc = entity.GetComponent<Pillar::TransformComponent>();
-                m_HasTransform = true;
-                m_Position = tc.Position;
-                m_Rotation = tc.Rotation;
-                m_Scale = tc.Scale;
-            }
-
-            // TODO: Store other components when needed
         }
 
+        // The first time there is nothing to do, because the entity exists already.
         void Execute() override
         {
-            if (!m_Scene)
-                return;
-
-            auto& registry = m_Scene->GetRegistry();
-            if (registry.valid(m_EntityID))
-            {
-                m_Scene->DestroyEntity(Pillar::Entity(m_EntityID, m_Scene));
-            }
+            Pillar::PrefabOptions options;
+            options.PreserveUUIDs = true;
+            if (!m_Removed.empty())
+                Pillar::PrefabSerializer(GetScene()).DeserializeFromBinary(m_Removed, options);
         }
 
         void Undo() override
         {
-            if (!m_Scene)
+            Pillar::Entity entity = Find(m_EntityID);
+            m_Removed = Pillar::PrefabSerializer(GetScene()).SerializeToBinary(entity);
+            GetScene()->DestroyEntity(entity);
+        }
+
+        std::string GetName() const override { return "Add Entity"; }
+        bool IsValid() const override { return GetScene() && (Find(m_EntityID) || !m_Removed.empty()); }
+
+    private:
+        uint64_t m_EntityID;
+        std::vector<uint8_t> m_Removed;
+    };
+
+    /**
+     * @brief Command for deleting an entity together with everything below it
+     * 
+     * Keeps a prefab of what was deleted, IDs included, so undoing it brings back the same
+     * objects and earlier undo steps still find them.
+     */
+    class DeleteEntityCommand : public SceneCommand
+    {
+    public:
+        DeleteEntityCommand(EditorLayer* editor, Pillar::Entity entity)
+            : SceneCommand(editor)
+            , m_EntityID(entity.GetUUID())
+        {
+        }
+
+        void Execute() override
+        {
+            Pillar::Entity entity = Find(m_EntityID);
+            if (!entity)
                 return;
 
-            // Recreate the entity
-            Pillar::Entity entity = m_Scene->CreateEntity(m_EntityName);
-            m_EntityID = entity.GetHandle();
-
-            // Restore transform
-            if (m_HasTransform && entity.HasComponent<Pillar::TransformComponent>())
-            {
-                auto& tc = entity.GetComponent<Pillar::TransformComponent>();
-                tc.Position = m_Position;
-                tc.Rotation = m_Rotation;
-                tc.Scale = m_Scale;
-                tc.Dirty = true;
-            }
-
-            // TODO: Restore other components when needed
+            m_Deleted = Pillar::PrefabSerializer(GetScene()).SerializeToBinary(entity);
+            GetScene()->DestroyEntity(entity);
         }
 
-        std::string GetName() const override
+        void Undo() override
         {
-            return "Delete Entity";
+            Pillar::PrefabOptions options;
+            options.PreserveUUIDs = true;
+            Pillar::PrefabSerializer(GetScene()).DeserializeFromBinary(m_Deleted, options);
         }
+
+        std::string GetName() const override { return "Delete Entity"; }
+
+        // There is something to delete, or something to bring back.
+        bool IsValid() const override { return GetScene() && (Find(m_EntityID) || !m_Deleted.empty()); }
+
+    private:
+        uint64_t m_EntityID;
+        std::vector<uint8_t> m_Deleted;
+    };
+
+    /**
+     * @brief Command for moving an entity under another one, or out of its parent
+     *
+     * The entity stays where it is in the world.
+     */
+    class ReparentCommand : public SceneCommand
+    {
+    public:
+        // Pass 0 as the parent to detach.
+        ReparentCommand(EditorLayer* editor, Pillar::Entity child, uint64_t newParentID)
+            : SceneCommand(editor)
+            , m_ChildID(child.GetUUID())
+            , m_OldParentID(child.GetParent().GetUUID())
+            , m_NewParentID(newParentID)
+            , m_OldTransform(child.GetComponent<Pillar::TransformComponent>())
+        {
+        }
+
+        void Execute() override { Find(m_ChildID).SetParent(Find(m_NewParentID)); }
+
+        void Undo() override
+        {
+            // Put the old numbers back instead of working them out, so nothing drifts.
+            Pillar::Entity child = Find(m_ChildID);
+            child.SetParent(Find(m_OldParentID), false);
+            child.GetComponent<Pillar::TransformComponent>() = m_OldTransform;
+        }
+
+        std::string GetName() const override { return m_NewParentID != 0 ? "Change Parent" : "Detach"; }
 
         bool IsValid() const override
         {
-            return m_Scene != nullptr;
+            return Find(m_ChildID)
+                && (m_OldParentID == 0 || Find(m_OldParentID))
+                && (m_NewParentID == 0 || Find(m_NewParentID));
         }
 
     private:
-        Pillar::Scene* m_Scene;
-        entt::entity m_EntityID;
-        std::string m_EntityName;
-        
-        // Transform data
-        bool m_HasTransform = false;
-        glm::vec2 m_Position;
-        float m_Rotation;
-        glm::vec2 m_Scale;
-
-        // TODO: Add storage for other component types
+        uint64_t m_ChildID;
+        uint64_t m_OldParentID;
+        uint64_t m_NewParentID;
+        Pillar::TransformComponent m_OldTransform;
     };
 
 } // namespace PillarEditor

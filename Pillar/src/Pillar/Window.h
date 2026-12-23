@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "Pillar/Core.h"
+#include "Pillar/Renderer/GraphicsDevice.h"
 #include "Pillar/Events/Event.h"
 
 namespace Pillar
@@ -18,6 +19,7 @@ namespace Pillar
 		bool VSync;
 		bool Fullscreen;
 		bool Resizable;
+		RendererAPI API = GraphicsDevice::DefaultAPI;
 		WindowProps(const std::string& title = "Pillar Engine",
 			unsigned int width = 1280,
 			unsigned int height = 720,
@@ -34,7 +36,9 @@ namespace Pillar
 		using EventCallbackFn = std::function<void(Event&)>;
 		virtual ~Window() {}
 		virtual void PollEvents() = 0;
-		virtual void OnUpdate() = 0;
+		virtual RendererAPI GetRendererAPI() const = 0;
+		// Drawable pixels can differ from logical window coordinates. Empty while minimized.
+		virtual Extent2D GetFramebufferSize() const = 0;
 		virtual unsigned int GetWidth() const = 0;
 		virtual unsigned int GetHeight() const = 0;
 		virtual void SetTitle(const std::string& title) = 0;
@@ -45,6 +49,7 @@ namespace Pillar
 		virtual float GetContentScaleX() const = 0;
 		virtual float GetContentScaleY() const = 0;
 		virtual void SetEventCallback(const EventCallbackFn& callback) = 0;
+		// The swapchain applies this preference when acquiring the next window frame.
 		virtual void SetVSync(bool enabled) = 0;
 		virtual bool IsVSync() const = 0;
 		virtual void* GetNativeWindow() const = 0;

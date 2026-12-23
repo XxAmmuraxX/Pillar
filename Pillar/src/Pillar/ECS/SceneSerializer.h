@@ -4,6 +4,7 @@
 #include "Scene.h"
 #include <string>
 #include <functional>
+#include <vector>
 #include <nlohmann/json_fwd.hpp>
 
 namespace Pillar {
@@ -32,7 +33,14 @@ namespace Pillar {
 		static void SetMigrationCallback(MigrationCallback callback);
 		static void ApplyMigrationIfNeeded(nlohmann::json& root, const std::string& fileVersion);
 
+		// Files before 2.0.0 stored every transform as a place in the world, even for children.
+		// Makes the children of a freshly loaded old file relative, so nothing moves.
+		static void MakeChildrenRelativeIfNeeded(Scene& scene, const std::vector<Entity>& loaded, const std::string& fileVersion);
+
 	private:
+		bool LoadFromJson(nlohmann::json sceneJson);
+		void CommitStagedScene(Scene& stagedScene);
+
 		Scene* m_Scene;
 		static std::string s_CurrentVersion;
 		static MigrationCallback s_MigrationCallback;

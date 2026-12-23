@@ -66,9 +66,8 @@ namespace Pillar {
 				}
 
 				glm::vec2 size = glm::mix(particle.StartSize, particle.EndSize, curveT);
-				transform.Scale = glm::vec3(size.x, size.y, 1.0f);
+				transform.SetScale(size.x, size.y);
 				sprite.Size = size;
-				transform.Dirty = true;
 			}
 
 			// === Color Interpolation ===
@@ -96,8 +95,7 @@ namespace Pillar {
 					curveT = EvaluateCurve(particle.RotationCurve, t);
 				}
 
-				transform.Rotation = glm::mix(particle.StartRotation, particle.EndRotation, curveT);
-				transform.Dirty = true;
+				transform.SetRotationZ(glm::mix(particle.StartRotation, particle.EndRotation, curveT));
 			}
 		}
 

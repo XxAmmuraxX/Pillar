@@ -6,6 +6,7 @@ add_executable(PillarEditor
     src/EditorLayer.cpp
     src/SelectionContext.cpp
     src/EditorCamera.cpp
+    src/EditorGrid.cpp
     src/EditorSettings.cpp
     src/TemplateManager.cpp
     src/SpriteSheetMetadata.cpp
@@ -13,7 +14,9 @@ add_executable(PillarEditor
     src/AsepriteImporter.cpp
     src/Panels/SceneHierarchyPanel.cpp
     src/Panels/InspectorPanel.cpp
+    src/Panels/InspectorPanel3D.cpp
     src/Panels/ViewportPanel.cpp
+    src/Panels/ViewportPanel3D.cpp
     src/Panels/ContentBrowserPanel.cpp
     src/Panels/ConsolePanel.cpp
     src/Panels/TemplateLibraryPanel.cpp
@@ -21,6 +24,8 @@ add_executable(PillarEditor
     src/Panels/AnimationEditorPanel.cpp
     src/Panels/SpriteSheetEditorPanel.cpp
     src/Panels/LayerEditorPanel.cpp
+    src/Utils/AssetField.cpp
+    src/Utils/ModelImport.cpp
     src/Utils/FileDialog.cpp
     src/Utils/AnimationLibraryManager.cpp
 )
@@ -42,9 +47,6 @@ target_include_directories(PillarEditor PRIVATE
 # Define static lib for Pillar
 target_compile_definitions(PillarEditor PRIVATE PIL_STATIC_LIB)
 
-# Enable ImGui multi-viewport for the Editor (allows panels to detach into OS windows)
-target_compile_definitions(PillarEditor PRIVATE PIL_IMGUI_ENABLE_VIEWPORTS)
-
 # Add /FS flag for parallel compilation on Windows
 if(MSVC)
     target_compile_options(PillarEditor PRIVATE /FS)
@@ -54,4 +56,7 @@ endif()
 add_custom_command(TARGET PillarEditor POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:OpenAL>" "$<TARGET_FILE_DIR:PillarEditor>"
 )
+
+pillar_copy_vulkan_runtime(PillarEditor)

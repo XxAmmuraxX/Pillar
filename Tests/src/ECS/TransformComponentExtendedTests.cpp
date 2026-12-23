@@ -12,21 +12,22 @@ TEST(TransformComponentExtendedTests, TranslateAndRotateHelpers)
 	TransformComponent t;
 	t.SetPosition(1.0f, 2.0f);
 	t.Translate(3.0f, -1.0f);
-	EXPECT_EQ(t.Position, glm::vec2(4.0f, 1.0f));
+	EXPECT_EQ(t.GetPosition2D(), glm::vec2(4.0f, 1.0f));
 
-	float startRot = t.Rotation;
-	t.Rotate(glm::half_pi<float>());
-	EXPECT_FLOAT_EQ(t.Rotation, startRot + glm::half_pi<float>());
+	float startRot = t.GetRotationZ();
+	t.RotateZ(glm::half_pi<float>());
+	EXPECT_FLOAT_EQ(t.GetRotationZ(), startRot + glm::half_pi<float>());
 
-	t.RotateDegrees(90.0f);
-	EXPECT_NEAR(t.Rotation, startRot + glm::half_pi<float>() + glm::half_pi<float>(), 0.0001f);
+	t.RotateZDegrees(90.0f);
+	// Half a turn can read back as either pi or -pi.
+	EXPECT_NEAR(std::abs(t.GetRotationZ()), startRot + glm::half_pi<float>() + glm::half_pi<float>(), 0.0001f);
 }
 
 TEST(TransformComponentExtendedTests, ScaleHelpers)
 {
 	TransformComponent t;
 	t.SetScale(2.0f, 3.0f);
-	EXPECT_EQ(t.Scale, glm::vec2(2.0f, 3.0f));
+	EXPECT_EQ(t.GetScale2D(), glm::vec2(2.0f, 3.0f));
 
 	t.ScaleBy(0.5f);
 	EXPECT_NEAR(t.Scale.x, 1.0f, 0.0001f);
@@ -41,14 +42,14 @@ TEST(TransformComponentExtendedTests, TRSSetterAndReset)
 {
 	TransformComponent t;
 	t.SetTRS(glm::vec2(5.0f, 6.0f), glm::quarter_pi<float>(), glm::vec2(2.0f, 2.0f));
-	EXPECT_EQ(t.Position, glm::vec2(5.0f, 6.0f));
-	EXPECT_NEAR(t.Rotation, glm::quarter_pi<float>(), 0.0001f);
-	EXPECT_EQ(t.Scale, glm::vec2(2.0f, 2.0f));
+	EXPECT_EQ(t.GetPosition2D(), glm::vec2(5.0f, 6.0f));
+	EXPECT_NEAR(t.GetRotationZ(), glm::quarter_pi<float>(), 0.0001f);
+	EXPECT_EQ(t.GetScale2D(), glm::vec2(2.0f, 2.0f));
 
 	t.Reset();
-	EXPECT_EQ(t.Position, glm::vec2(0.0f, 0.0f));
-	EXPECT_FLOAT_EQ(t.Rotation, 0.0f);
-	EXPECT_EQ(t.Scale, glm::vec2(1.0f, 1.0f));
+	EXPECT_EQ(t.GetPosition2D(), glm::vec2(0.0f, 0.0f));
+	EXPECT_FLOAT_EQ(t.GetRotationZ(), 0.0f);
+	EXPECT_EQ(t.GetScale2D(), glm::vec2(1.0f, 1.0f));
 }
 
 TEST(TransformComponentExtendedTests, TransformPointAndDirection)

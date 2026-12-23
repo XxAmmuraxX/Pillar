@@ -1,4 +1,5 @@
 #include "AnimationManagerPanel.h"
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/Utils/AssetManager.h"
 #include "ConsolePanel.h"
 #include <imgui.h>
@@ -140,7 +141,7 @@ namespace PillarEditor
             auto& frame = clip->Frames[i];
             if (ImGui::TreeNode((void*)(intptr_t)i, "Frame %zu", i))
             {
-                ImGui::Text("Texture: %s", frame.TexturePath.c_str());
+                ImGui::Text("Texture: %s", Pillar::AssetRegistry::Get().GetPath(frame.TextureID).c_str());
                 ImGui::Text("Duration: %.3f sec", frame.Duration);
                 ImGui::Text("UV Min: (%.2f, %.2f)", frame.UVMin.x, frame.UVMin.y);
                 ImGui::Text("UV Max: (%.2f, %.2f)", frame.UVMax.x, frame.UVMax.y);

@@ -1,52 +1,42 @@
 #pragma once
 
-#include "Command.h"
-#include "Pillar/ECS/Entity.h"
-#include "Pillar/ECS/Scene.h"
+#include "SceneCommand.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
-#include <glm/glm.hpp>
+#include <algorithm>
+#include <string>
+#include <utility>
 #include <vector>
-#include <memory>
 
 namespace PillarEditor {
 
     /**
      * @brief Command for entity transform changes
      * 
-     * Stores old and new transform states for position, rotation, and scale.
+     * Stores the whole transform before and after, so depth and tilt are restored too.
      * Supports multiple entities being transformed together.
      */
-    class TransformCommand : public Command
+    class TransformCommand : public SceneCommand
     {
     public:
         struct TransformState
         {
-            entt::entity EntityID;
-            glm::vec2 Position;
-            float Rotation;
-            glm::vec2 Scale;
+            uint64_t EntityID;
+            Pillar::TransformComponent Transform;
         };
 
-        TransformCommand(Pillar::Scene* scene, 
-                        const std::vector<TransformState>& oldStates,
-                        const std::vector<TransformState>& newStates,
-                        const std::string& actionName = "Transform")
-            : m_Scene(scene)
-            , m_OldStates(oldStates)
-            , m_NewStates(newStates)
-            , m_ActionName(actionName)
+        TransformCommand(EditorLayer* editor,
+                        std::vector<TransformState> oldStates,
+                        std::vector<TransformState> newStates,
+                        std::string actionName = "Transform")
+            : SceneCommand(editor)
+            , m_OldStates(std::move(oldStates))
+            , m_NewStates(std::move(newStates))
+            , m_ActionName(std::move(actionName))
         {
         }
 
-        void Execute() override
-        {
-            ApplyStates(m_NewStates);
-        }
-
-        void Undo() override
-        {
-            ApplyStates(m_OldStates);
-        }
+        void Execute() override { ApplyStates(m_NewStates); }
+        void Undo() override { ApplyStates(m_OldStates); }
 
         std::string GetName() const override
         {
@@ -57,44 +47,21 @@ namespace PillarEditor {
 
         bool IsValid() const override
         {
-            if (!m_Scene)
-                return false;
-
-            // Check if all entities still exist
-            auto& registry = m_Scene->GetRegistry();
-            for (const auto& state : m_OldStates)
-            {
-                if (!registry.valid(state.EntityID))
-                    return false;
-            }
-            return true;
+            return std::all_of(m_OldStates.begin(), m_OldStates.end(),
+                [this](const TransformState& state) { return Find(state.EntityID).IsValid(); });
         }
 
     private:
         void ApplyStates(const std::vector<TransformState>& states)
         {
-            if (!m_Scene)
-                return;
-
-            auto& registry = m_Scene->GetRegistry();
-            
             for (const auto& state : states)
             {
-                if (!registry.valid(state.EntityID))
-                    continue;
-
-                if (registry.all_of<Pillar::TransformComponent>(state.EntityID))
-                {
-                    auto& transform = registry.get<Pillar::TransformComponent>(state.EntityID);
-                    transform.Position = state.Position;
-                    transform.Rotation = state.Rotation;
-                    transform.Scale = state.Scale;
-                    transform.Dirty = true;
-                }
+                Pillar::Entity entity = Find(state.EntityID);
+                if (auto* transform = entity.TryGetComponent<Pillar::TransformComponent>())
+                    *transform = state.Transform;
             }
         }
 
-        Pillar::Scene* m_Scene;
         std::vector<TransformState> m_OldStates;
         std::vector<TransformState> m_NewStates;
         std::string m_ActionName;

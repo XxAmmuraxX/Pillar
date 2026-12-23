@@ -52,7 +52,7 @@ TEST(XPCollectionTests, UpdateSpatialGrid_InsertsGems)
 	{
 		Entity gem = scene.CreateEntity("Gem");
 		auto& transform = gem.GetComponent<TransformComponent>();
-		transform.Position = glm::vec2(i * 1.0f, 0);
+		transform.SetPosition(i * 1.0f, 0);
 		gem.AddComponent<XPGemComponent>(1);
 	}
 
@@ -71,18 +71,18 @@ TEST(XPCollectionTests, GemAttraction_MovesTowardPlayer)
 	// Create player
 	Entity player = scene.CreateEntity("Player");
 	auto& playerTransform = player.GetComponent<TransformComponent>();
-	playerTransform.Position = glm::vec2(10, 0);
+	playerTransform.SetPosition(10, 0);
 
 	// Create gem near player
 	Entity gem = scene.CreateEntity("Gem");
 	auto& gemTransform = gem.GetComponent<TransformComponent>();
-	gemTransform.Position = glm::vec2(8, 0); // 2 units away
+	gemTransform.SetPosition(8, 0); // 2 units away
 	gem.AddComponent<VelocityComponent>();
 	auto& gemComp = gem.AddComponent<XPGemComponent>(1);
 	gemComp.AttractionRadius = 5.0f; // Within attraction range
 
 	// Initial position
-	glm::vec2 initialPos = gemTransform.Position;
+	glm::vec2 initialPos = gemTransform.GetPosition2D();
 
 	// Update system
 	system.OnUpdate(0.016f);
@@ -104,12 +104,12 @@ TEST(XPCollectionTests, GemNotAttracted_WhenFarFromPlayer)
 	// Create player
 	Entity player = scene.CreateEntity("Player");
 	auto& playerTransform = player.GetComponent<TransformComponent>();
-	playerTransform.Position = glm::vec2(0, 0);
+	playerTransform.SetPosition(0, 0);
 
 	// Create gem far from player
 	Entity gem = scene.CreateEntity("Gem");
 	auto& gemTransform = gem.GetComponent<TransformComponent>();
-	gemTransform.Position = glm::vec2(100, 100); // Very far away
+	gemTransform.SetPosition(100, 100); // Very far away
 	gem.AddComponent<VelocityComponent>();
 	auto& gemComp = gem.AddComponent<XPGemComponent>(1);
 	gemComp.AttractionRadius = 3.0f; // Small attraction radius
@@ -135,22 +135,22 @@ TEST(XPCollectionTests, GemCollection_DestroysWhenClose)
 	// Create player
 	Entity player = scene.CreateEntity("Player");
 	auto& playerTransform = player.GetComponent<TransformComponent>();
-	playerTransform.Position = glm::vec2(0, 0);
+	playerTransform.SetPosition(0, 0);
 
 	// Create gem very close to player (should be collected)
 	Entity gem = scene.CreateEntity("Gem");
 	auto& gemTransform = gem.GetComponent<TransformComponent>();
-	gemTransform.Position = glm::vec2(0.1f, 0.1f); // Very close
+	gemTransform.SetPosition(0.1f, 0.1f); // Very close
 	gem.AddComponent<VelocityComponent>();
 	gem.AddComponent<XPGemComponent>(5);
 
-	EXPECT_EQ(scene.GetRegistry().alive(), 2); // Player + Gem
+	EXPECT_EQ(scene.GetEntityCount(), 2); // Player + Gem
 
 	// Update system
 	system.OnUpdate(0.016f);
 
 	// Gem should be collected (destroyed)
-	EXPECT_EQ(scene.GetRegistry().alive(), 1); // Only player remains
+	EXPECT_EQ(scene.GetEntityCount(), 1); // Only player remains
 }
 
 TEST(XPCollectionTests, MultipleGems_ProcessedIndependently)
@@ -162,19 +162,19 @@ TEST(XPCollectionTests, MultipleGems_ProcessedIndependently)
 	// Create player
 	Entity player = scene.CreateEntity("Player");
 	auto& playerTransform = player.GetComponent<TransformComponent>();
-	playerTransform.Position = glm::vec2(0, 0);
+	playerTransform.SetPosition(0, 0);
 
 	// Create gem close to player (will be attracted)
 	Entity gem1 = scene.CreateEntity("Gem1");
 	auto& gem1Transform = gem1.GetComponent<TransformComponent>();
-	gem1Transform.Position = glm::vec2(2, 0);
+	gem1Transform.SetPosition(2, 0);
 	gem1.AddComponent<VelocityComponent>();
 	auto& gem1Comp = gem1.AddComponent<XPGemComponent>(1);
 
 	// Create gem far from player (will not be attracted)
 	Entity gem2 = scene.CreateEntity("Gem2");
 	auto& gem2Transform = gem2.GetComponent<TransformComponent>();
-	gem2Transform.Position = glm::vec2(20, 20);
+	gem2Transform.SetPosition(20, 20);
 	gem2.AddComponent<VelocityComponent>();
 	auto& gem2Comp = gem2.AddComponent<XPGemComponent>(1);
 

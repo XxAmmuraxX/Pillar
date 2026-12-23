@@ -24,12 +24,12 @@ namespace Pillar
 #define PIL_CORE_WARN(...)     ::Pillar::Logger::GetCoreLogger()->warn(__VA_ARGS__)
 #define PIL_CORE_INFO(...)     ::Pillar::Logger::GetCoreLogger()->info(__VA_ARGS__)
 #define PIL_CORE_TRACE(...)    ::Pillar::Logger::GetCoreLogger()->trace(__VA_ARGS__)
-#define PIL_CORE_FATAL(...)    ::Pillar::Logger::GetCoreLogger()->fatal(__VA_ARGS__)
+#define PIL_CORE_FATAL(...)    ::Pillar::Logger::GetCoreLogger()->critical(__VA_ARGS__)
 
 // Client log macros
 #define PIL_ERROR(...)         ::Pillar::Logger::GetClientLogger()->error(__VA_ARGS__)
 #define PIL_WARN(...)          ::Pillar::Logger::GetClientLogger()->warn(__VA_ARGS__)
 #define PIL_INFO(...)          ::Pillar::Logger::GetClientLogger()->info(__VA_ARGS__)
 #define PIL_TRACE(...)         ::Pillar::Logger::GetClientLogger()->trace(__VA_ARGS__)
-#define PIL_FATAL(...)         ::Pillar::Logger::GetClientLogger()->fatal(__VA_ARGS__)
+#define PIL_FATAL(...)         ::Pillar::Logger::GetClientLogger()->critical(__VA_ARGS__)
 

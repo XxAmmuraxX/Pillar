@@ -20,13 +20,12 @@ namespace Pillar
 			auto view = registry.view<TransformComponent, Light2DComponent>();
 			for (auto entity : view)
 			{
-				auto& transform = view.get<TransformComponent>(entity);
 				auto& lightComp = view.get<Light2DComponent>(entity);
 
 				Light2DSubmit light;
 				light.Type = lightComp.Type;
-				light.Position = transform.Position;
-				light.Direction = Transform2D::Forward(transform.Rotation);
+				light.Position = glm::vec2(m_Scene->GetWorldPosition(entity));
+				light.Direction = Transform2D::Forward(m_Scene->GetWorldRotationZ(entity));
 				light.Color = lightComp.Color;
 				light.Intensity = lightComp.Intensity;
 				light.Radius = lightComp.Radius;
@@ -45,7 +44,6 @@ namespace Pillar
 			auto view = registry.view<TransformComponent, ShadowCaster2DComponent>();
 			for (auto entity : view)
 			{
-				auto& transform = view.get<TransformComponent>(entity);
 				auto& casterComp = view.get<ShadowCaster2DComponent>(entity);
 				if (casterComp.Points.size() < 2)
 					continue;
@@ -56,8 +54,9 @@ namespace Pillar
 				caster.LayerMask = casterComp.LayerMask;
 				caster.WorldPoints.reserve(casterComp.Points.size());
 
+				const glm::mat4 world = m_Scene->ComputeWorldTransform(entity);
 				for (const auto& local : casterComp.Points)
-					caster.WorldPoints.push_back(transform.TransformPoint(local));
+					caster.WorldPoints.push_back(glm::vec2(world * glm::vec4(local, 0.0f, 1.0f)));
 
 				Lighting2D::SubmitShadowCaster(caster);
 			}

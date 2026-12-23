@@ -4,13 +4,14 @@
 #include "Components/Core/TagComponent.h"
 #include "Components/Core/UUIDComponent.h"
 #include "Components/Core/HierarchyComponent.h"
+#include "Pillar/Assets/JsonAssets.h"
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/Logger.h"
 #include "Pillar/Utils/AssetManager.h"
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iterator>
-#include <queue>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -21,23 +22,23 @@ using json = nlohmann::json;
 namespace {
 	std::filesystem::path ResolveSavePath(const std::string& filepath)
 	{
-		auto inputPath = std::filesystem::path(filepath);
+		auto inputPath = std::filesystem::u8path(filepath);
 		if (inputPath.is_absolute())
 			return inputPath;
-		auto assetsDir = std::filesystem::path(Pillar::AssetManager::GetAssetsDirectory());
+		auto assetsDir = std::filesystem::u8path(Pillar::AssetManager::GetAssetsDirectory());
 		return assetsDir / inputPath;
 	}
 
 	std::filesystem::path ResolveLoadPath(const std::string& filepath)
 	{
-		auto inputPath = std::filesystem::path(filepath);
+		auto inputPath = std::filesystem::u8path(filepath);
 		if (inputPath.is_absolute())
 			return inputPath;
 
-		std::filesystem::path resolved = Pillar::AssetManager::GetAssetPath(filepath);
+		std::filesystem::path resolved = std::filesystem::u8path(Pillar::AssetManager::GetAssetPath(filepath));
 		if (!std::filesystem::exists(resolved))
 		{
-			auto assetsDir = std::filesystem::path(Pillar::AssetManager::GetAssetsDirectory());
+			auto assetsDir = std::filesystem::u8path(Pillar::AssetManager::GetAssetsDirectory());
 			resolved = assetsDir / inputPath;
 		}
 		return resolved;
@@ -49,37 +50,10 @@ namespace {
 		if (!scene || !root)
 			return entities;
 
+		if (includeChildren)
+			return scene->GetEntityAndDescendants(root);
+
 		entities.push_back(root);
-		if (!includeChildren)
-			return entities;
-
-		auto& registry = scene->GetRegistry();
-		std::unordered_multimap<uint64_t, entt::entity> childrenByParent;
-		auto view = registry.view<Pillar::HierarchyComponent, Pillar::UUIDComponent>();
-		for (auto entityHandle : view)
-		{
-			const auto& hierarchy = view.get<Pillar::HierarchyComponent>(entityHandle);
-			childrenByParent.emplace(hierarchy.ParentUUID, entityHandle);
-		}
-
-		std::queue<uint64_t> queue;
-		queue.push(root.GetUUID());
-		while (!queue.empty())
-		{
-			uint64_t parentUUID = queue.front();
-			queue.pop();
-
-			auto range = childrenByParent.equal_range(parentUUID);
-			for (auto it = range.first; it != range.second; ++it)
-			{
-				Pillar::Entity child(it->second, scene);
-				if (!child)
-					continue;
-				entities.push_back(child);
-				queue.push(child.GetUUID());
-			}
-		}
-
 		return entities;
 	}
 
@@ -122,78 +96,118 @@ namespace {
 		return prefabJson;
 	}
 
-	Pillar::Entity InstantiatePrefabFromJson(Pillar::Scene* scene, json prefabJson, const Pillar::PrefabOptions& options)
+	Pillar::Entity InstantiatePrefabFromJson(Pillar::Scene* scene, json prefabJson, const Pillar::PrefabOptions& options, const std::string& fileVersion)
 	{
-		if (!scene || prefabJson.is_null() || !prefabJson.contains("entities"))
+		if (!scene || !prefabJson.is_object() || !prefabJson.contains("entities") || !prefabJson["entities"].is_array())
 			return Pillar::Entity();
 
 		std::vector<Pillar::Entity> created;
-		created.reserve(prefabJson["entities"].size());
-		std::unordered_map<uint64_t, uint64_t> uuidRemap;
-
-		for (const auto& entityJson : prefabJson["entities"])
+		try
 		{
-			uint64_t sourceUUID = entityJson.contains("uuid") ? entityJson["uuid"].get<uint64_t>() : 0;
-			std::string tag = entityJson.contains("tag") ? entityJson["tag"].get<std::string>() : "Entity";
-			Pillar::Entity entity = (options.PreserveUUIDs && sourceUUID != 0) ?
-				scene->CreateEntityWithUUID(sourceUUID, tag) :
-				scene->CreateEntity(tag);
+			created.reserve(prefabJson["entities"].size());
+			std::unordered_map<uint64_t, uint64_t> uuidRemap;
 
-			created.push_back(entity);
-			if (sourceUUID != 0)
+			for (const auto& entityJson : prefabJson["entities"])
 			{
-				uuidRemap[sourceUUID] = entity.GetComponent<Pillar::UUIDComponent>().UUID;
-			}
-		}
+				uint64_t sourceUUID = entityJson.contains("uuid") ? entityJson["uuid"].get<uint64_t>() : 0;
+				std::string tag = entityJson.contains("tag") ? entityJson["tag"].get<std::string>() : "Entity";
+				Pillar::Entity entity = (options.PreserveUUIDs && sourceUUID != 0) ?
+					scene->CreateEntityWithUUID(sourceUUID, tag) :
+					scene->CreateEntity(tag);
 
-		if (!options.PreserveUUIDs)
-		{
-			for (auto& entityJson : prefabJson["entities"])
-			{
-				auto it = entityJson.find("hierarchy");
-				if (it != entityJson.end() && it->is_object())
+				created.push_back(entity);
+				if (sourceUUID != 0)
 				{
-					uint64_t oldParent = it->value("parentUUID", 0ull);
-					if (oldParent != 0)
+					uuidRemap[sourceUUID] = entity.GetComponent<Pillar::UUIDComponent>().UUID;
+				}
+			}
+
+			if (!options.PreserveUUIDs)
+			{
+				for (auto& entityJson : prefabJson["entities"])
+				{
+					auto it = entityJson.find("hierarchy");
+					if (it != entityJson.end() && it->is_object())
 					{
-						auto mapIt = uuidRemap.find(oldParent);
-						(*it)["parentUUID"] = (mapIt != uuidRemap.end()) ? mapIt->second : 0ull;
+						uint64_t oldParent = it->value("parentUUID", 0ull);
+						if (oldParent != 0)
+						{
+							auto mapIt = uuidRemap.find(oldParent);
+							(*it)["parentUUID"] = (mapIt != uuidRemap.end()) ? mapIt->second : 0ull;
+						}
 					}
 				}
 			}
-		}
 
-		auto& registry = Pillar::ComponentRegistry::Get();
-		for (size_t i = 0; i < prefabJson["entities"].size(); ++i)
-		{
-			const auto& entityJson = prefabJson["entities"][i];
-			Pillar::Entity entity = created[i];
-
-			for (const auto& [key, registration] : registry.GetRegistrations())
+			auto& registry = Pillar::ComponentRegistry::Get();
+			for (size_t i = 0; i < prefabJson["entities"].size(); ++i)
 			{
-				if (entityJson.contains(key))
+				const auto& entityJson = prefabJson["entities"][i];
+				Pillar::Entity entity = created[i];
+
+				for (const auto& [key, registration] : registry.GetRegistrations())
 				{
-					registration.Deserialize(entity, entityJson[key]);
+					if (entityJson.contains(key))
+					{
+						registration.Deserialize(entity, entityJson[key]);
+					}
 				}
 			}
+
+			Pillar::SceneSerializer::MakeChildrenRelativeIfNeeded(*scene, created, fileVersion);
+
+			uint64_t rootUUID = 0;
+			if (prefabJson.contains("prefab") && prefabJson["prefab"].contains("root"))
+				rootUUID = prefabJson["prefab"]["root"].get<uint64_t>();
+
+			if (!options.PreserveUUIDs && rootUUID != 0)
+			{
+				auto it = uuidRemap.find(rootUUID);
+				if (it != uuidRemap.end())
+					rootUUID = it->second;
+			}
+
+			Pillar::Entity root = rootUUID != 0 ? scene->FindEntityByUUID(rootUUID) : Pillar::Entity();
+			if (!root && !created.empty())
+				root = created.front();
+
+			return root;
 		}
-
-		uint64_t rootUUID = 0;
-		if (prefabJson.contains("prefab") && prefabJson["prefab"].contains("root"))
-			rootUUID = prefabJson["prefab"]["root"].get<uint64_t>();
-
-		if (!options.PreserveUUIDs && rootUUID != 0)
+		catch (const std::exception& e)
 		{
-			auto it = uuidRemap.find(rootUUID);
-			if (it != uuidRemap.end())
-				rootUUID = it->second;
+			for (Pillar::Entity entity : created)
+			{
+				if (entity)
+					scene->DestroyEntity(entity);
+			}
+			PIL_CORE_ERROR("Failed to instantiate prefab: {}", e.what());
+			return Pillar::Entity();
 		}
+	}
 
-		Pillar::Entity root = rootUUID != 0 ? scene->FindEntityByUUID(rootUUID) : Pillar::Entity();
-		if (!root && !created.empty())
-			root = created.front();
+	Pillar::Entity DeserializePrefabJson(Pillar::Scene* scene, json prefabJson, const Pillar::PrefabOptions& options)
+	{
+		try
+		{
+			if (!prefabJson.is_object())
+			{
+				PIL_CORE_ERROR("Prefab JSON root must be an object");
+				return {};
+			}
 
-		return root;
+			std::string fileVersion = Pillar::SceneSerializer::GetCurrentVersion();
+			if (prefabJson.contains("prefab") && prefabJson["prefab"].contains("version") && prefabJson["prefab"]["version"].is_string())
+				fileVersion = prefabJson["prefab"]["version"].get<std::string>();
+
+			Pillar::SceneSerializer::ApplyMigrationIfNeeded(prefabJson, fileVersion);
+			Pillar::AssetRegistry::Get().Preload(Pillar::FindAssetIDs(prefabJson));
+			return InstantiatePrefabFromJson(scene, std::move(prefabJson), options, fileVersion);
+		}
+		catch (const std::exception& e)
+		{
+			PIL_CORE_ERROR("Failed to deserialize prefab: {}", e.what());
+			return {};
+		}
 	}
 }
 
@@ -287,21 +301,17 @@ namespace Pillar {
 
 	Entity PrefabSerializer::DeserializeFromString(const std::string& data, const PrefabOptions& options)
 	{
+		json prefabJson;
 		try
 		{
-			json prefabJson = json::parse(data);
-			std::string fileVersion = SceneSerializer::GetCurrentVersion();
-			if (prefabJson.contains("prefab") && prefabJson["prefab"].contains("version") && prefabJson["prefab"]["version"].is_string())
-				fileVersion = prefabJson["prefab"]["version"].get<std::string>();
-
-			SceneSerializer::ApplyMigrationIfNeeded(prefabJson, fileVersion);
-			return InstantiatePrefabFromJson(m_Scene, prefabJson, options);
+			prefabJson = json::parse(data);
 		}
 		catch (const json::parse_error& e)
 		{
 			PIL_CORE_ERROR("Failed to parse prefab JSON: {}", e.what());
 			return {};
 		}
+		return DeserializePrefabJson(m_Scene, std::move(prefabJson), options);
 	}
 
 	Entity PrefabSerializer::DeserializeFromFile(const std::string& filepath, const PrefabOptions& options)
@@ -325,12 +335,7 @@ namespace Pillar {
 			return {};
 		}
 
-		std::string fileVersion = SceneSerializer::GetCurrentVersion();
-		if (prefabJson.contains("prefab") && prefabJson["prefab"].contains("version") && prefabJson["prefab"]["version"].is_string())
-			fileVersion = prefabJson["prefab"]["version"].get<std::string>();
-
-		SceneSerializer::ApplyMigrationIfNeeded(prefabJson, fileVersion);
-		return InstantiatePrefabFromJson(m_Scene, prefabJson, options);
+		return DeserializePrefabJson(m_Scene, std::move(prefabJson), options);
 	}
 
 	Entity PrefabSerializer::DeserializeFromBinary(const std::vector<uint8_t>& data, const PrefabOptions& options)
@@ -349,12 +354,7 @@ namespace Pillar {
 			return {};
 		}
 
-		std::string fileVersion = SceneSerializer::GetCurrentVersion();
-		if (prefabJson.contains("prefab") && prefabJson["prefab"].contains("version") && prefabJson["prefab"]["version"].is_string())
-			fileVersion = prefabJson["prefab"]["version"].get<std::string>();
-
-		SceneSerializer::ApplyMigrationIfNeeded(prefabJson, fileVersion);
-		return InstantiatePrefabFromJson(m_Scene, prefabJson, options);
+		return DeserializePrefabJson(m_Scene, std::move(prefabJson), options);
 	}
 
 	Entity PrefabSerializer::DeserializeBinaryFromFile(const std::string& filepath, const PrefabOptions& options)

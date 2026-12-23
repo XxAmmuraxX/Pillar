@@ -10,11 +10,11 @@ namespace PillarEditor {
     public:
         // Opens a file dialog for opening a file
         // Returns the selected file path, or empty optional if cancelled
-        static std::optional<std::string> OpenFile(const char* filter);
+        static std::optional<std::string> OpenFile(const wchar_t* filter);
         
         // Opens a file dialog for saving a file
         // Returns the selected file path, or empty optional if cancelled
-        static std::optional<std::string> SaveFile(const char* filter);
+        static std::optional<std::string> SaveFile(const wchar_t* filter);
     };
 
 }

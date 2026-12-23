@@ -1,4 +1,5 @@
 #include "Pillar/Audio/WavLoader.h"
+#include <filesystem>
 #include "Pillar/Logger.h"
 #include <fstream>
 #include <cstring>
@@ -8,7 +9,7 @@ namespace Pillar {
     bool WavLoader::Load(const std::string& filepath, WavData& outData)
     {
         // Open file in binary mode
-        std::ifstream file(filepath, std::ios::binary | std::ios::ate);
+        std::ifstream file(std::filesystem::u8path(filepath), std::ios::binary | std::ios::ate);
         if (!file.is_open())
         {
             PIL_CORE_ERROR("WavLoader: Failed to open file: {0}", filepath);

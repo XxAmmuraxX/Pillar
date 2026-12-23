@@ -1,6 +1,8 @@
 #include "EditorCamera.h"
 #include "Pillar/Input.h"
 #include "Pillar/KeyCodes.h"
+#include "Pillar/Renderer/Projection.h"
+#include <glm/gtc/constants.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -11,6 +13,7 @@ namespace PillarEditor {
     {
         UpdateProjection();
         UpdateView();
+        Reset3D();
     }
 
     EditorCamera::EditorCamera(float aspectRatio)
@@ -19,6 +22,7 @@ namespace PillarEditor {
     {
         UpdateProjection();
         UpdateView();
+        Reset3D();
     }
 
     void EditorCamera::OnUpdate(float deltaTime)
@@ -26,6 +30,12 @@ namespace PillarEditor {
         // Get current mouse position
         auto [mouseX, mouseY] = Pillar::Input::GetMousePosition();
         glm::vec2 currentMousePos = { mouseX, mouseY };
+        if (m_3D || m_Drag != Drag::None)
+        {
+            m_IsPanning = false;
+            Update3D(deltaTime, currentMousePos);
+            return;
+        }
 
         // Middle mouse button panning
         if (Pillar::Input::IsMouseButtonPressed(2)) // Middle mouse button
@@ -65,8 +75,99 @@ namespace PillarEditor {
         );
     }
 
+    glm::quat EditorCamera::GetOrientation() const
+    {
+        return glm::angleAxis(m_Yaw, glm::vec3(0, 1, 0)) * glm::angleAxis(m_Pitch, glm::vec3(1, 0, 0));
+    }
+
+    void EditorCamera::Update3D(float deltaTime, const glm::vec2& mouse)
+    {
+        using Pillar::Input;
+        const bool alt = Input::IsKeyPressed(PIL_KEY_LEFT_ALT) || Input::IsKeyPressed(PIL_KEY_RIGHT_ALT);
+        const Drag drag = !m_3D ? Drag::None
+            : Input::IsMouseButtonPressed(1) ? Drag::Look
+            : Input::IsMouseButtonPressed(2) ? Drag::Slide
+            : Input::IsMouseButtonPressed(0) && (alt || m_Drag == Drag::Circle) ? Drag::Circle : Drag::None;
+        if (drag != m_Drag)
+        {
+            // Hidden while flying, so that it can't run into the edge of the screen.
+            Input::SetCursorMode(drag == Drag::Look ? Pillar::CursorMode::Locked : Pillar::CursorMode::Normal);
+            m_Drag = drag;
+            m_LastMousePosition = mouse;
+            return;
+        }
+        if (drag == Drag::None)
+            return;
+
+        const glm::vec2 delta = mouse - m_LastMousePosition;
+        m_LastMousePosition = mouse;
+        if (drag == Drag::Slide)
+        {
+            const float unitsPerPixel = 2.0f * m_Distance * std::tan(FieldOfView * 0.5f) / m_ViewportHeight;
+            m_Eye += GetOrientation() * glm::vec3(-delta.x, delta.y, 0.0f) * unitsPerPixel;
+            return;
+        }
+
+        const glm::vec3 center = m_Eye + GetOrientation() * glm::vec3(0, 0, -m_Distance);
+        constexpr float radiansPerPixel = 0.004f;
+        m_Yaw = std::remainder(m_Yaw - delta.x * radiansPerPixel, glm::two_pi<float>());
+        m_Pitch = std::clamp(m_Pitch - delta.y * radiansPerPixel, -1.55f, 1.55f); // Not quite straight up or down
+        if (drag == Drag::Circle)
+        {
+            m_Eye = center + GetOrientation() * glm::vec3(0, 0, m_Distance);
+            return;
+        }
+
+        const auto key = [](int positive, int negative) {
+            return float(Input::IsKeyPressed(positive)) - float(Input::IsKeyPressed(negative));
+        };
+        const glm::vec3 direction = GetOrientation() * glm::vec3(key(PIL_KEY_D, PIL_KEY_A), 0.0f, key(PIL_KEY_S, PIL_KEY_W)) +
+                                    glm::vec3(0.0f, key(PIL_KEY_E, PIL_KEY_Q), 0.0f);
+        if (glm::length(direction) > 0.0f)
+        {
+            const bool fast = Input::IsKeyPressed(PIL_KEY_LEFT_SHIFT) || Input::IsKeyPressed(PIL_KEY_RIGHT_SHIFT);
+            m_Eye += glm::normalize(direction) * (m_FlySpeed * (fast ? 4.0f : 1.0f) * std::min(deltaTime, 0.1f));
+        }
+    }
+
+    Pillar::SceneView EditorCamera::GetView() const
+    {
+        if (!m_3D)
+            return { m_Camera.GetViewMatrix(), m_Camera.GetProjectionMatrix() };
+        const glm::mat4 view = glm::mat4_cast(glm::conjugate(GetOrientation())) * glm::translate(glm::mat4(1.0f), -m_Eye);
+        return { view, Pillar::PerspectiveProjection(FieldOfView, m_AspectRatio, 0.05f) };
+    }
+
+    void EditorCamera::Focus3D(const glm::vec3& center, float radius)
+    {
+        const float narrowest = std::min(1.0f, m_AspectRatio);
+        m_Distance = std::max(radius, 0.05f) * 1.3f / (std::sin(FieldOfView * 0.5f) * narrowest);
+        m_Eye = center + GetOrientation() * glm::vec3(0, 0, m_Distance);
+    }
+
+    void EditorCamera::Reset3D()
+    {
+        m_Yaw = 0.6f;
+        m_Pitch = -0.45f;
+        m_FlySpeed = 6.0f;
+        Focus3D(glm::vec3(0.0f), 3.0f);
+    }
+
     bool EditorCamera::OnMouseScrolled(Pillar::MouseScrolledEvent& e)
     {
+        if (m_3D)
+        {
+            if (IsFlying())
+                m_FlySpeed = std::clamp(m_FlySpeed * std::pow(1.2f, e.GetYOffset()), 0.1f, 1000.0f);
+            else
+            {
+                const float distance = std::max(m_Distance * std::pow(0.85f, e.GetYOffset()), 0.05f);
+                m_Eye += GetOrientation() * glm::vec3(0, 0, distance - m_Distance);
+                m_Distance = distance;
+            }
+            return true;
+        }
+
         // Zoom speed is proportional to current zoom level for smooth feel
         float zoomFactor = 1.0f - e.GetYOffset() * m_ZoomSpeed;
         zoomFactor = std::clamp(zoomFactor, 0.8f, 1.2f);  // Clamp to prevent extreme jumps

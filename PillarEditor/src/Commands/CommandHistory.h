@@ -168,6 +168,28 @@ namespace PillarEditor {
         }
 
         /**
+         * @brief Start an empty history and keep the current one for later
+         * Used by play mode, whose changes are thrown away on Stop
+         */
+        void SetAside()
+        {
+            m_AsideUndoStack = std::move(m_UndoStack);
+            m_AsideRedoStack = std::move(m_RedoStack);
+            Clear();
+        }
+
+        /**
+         * @brief Drop the current history and return to the one that was set aside
+         */
+        void BringBack()
+        {
+            m_UndoStack = std::move(m_AsideUndoStack);
+            m_RedoStack = std::move(m_AsideRedoStack);
+            m_AsideUndoStack.clear();
+            m_AsideRedoStack.clear();
+        }
+
+        /**
          * @brief Get size of undo stack
          */
         size_t GetUndoStackSize() const { return m_UndoStack.size(); }
@@ -188,6 +210,8 @@ namespace PillarEditor {
     private:
         std::vector<std::unique_ptr<Command>> m_UndoStack;
         std::vector<std::unique_ptr<Command>> m_RedoStack;
+        std::vector<std::unique_ptr<Command>> m_AsideUndoStack;
+        std::vector<std::unique_ptr<Command>> m_AsideRedoStack;
         size_t m_MaxHistorySize;
         OnCommandExecutedCallback m_OnCommandExecuted;
     };

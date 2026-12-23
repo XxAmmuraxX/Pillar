@@ -69,3 +69,62 @@ jobs:
       #     $p = Start-Process -FilePath .\bin\Debug-x64\Sandbox\SandboxApp.exe -PassThru
       #     Start-Sleep -Seconds 3
       #     Stop-Process -Id $p.Id -ErrorAction Stop
+
+  # Vulkan on a processor instead of a graphics card, with the validation layer watching every call.
+  # Pictures, draw calls and errors are checked. Times are not: they mean nothing on such a machine.
+  vulkan:
+    name: Vulkan tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install jinja2
+
+      - name: Install Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v4
+
+      # Some of these tests also run on OpenGL.
+      - name: Setup Mesa3D (Software OpenGL)
+        uses: ssciwr/setup-mesa-dist-win@v2
+
+      - name: Install the Vulkan SDK and a software driver
+        uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          install_runtime: true
+          install_lavapipe: true
+          lavapipe_destination: C:\lavapipe
+          cache: true
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure CMake
+        run: |
+          cmake --preset ci -DPILLAR_ENABLE_VULKAN=ON "-DPILLAR_VULKAN_SDK=$env:VULKAN_SDK"
+
+      - name: Build
+        run: |
+          cmake --build --preset ci --target PillarTests
+
+      - name: Run Vulkan tests
+        run: |
+          $env:VK_LAYER_PATH = "$env:VULKAN_SDK\Bin"
+          .\bin\Debug-x64\Tests\PillarTests.exe --gtest_output=xml:vulkan-results.xml "--gtest_filter=*Vulkan*:*EngineShader*-*Performance*"
+        env:
+          GALLIUM_DRIVER: llvmpipe
+          PILLAR_VULKAN_VALIDATION: 1
+          VK_DRIVER_FILES: C:\lavapipe\share\vulkan\icd.d\lvp_icd.x86_64.json
+
+      - name: Publish Test Results
+        uses: EnricoMi/publish-unit-test-result-action/windows@v2
+        if: always()
+        with:
+          check_name: Vulkan test results
+          files: vulkan-results.xml

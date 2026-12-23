@@ -1,6 +1,9 @@
 #include "Pillar.h"
 #include "Pillar/EntryPoint.h"
 #include "TopDownShooter/SwarmSlayerLayer.h"
+#include "BenchmarkLayer.h"
+#include "Cube3DDemoLayer.h"
+#include "Platform/Environment.h"
 
 // Demo Layers (commented out)
 // #include "TopDownShooter/GameLayer.h"
@@ -24,8 +27,14 @@ class Sandbox : public Pillar::Application
 public:
 	Sandbox()
 	{
-		// SWARM SLAYER - Top-Down Shooter Game
-		PushLayer(new Game::SwarmSlayerLayer());
+		// PILLAR_DEMO=cube shows the 3D renderer prototype.
+		if (BenchmarkLayer::IsRequested())
+			PushLayer(new BenchmarkLayer());
+		else if (Pillar::ReadEnvironmentVariable("PILLAR_DEMO") == "cube")
+			PushLayer(new Cube3DDemoLayer());
+		else
+			// SWARM SLAYER - Top-Down Shooter Game
+			PushLayer(new Game::SwarmSlayerLayer());
 	}
 
 	~Sandbox()

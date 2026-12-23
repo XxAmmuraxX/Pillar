@@ -1,4 +1,5 @@
 #include "TemplateManager.h"
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/ComponentRegistry.h"
 #include "Pillar/Logger.h"
 #include <fstream>
@@ -9,16 +10,10 @@ using json = nlohmann::json;
 namespace PillarEditor
 {
     TemplateManager::TemplateManager()
-        : m_TemplatesDirectory("assets/templates")
+        : m_TemplatesDirectory((Pillar::AssetRegistry::Get().GetRoot() / "templates").u8string())
     {
         // Ensure builtin components are registered
         Pillar::ComponentRegistry::Get().EnsureBuiltinsRegistered();
-        
-        // Create templates directory if it doesn't exist
-        if (!std::filesystem::exists(m_TemplatesDirectory))
-        {
-            std::filesystem::create_directories(m_TemplatesDirectory);
-        }
         
         LoadTemplatesFromDirectory();
     }
@@ -176,6 +171,9 @@ namespace PillarEditor
         
         for (const auto& [key, registration] : componentRegistry.GetRegistrations())
         {
+            if (key == "hierarchy")
+                continue; // A template stands alone. Its parent belongs to the scene it came from.
+
             json componentJson = registration.Serialize(entity);
             if (!componentJson.is_null())
             {
@@ -238,6 +236,7 @@ namespace PillarEditor
             PIL_CORE_INFO("Saving template to: {}", templateData.FilePath);
             PIL_CORE_INFO("Components JSON:\n{}", templateData.ComponentsJSON);
 
+            std::filesystem::create_directories(m_TemplatesDirectory);
             std::ofstream file(templateData.FilePath);
             if (!file.is_open())
             {

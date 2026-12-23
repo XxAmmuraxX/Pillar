@@ -1,4 +1,5 @@
 #include "AnimationLibraryManager.h"
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Systems/AnimationSystem.h"
 #include "Pillar/Utils/AnimationLoader.h"
 #include "Pillar/Logger.h"
@@ -12,8 +13,7 @@ namespace PillarEditor {
 
 	AnimationLibraryManager::AnimationLibraryManager()
 	{
-		// Default to assets/animations/ directory
-		m_AnimationsDirectory = "assets/animations";
+		m_AnimationsDirectory = Pillar::AssetRegistry::Get().GetRoot() / "animations";
 	}
 
 	void AnimationLibraryManager::Initialize(Pillar::AnimationSystem* animSystem)
@@ -72,7 +72,8 @@ namespace PillarEditor {
 					// Recursively scan subdirectories
 					ScanDirectoryRecursive(entry.path());
 				}
-				else if (entry.is_regular_file() && IsAnimationFile(entry.path()))
+				else if (entry.is_regular_file() && IsAnimationFile(entry.path()) &&
+				         std::find(m_ClipFiles.begin(), m_ClipFiles.end(), entry.path()) == m_ClipFiles.end())
 				{
 					m_ClipFiles.push_back(entry.path());
 				}
@@ -334,7 +335,7 @@ namespace PillarEditor {
 				// New file discovered
 				PIL_CORE_INFO("Discovered new animation file: {}", pathStr);
 				
-				if (m_AnimSystem->LoadAnimationClip(pathStr))
+				if (ReloadClip(filepath))
 				{
 					ConsolePanel::Log("Loaded new animation: " + filepath.filename().string(), LogLevel::Info);
 					anyChanges = true;

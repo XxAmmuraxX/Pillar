@@ -106,7 +106,7 @@ public:
 	 * @code
 	 * pool.SetResetCallback([](Entity entity) {
 	 *     auto& transform = entity.GetComponent<TransformComponent>();
-	 *     transform.Position = glm::vec2(0.0f);
+	 *     transform.Reset();
 	 *     
 	 *     auto& bullet = entity.GetComponent<BulletComponent>();
 	 *     bullet.TimeAlive = 0.0f;

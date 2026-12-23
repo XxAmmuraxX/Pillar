@@ -1,12 +1,57 @@
 #include "PostProcessing.h"
-#include "Pillar/Renderer/RenderCommand.h"
+#include "Pillar/Renderer/Renderer.h"
 #include "Pillar/Renderer/EmbeddedShaders.h"
 #include "Pillar/Logger.h"
 #include <algorithm>
-#include <array>
-#include <glad/gl.h>
 
 namespace Pillar {
+
+    namespace {
+
+        const DescriptorSetLayout InputLayout{ { 0, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+
+        // Push-constant structs mirror the std140 parameter blocks in EmbeddedShaders.h.
+        struct alignas(16) GrayscaleParams
+        {
+            float Intensity;
+        };
+
+        struct alignas(16) VignetteParams
+        {
+            float Intensity;
+            float Radius;
+            float Softness;
+        };
+
+        struct alignas(16) ChromaticAberrationParams
+        {
+            float Intensity;
+            float Offset;
+        };
+
+    }
+
+    std::shared_ptr<Pipeline> PostProcessEffect::CreateFullscreenPipeline(const std::shared_ptr<Shader>& shader, const std::string& debugName,
+                                                                          uint32_t pushConstantSize)
+    {
+        if (!shader)
+        {
+            PIL_CORE_ERROR("PostProcessing: Failed to create {} shader!", debugName);
+            return nullptr;
+        }
+
+        PipelineSpecification spec;
+        spec.DebugName = debugName;
+        spec.ShaderProgram = shader;
+        spec.Layout.Sets = { InputLayout };
+        if (pushConstantSize)
+            spec.Layout.PushConstants = { pushConstantSize, ShaderStage::Fragment };
+        spec.VertexLayout = {
+            { ShaderDataType::Float2, "a_Position" },
+            { ShaderDataType::Float2, "a_TexCoord" }
+        };
+        return Pipeline::Create(spec);
+    }
 
     // ========================================================================
     // GrayscaleEffect
@@ -17,31 +62,23 @@ namespace Pillar {
     void GrayscaleEffect::Init()
     {
         // Use embedded shaders for SDK distribution (no file dependencies)
-        m_Shader = Shader::Create(
-            EmbeddedShaders::PostProcessVertex,
-            EmbeddedShaders::GrayscaleFragment
-        );
-        
-        if (!m_Shader)
-        {
-            PIL_CORE_ERROR("PostProcessing: Failed to create GrayscaleEffect shader!");
-            return;
-        }
-        
-        PIL_CORE_INFO("PostProcessing: GrayscaleEffect initialized");
+        m_Pipeline = CreateFullscreenPipeline(
+            Shader::Create(EmbeddedShaders::FullscreenVertex, EmbeddedShaders::GrayscaleFragment),
+            "GrayscaleEffect", sizeof(GrayscaleParams));
+
+        if (m_Pipeline)
+            PIL_CORE_INFO("PostProcessing: GrayscaleEffect initialized");
     }
 
-    void GrayscaleEffect::Apply(uint32_t inputTexture, Framebuffer* outputFB)
+    void GrayscaleEffect::Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)
     {
-        if (!IsEnabled() || !m_Shader)
+        if (!IsEnabled() || !m_Pipeline)
             return;
 
-        m_Shader->Bind();
-        m_Shader->SetFloat("u_Intensity", GetIntensity());
-        
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, inputTexture);
-        m_Shader->SetInt("u_Texture", 0);
+        cmd.BindPipeline(*m_Pipeline);
+        cmd.BindDescriptorSet(0, input);
+        cmd.SetPushConstants(GrayscaleParams{ GetIntensity() });
+        DrawFullscreen(cmd);
     }
 
     // ========================================================================
@@ -52,34 +89,23 @@ namespace Pillar {
 
     void VignetteEffect::Init()
     {
-        // Use embedded shaders for SDK distribution (no file dependencies)
-        m_Shader = Shader::Create(
-            EmbeddedShaders::PostProcessVertex,
-            EmbeddedShaders::VignetteFragment
-        );
-        
-        if (!m_Shader)
-        {
-            PIL_CORE_ERROR("PostProcessing: Failed to create VignetteEffect shader!");
-            return;
-        }
-        
-        PIL_CORE_INFO("PostProcessing: VignetteEffect initialized");
+        m_Pipeline = CreateFullscreenPipeline(
+            Shader::Create(EmbeddedShaders::FullscreenVertex, EmbeddedShaders::VignetteFragment),
+            "VignetteEffect", sizeof(VignetteParams));
+
+        if (m_Pipeline)
+            PIL_CORE_INFO("PostProcessing: VignetteEffect initialized");
     }
 
-    void VignetteEffect::Apply(uint32_t inputTexture, Framebuffer* outputFB)
+    void VignetteEffect::Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)
     {
-        if (!IsEnabled() || !m_Shader)
+        if (!IsEnabled() || !m_Pipeline)
             return;
 
-        m_Shader->Bind();
-        m_Shader->SetFloat("u_Intensity", GetIntensity());
-        m_Shader->SetFloat("u_Radius", m_Radius);
-        m_Shader->SetFloat("u_Softness", m_Softness);
-        
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, inputTexture);
-        m_Shader->SetInt("u_Texture", 0);
+        cmd.BindPipeline(*m_Pipeline);
+        cmd.BindDescriptorSet(0, input);
+        cmd.SetPushConstants(VignetteParams{ GetIntensity(), m_Radius, m_Softness });
+        DrawFullscreen(cmd);
     }
 
     // ========================================================================
@@ -97,7 +123,7 @@ namespace Pillar {
         // 3. Composite with original
     }
 
-    void BloomEffect::Apply(uint32_t inputTexture, Framebuffer* outputFB)
+    void BloomEffect::Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)
     {
         PIL_CORE_WARN("PostProcessing: BloomEffect::Apply() - NOT IMPLEMENTED");
     }
@@ -110,33 +136,23 @@ namespace Pillar {
 
     void ChromaticAberrationEffect::Init()
     {
-        // Use embedded shaders for SDK distribution (no file dependencies)
-        m_Shader = Shader::Create(
-            EmbeddedShaders::PostProcessVertex,
-            EmbeddedShaders::ChromaticAberrationFragment
-        );
-        
-        if (!m_Shader)
-        {
-            PIL_CORE_ERROR("PostProcessing: Failed to create ChromaticAberrationEffect shader!");
-            return;
-        }
-        
-        PIL_CORE_INFO("PostProcessing: ChromaticAberrationEffect initialized");
+        m_Pipeline = CreateFullscreenPipeline(
+            Shader::Create(EmbeddedShaders::FullscreenVertex, EmbeddedShaders::ChromaticAberrationFragment),
+            "ChromaticAberrationEffect", sizeof(ChromaticAberrationParams));
+
+        if (m_Pipeline)
+            PIL_CORE_INFO("PostProcessing: ChromaticAberrationEffect initialized");
     }
 
-    void ChromaticAberrationEffect::Apply(uint32_t inputTexture, Framebuffer* outputFB)
+    void ChromaticAberrationEffect::Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)
     {
-        if (!IsEnabled() || !m_Shader)
+        if (!IsEnabled() || !m_Pipeline)
             return;
 
-        m_Shader->Bind();
-        m_Shader->SetFloat("u_Intensity", GetIntensity());
-        m_Shader->SetFloat("u_Offset", m_Offset);
-        
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, inputTexture);
-        m_Shader->SetInt("u_Texture", 0);
+        cmd.BindPipeline(*m_Pipeline);
+        cmd.BindDescriptorSet(0, input);
+        cmd.SetPushConstants(ChromaticAberrationParams{ GetIntensity(), m_Offset });
+        DrawFullscreen(cmd);
     }
 
     // ========================================================================
@@ -152,49 +168,31 @@ namespace Pillar {
         FramebufferSpecification spec;
         spec.Width = width;
         spec.Height = height;
-        spec.Samples = 1;
-        spec.SwapChainTarget = false;
 
         m_PingPongFB[0] = Framebuffer::Create(spec);
         m_PingPongFB[1] = Framebuffer::Create(spec);
 
-        // Create fullscreen quad
-        std::array<float, 16> quadVertices = {
+        float quadVertices[] = {
             // Positions    // TexCoords
             -1.0f,  1.0f,   0.0f, 1.0f,
             -1.0f, -1.0f,   0.0f, 0.0f,
              1.0f, -1.0f,   1.0f, 0.0f,
              1.0f,  1.0f,   1.0f, 1.0f
         };
+        uint32_t quadIndices[] = { 0, 1, 2, 0, 2, 3 };
 
-        glGenVertexArrays(1, &m_QuadVAO);
-        glGenBuffers(1, &m_QuadVBO);
-        glBindVertexArray(m_QuadVAO);
-        glBindBuffer(GL_ARRAY_BUFFER, m_QuadVBO);
-        glBufferData(GL_ARRAY_BUFFER, quadVertices.size() * sizeof(float), quadVertices.data(), GL_STATIC_DRAW);
-        
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
-        glEnableVertexAttribArray(1);
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
-
-        glBindVertexArray(0);
+        m_QuadVertices = VertexBuffer::Create(quadVertices, sizeof(quadVertices));
+        m_QuadIndices = IndexBuffer::Create(quadIndices, 6);
+        m_Commands = CommandList::Create();
 
         PIL_CORE_INFO("PostProcessStack: Initialized ({}x{})", width, height);
     }
 
     void PostProcessStack::Shutdown()
     {
-        if (m_QuadVAO)
-        {
-            glDeleteVertexArrays(1, &m_QuadVAO);
-            m_QuadVAO = 0;
-        }
-        if (m_QuadVBO)
-        {
-            glDeleteBuffers(1, &m_QuadVBO);
-            m_QuadVBO = 0;
-        }
+        m_Commands.reset();
+        m_QuadVertices.reset();
+        m_QuadIndices.reset();
 
         m_PingPongFB[0].reset();
         m_PingPongFB[1].reset();
@@ -222,9 +220,14 @@ namespace Pillar {
         m_Effects.clear();
     }
 
-    void PostProcessStack::Process(uint32_t inputTexture)
+    void PostProcessStack::Process(const std::shared_ptr<Framebuffer>& input)
     {
-        if (!m_Enabled || m_Effects.empty())
+        ProcessInternal(input);
+    }
+
+    void PostProcessStack::ProcessInternal(const std::shared_ptr<Framebuffer>& inputFramebuffer)
+    {
+        if (!inputFramebuffer || !m_Enabled || m_Effects.empty() || !m_Commands)
             return;
 
         // Find the last enabled effect to determine when to render to screen
@@ -241,11 +244,11 @@ namespace Pillar {
         if (lastEnabledEffectIndex == -1)
             return; // No enabled effects
 
-        // Disable depth testing for post-processing
-        glDisable(GL_DEPTH_TEST);
+        CommandList& cmd = *m_Commands;
+        if (!cmd.Begin())
+            return;
 
-        // Ping-pong between framebuffers for multi-pass effects
-        uint32_t currentTexture = inputTexture;
+        auto currentInput = inputFramebuffer;
         bool pingPong = false;
 
         for (size_t i = 0; i < m_Effects.size(); ++i)
@@ -254,34 +257,34 @@ namespace Pillar {
             if (!effect->IsEnabled())
                 continue;
 
-            // Determine which framebuffer to use for ping-pong
-            const size_t pingPongIndex = pingPong ? 1 : 0;
-            
-            // Last enabled effect renders to screen (null framebuffer)
+            // The last effect renders to the frame's main target. Earlier effects ping-pong offscreen.
             const bool isLastEffect = (i == static_cast<size_t>(lastEnabledEffectIndex));
-            Framebuffer* outputFB = isLastEffect ? nullptr : m_PingPongFB[pingPongIndex].get();
+            auto outputFB = isLastEffect ? nullptr : m_PingPongFB[pingPong ? 1 : 0];
+
+            RenderPassInfo pass;
+            pass.Name = "Post-processing";
+            pass.Target = outputFB.get();
+            pass.ClearColor = outputFB != nullptr;
+            pass.ClearColorValue = { 0.0f, 0.0f, 0.0f, 0.0f };
+            pass.ClearDepth = pass.ClearStencil = pass.DiscardDepth = outputFB != nullptr;
+            cmd.BeginRenderPass(pass);
+
+            auto input = DescriptorSet::Create(InputLayout, { DescriptorWrite::ColorAttachment(0, currentInput) });
+            cmd.BindVertexBuffer(*m_QuadVertices);
+            cmd.BindIndexBuffer(*m_QuadIndices);
+
+            effect->Apply(cmd, input);
+
+            cmd.EndRenderPass();
 
             if (outputFB)
-            {
-                outputFB->Bind();
-                glViewport(0, 0, m_Width, m_Height);
-                glClear(GL_COLOR_BUFFER_BIT);
-            }
-
-            effect->Apply(currentTexture, outputFB);
-            RenderFullscreenQuad();
-
-            if (outputFB)
-            {
-                outputFB->Unbind();
-                currentTexture = outputFB->GetColorAttachmentRendererID();
-            }
+                currentInput = outputFB;
 
             pingPong = !pingPong;
         }
 
-        // Re-enable depth testing
-        glEnable(GL_DEPTH_TEST);
+        cmd.End();
+        Renderer::Submit(cmd);
     }
 
     void PostProcessStack::Resize(uint32_t width, uint32_t height)
@@ -293,13 +296,6 @@ namespace Pillar {
             m_PingPongFB[0]->Resize(width, height);
         if (m_PingPongFB[1])
             m_PingPongFB[1]->Resize(width, height);
-    }
-
-    void PostProcessStack::RenderFullscreenQuad()
-    {
-        glBindVertexArray(m_QuadVAO);
-        glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-        glBindVertexArray(0);
     }
 
 }

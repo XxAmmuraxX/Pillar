@@ -7,13 +7,14 @@
  * Include this single header to access all Pillar ECS components:
  * - Core: Transform, Tag, UUID, Hierarchy
  * - Physics: Rigidbody, Collider, Velocity
- * - Rendering: Sprite, Camera, Animation, Lighting
+ * - Rendering: Sprite, Mesh, Camera, Animation, Lighting
  * - Gameplay: Bullet, XPGem, Particles
  * - Audio: AudioSource, AudioListener
  */
 
 // Core components
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/Components/Core/WorldTransformComponent.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Core/UUIDComponent.h"
 #include "Pillar/ECS/Components/Core/HierarchyComponent.h"
@@ -26,6 +27,8 @@
 // Rendering components
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
+#include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
+#include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
 #include "Pillar/ECS/Components/Rendering/AnimationComponent.h"
 #include "Pillar/ECS/Components/Rendering/AnimationClip.h"
 #include "Pillar/ECS/Components/Rendering/AnimationClipBuilder.h"

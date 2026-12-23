@@ -1,0 +1,111 @@
+#pragma once
+
+#include "Pillar/Core.h"
+
+#include <cstdint>
+#include <initializer_list>
+#include <memory>
+#include <vector>
+
+namespace Pillar {
+
+    class GraphicsDevice;
+    class UniformBuffer;
+    class Texture2D;
+    class Framebuffer;
+
+    enum class ShaderStage : uint8_t { None = 0, Vertex = 1, Fragment = 2, AllGraphics = 3 };
+    enum class DescriptorType : uint8_t { UniformBuffer, SampledTexture };
+
+    struct DescriptorBinding
+    {
+        uint32_t Binding;
+        DescriptorType Type;
+        ShaderStage Stages;
+        uint32_t Count = 1; // Sampled texture arrays occupy a single binding.
+
+        bool operator==(const DescriptorBinding& other) const
+        {
+            return Binding == other.Binding && Type == other.Type && Stages == other.Stages && Count == other.Count;
+        }
+    };
+
+    // Value type. Binding order does not affect compatibility.
+    class PIL_API DescriptorSetLayout
+    {
+    public:
+        DescriptorSetLayout() = default;
+        DescriptorSetLayout(std::initializer_list<DescriptorBinding> bindings);
+        explicit DescriptorSetLayout(std::vector<DescriptorBinding> bindings);
+
+        bool IsValid() const;
+        const std::vector<DescriptorBinding>& GetBindings() const { return m_Bindings; }
+        const DescriptorBinding* Find(uint32_t binding) const;
+        bool operator==(const DescriptorSetLayout& other) const { return m_Bindings == other.m_Bindings; }
+
+    private:
+        std::vector<DescriptorBinding> m_Bindings;
+    };
+
+    struct PushConstantRange
+    {
+        uint32_t Size = 0;
+        ShaderStage Stages = ShaderStage::None;
+    };
+
+    struct PIL_API PipelineLayout
+    {
+        static constexpr uint32_t MaxSets = 4;
+        static constexpr uint32_t MaxPushConstantSize = 128;
+
+        // Vector index is the shader set number. Empty entries can skip set numbers.
+        std::vector<DescriptorSetLayout> Sets;
+        PushConstantRange PushConstants;
+
+        bool IsValid() const;
+    };
+
+    struct PIL_API DescriptorWrite
+    {
+        uint32_t Binding = 0;
+        uint32_t Element = 0;
+        std::shared_ptr<const UniformBuffer> Buffer;
+        uint32_t Offset = 0;
+        uint32_t Size = 0;
+        std::shared_ptr<const Texture2D> Texture;
+        std::shared_ptr<const Framebuffer> FramebufferSource;
+        bool Depth = false; // Selects the framebuffer's depth instead of its colour.
+
+        // Size zero selects the rest of the buffer.
+        static DescriptorWrite Uniform(uint32_t binding, std::shared_ptr<const UniformBuffer> buffer,
+                                       uint32_t offset = 0, uint32_t size = 0);
+        static DescriptorWrite Sampled(uint32_t binding, std::shared_ptr<const Texture2D> texture, uint32_t element = 0);
+        static DescriptorWrite ColorAttachment(uint32_t binding, std::shared_ptr<const Framebuffer> target, uint32_t element = 0);
+        // The shader reads the depth from .r of an ordinary sampler2D, without filtering. The last
+        // pass into the framebuffer must have kept it (see RenderPassInfo::DiscardDepth).
+        static DescriptorWrite DepthAttachment(uint32_t binding, std::shared_ptr<const Framebuffer> target, uint32_t element = 0);
+    };
+
+    // Immutable snapshot. A set owns its resources, including the framebuffer
+    // object rather than a native attachment that goes stale on resize.
+    class PIL_API DescriptorSet final
+    {
+    public:
+        static std::shared_ptr<const DescriptorSet> Create(const DescriptorSetLayout& layout,
+                                                           std::vector<DescriptorWrite> writes);
+        const DescriptorSetLayout& GetLayout() const { return m_Layout; }
+        const std::vector<DescriptorWrite>& GetWrites() const { return m_Writes; }
+
+    private:
+        friend class GraphicsDevice;
+        friend class CommandList;
+        DescriptorSet(const DescriptorSet&) = delete;
+        DescriptorSet& operator=(const DescriptorSet&) = delete;
+        DescriptorSet(const GraphicsDevice& device, const DescriptorSetLayout& layout, std::vector<DescriptorWrite> writes);
+
+        const GraphicsDevice* m_Device;
+        DescriptorSetLayout m_Layout;
+        std::vector<DescriptorWrite> m_Writes;
+    };
+
+}

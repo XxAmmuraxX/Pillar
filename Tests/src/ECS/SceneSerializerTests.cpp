@@ -10,8 +10,11 @@
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Core/UUIDComponent.h"
 #include "Pillar/ECS/Components/Physics/VelocityComponent.h"
+#include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 #include "Pillar/ECS/Components/Gameplay/XPGemComponent.h"
+#include <process.h> // _getpid, so that several test runs can go on at the same time
 #include <filesystem>
+#include <memory>
 
 using namespace Pillar;
 
@@ -25,7 +28,7 @@ protected:
     void SetUp() override
     {
         // Use absolute path in temp directory to avoid AssetManager resolution
-        m_TestFilePath = std::filesystem::temp_directory_path() / "pillar_test_scene.json";
+        m_TestFilePath = std::filesystem::temp_directory_path() / (std::to_string(_getpid()) + "_pillar_test_scene.json");
     }
 
     void TearDown() override
@@ -60,9 +63,9 @@ TEST_F(SceneSerializerTests, Deserialize_RestoresEntities)
         Scene scene("TestScene");
         auto entity = scene.CreateEntity("TestEntity");
         auto& transform = entity.GetComponent<TransformComponent>();
-        transform.Position = glm::vec2(10.0f, 20.0f);
-        transform.Rotation = 1.5f;
-        transform.Scale = glm::vec2(2.0f, 3.0f);
+        transform.SetPosition(10.0f, 20.0f);
+        transform.SetRotationZ(1.5f);
+        transform.SetScale(2.0f, 3.0f);
 
         SceneSerializer serializer(&scene);
         serializer.Serialize(m_TestFilePath.string());
@@ -82,7 +85,7 @@ TEST_F(SceneSerializerTests, Deserialize_RestoresEntities)
     auto& transform = entity.GetComponent<TransformComponent>();
     EXPECT_FLOAT_EQ(transform.Position.x, 10.0f);
     EXPECT_FLOAT_EQ(transform.Position.y, 20.0f);
-    EXPECT_FLOAT_EQ(transform.Rotation, 1.5f);
+    EXPECT_FLOAT_EQ(transform.GetRotationZ(), 1.5f);
     EXPECT_FLOAT_EQ(transform.Scale.x, 2.0f);
     EXPECT_FLOAT_EQ(transform.Scale.y, 3.0f);
 }
@@ -143,6 +146,26 @@ TEST_F(SceneSerializerTests, DeserializeFromString_Works)
     EXPECT_TRUE(entity);
 }
 
+TEST_F(SceneSerializerTests, DeserializeFromString_InvalidEntityDoesNotReplaceCurrentScene)
+{
+    Scene scene("KeepThisScene");
+    scene.CreateEntity("ExistingEntity");
+    SceneSerializer serializer(&scene);
+
+    const std::string invalidData = R"({
+        "scene": { "name": "InvalidReplacement" },
+        "entities": [
+            { "tag": "Valid staged entity" },
+            { "tag": 42 }
+        ]
+    })";
+
+    EXPECT_FALSE(serializer.DeserializeFromString(invalidData));
+    EXPECT_EQ(scene.GetName(), "KeepThisScene");
+    EXPECT_EQ(scene.GetEntityCount(), 1);
+    EXPECT_TRUE(scene.FindEntityByName("ExistingEntity"));
+}
+
 TEST_F(SceneSerializerTests, Serialize_VelocityComponent)
 {
     {
@@ -196,6 +219,46 @@ TEST_F(SceneSerializerTests, Serialize_XPGemComponent)
     EXPECT_EQ(gem.XPValue, 25);
     EXPECT_FLOAT_EQ(gem.AttractionRadius, 5.0f);
     EXPECT_FLOAT_EQ(gem.MoveSpeed, 12.0f);
+}
+
+TEST_F(SceneSerializerTests, RigidbodySettings_RoundTripAndCopy)
+{
+    auto original = std::make_shared<Scene>("RigidbodySettings");
+    auto entity = original->CreateEntity("ConfiguredBody");
+    auto& body = entity.AddComponent<RigidbodyComponent>(b2_kinematicBody);
+    body.FixedRotation = true;
+    body.GravityScale = 0.4f;
+    body.LinearDamping = 0.3f;
+    body.AngularDamping = 0.7f;
+    body.IsBullet = true;
+    body.IsEnabled = false;
+
+    SceneSerializer serializer(original.get());
+    ASSERT_TRUE(serializer.Serialize(m_TestFilePath.string()));
+
+    Scene loaded;
+    SceneSerializer loader(&loaded);
+    ASSERT_TRUE(loader.Deserialize(m_TestFilePath.string()));
+    auto loadedEntity = loaded.FindEntityByName("ConfiguredBody");
+    ASSERT_TRUE(loadedEntity);
+    const auto& loadedBody = loadedEntity.GetComponent<RigidbodyComponent>();
+    EXPECT_EQ(loadedBody.BodyType, b2_kinematicBody);
+    EXPECT_TRUE(loadedBody.FixedRotation);
+    EXPECT_FLOAT_EQ(loadedBody.GravityScale, 0.4f);
+    EXPECT_FLOAT_EQ(loadedBody.LinearDamping, 0.3f);
+    EXPECT_FLOAT_EQ(loadedBody.AngularDamping, 0.7f);
+    EXPECT_TRUE(loadedBody.IsBullet);
+    EXPECT_FALSE(loadedBody.IsEnabled);
+
+    auto copied = Scene::Copy(original);
+    auto copiedEntity = copied->FindEntityByName("ConfiguredBody");
+    ASSERT_TRUE(copiedEntity);
+    const auto& copiedBody = copiedEntity.GetComponent<RigidbodyComponent>();
+    EXPECT_EQ(copiedBody.BodyType, body.BodyType);
+    EXPECT_FLOAT_EQ(copiedBody.LinearDamping, body.LinearDamping);
+    EXPECT_FLOAT_EQ(copiedBody.AngularDamping, body.AngularDamping);
+    EXPECT_EQ(copiedBody.IsBullet, body.IsBullet);
+    EXPECT_EQ(copiedBody.IsEnabled, body.IsEnabled);
 }
 
 // ========================================
@@ -431,8 +494,8 @@ TEST(EnhancedSceneTests, DuplicateEntity_CreatesCopy)
     Scene scene;
     auto original = scene.CreateEntity("Original");
     auto& transform = original.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(5.0f, 10.0f);
-    transform.Rotation = 1.5f;
+    transform.SetPosition(5.0f, 10.0f);
+    transform.SetRotationZ(1.5f);
 
     auto copy = scene.DuplicateEntity(original);
 
@@ -445,7 +508,7 @@ TEST(EnhancedSceneTests, DuplicateEntity_CreatesCopy)
     auto& copyTransform = copy.GetComponent<TransformComponent>();
     EXPECT_FLOAT_EQ(copyTransform.Position.x, 5.0f);
     EXPECT_FLOAT_EQ(copyTransform.Position.y, 10.0f);
-    EXPECT_FLOAT_EQ(copyTransform.Rotation, 1.5f);
+    EXPECT_FLOAT_EQ(copyTransform.GetRotationZ(), 1.5f);
 }
 
 TEST(EnhancedSceneTests, SceneCopy_CreatesIndependentCopy)

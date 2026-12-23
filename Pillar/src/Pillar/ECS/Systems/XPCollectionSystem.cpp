@@ -33,9 +33,8 @@ namespace Pillar {
 		auto view = m_Scene->GetRegistry().view<TransformComponent, XPGemComponent>();
 		for (auto entity : view)
 		{
-			auto& transform = view.get<TransformComponent>(entity);
 			uint32_t entityId = static_cast<uint32_t>(entity);
-			m_SpatialGrid->Insert(entityId, transform.Position);
+			m_SpatialGrid->Insert(entityId, glm::vec2(m_Scene->GetWorldPosition(entity)));
 		}
 	}
 
@@ -52,8 +51,7 @@ namespace Pillar {
 			auto& tag = playerView.get<TagComponent>(entity);
 			if (tag.Tag == "Player")
 			{
-				auto& transform = playerView.get<TransformComponent>(entity);
-				playerPos = transform.Position;
+				playerPos = glm::vec2(m_Scene->GetWorldPosition(entity));
 				playerFound = true;
 				break;
 			}
@@ -82,7 +80,7 @@ namespace Pillar {
 				continue;
 
 			// Calculate distance to player (still need precise check)
-			glm::vec2 toPlayer = playerPos - transform->Position;
+			glm::vec2 toPlayer = playerPos - glm::vec2(m_Scene->GetWorldPosition(entity));
 			float distance = glm::length(toPlayer);
 
 			// Check if within attraction radius

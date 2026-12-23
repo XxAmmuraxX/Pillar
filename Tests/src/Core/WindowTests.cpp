@@ -11,34 +11,12 @@
 using namespace Pillar;
 
 // ==============================
-// GLFW Test Environment
-// ==============================
-
-// Global test environment to initialize/terminate GLFW once for all tests
-class GLFWTestEnvironment : public ::testing::Environment {
-public:
-    void SetUp() override {
-        if (!glfwInit()) {
-            throw std::runtime_error("Failed to initialize GLFW");
-        }
-    }
-
-    void TearDown() override {
-        glfwTerminate();
-    }
-};
-
-// Register the global environment
-::testing::Environment* const glfw_env = 
-    ::testing::AddGlobalTestEnvironment(new GLFWTestEnvironment);
-
-// ==============================
 // Window Creation Tests
 // ==============================
 
 class WindowTest : public ::testing::Test {
 protected:
-    // Helper to set up a dummy event callback for windows that call OnUpdate()
+    // Helper to set up a dummy event callback for windows that call PollEvents()
     void SetDummyCallback(Window* window) {
         window->SetEventCallback([](Event& e) {
             // Do nothing, just prevent bad_function_call
@@ -62,6 +40,28 @@ TEST_F(WindowTest, Window_Create_WithCustomProps) {
     ASSERT_NE(window, nullptr);
     EXPECT_EQ(window->GetWidth(), 800);
     EXPECT_EQ(window->GetHeight(), 600);
+}
+
+TEST_F(WindowTest, Window_Create_FullscreenRestoresRequestedWindowedSize)
+{
+    WindowProps props("Fullscreen Test", 800, 600, false, true);
+    std::unique_ptr<Window> window(Window::Create(props));
+    GLFWwindow* glfwWindow = static_cast<GLFWwindow*>(window->GetNativeWindow());
+
+    ASSERT_NE(glfwWindow, nullptr);
+    EXPECT_TRUE(window->IsFullscreen());
+    EXPECT_NE(glfwGetWindowMonitor(glfwWindow), nullptr);
+    int width = 0, height = 0;
+    glfwGetWindowSize(glfwWindow, &width, &height);
+    EXPECT_EQ(window->GetWidth(), static_cast<unsigned int>(width));
+    EXPECT_EQ(window->GetHeight(), static_cast<unsigned int>(height));
+
+    window->SetFullscreen(false);
+    EXPECT_FALSE(window->IsFullscreen());
+    EXPECT_EQ(glfwGetWindowMonitor(glfwWindow), nullptr);
+    EXPECT_EQ(window->GetWidth(), 800u);
+    EXPECT_EQ(window->GetHeight(), 600u);
+    EXPECT_TRUE(props.Fullscreen);
 }
 
 // ==============================
@@ -98,6 +98,31 @@ TEST_F(WindowTest, Window_GetNativeWindow_ReturnsValidPointer) {
 // ==============================
 // Window VSync Tests
 // ==============================
+
+TEST_F(WindowTest, GraphicsAPISelectionIsIsolatedPerWindow)
+{
+    WindowProps props("Native surface", 160, 120);
+    props.API = RendererAPI::None;
+    auto surface = Window::Create(props);
+    auto* native = static_cast<GLFWwindow*>(surface->GetNativeWindow());
+    EXPECT_EQ(surface->GetRendererAPI(), RendererAPI::None);
+    EXPECT_EQ(glfwGetWindowAttrib(native, GLFW_CLIENT_API), GLFW_NO_API);
+    surface->SetVSync(false);
+    EXPECT_FALSE(surface->IsVSync());
+
+    auto window = Window::Create(WindowProps("Default renderer", 160, 120));
+    EXPECT_EQ(window->GetRendererAPI(), GraphicsDevice::DefaultAPI);
+    auto* graphicsWindow = static_cast<GLFWwindow*>(window->GetNativeWindow());
+    EXPECT_EQ(glfwGetWindowAttrib(graphicsWindow, GLFW_CLIENT_API), GLFW_OPENGL_API);
+    EXPECT_NE(glfwGetCurrentContext(), graphicsWindow);
+    int width, height;
+    glfwGetFramebufferSize(graphicsWindow, &width, &height);
+    EXPECT_EQ(window->GetFramebufferSize().Width, width);
+    EXPECT_EQ(window->GetFramebufferSize().Height, height);
+
+    auto second = Window::Create(props);
+    EXPECT_EQ(glfwGetWindowAttrib(static_cast<GLFWwindow*>(second->GetNativeWindow()), GLFW_CLIENT_API), GLFW_NO_API);
+}
 
 TEST_F(WindowTest, Window_VSync_EnabledByDefault) {
     WindowProps props;
@@ -226,6 +251,10 @@ TEST_F(WindowTest, Window_SetEventCallback_CallbackIsSet) {
     if (callbackCalled) {
         EXPECT_EQ(receivedEventType, EventType::WindowResize);
     }
+    EXPECT_EQ(window->GetWidth(), 640u);
+    EXPECT_EQ(window->GetHeight(), 480u);
+    EXPECT_EQ(props.Width, 1280u);
+    EXPECT_EQ(props.Height, 720u);
 }
 
 TEST_F(WindowTest, Window_EventCallback_ReceivesEvents) {
@@ -241,7 +270,7 @@ TEST_F(WindowTest, Window_EventCallback_ReceivesEvents) {
     });
     
     // The callback is set and ready to receive events
-    EXPECT_NO_THROW(window->OnUpdate());
+    EXPECT_NO_THROW(window->PollEvents());
 }
 
 TEST_F(WindowTest, Window_EventCallback_CanBeChanged) {
@@ -260,24 +289,24 @@ TEST_F(WindowTest, Window_EventCallback_CanBeChanged) {
     });
     
     // Only the second callback should be active
-    EXPECT_NO_THROW(window->OnUpdate());
+    EXPECT_NO_THROW(window->PollEvents());
 }
 
 // ==============================
 // Window Update Tests
 // ==============================
 
-TEST_F(WindowTest, Window_OnUpdate_DoesNotCrash) {
+TEST_F(WindowTest, Window_PollEvents_DoesNotCrash) {
     WindowProps props;
     std::unique_ptr<Window> window(Window::Create(props));
     
     // Set a valid callback to prevent bad_function_call
     SetDummyCallback(window.get());
     
-    EXPECT_NO_THROW(window->OnUpdate());
+    EXPECT_NO_THROW(window->PollEvents());
 }
 
-TEST_F(WindowTest, Window_OnUpdate_MultipleCalls) {
+TEST_F(WindowTest, Window_PollEvents_MultipleCalls) {
     WindowProps props;
     std::unique_ptr<Window> window(Window::Create(props));
     
@@ -285,9 +314,9 @@ TEST_F(WindowTest, Window_OnUpdate_MultipleCalls) {
     SetDummyCallback(window.get());
     
     EXPECT_NO_THROW({
-        window->OnUpdate();
-        window->OnUpdate();
-        window->OnUpdate();
+        window->PollEvents();
+        window->PollEvents();
+        window->PollEvents();
     });
 }
 
@@ -358,9 +387,9 @@ TEST_F(WindowTest, Window_RapidCreateDestroy) {
         EXPECT_EQ(window->GetWidth(), 400);
         EXPECT_EQ(window->GetHeight(), 300);
         
-        // Set callback before calling OnUpdate
+        // Set callback before calling PollEvents
         SetDummyCallback(window.get());
-        window->OnUpdate();
+        window->PollEvents();
     }
 }
 
@@ -397,7 +426,7 @@ TEST_F(WindowTest, Window_EventCallback_PreservesContext) {
     // Even without triggering events, callback should be properly bound
     EXPECT_EQ(data.callCount, 0);
     
-    window->OnUpdate();
+    window->PollEvents();
 }
 
 // ==============================
@@ -478,9 +507,9 @@ TEST_F(WindowTest, Window_PropertiesConsistentAfterCreation) {
     EXPECT_EQ(window->GetWidth(), 1024);
     EXPECT_EQ(window->GetHeight(), 768);
     
-    // Set callback before OnUpdate
+    // Set callback before PollEvents
     SetDummyCallback(window.get());
-    window->OnUpdate();
+    window->PollEvents();
     
     EXPECT_EQ(window->GetWidth(), 1024);
     EXPECT_EQ(window->GetHeight(), 768);
@@ -490,18 +519,18 @@ TEST_F(WindowTest, Window_VSyncStateConsistent) {
     WindowProps props;
     std::unique_ptr<Window> window(Window::Create(props));
     
-    // Set callback before OnUpdate
+    // Set callback before PollEvents
     SetDummyCallback(window.get());
     
     window->SetVSync(true);
     EXPECT_TRUE(window->IsVSync());
     
-    window->OnUpdate();
+    window->PollEvents();
     EXPECT_TRUE(window->IsVSync());
     
     window->SetVSync(false);
     EXPECT_FALSE(window->IsVSync());
     
-    window->OnUpdate();
+    window->PollEvents();
     EXPECT_FALSE(window->IsVSync());
 }

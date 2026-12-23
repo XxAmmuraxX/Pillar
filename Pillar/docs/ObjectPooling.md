@@ -120,7 +120,7 @@ public:
         // Setup reset callback
         m_Pool.SetResetCallback([](Entity entity) {
             auto& transform = entity.GetComponent<TransformComponent>();
-            transform.Position = glm::vec2(0.0f);
+            transform.Reset();
             
             auto& gem = entity.GetComponent<XPGemComponent>();
             gem.IsAttracted = false;
@@ -134,7 +134,7 @@ public:
         Entity gem = m_Pool.Acquire();
         
         auto& transform = gem.GetComponent<TransformComponent>();
-        transform.Position = position;
+        transform.SetPosition(position);
         
         auto& gemComp = gem.GetComponent<XPGemComponent>();
         gemComp.XPValue = xpValue;
@@ -303,16 +303,14 @@ if (bullet && !m_BulletPool.IsInPool(bullet))
 // BAD: Forgetting to reset all component state
 m_Pool.SetResetCallback([](Entity entity) {
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(0.0f);
+    transform.Reset();
     // FORGOT to reset other components!
 });
 
 // GOOD: Reset ALL relevant component state
 m_Pool.SetResetCallback([](Entity entity) {
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(0.0f);
-    transform.Rotation = 0.0f;
-    transform.Dirty = true;
+    transform.Reset();
     
     auto& velocity = entity.GetComponent<VelocityComponent>();
     velocity.Velocity = glm::vec2(0.0f);

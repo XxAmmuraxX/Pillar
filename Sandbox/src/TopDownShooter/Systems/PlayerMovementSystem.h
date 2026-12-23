@@ -72,7 +72,7 @@ namespace Game {
                     if (m_DashTrailTimer <= 0.0f)
                     {
                         glm::vec4 playerColor(0.4f, 0.7f, 1.0f, 1.0f);  // Blue trail
-                        EffectFactory::SpawnDashTrail(*m_Scene, transform.Position, playerColor);
+                        EffectFactory::SpawnDashTrail(*m_Scene, transform.GetPosition2D(), playerColor);
                         m_DashTrailTimer = 0.02f;  // Spawn trail every 20ms during dash
                     }
 
@@ -126,7 +126,7 @@ namespace Game {
                     m_WindowWidth, m_WindowHeight,
                     *m_Camera
                 );
-                glm::vec2 toMouse = mouseWorld - transform.Position;
+                glm::vec2 toMouse = mouseWorld - transform.GetPosition2D();
                 std::string facingDir = GetFacingDirection(toMouse);
 
                 // Update animation based on movement and facing direction

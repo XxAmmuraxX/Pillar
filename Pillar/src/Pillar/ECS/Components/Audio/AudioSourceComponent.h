@@ -1,8 +1,8 @@
 #pragma once
 
+#include "Pillar/Assets/AssetID.h"
 #include "Pillar/Audio/AudioSource.h"
 #include <memory>
-#include <string>
 
 namespace Pillar {
 
@@ -16,7 +16,7 @@ namespace Pillar {
     struct AudioSourceComponent
     {
         std::shared_ptr<AudioSource> Source;
-        std::string AudioFile;          // Path to audio file
+        AssetID AudioID;                // Sound file; AssetRegistry::Resolve finds the ID of a path
         float Volume = 1.0f;
         float Pitch = 1.0f;
         bool Loop = false;
@@ -27,11 +27,11 @@ namespace Pillar {
         float RolloffFactor = 1.0f;     // How quickly sound fades
         
         AudioSourceComponent() = default;
-        AudioSourceComponent(const std::string& file) 
-            : AudioFile(file) {}
+        AudioSourceComponent(AssetID audio)
+            : AudioID(audio) {}
         
         AudioSourceComponent(const AudioSourceComponent& other)
-            : AudioFile(other.AudioFile),
+            : AudioID(other.AudioID),
               Volume(other.Volume),
               Pitch(other.Pitch),
               Loop(other.Loop),
@@ -48,7 +48,7 @@ namespace Pillar {
         {
             if (this != &other)
             {
-                AudioFile = other.AudioFile;
+                AudioID = other.AudioID;
                 Volume = other.Volume;
                 Pitch = other.Pitch;
                 Loop = other.Loop;

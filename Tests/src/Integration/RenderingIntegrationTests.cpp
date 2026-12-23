@@ -3,10 +3,9 @@
 // helper functions (BufferLayout, BufferElement, ShaderDataType, Camera)
 // without needing an active OpenGL context.
 #include "Pillar/Renderer/Buffer.h"
-#include "Pillar/Renderer/VertexArray.h"
 #include "Pillar/Renderer/Shader.h"
 #include "Pillar/Renderer/Texture.h"
-#include "Pillar/Renderer/RenderAPI.h"
+#include "Pillar/Renderer/Renderer.h"
 #include "Pillar/Renderer/BatchRenderer2D.h"
 #include "Pillar/Renderer/OrthographicCamera.h"
 #include <glm/glm.hpp>
@@ -369,7 +368,7 @@ TEST(BatchRenderer2DTests, MaxIndices)
 TEST(RenderAPITests, DefaultAPIIsOpenGL)
 {
     // Default renderer API should be OpenGL
-    EXPECT_EQ(RenderAPI::GetAPI(), RendererAPI::OpenGL);
+    EXPECT_EQ(Renderer::GetAPI(), RendererAPI::OpenGL);
 }
 
 // -----------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 // AnimationTests: covers AnimationFrame/Clip, AnimationComponent and
 // AnimationSystem behavior including playback, looping, events and loader.
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Scene.h"
 #include "Pillar/ECS/Entity.h"
 #include "Pillar/ECS/Components/Rendering/AnimationComponent.h"
@@ -11,6 +12,8 @@
 #include "Pillar/ECS/Systems/AnimationSystem.h"
 #include "Pillar/Utils/AnimationLoader.h"
 #include <glm/glm.hpp>
+#include <filesystem>
+#include <process.h> // _getpid, so that several test runs can go on at the same time
 
 using namespace Pillar;
 
@@ -21,7 +24,7 @@ using namespace Pillar;
 TEST(AnimationFrameTests, DefaultConstruction)
 {
 	AnimationFrame frame;
-	EXPECT_EQ(frame.TexturePath, "");
+	EXPECT_FALSE(frame.TextureID);
 	EXPECT_FLOAT_EQ(frame.Duration, 0.1f);
 	EXPECT_EQ(frame.UVMin, glm::vec2(0.0f, 0.0f));
 	EXPECT_EQ(frame.UVMax, glm::vec2(1.0f, 1.0f));
@@ -30,12 +33,12 @@ TEST(AnimationFrameTests, DefaultConstruction)
 TEST(AnimationFrameTests, CustomConstruction)
 {
 	AnimationFrame frame;
-	frame.TexturePath = "test.png";
+	frame.TextureID = AssetRegistry::Get().Resolve("test.png");
 	frame.Duration = 0.5f;
 	frame.UVMin = glm::vec2(0.25f, 0.25f);
 	frame.UVMax = glm::vec2(0.75f, 0.75f);
 
-	EXPECT_EQ(frame.TexturePath, "test.png");
+	EXPECT_EQ(AssetRegistry::Get().GetPath(frame.TextureID), "test.png");
 	EXPECT_FLOAT_EQ(frame.Duration, 0.5f);
 	EXPECT_EQ(frame.UVMin, glm::vec2(0.25f, 0.25f));
 	EXPECT_EQ(frame.UVMax, glm::vec2(0.75f, 0.75f));
@@ -67,7 +70,7 @@ TEST(AnimationClipTests, IsValidWithFrames)
 	clip.Name = "Test";
 	
 	AnimationFrame frame;
-	frame.TexturePath = "test.png";
+	frame.TextureID = AssetRegistry::Get().Resolve("test.png");
 	clip.Frames.push_back(frame);
 
 	EXPECT_TRUE(clip.IsValid());
@@ -250,7 +253,7 @@ TEST(AnimationSystemTests, RegisterAndRetrieveClip)
 	clip.Name = "Walk";
 	
 	AnimationFrame frame;
-	frame.TexturePath = "walk.png";
+	frame.TextureID = AssetRegistry::Get().Resolve("walk.png");
 	frame.Duration = 0.1f;
 	clip.Frames.push_back(frame);
 
@@ -273,13 +276,13 @@ TEST(AnimationSystemTests, RegisterMultipleClips)
 	AnimationClip clip1;
 	clip1.Name = "Idle";
 	AnimationFrame frame1;
-	frame1.TexturePath = "idle.png";
+	frame1.TextureID = AssetRegistry::Get().Resolve("idle.png");
 	clip1.Frames.push_back(frame1);
 
 	AnimationClip clip2;
 	clip2.Name = "Walk";
 	AnimationFrame frame2;
-	frame2.TexturePath = "walk.png";
+	frame2.TextureID = AssetRegistry::Get().Resolve("walk.png");
 	clip2.Frames.push_back(frame2);
 
 	system.RegisterClip(clip1);
@@ -322,7 +325,6 @@ TEST(AnimationSystemTests, FrameAdvancement)
 	for (int i = 0; i < 3; i++)
 	{
 		AnimationFrame frame;
-		frame.TexturePath = "";  // Empty path to avoid texture loading
 		frame.Duration = 0.1f;
 		clip.Frames.push_back(frame);
 	}
@@ -576,13 +578,13 @@ TEST(AnimationLoaderTests, SaveAndLoadClip)
 	originalClip.PlaybackSpeed = 1.5f;
 
 	AnimationFrame frame1;
-	frame1.TexturePath = "frame1.png";
+	frame1.TextureID = AssetRegistry::Get().Resolve("frame1.png");
 	frame1.Duration = 0.2f;
 	frame1.UVMin = glm::vec2(0.0f, 0.0f);
 	frame1.UVMax = glm::vec2(0.5f, 0.5f);
 
 	AnimationFrame frame2;
-	frame2.TexturePath = "frame2.png";
+	frame2.TextureID = AssetRegistry::Get().Resolve("frame2.png");
 	frame2.Duration = 0.3f;
 
 	originalClip.Frames.push_back(frame1);
@@ -594,12 +596,13 @@ TEST(AnimationLoaderTests, SaveAndLoadClip)
 	originalClip.Events.push_back(event);
 
 	// Save to JSON file (note: requires two parameters now)
-	std::string testFile = "test_animation.anim.json";
+	const std::string testFile = (std::filesystem::temp_directory_path() / (std::to_string(_getpid()) + "_test_animation.anim.json")).string();
 	bool saveSuccess = AnimationLoader::SaveToJSON(originalClip, testFile);
 	EXPECT_TRUE(saveSuccess);
 
 	// Load back from JSON
 	AnimationClip loadedClip = AnimationLoader::LoadFromJSON(testFile);
+	std::filesystem::remove(testFile);
 
 	// Verify all properties match
 	EXPECT_EQ(loadedClip.Name, originalClip.Name);
@@ -609,7 +612,7 @@ TEST(AnimationLoaderTests, SaveAndLoadClip)
 	EXPECT_EQ(loadedClip.Events.size(), originalClip.Events.size());
 
 	// Verify frame data
-	EXPECT_EQ(loadedClip.Frames[0].TexturePath, "frame1.png");
+	EXPECT_EQ(AssetRegistry::Get().GetPath(loadedClip.Frames[0].TextureID), "frame1.png");
 	EXPECT_FLOAT_EQ(loadedClip.Frames[0].Duration, 0.2f);
 	EXPECT_EQ(loadedClip.Frames[0].UVMin, glm::vec2(0.0f, 0.0f));
 	EXPECT_EQ(loadedClip.Frames[0].UVMax, glm::vec2(0.5f, 0.5f));
@@ -624,11 +627,12 @@ TEST(AnimationLoaderTests, EmptyClipSerialization)
 	AnimationClip emptyClip;
 	emptyClip.Name = "Empty";
 
-	std::string testFile = "empty_animation.anim.json";
+	const std::string testFile = (std::filesystem::temp_directory_path() / (std::to_string(_getpid()) + "_empty_animation.anim.json")).string();
 	bool saveSuccess = AnimationLoader::SaveToJSON(emptyClip, testFile);
 	EXPECT_TRUE(saveSuccess);
 	
 	AnimationClip loadedClip = AnimationLoader::LoadFromJSON(testFile);
+	std::filesystem::remove(testFile);
 
 	EXPECT_EQ(loadedClip.Name, "Empty");
 	EXPECT_TRUE(loadedClip.Frames.empty());
@@ -659,10 +663,10 @@ TEST(AnimationClipBuilderTests, AddFrameSimple)
 	EXPECT_EQ(clip.Name, "Walk");
 	EXPECT_EQ(clip.GetFrameCount(), 2);
 	
-	EXPECT_EQ(clip.Frames[0].TexturePath, "walk_01.png");
+	EXPECT_EQ(AssetRegistry::Get().GetPath(clip.Frames[0].TextureID), "walk_01.png");
 	EXPECT_FLOAT_EQ(clip.Frames[0].Duration, 0.1f);
 	
-	EXPECT_EQ(clip.Frames[1].TexturePath, "walk_02.png");
+	EXPECT_EQ(AssetRegistry::Get().GetPath(clip.Frames[1].TextureID), "walk_02.png");
 	EXPECT_FLOAT_EQ(clip.Frames[1].Duration, 0.15f);
 }
 
@@ -830,7 +834,7 @@ TEST(AnimationClipBuilderTests, ChainedBuilding)
 	
 	for (const auto& frame : attack.Frames)
 	{
-		EXPECT_EQ(frame.TexturePath, "attack.png");
+		EXPECT_EQ(AssetRegistry::Get().GetPath(frame.TextureID), "attack.png");
 		EXPECT_FLOAT_EQ(frame.Duration, 0.05f);
 	}
 }
@@ -845,7 +849,7 @@ TEST(AnimationClipBuilderTests, CreateAnimationFromStripConvenience)
 	
 	for (const auto& frame : walk.Frames)
 	{
-		EXPECT_EQ(frame.TexturePath, "walk.png");
+		EXPECT_EQ(AssetRegistry::Get().GetPath(frame.TextureID), "walk.png");
 		EXPECT_FLOAT_EQ(frame.Duration, 0.1f);
 	}
 }

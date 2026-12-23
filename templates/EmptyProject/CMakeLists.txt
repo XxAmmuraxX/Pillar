@@ -49,6 +49,7 @@ add_executable(${PROJECT_NAME}
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE Pillar::Pillar)
+pillar_copy_runtime_dependencies(${PROJECT_NAME})
 
 # Copy assets post-build
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD

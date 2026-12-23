@@ -16,7 +16,18 @@ namespace Pillar {
         Float, Float2, Float3, Float4,
         Mat3, Mat4,
         Int, Int2, Int3, Int4,
-        Bool
+        Bool,
+
+        // Packed vertex data. With BufferElement::Normalized set, the 8 and 16-bit integers reach
+        // the shader as floats: -1 to 1 for signed types, 0 to 1 for unsigned ones. Without it
+        // they arrive as ints or uints. Pack them with the functions in <glm/gtc/packing.hpp>.
+        Byte4, UByte4,
+        Short4, UShort2, UShort4,
+        // 16-bit floats, read as floats.
+        Half2, Half4,
+        // x, y and z in 10 signed bits each from the lowest bit up, then w in 2. Always read as
+        // floats from -1 to 1. Vulkan devices may lack it; see GraphicsDevice::SupportsVertexType.
+        Packed10_10_10_2
     };
 
     // Helper function to get the size of a ShaderDataType
@@ -35,6 +46,14 @@ namespace Pillar {
             case ShaderDataType::Int3:     return 4 * 3;
             case ShaderDataType::Int4:     return 4 * 4;
             case ShaderDataType::Bool:     return 1;
+            case ShaderDataType::Byte4:
+            case ShaderDataType::UByte4:
+            case ShaderDataType::UShort2:
+            case ShaderDataType::Half2:
+            case ShaderDataType::Packed10_10_10_2: return 4;
+            case ShaderDataType::Short4:
+            case ShaderDataType::UShort4:
+            case ShaderDataType::Half4:    return 8;
         }
         return 0;
     }
@@ -70,9 +89,24 @@ namespace Pillar {
                 case ShaderDataType::Int3:    return 3;
                 case ShaderDataType::Int4:    return 4;
                 case ShaderDataType::Bool:    return 1;
+                case ShaderDataType::UShort2:
+                case ShaderDataType::Half2:   return 2;
+                case ShaderDataType::Byte4:
+                case ShaderDataType::UByte4:
+                case ShaderDataType::Short4:
+                case ShaderDataType::UShort4:
+                case ShaderDataType::Half4:
+                case ShaderDataType::Packed10_10_10_2: return 4;
             }
             return 0;
         }
+    };
+
+    // Whether a draw reads the next entry of a vertex buffer for every vertex or for every instance.
+    enum class VertexRate
+    {
+        PerVertex,
+        PerInstance
     };
 
     // Defines the layout of a vertex buffer (collection of BufferElements)
@@ -81,13 +115,14 @@ namespace Pillar {
     public:
         BufferLayout() {}
 
-        BufferLayout(const std::initializer_list<BufferElement>& elements)
-            : m_Elements(elements)
+        BufferLayout(const std::initializer_list<BufferElement>& elements, VertexRate rate = VertexRate::PerVertex)
+            : m_Elements(elements), m_Rate(rate)
         {
             CalculateOffsetsAndStride();
         }
 
         inline uint32_t GetStride() const { return m_Stride; }
+        VertexRate GetRate() const { return m_Rate; }
         inline const std::vector<BufferElement>& GetElements() const { return m_Elements; }
 
         std::vector<BufferElement>::iterator begin() { return m_Elements.begin(); }
@@ -111,24 +146,36 @@ namespace Pillar {
     private:
         std::vector<BufferElement> m_Elements;
         uint32_t m_Stride = 0;
+        VertexRate m_Rate = VertexRate::PerVertex;
     };
 
     // Abstract Buffer Interfaces for platform-agnostic rendering
+    //
+    // Upload contract (lets backends record work ahead of the GPU, e.g. Vulkan frames in flight):
+    //  - Buffers created with initial data are immutable; SetData on them is rejected.
+    //  - Dynamic buffers (VertexBuffer::Create(size), UniformBuffer) hold per-frame data. A backend
+    //    may give each frame in flight its own copy, so contents are only valid in the frame that
+    //    wrote them: rewrite everything a frame reads during that frame.
+    //  - Within a Renderer frame, SetData is append-only: each write must start at or after the end
+    //    of the previous write to that buffer, so data already referenced by recorded draws is never
+    //    overwritten. Allocate linearly (see FrameVertexStream) and draw with offsets instead.
+    //    Writes outside a frame are unrestricted; backends synchronize them.
+    //  - Releasing a buffer is always safe; backends defer destruction until the GPU is done with it.
 
     class PIL_API VertexBuffer
     {
     public:
         virtual ~VertexBuffer() = default;
 
-        virtual void Bind() const = 0;
-        virtual void Unbind() const = 0;
+        // Writes [offset, offset + size) of a dynamic buffer; see the upload contract above.
+        virtual void SetData(const void* data, uint32_t size, uint32_t offset = 0) = 0;
 
-        virtual const BufferLayout& GetLayout() const = 0;
-        virtual void SetLayout(const BufferLayout& layout) = 0;
+        virtual uint32_t GetSize() const = 0;
+        virtual bool IsDynamic() const = 0;
 
-        virtual void SetData(const void* data, uint32_t size) = 0;
-
-        static std::shared_ptr<VertexBuffer> Create(float* vertices, uint32_t size);
+        // Immutable vertex bytes. The pipeline specifies their layout.
+        static std::shared_ptr<VertexBuffer> Create(const void* vertices, uint32_t size);
+        // Dynamic buffer filled per frame through SetData.
         static std::shared_ptr<VertexBuffer> Create(uint32_t size);
     };
 
@@ -137,11 +184,12 @@ namespace Pillar {
     public:
         virtual ~IndexBuffer() = default;
 
-        virtual void Bind() const = 0;
-        virtual void Unbind() const = 0;
         virtual uint32_t GetCount() const = 0;
+        // Bytes per index: 2 or 4.
+        virtual uint32_t GetIndexSize() const = 0;
 
-        static std::shared_ptr<IndexBuffer> Create(uint32_t* indices, uint32_t count);
+        static std::shared_ptr<IndexBuffer> Create(const uint32_t* indices, uint32_t count);
+        static std::shared_ptr<IndexBuffer> Create(const uint16_t* indices, uint32_t count);
     };
 
 }

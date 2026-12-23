@@ -373,7 +373,7 @@ namespace Game {
             if (m_PlayerEntity.IsValid())
             {
                 auto& playerTransform = m_PlayerEntity.GetComponent<Pillar::TransformComponent>();
-                Pillar::AudioEngine::SetListenerPosition(glm::vec3(playerTransform.Position, 0.0f));
+                Pillar::AudioEngine::SetListenerPosition(glm::vec3(playerTransform.GetPosition2D(), 0.0f));
             }
 
             // 15. Camera Update (follow player)
@@ -610,11 +610,8 @@ namespace Game {
         void RenderScene()
         {
             // Clear with gritty charred black background (SCRAPYARD SALVATION palette)
-            Pillar::Renderer2D::SetClearColor(glm::vec4(0.04f, 0.04f, 0.05f, 1.0f)); // #0A0A0C adjusted
-            Pillar::Renderer2D::Clear();
-
             // Begin scene
-            Pillar::Renderer2D::BeginScene(m_CameraController->GetCamera());
+            Pillar::Renderer2D::BeginScene(m_CameraController->GetCamera(), glm::vec4(0.04f, 0.04f, 0.05f, 1.0f));
 
             // Render all entities with TransformComponent and SpriteComponent
             auto& registry = m_Scene->GetRegistry();

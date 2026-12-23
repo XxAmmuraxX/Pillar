@@ -12,12 +12,12 @@ namespace Pillar {
 
         void Invalidate();  // Recreate framebuffer with current specification
 
-        virtual void Bind() override;
-        virtual void Unbind() override;
         virtual void Resize(uint32_t width, uint32_t height) override;
 
-        virtual uint32_t GetColorAttachmentRendererID() const override { return m_ColorAttachment; }
-        virtual uint32_t GetDepthAttachmentRendererID() const override { return m_DepthAttachment; }
+        virtual std::uintptr_t GetColorAttachmentImGuiTextureID() const override { return static_cast<std::uintptr_t>(m_ColorAttachment); }
+        uint32_t GetOpenGLColorAttachmentID() const { return m_ColorAttachment; }
+        uint32_t GetOpenGLDepthAttachmentID() const { return m_DepthAttachment; }
+        uint32_t GetOpenGLFramebufferID() const { return m_RendererID; }
         
         virtual const FramebufferSpecification& GetSpecification() const override { return m_Specification; }
         
@@ -25,6 +25,8 @@ namespace Pillar {
         virtual uint32_t GetHeight() const override { return m_Specification.Height; }
 
     private:
+        void Release();
+
         uint32_t m_RendererID = 0;
         uint32_t m_ColorAttachment = 0;
         uint32_t m_DepthAttachment = 0;

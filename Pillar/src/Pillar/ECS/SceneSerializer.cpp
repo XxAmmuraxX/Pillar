@@ -1,16 +1,25 @@
 #include "SceneSerializer.h"
 #include "Entity.h"
 #include "ComponentRegistry.h"
+#include "Components/Core/HierarchyComponent.h"
 #include "Components/Core/TagComponent.h"
 #include "Components/Core/TransformComponent.h"
 #include "Components/Core/UUIDComponent.h"
+#include "Systems/PhysicsSystem.h"
+#include "Pillar/Assets/JsonAssets.h"
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/Logger.h"
 #include "Pillar/Utils/AssetManager.h"
+#include <glm/gtc/matrix_inverse.hpp>
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <iomanip>
 #include <filesystem>
 #include <iterator>
+#include <unordered_set>
 #include <vector>
 #include <utility>
 #include <nlohmann/json.hpp>
@@ -30,8 +39,11 @@ namespace {
 
 		json entitiesJson = json::array();
 
-		scene->GetRegistry().each([&](auto entityHandle) {
-			Pillar::Entity entity(entityHandle, scene);
+		// Oldest first, so loading the file recreates the same order. The registry lists the newest first.
+		std::vector<Pillar::Entity> entities = scene->GetAllEntities();
+		std::reverse(entities.begin(), entities.end());
+		for (Pillar::Entity entity : entities)
+		{
 			json entityJson;
 
 			if (entity.HasComponent<Pillar::UUIDComponent>())
@@ -55,7 +67,7 @@ namespace {
 			}
 
 			entitiesJson.push_back(entityJson);
-		});
+		}
 
 		sceneJson["entities"] = entitiesJson;
 		return sceneJson;
@@ -64,9 +76,9 @@ namespace {
 	std::filesystem::path ResolveSavePath(const std::string& filepath)
 	{
 		std::filesystem::path fullPath;
-		if (std::filesystem::path(filepath).is_absolute())
+		if (std::filesystem::u8path(filepath).is_absolute())
 		{
-			fullPath = filepath;
+			fullPath = std::filesystem::u8path(filepath);
 		}
 		else
 		{
@@ -79,14 +91,14 @@ namespace {
 	std::filesystem::path ResolveLoadPath(const std::string& filepath)
 	{
 		std::filesystem::path fullPath;
-		if (std::filesystem::path(filepath).is_absolute())
+		if (std::filesystem::u8path(filepath).is_absolute())
 		{
-			fullPath = filepath;
+			fullPath = std::filesystem::u8path(filepath);
 		}
 		else
 		{
 			std::string resolvedPath = Pillar::AssetManager::GetAssetPath(filepath);
-			fullPath = resolvedPath;
+			fullPath = std::filesystem::u8path(resolvedPath);
 			if (!std::filesystem::exists(fullPath))
 			{
 				std::filesystem::path assetsDir = Pillar::AssetManager::GetAssetsDirectory();
@@ -140,7 +152,9 @@ namespace {
 
 namespace Pillar {
 
-	std::string SceneSerializer::s_CurrentVersion = "1.1.0";
+	// 2.0.0: transforms are 3D, and a child's transform is relative to its parent.
+	// The component reader still accepts the flat 1.x form.
+	std::string SceneSerializer::s_CurrentVersion = "2.0.0";
 	SceneSerializer::MigrationCallback SceneSerializer::s_MigrationCallback = nullptr;
 
 	SceneSerializer::SceneSerializer(Scene* scene)
@@ -206,14 +220,7 @@ namespace Pillar {
 		}
 		file.close();
 
-		std::string fileVersion = s_CurrentVersion;
-		if (sceneJson.contains("scene") && sceneJson["scene"].contains("version") && sceneJson["scene"]["version"].is_string())
-		{
-			fileVersion = sceneJson["scene"]["version"].get<std::string>();
-		}
-
-		ApplyMigrationIfNeeded(sceneJson, fileVersion);
-		return PopulateSceneFromJson(m_Scene, sceneJson);
+		return LoadFromJson(std::move(sceneJson));
 	}
 
 	bool SceneSerializer::SerializeBinary(const std::string& filepath)
@@ -274,14 +281,7 @@ namespace Pillar {
 			return false;
 		}
 
-		std::string fileVersion = s_CurrentVersion;
-		if (sceneJson.contains("scene") && sceneJson["scene"].contains("version") && sceneJson["scene"]["version"].is_string())
-		{
-			fileVersion = sceneJson["scene"]["version"].get<std::string>();
-		}
-
-		ApplyMigrationIfNeeded(sceneJson, fileVersion);
-		return PopulateSceneFromJson(m_Scene, sceneJson);
+		return LoadFromJson(std::move(sceneJson));
 	}
 
 	std::string SceneSerializer::SerializeToString()
@@ -292,21 +292,56 @@ namespace Pillar {
 
 	bool SceneSerializer::DeserializeFromString(const std::string& data)
 	{
+		json sceneJson;
 		try
 		{
-			json sceneJson = json::parse(data);
-			std::string fileVersion = s_CurrentVersion;
-			if (sceneJson.contains("scene") && sceneJson["scene"].contains("version") && sceneJson["scene"]["version"].is_string())
-				fileVersion = sceneJson["scene"]["version"].get<std::string>();
-
-			ApplyMigrationIfNeeded(sceneJson, fileVersion);
-			return PopulateSceneFromJson(m_Scene, sceneJson);
+			sceneJson = json::parse(data);
 		}
 		catch (const json::parse_error& e)
 		{
 			PIL_CORE_ERROR("JSON parse error: {}", e.what());
 			return false;
 		}
+		return LoadFromJson(std::move(sceneJson));
+	}
+
+	bool SceneSerializer::LoadFromJson(json sceneJson)
+	{
+		try
+		{
+			std::string fileVersion = s_CurrentVersion;
+			if (sceneJson.contains("scene") && sceneJson["scene"].contains("version") && sceneJson["scene"]["version"].is_string())
+				fileVersion = sceneJson["scene"]["version"].get<std::string>();
+
+			ApplyMigrationIfNeeded(sceneJson, fileVersion);
+			AssetRegistry::Get().Preload(FindAssetIDs(sceneJson));
+
+			Scene stagedScene(m_Scene->GetName());
+			if (!PopulateSceneFromJson(&stagedScene, sceneJson))
+				return false;
+			MakeChildrenRelativeIfNeeded(stagedScene, stagedScene.GetAllEntities(), fileVersion);
+
+			CommitStagedScene(stagedScene);
+			return true;
+		}
+		catch (const std::exception& e)
+		{
+			PIL_CORE_ERROR("Failed to deserialize scene: {}", e.what());
+			return false;
+		}
+	}
+
+	void SceneSerializer::CommitStagedScene(Scene& stagedScene)
+	{
+		PhysicsSystem* physicsSystem = m_Scene->m_PhysicsSystem;
+		if (physicsSystem)
+			physicsSystem->OnDetach();
+
+		m_Scene->SwapEntities(stagedScene);
+		m_Scene->m_Name = std::move(stagedScene.m_Name);
+
+		if (physicsSystem)
+			physicsSystem->OnAttach(m_Scene);
 	}
 
 	const std::string& SceneSerializer::GetCurrentVersion()
@@ -335,9 +370,46 @@ namespace Pillar {
 				PIL_CORE_ERROR("Scene migration from {} to {} failed: {}", fileVersion, s_CurrentVersion, e.what());
 			}
 		}
+		else if (fileVersion.rfind("1.", 0) == 0)
+		{
+			PIL_CORE_INFO("Reading a version {} file as {}", fileVersion, s_CurrentVersion);
+		}
 		else
 		{
 			PIL_CORE_WARN("Scene version {} differs from runtime {}; no migration registered", fileVersion, s_CurrentVersion);
+		}
+	}
+
+	void SceneSerializer::MakeChildrenRelativeIfNeeded(Scene& scene, const std::vector<Entity>& loaded, const std::string& fileVersion)
+	{
+		if (std::atoi(fileVersion.c_str()) >= 2)
+			return;
+
+		std::vector<Entity> children;
+		std::unordered_set<entt::entity> stillInWorldSpace;
+		for (Entity entity : loaded)
+		{
+			stillInWorldSpace.insert(entity);
+			if (entity.HasComponent<TransformComponent>() && scene.GetParent(entity))
+				children.push_back(entity);
+		}
+
+		// Deepest first: a parent has to keep its old world transform until its children are done.
+		std::stable_sort(children.begin(), children.end(), [](const Entity& a, const Entity& b)
+		{
+			return a.GetComponent<HierarchyComponent>().Level > b.GetComponent<HierarchyComponent>().Level;
+		});
+		for (Entity child : children)
+		{
+			Entity parent = scene.GetParent(child);
+			const auto* transform = parent.TryGetComponent<TransformComponent>();
+			const glm::mat4 parentWorld = stillInWorldSpace.count(parent) == 0 ? scene.ComputeWorldTransform(parent)
+				: transform ? transform->GetTransform() : glm::mat4(1.0f);
+			if (parentWorld == glm::mat4(1.0f) || std::abs(glm::determinant(glm::mat3(parentWorld))) < 1e-30f)
+				continue;
+
+			auto& local = child.GetComponent<TransformComponent>();
+			local.SetFromMatrix(glm::affineInverse(parentWorld) * local.GetTransform());
 		}
 	}
 

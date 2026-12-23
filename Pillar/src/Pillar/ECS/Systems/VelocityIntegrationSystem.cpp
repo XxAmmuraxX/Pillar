@@ -1,5 +1,6 @@
 #include "VelocityIntegrationSystem.h"
 #include "Pillar/ECS/Scene.h"
+#include "Pillar/ECS/Components/Core/HierarchyComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Physics/VelocityComponent.h"
 #include <glm/glm.hpp>
@@ -14,10 +15,10 @@ namespace Pillar {
 	void VelocityIntegrationSystem::IntegrateVelocity(float deltaTime)
 	{
 		auto view = m_Scene->GetRegistry().view<TransformComponent, VelocityComponent>();
+		const auto& children = m_Scene->GetRegistry().storage<HierarchyComponent>();
 
 		for (auto entity : view)
 		{
-			auto& transform = view.get<TransformComponent>(entity);
 			auto& velocity = view.get<VelocityComponent>(entity);
 
 			// Apply acceleration (gravity, wind, etc.)
@@ -38,9 +39,13 @@ namespace Pillar {
 				velocity.Velocity = glm::normalize(velocity.Velocity) * velocity.MaxSpeed;
 			}
 
-			// Integrate position
-			transform.Position += velocity.Velocity * deltaTime;
-			transform.Dirty = true;
+			// Integrate position. Velocity is in world units, whatever the object hangs from. Most
+			// moving objects, such as bullets, have no parent, and looking for one takes longer
+			// than moving them.
+			if (children.contains(entity))
+				m_Scene->TranslateInWorld(entity, velocity.Velocity * deltaTime);
+			else
+				view.get<TransformComponent>(entity).Translate(velocity.Velocity * deltaTime);
 		}
 	}
 

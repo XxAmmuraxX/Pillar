@@ -3,6 +3,9 @@
 #include "Pillar/Core.h"
 #include "Pillar/Renderer/Framebuffer.h"
 #include "Pillar/Renderer/Shader.h"
+#include "Pillar/Renderer/Buffer.h"
+#include "Pillar/Renderer/Pipeline.h"
+#include "Pillar/Renderer/CommandList.h"
 #include <glm/glm.hpp>
 #include <array>
 #include <memory>
@@ -28,11 +31,12 @@ namespace Pillar {
         virtual void Init() = 0;
 
         /**
-         * @brief Apply effect to input texture, render to output framebuffer
-         * @param inputTexture Source texture ID
-         * @param outputFB Destination framebuffer (or null for screen)
+         * @brief Record this effect's draw into the current render pass
+         *
+         * The stack begins the pass and binds the fullscreen quad buffers.
+         * Bind the effect pipeline, then the supplied input at set 0, then draw.
          */
-        virtual void Apply(uint32_t inputTexture, Framebuffer* outputFB) = 0;
+        virtual void Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input) = 0;
 
         /**
          * @brief Enable/disable this effect
@@ -45,6 +49,12 @@ namespace Pillar {
          */
         void SetIntensity(float intensity) { m_Intensity = glm::clamp(intensity, 0.0f, 1.0f); }
         float GetIntensity() const { return m_Intensity; }
+
+    protected:
+        // Pipeline matching the stack's fullscreen quad (vec2 position, vec2 uv).
+        static std::shared_ptr<Pipeline> CreateFullscreenPipeline(const std::shared_ptr<Shader>& shader, const std::string& debugName,
+                                                                  uint32_t pushConstantSize = 0);
+        static void DrawFullscreen(CommandList& cmd) { cmd.DrawIndexed(6); }
 
     private:
         bool m_Enabled = true;
@@ -59,10 +69,10 @@ namespace Pillar {
     public:
         ~GrayscaleEffect() override;
         void Init() override;
-        void Apply(uint32_t inputTexture, Framebuffer* outputFB) override;
+        void Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input) override;
 
     private:
-        std::shared_ptr<Shader> m_Shader = nullptr;
+        std::shared_ptr<Pipeline> m_Pipeline;
     };
 
     /**
@@ -73,13 +83,13 @@ namespace Pillar {
     public:
         ~VignetteEffect() override;
         void Init() override;
-        void Apply(uint32_t inputTexture, Framebuffer* outputFB) override;
+        void Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input) override;
 
         void SetRadius(float radius) { m_Radius = radius; }
         void SetSoftness(float softness) { m_Softness = softness; }
 
     private:
-        std::shared_ptr<Shader> m_Shader = nullptr;
+        std::shared_ptr<Pipeline> m_Pipeline;
         float m_Radius = 0.75f;
         float m_Softness = 0.45f;
     };
@@ -92,7 +102,7 @@ namespace Pillar {
     public:
         ~BloomEffect() override;
         void Init() override;
-        void Apply(uint32_t inputTexture, Framebuffer* outputFB) override;
+        void Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input) override;
 
         void SetThreshold(float threshold) { m_Threshold = threshold; }
         void SetBlurPasses(int passes) { m_BlurPasses = passes; }
@@ -117,12 +127,12 @@ namespace Pillar {
     public:
         ~ChromaticAberrationEffect() override;
         void Init() override;
-        void Apply(uint32_t inputTexture, Framebuffer* outputFB) override;
+        void Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input) override;
 
         void SetOffset(float offset) { m_Offset = offset; }
 
     private:
-        std::shared_ptr<Shader> m_Shader = nullptr;
+        std::shared_ptr<Pipeline> m_Pipeline;
         float m_Offset = 0.01f;
     };
 
@@ -141,7 +151,7 @@ namespace Pillar {
      * // ... draw scene ...
      * Renderer2D::EndScene();
      * 
-     * stack.Process(sceneTexture);
+     * stack.Process(sceneFramebuffer);
      * ```
      */
     class PIL_API PostProcessStack
@@ -175,10 +185,11 @@ namespace Pillar {
         void ClearEffects();
 
         /**
-         * @brief Process input texture through all enabled effects
-         * @param inputTexture Scene texture to process
+         * @brief Process a framebuffer's color attachment through all enabled effects
+         *
+         * The last enabled effect renders to the frame's main target.
          */
-        void Process(uint32_t inputTexture);
+        void Process(const std::shared_ptr<Framebuffer>& input);
 
         /**
          * @brief Resize framebuffers
@@ -197,7 +208,7 @@ namespace Pillar {
         const std::vector<std::shared_ptr<PostProcessEffect>>& GetEffects() const { return m_Effects; }
 
     private:
-        void RenderFullscreenQuad();
+        void ProcessInternal(const std::shared_ptr<Framebuffer>& inputFramebuffer);
 
         std::vector<std::shared_ptr<PostProcessEffect>> m_Effects;
         std::array<std::shared_ptr<Framebuffer>, 2> m_PingPongFB; // For multi-pass effects
@@ -205,9 +216,9 @@ namespace Pillar {
         uint32_t m_Width = 1920;
         uint32_t m_Height = 1080;
         
-        // Fullscreen quad data
-        uint32_t m_QuadVAO = 0;
-        uint32_t m_QuadVBO = 0;
+        std::unique_ptr<CommandList> m_Commands;
+        std::shared_ptr<VertexBuffer> m_QuadVertices;
+        std::shared_ptr<IndexBuffer> m_QuadIndices;
     };
 
 }

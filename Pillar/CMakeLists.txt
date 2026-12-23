@@ -8,12 +8,29 @@ add_library(Pillar STATIC
     src/Pillar/Time.cpp
     src/Pillar/Logger.cpp
     src/Pillar/Events/ApplicationEvent.cpp
-    src/Platform/WindowsWindow.cpp
+    src/Pillar/Window.cpp
     src/Pillar/Layer.cpp
     src/Pillar/LayerStack.cpp
     src/Pillar/ImGuiLayer.cpp
     src/Pillar/Input.cpp
     src/Pillar/KeyCodes.h
+    # Assets
+    src/Pillar/Assets/AssetFiles.cpp
+    src/Pillar/Assets/AssetID.cpp
+    src/Pillar/Assets/AssetMeta.cpp
+    src/Pillar/Assets/AssetRegistry.cpp
+    src/Pillar/Assets/CookedCache.cpp
+    src/Pillar/Assets/BlockCompression.cpp
+    src/Pillar/Assets/ImportFolder.cpp
+    src/Pillar/Assets/MaterialFile.cpp
+    src/Pillar/Assets/MeshFile.cpp
+    src/Pillar/Assets/MeshOptimizer.cpp
+    src/Pillar/Assets/ModelAssets.cpp
+    src/Pillar/Assets/ModelImporter.cpp
+    src/Pillar/Assets/BackgroundLoader.cpp
+    src/Pillar/Assets/JsonAssets.cpp
+    src/Pillar/Assets/ParallelFor.cpp
+    src/Pillar/Assets/TextureCooker.cpp
     # Utils
     src/Pillar/Utils/AssetManager.cpp
     src/Pillar/Utils/Random.cpp
@@ -31,33 +48,53 @@ add_library(Pillar STATIC
     src/Platform/OpenAL/OpenALBuffer.cpp
     src/Platform/OpenAL/OpenALSource.cpp
     # Renderer
-    src/Pillar/Renderer/RenderAPI.cpp
+    src/Platform/GraphicsDevice.cpp
     src/Pillar/Renderer/Renderer.cpp
     src/Pillar/Renderer/Renderer2D.cpp
-    src/Pillar/Renderer/RenderCommand.cpp
+    src/Pillar/Renderer/Renderer3D.cpp
+    src/Pillar/Renderer/SortKeys.cpp
+    src/Pillar/Renderer/ViewVolume.cpp
+    src/Pillar/Renderer/Renderer3D.h
     src/Pillar/Renderer/Shader.cpp
+    src/Pillar/Renderer/ShaderSource.cpp
+    src/Pillar/Renderer/FrameVertexStream.cpp
     src/Pillar/Renderer/ShaderLibrary.cpp
     src/Pillar/Renderer/Buffer.cpp
-    src/Pillar/Renderer/VertexArray.cpp
+    src/Pillar/Renderer/Material.cpp
+    src/Pillar/Renderer/Material.h
+    src/Pillar/Renderer/Mesh.cpp
     src/Pillar/Renderer/Texture.cpp
     src/Pillar/Renderer/TextureAtlas.cpp
     src/Pillar/Renderer/Framebuffer.cpp
+    src/Pillar/Renderer/Pipeline.cpp
+    src/Pillar/Renderer/UniformBuffer.cpp
+    src/Pillar/Renderer/CommandList.cpp
+    src/Pillar/Renderer/FrameProfiler.cpp
+    src/Pillar/Renderer/DescriptorSet.cpp
     src/Pillar/Renderer/Lighting2D.cpp
     src/Pillar/Renderer/Lighting2DGeometry.cpp
     src/Pillar/Renderer/PostProcessing.cpp
     src/Pillar/Renderer/RenderQueue.cpp
     src/Pillar/Renderer/OrthographicCamera.cpp
     src/Pillar/Renderer/OrthographicCameraController.cpp
+    src/Pillar/Renderer/PerspectiveCamera.cpp
     src/Pillar/Renderer/BatchRenderer2D.cpp
     # Platform - OpenGL
-    src/Platform/OpenGL/OpenGLRenderAPI.cpp
-    src/Platform/OpenGL/OpenGLContext.cpp
+    src/Platform/OpenGL/OpenGLGraphicsDevice.cpp
+    src/Platform/OpenGL/OpenGLSwapchain.cpp
     src/Platform/OpenGL/OpenGLShader.cpp
     src/Platform/OpenGL/OpenGLBuffer.cpp
-    src/Platform/OpenGL/OpenGLVertexArray.cpp
     src/Platform/OpenGL/OpenGLTexture.cpp
     src/Platform/OpenGL/OpenGLFramebuffer.cpp
-    src/Platform/OpenGL/OpenGLBatchRenderer2D.cpp
+    src/Platform/OpenGL/OpenGLPipeline.cpp
+    src/Platform/OpenGL/OpenGLUniformBuffer.cpp
+    src/Platform/OpenGL/OpenGLDynamicBuffer.cpp
+    src/Platform/OpenGL/OpenGLState.cpp
+    src/Platform/OpenGL/OpenGLCommandList.cpp
+    src/Platform/OpenGL/OpenGLTimestamps.cpp
+    src/Platform/OpenGL/OpenGLPixelReads.cpp
+    src/Platform/OpenGL/OpenGLImGuiRenderer.cpp
+    src/Platform/ImGuiBackend.cpp
     # ECS - Entity Component System
     src/Pillar/ECS/Scene.cpp
     src/Pillar/ECS/SceneManager.cpp
@@ -91,6 +128,10 @@ add_library(Pillar STATIC
     src/Pillar/ECS/Physics/SpatialHashGrid.cpp
     # ECS - Systems
     src/Pillar/ECS/Systems/System.h
+    src/Pillar/ECS/SceneRenderer.cpp
+    src/Pillar/ECS/SceneRenderer.h
+    src/Pillar/ECS/Systems/WorldTransformSystem.cpp
+    src/Pillar/ECS/Systems/WorldTransformSystem.h
     src/Pillar/ECS/Systems/PhysicsSystem.cpp
     src/Pillar/ECS/Systems/PhysicsSyncSystem.cpp
     src/Pillar/ECS/Systems/VelocityIntegrationSystem.cpp
@@ -106,6 +147,9 @@ add_library(Pillar STATIC
     src/Pillar/ECS/Systems/ParticleEmitterSystem.cpp
     src/Pillar/ECS/Systems/ParticleEmitterSystem.h
     # ECS - Components (Rendering)
+    src/Pillar/ECS/Components/Rendering/SpriteComponent.cpp
+    src/Pillar/ECS/Components/Rendering/DirectionalLightComponent.h
+    src/Pillar/ECS/Components/Rendering/MeshRendererComponent.h
     src/Pillar/ECS/Components/Rendering/SpriteComponent.h
     src/Pillar/ECS/Components/Rendering/Light2DComponent.h
     src/Pillar/ECS/Components/Rendering/ShadowCaster2DComponent.h
@@ -119,6 +163,70 @@ add_library(Pillar STATIC
     src/Pillar/Utils/AnimationLoader.cpp
     src/Pillar/Utils/AnimationLoader.h
 )
+
+# Platform backends: only Windows is implemented. Add a branch per new platform.
+if(WIN32)
+    target_sources(Pillar PRIVATE
+        src/Platform/Windows/WindowsWindow.cpp
+        src/Platform/Windows/WindowsInput.cpp
+    )
+else()
+    message(FATAL_ERROR "Pillar currently only provides a Windows platform backend.")
+endif()
+
+# The parts of meshoptimizer that mesh import uses. Compiled into the engine's own library, so
+# the SDK has no extra library to ship or link.
+target_sources(Pillar PRIVATE
+    ${meshoptimizer_SOURCE_DIR}/src/allocator.cpp
+    ${meshoptimizer_SOURCE_DIR}/src/indexgenerator.cpp
+    ${meshoptimizer_SOURCE_DIR}/src/overdrawoptimizer.cpp
+    ${meshoptimizer_SOURCE_DIR}/src/simplifier.cpp
+    ${meshoptimizer_SOURCE_DIR}/src/vcacheoptimizer.cpp
+    ${meshoptimizer_SOURCE_DIR}/src/vfetchoptimizer.cpp
+)
+
+if(PILLAR_ENABLE_VULKAN)
+    # Compiles the shaders of EngineShaders.h into a source file of the engine. That header is part
+    # of the tool, so changing a shader rebuilds the tool and then the file.
+    add_executable(PillarShaderCompiler
+        tools/CompileEngineShaders.cpp
+        src/Platform/Vulkan/VulkanShaderCompiler.cpp
+        src/Pillar/Renderer/ShaderSource.cpp
+    )
+    target_include_directories(PillarShaderCompiler PRIVATE src)
+    target_compile_definitions(PillarShaderCompiler PRIVATE PIL_STATIC_LIB)
+    target_link_libraries(PillarShaderCompiler PRIVATE Vulkan::Headers "${PILLAR_SHADERC}")
+    if(MSVC)
+        target_compile_options(PillarShaderCompiler PRIVATE /utf-8)
+    endif()
+    pillar_copy_vulkan_runtime(PillarShaderCompiler)
+    set(PILLAR_PRECOMPILED_SHADERS "${CMAKE_CURRENT_BINARY_DIR}/PrecompiledShaders.cpp")
+    add_custom_command(OUTPUT "${PILLAR_PRECOMPILED_SHADERS}"
+        COMMAND PillarShaderCompiler "${PILLAR_PRECOMPILED_SHADERS}"
+        DEPENDS PillarShaderCompiler
+        COMMENT "Compiling the engine's shaders to SPIR-V"
+        VERBATIM
+    )
+
+    target_sources(Pillar PRIVATE
+        "${PILLAR_PRECOMPILED_SHADERS}"
+        src/Platform/Vulkan/VulkanDevice.cpp
+        src/Platform/Vulkan/VulkanSwapchain.cpp
+        src/Platform/Vulkan/VulkanResources.cpp
+        src/Platform/Vulkan/VulkanPipeline.cpp
+        src/Platform/Vulkan/VulkanPipelineCache.cpp
+        src/Platform/Vulkan/VulkanShaderCompiler.cpp
+        src/Platform/Vulkan/VulkanDescriptorCache.cpp
+        src/Platform/Vulkan/VulkanCommandList.cpp
+        src/Platform/Vulkan/VulkanImGuiRenderer.cpp
+        "${PILLAR_REFLECT_DIR}/spirv_reflect.c"
+    )
+    set_source_files_properties(src/Platform/Vulkan/VulkanResources.cpp PROPERTIES
+        INCLUDE_DIRECTORIES "${vma_SOURCE_DIR}/include")
+    target_include_directories(Pillar PRIVATE "${PILLAR_REFLECT_DIR}")
+    target_compile_definitions(Pillar PRIVATE PIL_VULKAN)
+    target_link_libraries(Pillar PRIVATE Vulkan::Vulkan "${PILLAR_SHADERC}")
+endif()
 
 # Set output directories
 set_target_properties(Pillar PROPERTIES
@@ -135,6 +243,8 @@ target_include_directories(Pillar
         ${IMGUI_DIR}
         ${IMGUI_DIR}/backends
         ${stb_SOURCE_DIR}
+        ${cgltf_SOURCE_DIR}
+        ${meshoptimizer_SOURCE_DIR}/src
 )
 
 # Link libraries - all PUBLIC for static linking
@@ -159,19 +269,21 @@ if(WIN32)
 
     # Propagate platform define to SDK consumers (required by EntryPoint.h)
     target_compile_definitions(Pillar PUBLIC PIL_WINDOWS)
+
+    if(MSVC)
+        target_compile_options(Pillar PUBLIC /utf-8)
+    endif()
 endif()
 
 # No longer need PIL_EXPORT for static library
 # Remove DLL export definitions
 target_compile_definitions(Pillar PUBLIC PIL_STATIC_LIB)
-
-# MSVC STL4043: fmt/spdlog (and sometimes the MSVC STL) can trigger deprecation
-# warnings for stdext::checked_array_iterator. Silence it engine-wide for MSVC.
-if(MSVC)
-    target_compile_definitions(Pillar PUBLIC _SILENCE_STDEXT_ARR_ITERS_DEPRECATION_WARNING)
-endif()
-
-
+target_compile_definitions(Pillar PUBLIC
+    $<$<CONFIG:Debug>:PIL_ENABLE_ASSERTS>
+    GLM_ENABLE_EXPERIMENTAL
+    # Clip-space depth is [0, 1] on every backend (OpenGL uses glClipControl).
+    GLM_FORCE_DEPTH_ZERO_TO_ONE
+)
 
 
 

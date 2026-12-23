@@ -1,4 +1,5 @@
 #include "AudioSystem.h"
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Scene.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Audio/AudioSourceComponent.h"
@@ -28,10 +29,8 @@ namespace Pillar {
             
             if (listener.IsActive)
             {
-                auto& transform = view.get<TransformComponent>(entity);
-                
                 // Update listener position
-                AudioEngine::SetListenerPosition(glm::vec3(transform.Position, 0.0f));
+                AudioEngine::SetListenerPosition(m_Scene->GetWorldPosition(entity));
                 
                 // Update listener orientation
                 AudioEngine::SetListenerOrientation(listener.Forward, listener.Up);
@@ -61,8 +60,7 @@ namespace Pillar {
                 // Update 3D position if entity has transform
                 if (audioComp.Is3D && registry.all_of<TransformComponent>(entity))
                 {
-                    auto& transform = registry.get<TransformComponent>(entity);
-                    audioComp.Source->SetPosition(glm::vec3(transform.Position, 0.0f));
+                    audioComp.Source->SetPosition(m_Scene->GetWorldPosition(entity));
                 }
                 
                 // Ensure volume, pitch, and looping are up to date
@@ -94,20 +92,9 @@ namespace Pillar {
             return;
         }
         
-        // Load audio buffer if file path is specified
-        if (!audioComp.AudioFile.empty())
-        {
-            auto buffer = AudioBuffer::Create(audioComp.AudioFile);
-            if (buffer && buffer->IsLoaded())
-            {
-                audioComp.Source->SetBuffer(buffer);
-                PIL_CORE_TRACE("AudioSystem: Loaded audio '{0}' for entity", audioComp.AudioFile);
-            }
-            else
-            {
-                PIL_CORE_WARN("AudioSystem: Failed to load audio file '{0}'", audioComp.AudioFile);
-            }
-        }
+        // The registry reports sounds it can't load.
+        if (const auto buffer = AssetRegistry::Get().GetAudio(audioComp.AudioID))
+            audioComp.Source->SetBuffer(buffer);
         
         // Apply initial settings
         audioComp.Source->SetVolume(audioComp.Volume);
@@ -123,10 +110,7 @@ namespace Pillar {
             
             // Set initial position if entity has transform
             if (registry.all_of<TransformComponent>(entity))
-            {
-                auto& transform = registry.get<TransformComponent>(entity);
-                audioComp.Source->SetPosition(glm::vec3(transform.Position, 0.0f));
-            }
+                audioComp.Source->SetPosition(m_Scene->GetWorldPosition(entity));
         }
         
         // Play on awake if specified

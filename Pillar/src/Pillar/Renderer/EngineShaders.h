@@ -1,0 +1,41 @@
+#pragma once
+
+#include "Pillar/Renderer/DescriptorSet.h"
+#include "Pillar/Renderer/EmbeddedShaders.h"
+
+namespace Pillar {
+
+    struct EngineShader
+    {
+        const char* Name;
+        ShaderStage Stage;
+        const char* Source;
+    };
+
+    // Every shader the engine itself uses. A Vulkan build compiles them once, so that programs
+    // start without compiling any. Add each new engine shader here: one that is missing still
+    // works, but is compiled at every start and fails EngineShaderTest.
+    inline constexpr EngineShader EngineShaders[] = {
+        { "BatchQuadVertex", ShaderStage::Vertex, EmbeddedShaders::BatchQuadVertex },
+        { "InstancedQuadVertex", ShaderStage::Vertex, EmbeddedShaders::InstancedQuadVertex },
+        { "BatchQuadFragment", ShaderStage::Fragment, EmbeddedShaders::BatchQuadFragment },
+        { "FullscreenVertex", ShaderStage::Vertex, EmbeddedShaders::FullscreenVertex },
+        { "GrayscaleFragment", ShaderStage::Fragment, EmbeddedShaders::GrayscaleFragment },
+        { "VignetteFragment", ShaderStage::Fragment, EmbeddedShaders::VignetteFragment },
+        { "ChromaticAberrationFragment", ShaderStage::Fragment, EmbeddedShaders::ChromaticAberrationFragment },
+        { "LightVertex", ShaderStage::Vertex, EmbeddedShaders::LightVertex },
+        { "LightFragment", ShaderStage::Fragment, EmbeddedShaders::LightFragment },
+        { "ShadowVertex", ShaderStage::Vertex, EmbeddedShaders::ShadowVertex },
+        { "ShadowFragment", ShaderStage::Fragment, EmbeddedShaders::ShadowFragment },
+        { "LightCompositeFragment", ShaderStage::Fragment, EmbeddedShaders::LightCompositeFragment },
+        { "MeshVertex", ShaderStage::Vertex, EmbeddedShaders::MeshVertex },
+        { "MeshNumberVertex", ShaderStage::Vertex, EmbeddedShaders::MeshNumberVertex },
+        { "MeshSolidFragment", ShaderStage::Fragment, EmbeddedShaders::MeshSolidFragment },
+        { "MeshCutoutFragment", ShaderStage::Fragment, EmbeddedShaders::MeshCutoutFragment },
+        { "MeshSeeThroughFragment", ShaderStage::Fragment, EmbeddedShaders::MeshSeeThroughFragment },
+        { "MeshNumberFragment", ShaderStage::Fragment, EmbeddedShaders::MeshNumberFragment },
+        { "MeshCompositeVertex", ShaderStage::Vertex, EmbeddedShaders::MeshCompositeVertex },
+        { "MeshCompositeFragment", ShaderStage::Fragment, EmbeddedShaders::MeshCompositeFragment },
+    };
+
+}

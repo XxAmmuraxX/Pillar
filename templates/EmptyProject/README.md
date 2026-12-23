@@ -129,11 +129,8 @@ void GameLayer::OnUpdate(float dt)
     m_CameraController.OnUpdate(dt);
     
     // Render
-    Pillar::Renderer::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
-    Pillar::Renderer::Clear();
-    
-    Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
-    Pillar::Renderer2D::DrawQuad({ 0.0f, 0.0f }, { 1.0f, 1.0f }, m_Texture.get());
+    Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), glm::vec4(0.1f, 0.1f, 0.1f, 1.0f));
+    Pillar::Renderer2D::DrawQuad(glm::vec3(0.0f), glm::vec2(1.0f), m_Texture);
     Pillar::Renderer2D::EndScene();
 }
 ```

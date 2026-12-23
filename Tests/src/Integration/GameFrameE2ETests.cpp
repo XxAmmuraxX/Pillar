@@ -116,7 +116,7 @@ protected:
     Entity CreatePlayer(glm::vec2 position)
     {
         Entity player = m_Scene->CreateEntity("Player");
-        player.GetComponent<TransformComponent>().Position = position;
+        player.GetComponent<TransformComponent>().SetPosition(position);
         player.AddComponent<VelocityComponent>();
         return player;
     }
@@ -124,7 +124,7 @@ protected:
     Entity CreateEnemy(glm::vec2 position, glm::vec2 velocity = glm::vec2(0.0f))
     {
         Entity enemy = m_Scene->CreateEntity("Enemy");
-        enemy.GetComponent<TransformComponent>().Position = position;
+        enemy.GetComponent<TransformComponent>().SetPosition(position);
         if (velocity != glm::vec2(0.0f))
         {
             enemy.AddComponent<VelocityComponent>(velocity);
@@ -179,7 +179,7 @@ TEST_F(GameFrameE2ETests, SingleFrame_DiagonalInput_NormalizedMovement)
     
     // Diagonal movement should be normalized (not faster than cardinal)
     float expectedDistance = 200.0f / 60.0f;
-    float actualDistance = glm::length(transform.Position);
+    float actualDistance = glm::length(transform.GetPosition2D());
     
     EXPECT_NEAR(actualDistance, expectedDistance, 0.1f);
 }

@@ -95,10 +95,7 @@ public:
         }
 
         // Render
-        Pillar::Renderer2D::SetClearColor({ 0.1f, 0.1f, 0.15f, 1.0f });
-        Pillar::Renderer2D::Clear();
-
-        Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
+        Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), { 0.1f, 0.1f, 0.15f, 1.0f });
         
         if (activeScene)
         {
@@ -465,20 +462,20 @@ private:
         // Title entity
         auto title = scene->CreateEntity("Title");
         auto& titleTransform = title.GetComponent<Pillar::TransformComponent>();
-        titleTransform.Position = glm::vec2(0.0f, 2.0f);
-        titleTransform.Scale = glm::vec2(4.0f, 1.0f);
+        titleTransform.SetPosition(0.0f, 2.0f);
+        titleTransform.SetScale(4.0f, 1.0f);
 
         // Play button
         auto playBtn = scene->CreateEntity("PlayButton");
         auto& playTransform = playBtn.GetComponent<Pillar::TransformComponent>();
-        playTransform.Position = glm::vec2(0.0f, 0.0f);
-        playTransform.Scale = glm::vec2(2.0f, 0.5f);
+        playTransform.SetPosition(0.0f, 0.0f);
+        playTransform.SetScale(2.0f, 0.5f);
 
         // Quit button
         auto quitBtn = scene->CreateEntity("QuitButton");
         auto& quitTransform = quitBtn.GetComponent<Pillar::TransformComponent>();
-        quitTransform.Position = glm::vec2(0.0f, -1.5f);
-        quitTransform.Scale = glm::vec2(2.0f, 0.5f);
+        quitTransform.SetPosition(0.0f, -1.5f);
+        quitTransform.SetScale(2.0f, 0.5f);
     }
 
     void CreateGameScene()
@@ -489,7 +486,7 @@ private:
         // Player
         auto player = scene->CreateEntity("Player");
         auto& playerTransform = player.GetComponent<Pillar::TransformComponent>();
-        playerTransform.Position = glm::vec2(0.0f, 0.0f);
+        playerTransform.SetPosition(0.0f, 0.0f);
 
         // Some enemies in a circle
         for (int i = 0; i < 5; i++)
@@ -499,7 +496,7 @@ private:
             
             auto enemy = scene->CreateEntity("Enemy");
             auto& t = enemy.GetComponent<Pillar::TransformComponent>();
-            t.Position = glm::vec2(cos(angle) * radius, sin(angle) * radius);
+            t.SetPosition(cos(angle) * radius, sin(angle) * radius);
         }
 
         // XP Gems
@@ -507,10 +504,7 @@ private:
         {
             auto gem = scene->CreateEntity("XPGem");
             auto& t = gem.GetComponent<Pillar::TransformComponent>();
-            t.Position = glm::vec2(
-                (rand() % 200 - 100) / 10.0f,
-                (rand() % 140 - 70) / 10.0f
-            );
+            t.SetPosition((rand() % 200 - 100) / 10.0f, (rand() % 140 - 70) / 10.0f);
             gem.AddComponent<Pillar::VelocityComponent>();
             gem.AddComponent<Pillar::XPGemComponent>(rand() % 10 + 1);
         }
@@ -524,20 +518,20 @@ private:
         // Pause text
         auto pauseText = scene->CreateEntity("PauseText");
         auto& pauseTransform = pauseText.GetComponent<Pillar::TransformComponent>();
-        pauseTransform.Position = glm::vec2(0.0f, 2.0f);
-        pauseTransform.Scale = glm::vec2(3.0f, 0.8f);
+        pauseTransform.SetPosition(0.0f, 2.0f);
+        pauseTransform.SetScale(3.0f, 0.8f);
 
         // Resume button
         auto resumeBtn = scene->CreateEntity("ResumeButton");
         auto& resumeTransform = resumeBtn.GetComponent<Pillar::TransformComponent>();
-        resumeTransform.Position = glm::vec2(0.0f, 0.0f);
-        resumeTransform.Scale = glm::vec2(2.0f, 0.5f);
+        resumeTransform.SetPosition(0.0f, 0.0f);
+        resumeTransform.SetScale(2.0f, 0.5f);
 
         // Main Menu button
         auto menuBtn = scene->CreateEntity("MainMenuButton");
         auto& menuTransform = menuBtn.GetComponent<Pillar::TransformComponent>();
-        menuTransform.Position = glm::vec2(0.0f, -1.5f);
-        menuTransform.Scale = glm::vec2(2.0f, 0.5f);
+        menuTransform.SetPosition(0.0f, -1.5f);
+        menuTransform.SetScale(2.0f, 0.5f);
     }
 
     void DrawScene(std::shared_ptr<Pillar::Scene> scene)
@@ -550,7 +544,7 @@ private:
             auto& transform = view.get<Pillar::TransformComponent>(entity);
 
             glm::vec4 color = { 0.5f, 0.5f, 0.5f, 1.0f };
-            glm::vec2 size = transform.Scale;
+            glm::vec2 size = transform.GetScale2D();
 
             // Color based on entity type
             if (tag.Tag == "Player")
@@ -592,10 +586,10 @@ private:
                 size = { 0.2f, 0.2f };
             }
 
-            if (transform.Rotation != 0.0f)
-                Pillar::Renderer2D::DrawRotatedQuad(transform.Position, size, transform.Rotation, color);
+            if (transform.GetRotationZ() != 0.0f)
+                Pillar::Renderer2D::DrawRotatedQuad(transform.GetPosition2D(), size, transform.GetRotationZ(), color);
             else
-                Pillar::Renderer2D::DrawQuad(transform.Position, size, color);
+                Pillar::Renderer2D::DrawQuad(transform.GetPosition2D(), size, color);
         }
     }
 
@@ -617,7 +611,7 @@ private:
         {
             auto& transform = entity.GetComponent<Pillar::TransformComponent>();
             ImGui::Text("Position: (%.2f, %.2f)", transform.Position.x, transform.Position.y);
-            ImGui::Text("Rotation: %.2f rad", transform.Rotation);
+            ImGui::Text("Rotation: %.2f rad", transform.GetRotationZ());
             ImGui::Text("Scale: (%.2f, %.2f)", transform.Scale.x, transform.Scale.y);
         }
 
@@ -638,7 +632,7 @@ private:
         {
             ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), "Audio Source");
             auto& audioSrc = entity.GetComponent<Pillar::AudioSourceComponent>();
-            ImGui::Text("Audio File: %s", audioSrc.AudioFile.c_str());
+            ImGui::Text("Audio File: %s", Pillar::AssetRegistry::Get().GetPath(audioSrc.AudioID).c_str());
             ImGui::Text("Volume: %.2f", audioSrc.Volume);
             ImGui::Text("Pitch: %.2f", audioSrc.Pitch);
             ImGui::Text("Loop: %s", audioSrc.Loop ? "Yes" : "No");

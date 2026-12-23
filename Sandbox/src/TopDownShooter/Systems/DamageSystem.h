@@ -148,7 +148,7 @@ namespace Game {
 
                         // Spawn player damage particles
                         auto& playerTransform = target.GetComponent<Pillar::TransformComponent>();
-                        EffectFactory::SpawnPlayerDamageEffect(*m_Scene, playerTransform.Position);
+                        EffectFactory::SpawnPlayerDamageEffect(*m_Scene, playerTransform.GetPosition2D());
 
                         // Play player hurt sound (non-positional)
                         AudioManager::Instance().PlaySound("player_hurt", 0.9f);
@@ -224,20 +224,20 @@ namespace Game {
                     {
                         float pitch = 0.9f + (static_cast<float>(rand()) / RAND_MAX) * 0.2f;
                         float volume = (enemy->Type == EnemyType::Swarm) ? 0.5f : 0.8f;
-                        AudioManager::Instance().PlaySound("death", transform.Position, volume, pitch);
+                        AudioManager::Instance().PlaySound("death", transform.GetPosition2D(), volume, pitch);
                     }
                     
                     // Trigger death effect callback
                     if (m_OnEnemyKilled)
                     {
-                        m_OnEnemyKilled(transform.Position, sprite.Color, enemy->Type);
+                        m_OnEnemyKilled(transform.GetPosition2D(), sprite.Color, enemy->Type);
                     }
 
                     // Chance to drop power-up (30% for normal, 10% for swarm)
                     float dropChance = (enemy->Type == EnemyType::Swarm) ? 0.10f : 0.30f;
                     if (ShouldDropPowerUp(dropChance))
                     {
-                        powerUpSpawnPositions.push_back(transform.Position);
+                        powerUpSpawnPositions.push_back(transform.GetPosition2D());
                     }
 
                     toDestroy.push_back(entity);

@@ -2,6 +2,7 @@
 // AudioExtendedTests: extended audio subsystem tests for AudioClip, AudioListener,
 // AudioSystem and ECS integration including playback and resource error handling.
 #include <gmock/gmock.h>
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/Audio/AudioEngine.h"
 #include "Pillar/Audio/AudioBuffer.h"
 #include "Pillar/Audio/AudioSource.h"
@@ -353,7 +354,7 @@ TEST_F(AudioSourceComponentTests, DefaultValues_AreCorrect) {
     AudioSourceComponent comp;
     
     EXPECT_EQ(comp.Source, nullptr);
-    EXPECT_TRUE(comp.AudioFile.empty());
+    EXPECT_FALSE(comp.AudioID);
     EXPECT_FLOAT_EQ(comp.Volume, 1.0f);
     EXPECT_FLOAT_EQ(comp.Pitch, 1.0f);
     EXPECT_FALSE(comp.Loop);
@@ -366,7 +367,7 @@ TEST_F(AudioSourceComponentTests, DefaultValues_AreCorrect) {
 
 TEST_F(AudioSourceComponentTests, CopyConstructor_DoesNotCopySource) {
     AudioSourceComponent original;
-    original.AudioFile = "test.wav";
+    original.AudioID = AssetRegistry::Get().Resolve("test.wav");
     original.Volume = 0.5f;
     original.Pitch = 1.5f;
     original.Loop = true;
@@ -380,7 +381,7 @@ TEST_F(AudioSourceComponentTests, CopyConstructor_DoesNotCopySource) {
     AudioSourceComponent copy(original);
     
     // Properties should be copied
-    EXPECT_EQ(copy.AudioFile, "test.wav");
+    EXPECT_EQ(AssetRegistry::Get().GetPath(copy.AudioID), "test.wav");
     EXPECT_FLOAT_EQ(copy.Volume, 0.5f);
     EXPECT_FLOAT_EQ(copy.Pitch, 1.5f);
     EXPECT_TRUE(copy.Loop);
@@ -394,16 +395,16 @@ TEST_F(AudioSourceComponentTests, CopyConstructor_DoesNotCopySource) {
     EXPECT_EQ(copy.Source, nullptr);
 }
 
-TEST_F(AudioSourceComponentTests, Constructor_WithFilePath_SetsAudioFile) {
-    AudioSourceComponent comp("my_sound.wav");
+TEST_F(AudioSourceComponentTests, Constructor_WithAsset_SetsAudioID) {
+    AudioSourceComponent comp(AssetRegistry::Get().Resolve("my_sound.wav"));
     
-    EXPECT_EQ(comp.AudioFile, "my_sound.wav");
+    EXPECT_EQ(AssetRegistry::Get().GetPath(comp.AudioID), "my_sound.wav");
     EXPECT_EQ(comp.Source, nullptr);  // Source not created yet
 }
 
 TEST_F(AudioSourceComponentTests, AssignmentOperator_DoesNotCopySource) {
     AudioSourceComponent original;
-    original.AudioFile = "original.wav";
+    original.AudioID = AssetRegistry::Get().Resolve("original.wav");
     original.Volume = 0.7f;
     original.Source = AudioSource::Create();
     
@@ -413,7 +414,7 @@ TEST_F(AudioSourceComponentTests, AssignmentOperator_DoesNotCopySource) {
     
     copy = original;
     
-    EXPECT_EQ(copy.AudioFile, "original.wav");
+    EXPECT_EQ(AssetRegistry::Get().GetPath(copy.AudioID), "original.wav");
     EXPECT_FLOAT_EQ(copy.Volume, 0.7f);
     // Source should not be overwritten (it's excluded from copy)
     // Per implementation, Source is NOT copied
@@ -484,7 +485,7 @@ TEST_F(AudioSystemTests, UpdateListener_SetsEngineListenerPosition) {
     listener.IsActive = true;
     
     auto& transform = registry.emplace<TransformComponent>(entity);
-    transform.Position = { 50.0f, 100.0f };
+    transform.SetPosition(50.0f, 100.0f);
     
     // Update system
     system.OnUpdate(0.016f);
@@ -526,7 +527,7 @@ TEST_F(AudioSystemTests, UpdateSources_Updates3DPositionFromTransform) {
     audioComp.Is3D = true;
     
     auto& transform = registry.emplace<TransformComponent>(entity);
-    transform.Position = { 25.0f, 75.0f };
+    transform.SetPosition(25.0f, 75.0f);
     
     // First update to initialize source
     system.OnUpdate(0.016f);
@@ -539,7 +540,7 @@ TEST_F(AudioSystemTests, UpdateSources_Updates3DPositionFromTransform) {
     EXPECT_FLOAT_EQ(sourcePos.z, 0.0f);
     
     // Update transform
-    transform.Position = { 100.0f, 200.0f };
+    transform.SetPosition(100.0f, 200.0f);
     
     // Update system again
     system.OnUpdate(0.016f);
@@ -586,7 +587,7 @@ TEST_F(AudioSystemTests, InactiveListener_IsIgnored) {
     listener.IsActive = false;  // Inactive!
     
     auto& transform = registry.emplace<TransformComponent>(entity);
-    transform.Position = { 999.0f, 999.0f };
+    transform.SetPosition(999.0f, 999.0f);
     
     // Update system
     system.OnUpdate(0.016f);
@@ -609,7 +610,7 @@ TEST_F(AudioSystemTests, Non3DSource_DoesNotUpdatePosition) {
     audioComp.Is3D = false;  // 2D sound
     
     auto& transform = registry.emplace<TransformComponent>(entity);
-    transform.Position = { 50.0f, 50.0f };
+    transform.SetPosition(50.0f, 50.0f);
     
     // Initialize source
     system.OnUpdate(0.016f);
@@ -619,7 +620,7 @@ TEST_F(AudioSystemTests, Non3DSource_DoesNotUpdatePosition) {
     glm::vec3 initialPos = audioComp.Source->GetPosition();
     
     // Update transform
-    transform.Position = { 100.0f, 100.0f };
+    transform.SetPosition(100.0f, 100.0f);
     system.OnUpdate(0.016f);
     
     // Position should not have changed for 2D source

@@ -47,7 +47,7 @@ namespace Game {
                 auto& trail = view.get<BulletTrailComponent>(entity);
 
                 // Update trail with current position
-                trail.Update(dt, transform.Position);
+                trail.Update(dt, transform.GetPosition2D());
             }
         }
 
@@ -70,7 +70,7 @@ namespace Game {
                 auto& transform = view.get<Pillar::TransformComponent>(entity);
                 auto& trail = view.get<BulletTrailComponent>(entity);
 
-                RenderTrail(transform.Position, trail);
+                RenderTrail(transform.GetPosition2D(), trail);
             }
         }
 

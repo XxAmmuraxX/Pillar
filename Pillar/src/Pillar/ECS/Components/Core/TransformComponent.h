@@ -1,155 +1,162 @@
 #pragma once
 #include <cmath>
 
-#define GLM_ENABLE_EXPERIMENTAL
 #include <glm/glm.hpp>
 #include <glm/gtc/constants.hpp>
-#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <glm/gtx/rotate_vector.hpp>
-#include <glm/gtx/quaternion.hpp>
 
 
 namespace Pillar {
 
+	// Where an object is, how it is turned and how big it is, in 2D and 3D scenes.
+	// If it has a parent, all three are relative to that parent: see Scene::ComputeWorldTransform.
+	//
+	// 2D code uses the helpers that take a vec2 or an angle. They change X, Y and the turn
+	// around Z, and leave depth (Position.z) and any tilt alone.
 	struct TransformComponent
 	{
-		glm::vec2 Position = { 0.0f, 0.0f };
-		float Rotation = 0.0f;      // Radians
-		glm::vec2 Scale = { 1.0f, 1.0f };
-
-		// Cached transform matrix for performance
-		mutable glm::mat4 CachedTransform = glm::mat4(1.0f);
-		mutable bool Dirty = true;
+		glm::vec3 Position = { 0.0f, 0.0f, 0.0f };
+		glm::quat Rotation = { 1.0f, 0.0f, 0.0f, 0.0f }; // w, x, y, z. Keep it at length 1.
+		glm::vec3 Scale = { 1.0f, 1.0f, 1.0f };
 
 		TransformComponent() = default;
 		TransformComponent(const TransformComponent&) = default;
-		TransformComponent(const glm::vec2& position)
+		TransformComponent& operator=(const TransformComponent&) = default;
+		explicit TransformComponent(const glm::vec2& position)
+			: Position(position, 0.0f) {}
+		explicit TransformComponent(const glm::vec3& position)
 			: Position(position) {}
 
-		void MarkDirty() const { Dirty = true; }
-
-		void Reset()
+		bool operator==(const TransformComponent& other) const
 		{
-			Position = { 0.0f, 0.0f };
-			Rotation = 0.0f;
-			Scale = { 1.0f, 1.0f };
-			CachedTransform = glm::mat4(1.0f);
-			Dirty = true;
+			return Position == other.Position && Rotation == other.Rotation && Scale == other.Scale;
 		}
+		bool operator!=(const TransformComponent& other) const { return !(*this == other); }
 
-		void SetPosition(const glm::vec2& position)
-		{
-			Position = position;
-			Dirty = true;
-		}
+		void Reset() { *this = TransformComponent(); }
 
+		// Position
+		glm::vec2 GetPosition2D() const { return { Position.x, Position.y }; }
+		void SetPosition(const glm::vec3& position) { Position = position; }
+		void SetPosition(const glm::vec2& position) { SetPosition(position.x, position.y); }
 		void SetPosition(float x, float y)
 		{
-			Position = { x, y };
-			Dirty = true;
+			Position.x = x;
+			Position.y = y;
 		}
-
-		void Translate(const glm::vec2& delta)
-		{
-			Position += delta;
-			Dirty = true;
-		}
-
+		void Translate(const glm::vec3& delta) { Position += delta; }
+		void Translate(const glm::vec2& delta) { Translate(delta.x, delta.y); }
 		void Translate(float dx, float dy)
 		{
-			Position += glm::vec2(dx, dy);
-			Dirty = true;
+			Position.x += dx;
+			Position.y += dy;
 		}
 
-		void SetRotation(float rotationRadians)
+		// Rotation around Z in radians, counterclockwise. Reads back between -pi and pi.
+		float GetRotationZ() const
 		{
-			Rotation = rotationRadians;
-			Dirty = true;
+			// Twice the half angle atan2(z, w), without leaving that range.
+			return std::atan2(2.0f * Rotation.w * Rotation.z, Rotation.w * Rotation.w - Rotation.z * Rotation.z);
 		}
-
-		void SetRotationDegrees(float rotationDegrees)
+		void SetRotationZ(float radians)
 		{
-			Rotation = glm::radians(rotationDegrees);
-			Dirty = true;
+			if (Rotation.x == 0.0f && Rotation.y == 0.0f)
+				Rotation = AroundZ(radians);
+			else // Tilted: replace only the part that turns around Z.
+				Rotation = glm::normalize(AroundZ(radians - GetRotationZ()) * Rotation);
 		}
+		void RotateZ(float deltaRadians) { SetRotationZ(GetRotationZ() + deltaRadians); }
 
-		void Rotate(float deltaRadians)
-		{
-			Rotation += deltaRadians;
-			Dirty = true;
-		}
+		float GetRotationZDegrees() const { return glm::degrees(GetRotationZ()); }
+		void SetRotationZDegrees(float degrees) { SetRotationZ(glm::radians(degrees)); }
+		void RotateZDegrees(float deltaDegrees) { RotateZ(glm::radians(deltaDegrees)); }
 
-		void RotateDegrees(float deltaDegrees)
-		{
-			Rotation += glm::radians(deltaDegrees);
-			Dirty = true;
-		}
-
-		void SetScale(const glm::vec2& scale)
-		{
-			Scale = scale;
-			Dirty = true;
-		}
-
-		void SetScale(float uniformScale)
-		{
-			Scale = glm::vec2(uniformScale);
-			Dirty = true;
-		}
-
+		// Scale
+		glm::vec2 GetScale2D() const { return { Scale.x, Scale.y }; }
+		void SetScale(const glm::vec3& scale) { Scale = scale; }
+		void SetScale(const glm::vec2& scale) { SetScale(scale.x, scale.y); }
 		void SetScale(float x, float y)
 		{
-			Scale = glm::vec2(x, y);
-			Dirty = true;
+			Scale.x = x;
+			Scale.y = y;
 		}
-
+		void SetScale(float uniformScale) { Scale = glm::vec3(uniformScale); }
+		void ScaleBy(const glm::vec3& factor) { Scale *= factor; }
 		void ScaleBy(const glm::vec2& factor)
 		{
-			Scale *= factor;
-			Dirty = true;
+			Scale.x *= factor.x;
+			Scale.y *= factor.y;
 		}
-
-		void ScaleBy(float factor)
-		{
-			Scale *= factor;
-			Dirty = true;
-		}
+		void ScaleBy(float factor) { Scale *= factor; }
 
 		void SetTRS(const glm::vec2& position, float rotationRadians, const glm::vec2& scale)
 		{
-			Position = position;
-			Rotation = rotationRadians;
-			Scale = scale;
-			Dirty = true;
+			SetPosition(position);
+			SetRotationZ(rotationRadians);
+			SetScale(scale);
 		}
 
-		glm::vec2 TransformPoint(const glm::vec2& local) const
-		{
-			glm::vec4 world = GetTransform() * glm::vec4(local, 0.0f, 1.0f);
-			return { world.x, world.y };
-		}
-
-		glm::vec2 TransformDirection(const glm::vec2& direction) const
-		{
-			glm::vec4 world = GetTransform() * glm::vec4(direction, 0.0f, 0.0f);
-			return { world.x, world.y };
-		}
-
+		// Scale, then rotate, then move.
 		glm::mat4 GetTransform() const
 		{
-			if (Dirty)
-			{
-				glm::mat4 rotation = glm::rotate(glm::mat4(1.0f), Rotation, glm::vec3(0, 0, 1));
+			const glm::mat3 rotation = glm::mat3_cast(Rotation);
+			return {
+				glm::vec4(rotation[0] * Scale.x, 0.0f),
+				glm::vec4(rotation[1] * Scale.y, 0.0f),
+				glm::vec4(rotation[2] * Scale.z, 0.0f),
+				glm::vec4(Position, 1.0f)
+			};
+		}
 
-				CachedTransform = glm::translate(glm::mat4(1.0f), glm::vec3(Position, 0.0f))
-					* rotation
-					* glm::scale(glm::mat4(1.0f), glm::vec3(Scale, 1.0f));
-				
-				Dirty = false;
+		// Splits a matrix back into position, rotation and scale.
+		//
+		// A matrix can't say which axis was flipped, so the scale keeps its current signs where it
+		// can. A slant (a turned child of an unevenly stretched parent) has no place here and is lost.
+		void SetFromMatrix(const glm::mat4& matrix)
+		{
+			Position = glm::vec3(matrix[3]);
+
+			const glm::vec3 flips(std::copysign(1.0f, Scale.x), std::copysign(1.0f, Scale.y), std::copysign(1.0f, Scale.z));
+			Scale = flips * glm::vec3(glm::length(glm::vec3(matrix[0])), glm::length(glm::vec3(matrix[1])), glm::length(glm::vec3(matrix[2])));
+
+			constexpr float tooSmall = 1e-12f;
+			if (std::abs(Scale.x) < tooSmall || std::abs(Scale.y) < tooSmall)
+				return; // Squashed to nothing: the matrix no longer says how it was turned.
+
+			// Take the scale out again, keep where X points and square the other axes up to it.
+			glm::vec3 x = glm::vec3(matrix[0]) / Scale.x;
+			glm::vec3 y = glm::vec3(matrix[1]) / Scale.y;
+			y -= x * glm::dot(x, y);
+			if (glm::length(y) < 1e-6f)
+				return;
+			y = glm::normalize(y);
+			glm::vec3 z = glm::cross(x, y);
+
+			if (glm::dot(z, glm::vec3(matrix[2])) * flips.z < 0.0f)
+			{
+				// The matrix mirrors the object and the signs didn't, or the other way round.
+				Scale.x = -Scale.x;
+				x = -x;
+				z = -z;
 			}
-			return CachedTransform;
+			Rotation = glm::normalize(glm::quat_cast(glm::mat3(x, y, z)));
+		}
+
+		// Each call builds the matrix. For many points, call GetTransform() once instead.
+		glm::vec3 TransformPoint(const glm::vec3& local) const { return GetTransform() * glm::vec4(local, 1.0f); }
+		glm::vec2 TransformPoint(const glm::vec2& local) const { return TransformPoint(glm::vec3(local, 0.0f)); }
+		glm::vec3 TransformDirection(const glm::vec3& direction) const { return GetTransform() * glm::vec4(direction, 0.0f); }
+		glm::vec2 TransformDirection(const glm::vec2& direction) const { return TransformDirection(glm::vec3(direction, 0.0f)); }
+
+	private:
+		static glm::quat AroundZ(float radians)
+		{
+			return { std::cos(radians * 0.5f), 0.0f, 0.0f, std::sin(radians * 0.5f) };
 		}
 	};
+
+	static_assert(sizeof(TransformComponent) == 40, "Position, rotation and scale only: this is copied and read for every object");
 
 } // namespace Pillar
 

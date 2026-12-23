@@ -27,12 +27,12 @@ namespace Pillar {
 		for (auto entityHandle : view)
 		{
 			auto& emitter = view.get<ParticleEmitterComponent>(entityHandle);
-			auto& transform = view.get<TransformComponent>(entityHandle);
 
 			if (!emitter.Enabled)
 				continue;
 
 			m_EmitterCount++;
+			const glm::vec2 emitterPosition(m_Scene->GetWorldPosition(entityHandle));
 
 			// Handle burst mode
 			if (emitter.BurstMode)
@@ -42,7 +42,7 @@ namespace Pillar {
 					// Spawn all particles at once
 					for (int i = 0; i < emitter.BurstCount; ++i)
 					{
-						glm::vec2 position = CalculateEmissionPosition(transform.Position, emitter);
+						glm::vec2 position = CalculateEmissionPosition(emitterPosition, emitter);
 						glm::vec2 velocity = CalculateEmissionVelocity(emitter);
 
 						// Randomize lifetime
@@ -88,7 +88,7 @@ namespace Pillar {
 				// Spawn particles
 				for (int i = 0; i < particlesToSpawn; ++i)
 				{
-					glm::vec2 position = CalculateEmissionPosition(transform.Position, emitter);
+					glm::vec2 position = CalculateEmissionPosition(emitterPosition, emitter);
 					glm::vec2 velocity = CalculateEmissionVelocity(emitter);
 
 					// Randomize lifetime

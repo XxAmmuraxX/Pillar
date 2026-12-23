@@ -25,9 +25,9 @@ A comprehensive guide to the Pillar Engine's 2D rendering system, covering archi
 
 ## Overview
 
-Pillar Engine features a high-performance 2D rendering system built on OpenGL with the following key features:
+Pillar Engine features a high-performance 2D rendering system with OpenGL and [optional Vulkan](../../docs/API_REFERENCE.md#vulkan-backend) backends.
 
-- **Batch Rendering**: Minimizes draw calls by batching quads by texture
+- **Batch Rendering**: Minimizes draw calls by drawing many quads, with mixed textures, at once
 - **Texture Atlas Support**: Pack multiple sprites into single textures
 - **Post-Processing**: Screen-space effects (grayscale, vignette, chromatic aberration)
 - **Render Queue**: Sort and optimize draw commands for efficiency
@@ -47,35 +47,40 @@ Pillar Engine features a high-performance 2D rendering system built on OpenGL wi
 
 ```
 ┌─────────────────────────────────────────┐
-│          User Code (Game Layer)          │
-│  Renderer2D::DrawQuad(), DrawSprite()    │
+│          User Code (Game Layer)         │
+│  Renderer2D::DrawQuad(), DrawSprite()   │
 └──────────────────┬──────────────────────┘
                    │
 ┌──────────────────▼──────────────────────┐
-│         Renderer2D (Public API)          │
-│  High-level batch renderer interface     │
+│         Renderer2D (Public API)         │
+│  High-level batch renderer interface    │
 └──────────────────┬──────────────────────┘
                    │
 ┌──────────────────▼──────────────────────┐
-│      BatchRenderer2D (Internal)          │
-│  Accumulates quads, manages batches      │
+│      BatchRenderer2D (Engine)           │
+│  Accumulates quads, records draws       │
 └──────────────────┬──────────────────────┘
                    │
 ┌──────────────────▼──────────────────────┐
-│   OpenGLBatchRenderer2D (Platform)       │
-│  OpenGL-specific implementation          │
+│   Pipeline / CommandList (Abstraction)  │
+│  Commands bind resources inside a pass  │
 └──────────────────┬──────────────────────┘
                    │
 ┌──────────────────▼──────────────────────┐
-│       OpenGL API (Graphics Driver)       │
+│    GraphicsDevice (resource creation)   │
+│             GraphicsDevice              │
+└──────────────────┬──────────────────────┘
+                   │
+┌──────────────────▼──────────────────────┐
+│        OpenGL or Vulkan driver          │
 └─────────────────────────────────────────┘
 ```
 
 ### Key Components
 
 - **Renderer2D**: Static API for 2D drawing commands
-- **BatchRenderer2D**: Interface for batch renderer implementations
-- **OpenGLBatchRenderer2D**: OpenGL-specific batch renderer
+- **BatchRenderer2D**: Backend-neutral batch renderer; records into a `CommandList` with a fixed `Pipeline` (alpha blend, no depth)
+- **Pipeline / CommandList**: Vulkan-shaped backend abstraction; only `Platform/` code talks to the graphics API
 - **TextureAtlas**: Manages sprite sheets and sub-textures
 - **ShaderLibrary**: Loads and caches shaders
 - **PostProcessStack**: Chains post-processing effects
@@ -87,7 +92,7 @@ Pillar Engine features a high-performance 2D rendering system built on OpenGL wi
 
 ### Initialization
 
-Always initialize the renderer in your application's constructor:
+The application initializes the renderer before attaching game layers.
 
 ```cpp
 #include "Pillar/Renderer/Renderer2D.h"
@@ -107,15 +112,59 @@ private:
 };
 ```
 
-**Note:** `Renderer2D::Init()` is automatically called in `Application::Application()`, so you typically don't need to call it manually.
+`Renderer::Init(window)` creates a `GraphicsDevice` with its window swapchain, then initializes `Renderer2D` and `Lighting2D`.
+`Application` selects the backend from `WindowProps::API` before creating the window.
+The renderer acquires the window at `BeginFrame()`, submits completed command lists in order
+and presents at `EndFrame()`. An explicit offscreen main target skips acquisition and presentation.
+Resource factories such as `Texture2D::Create()` and `Shader::Create()` use that device.
+`Renderer::GetDevice()` gives low-level code a borrowed pointer for the renderer lifetime.
+
+### How Vulkan frames overlap
+
+Each frame, the CPU records commands for the GPU. A frame slot holds the command buffers
+and dynamic buffer ranges for one submission. A **fence** is the signal
+from the GPU that it has finished using that slot.
+
+| Frame | CPU prepares | What needs to finish first |
+|---|---|---|
+| 1 | Slot A | Nothing from an earlier frame |
+| 2 | Slot B | Frame 1 can still be drawing |
+| 3 | Slot A | Frame 1 must have finished |
+| 4 | Slot B | Frame 2 must have finished |
+
+This is why the camera can move in frame 2 while frame 1 still reads its old position.
+The two slots use separate ranges of the uniform buffer. When you release a texture or
+resize a framebuffer, Pillar keeps the old GPU objects until the last frame using them finishes.
+Swapchain images have their own presentation semaphores because the window system can
+return images in a different order from the frame slots.
+
+**Where pixels go.** Vulkan Memory Allocator gives small buffers and images space
+inside larger memory blocks. The CPU copies a new texture into temporary, CPU-accessible
+memory called a staging buffer. Small uploads share a 4 MiB page. At submission the GPU
+copies the pixels into the texture before sampling it. A barrier makes the copied data
+visible to the shader. If a texture changes after a draw has already bound it in the same
+frame, that draw keeps the old image and the next binding sees the new one.
+
+**Descriptor sets.** A descriptor set tells a shader which textures and buffers to read. Pillar
+keeps the ones it has built and binds the same one again when the same resources come back.
+Resources are compared by a number that is never used twice, so a new texture cannot pick up the
+set of a destroyed one. Sets that were not bound for eight frames can be refilled with other contents.
+
+**Waiting for the window.** The GPU can start on a frame before the window's next image is free.
+Only writing pixels has to wait for that image.
+
+**When waiting is useful.** Normal drawing can run ahead by two slots. Reading pixels
+back to the CPU, rebuilding the swapchain and shutting down require synchronization.
+Calling `WaitIdle()` after every frame would remove the overlap.
 
 ### Shutdown
 
 Renderer shutdown is handled automatically:
 
 ```cpp
-// Called automatically in Application::~Application()
-Pillar::Renderer2D::Shutdown();
+// Called automatically in Application::~Application():
+// shuts down Lighting2D and Renderer2D, then destroys the backend
+Pillar::Renderer::Shutdown();
 ```
 
 ---
@@ -127,12 +176,8 @@ Pillar::Renderer2D::Shutdown();
 ```cpp
 void MyGameLayer::OnUpdate(float dt)
 {
-    // Clear screen
-    Pillar::RenderCommand::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
-    Pillar::RenderCommand::Clear();
-    
-    // Begin scene with camera
-    Pillar::Renderer2D::BeginScene(m_Camera);
+    // The clear color is part of the explicit scene render pass.
+    Pillar::Renderer2D::BeginScene(m_Camera, { 0.1f, 0.1f, 0.1f, 1.0f });
     
     // Draw a red square at (0, 0) with size (1, 1)
     Pillar::Renderer2D::DrawQuad(
@@ -179,6 +224,9 @@ Pillar::Renderer2D::DrawQuad(
 
 Pillar::Renderer2D::EndScene();
 ```
+
+Colors use 8 bits per channel, and values outside 0 to 1 are clamped. See
+[Textures](../../docs/API_REFERENCE.md#textures) for smooth enlarging, mipmaps and anisotropic filtering.
 
 ### Rotated Quads
 
@@ -381,30 +429,24 @@ Pillar::Renderer2D::DrawQuad(
 
 ### How Batching Works
 
-The batch renderer groups quads by texture to minimize draw calls:
+The batch renderer collects quads and draws them together, in submission order:
 
-1. **Accumulation**: `DrawQuad()` calls add quads to internal batches
-2. **Grouping**: Quads using the same texture go into the same batch
-3. **Flushing**: `EndScene()` uploads vertex data and issues draw calls
+1. **Accumulation**: `DrawQuad()` appends a quad, with its texture slot, to one ordered list
+2. **Flushing**: `EndScene()` uploads the list and issues one draw call
 
 **Example:**
 ```cpp
-// These 3 quads use texture A → 1 batch → 1 draw call
 DrawQuad(pos1, size, textureA);
-DrawQuad(pos2, size, textureA);
-DrawQuad(pos3, size, textureA);
+DrawQuad(pos2, size, textureB);  // covers quad 1 where they overlap
+DrawQuad(pos3, size, textureA);  // covers quads 1 and 2
 
-// These 2 quads use texture B → 1 batch → 1 draw call
-DrawQuad(pos4, size, textureB);
-DrawQuad(pos5, size, textureB);
-
-// Total: 2 draw calls instead of 5
+// Total: 1 draw call
 ```
 
 ### Batch Limits
 
 - **Max Quads per Batch**: 10,000 (configurable in code)
-- **Max Texture Slots**: 32 (GPU hardware limit)
+- **Texture array** uses 32 descriptors per batch at set 0, binding 0. Unused elements sample white.
 - **Automatic Flush**: When batch is full or texture slots exhausted
 
 ### Statistics
@@ -473,9 +515,8 @@ public:
         // ... draw stuff ...
         Pillar::Renderer2D::EndScene();
         
-        // Apply post-processing
-        uint32_t sceneTexture = /* framebuffer texture */;
-        m_PostProcessStack->Process(sceneTexture);
+        // Apply post-processing (scene was rendered into m_SceneFramebuffer)
+        m_PostProcessStack->Process(m_SceneFramebuffer);
     }
     
 private:
@@ -549,6 +590,7 @@ The render queue sorts and batches draw commands for optimal performance.
 
 ```cpp
 #include "Pillar/Renderer/RenderQueue.h"
+#include <functional>
 
 void RenderScene()
 {
@@ -561,7 +603,7 @@ void RenderScene()
         queue.Submit(
             Pillar::RenderQueue::RenderLayer::World,
             sprite.zIndex,
-            sprite.texture->GetRendererID(),
+            static_cast<uint32_t>(std::hash<const Pillar::Texture2D*>{}(sprite.texture.get())),
             [&sprite]() {
                 Pillar::Renderer2D::DrawQuad(
                     sprite.position,
@@ -612,7 +654,7 @@ enum class SortMode
 uint64_t sortKey = Pillar::RenderQueue::CreateSortKey(
     Pillar::RenderQueue::RenderLayer::World,
     sprite.zIndex,
-    sprite.texture->GetRendererID()
+    static_cast<uint32_t>(std::hash<const Pillar::Texture2D*>{}(sprite.texture.get()))
 );
 
 queue.Submit(sortKey, []() { /* draw */ });
@@ -640,16 +682,21 @@ auto shader = shaderLib.Load(
     "shaders/MyShader.frag"
 );
 
-// Use shader
-shader->Bind();
-shader->SetFloat4("u_Color", { 1.0f, 0.0f, 0.0f, 1.0f });
+Pillar::PipelineSpecification spec;
+spec.ShaderProgram = shader;
+spec.VertexLayout = { { Pillar::ShaderDataType::Float3, "a_Position" } };
+auto pipeline = Pillar::Pipeline::Create(spec);
+
+// Inside a render pass, with a matching PIL_PUSH_CONSTANTS color block
+cmd->BindPipeline(*pipeline);
+cmd->SetPushConstants(glm::vec4(1.0f, 0.0f, 0.0f, 1.0f));
 ```
 
 ### Loading from Source
 
 ```cpp
 const char* vertSrc = R"(
-    #version 410 core
+    #version 450 core
     layout(location = 0) in vec3 a_Position;
     void main() {
         gl_Position = vec4(a_Position, 1.0);
@@ -657,8 +704,8 @@ const char* vertSrc = R"(
 )";
 
 const char* fragSrc = R"(
-    #version 410 core
-    out vec4 FragColor;
+    #version 450 core
+    layout(location = 0) out vec4 FragColor;
     void main() {
         FragColor = vec4(1.0, 0.0, 0.0, 1.0);
     }
@@ -669,7 +716,7 @@ auto shader = shaderLib.LoadFromSource("RedShader", vertSrc, fragSrc);
 
 ### Hot-Reload
 
-For development:
+Reload the library entry, then rebuild pipelines that should use the new shader.
 
 ```cpp
 // Reload single shader
@@ -752,8 +799,7 @@ Pillar::Renderer2D::DrawCircleOutline(
 - Result: 1 draw call instead of 256
 
 **2. Minimize Texture Switches**
-- Group objects by texture when possible
-- Use render queue with texture sorting
+- One draw call can mix up to 31 textures, so grouping sprites by texture only helps beyond that
 
 **3. Avoid Frequent State Changes**
 - Batch similar objects together
@@ -782,11 +828,11 @@ if (stats.DrawCalls > 10)
 
 ## Best Practices
 
-### 1. Always Initialize Renderer
+### 1. Let Application Own Renderer Lifetime
 
 ```cpp
-// In Application constructor (automatic)
-Pillar::Renderer2D::Init();
+// In Application constructor (automatic) - initializes backend, Renderer2D and Lighting2D
+Pillar::Renderer::Init(*m_Window);
 ```
 
 ### 2. Use BeginScene/EndScene
@@ -804,8 +850,9 @@ Pillar::Renderer2D::DrawQuad(...);  // Won't render!
 ### 3. Clear Screen Before Rendering
 
 ```cpp
-Pillar::RenderCommand::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
-Pillar::RenderCommand::Clear();
+Pillar::Renderer2D::BeginScene(camera, { 0.1f, 0.1f, 0.1f, 1.0f });
+// Draw...
+Pillar::Renderer2D::EndScene();
 ```
 
 ### 4. Check for Null Textures
@@ -887,9 +934,9 @@ void OnUpdate(float dt) override
    Pillar::Renderer2D::DrawQuad(pos, size, { 1.0f, 0.0f, 0.0f, 1.0f });
    ```
 
-4. Check clear color (might match quad color):
+4. Check the scene pass clear color (it might match the quad color):
    ```cpp
-   Pillar::RenderCommand::SetClearColor({ 0.0f, 0.0f, 0.0f, 1.0f });
+   Pillar::Renderer2D::BeginScene(camera, { 0.0f, 0.0f, 0.0f, 1.0f });
    ```
 
 ### Issue: Texture Not Loading
@@ -940,15 +987,11 @@ void OnUpdate(float dt) override
 
 2. Use texture atlases:
    ```cpp
-   // Before: 100 separate textures = 100 draw calls
+   // Before: 100 separate textures = 4 or more draw calls
    // After: 1 atlas with 100 sprites = 1-2 draw calls
    ```
 
-3. Enable batch sorting with render queue:
-   ```cpp
-   RenderQueue queue;
-   queue.SetSortMode(RenderQueue::SortMode::Texture);
-   ```
+3. Avoid unneeded `Renderer2D::Flush()` calls. Each one starts another draw call, and draw order is kept without them.
 
 4. Profile post-processing:
    ```cpp
@@ -963,15 +1006,15 @@ void OnUpdate(float dt) override
 - Z-fighting or flickering
 
 **Solutions:**
-1. Use Z-depth for layering:
+1. Submit back to front. Later quads cover earlier ones; the Z value does not reorder them:
    ```cpp
-   // Background at Z = 0.0
+   // Background first
    Pillar::Renderer2D::DrawQuad({ 0.0f, 0.0f, 0.0f }, size, bgTexture);
    
-   // Player at Z = 0.5
+   // Then the player
    Pillar::Renderer2D::DrawQuad({ 0.0f, 0.0f, 0.5f }, size, playerTexture);
    
-   // UI at Z = 1.0
+   // UI last
    Pillar::Renderer2D::DrawQuad({ 0.0f, 0.0f, 1.0f }, size, uiTexture);
    ```
 
@@ -999,6 +1042,7 @@ void OnUpdate(float dt) override
 
 **Scene Management:**
 - `static void BeginScene(const OrthographicCamera& camera)` - Start rendering frame
+- `static void BeginScene(const glm::mat4& viewProjection, const RenderPassInfo& pass = {})` - Same with any other camera
 - `static void EndScene()` - End frame and flush batches
 
 **Drawing - Colored Quads:**
@@ -1058,7 +1102,7 @@ void OnUpdate(float dt) override
 - `void ClearEffects()` - Remove all effects
 
 **Rendering:**
-- `void Process(uint32_t inputTexture)` - Apply all effects
+- `void Process(const Framebuffer& input)` - Apply all effects to a framebuffer's color attachment
 
 **Control:**
 - `void SetEnabled(bool enabled)` - Enable/disable entire stack

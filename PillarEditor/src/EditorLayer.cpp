@@ -1,22 +1,27 @@
 #include "EditorLayer.h"
+#include "Commands/EntityCommands.h"
 #include "EditorSettings.h"
 #include "Panels/ConsolePanel.h"
 #include "Panels/SpriteSheetEditorPanel.h"
 #include "Utils/FileDialog.h"
 #include "Pillar/Application.h"
+#include "Pillar/ECS/SceneRenderer.h"
 #include "Pillar/ECS/SceneSerializer.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
+#include "Pillar/ECS/Components/Rendering/CameraComponent.h"
+#include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
 #include "Pillar/ECS/Components/Rendering/Light2DComponent.h"
 #include "Pillar/ECS/Components/Rendering/ShadowCaster2DComponent.h"
-#include "Pillar/Renderer/RenderCommand.h"
 #include "Pillar/Input.h"
 #include "Pillar/KeyCodes.h"
 #include <imgui.h>
 #include <imgui_internal.h>
+#include "Pillar/Assets/AssetRegistry.h"
 #include <ImGuizmo.h>
 #include <filesystem>
 #include <random>
@@ -40,12 +45,13 @@ namespace PillarEditor {
         SetupImGuiStyle();
 
         // Create panels
-        m_HierarchyPanel = std::make_unique<SceneHierarchyPanel>();
+        m_HierarchyPanel = std::make_unique<SceneHierarchyPanel>(this);
         m_HierarchyPanel->SetTemplateManager(&m_TemplateManager);
         
         m_InspectorPanel = std::make_unique<InspectorPanel>(this);
         m_ViewportPanel = std::make_unique<ViewportPanel>(this);
         m_ContentBrowserPanel = std::make_unique<ContentBrowserPanel>();
+        m_ContentBrowserPanel->SetOnOpen([this](const std::filesystem::path& file) { OpenAsset(file); });
         m_ConsolePanel = std::make_unique<ConsolePanel>();
         m_TemplateLibraryPanel = std::make_unique<TemplateLibraryPanel>();
         m_SpriteSheetEditorPanel = std::make_unique<SpriteSheetEditorPanel>();
@@ -70,6 +76,7 @@ namespace PillarEditor {
         // Set up command history callback to track scene modifications
         m_CommandHistory.SetOnCommandExecuted([this]() {
             SetSceneModified(true);
+            m_SelectionContext.ValidateSelection(); // Undo and redo can remove objects.
         });
 
         // Initialize animation library manager
@@ -400,9 +407,9 @@ namespace PillarEditor {
         // Clean, modern tab bar
         colors[ImGuiCol_Tab] = ImVec4(0.16f, 0.17f, 0.18f, 1.00f);
         colors[ImGuiCol_TabHovered] = ImVec4(0.40f, 0.62f, 0.85f, 0.90f);
-        colors[ImGuiCol_TabActive] = ImVec4(0.20f, 0.22f, 0.24f, 1.00f);
-        colors[ImGuiCol_TabUnfocused] = ImVec4(0.14f, 0.15f, 0.16f, 1.00f);
-        colors[ImGuiCol_TabUnfocusedActive] = ImVec4(0.18f, 0.19f, 0.20f, 1.00f);
+        colors[ImGuiCol_TabSelected] = ImVec4(0.20f, 0.22f, 0.24f, 1.00f);
+        colors[ImGuiCol_TabDimmed] = ImVec4(0.14f, 0.15f, 0.16f, 1.00f);
+        colors[ImGuiCol_TabDimmedSelected] = ImVec4(0.18f, 0.19f, 0.20f, 1.00f);
         
         // --- DOCKING ---
         // Visual feedback for docking operations
@@ -496,7 +503,10 @@ namespace PillarEditor {
         ImGui::DockBuilderDockWindow("Console", dock_bottom_right_id);
         
         // Tool panels (docked at top)
-        ImGuiID dock_top_left_id = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Up, 0.06f, nullptr, &dock_main_id);
+        // Just high enough for a tab and a row of buttons, whatever the size of the window
+        const float toolHeight = ImGui::GetFrameHeight() + 32.0f + ImGui::GetStyle().WindowPadding.y * 2.0f;
+        const float mainHeight = std::max(ImGui::DockBuilderGetNode(dock_main_id)->Size.y, 1.0f);
+        ImGuiID dock_top_left_id = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Up, std::clamp(toolHeight / mainHeight, 0.05f, 0.4f), nullptr, &dock_main_id);
         ImGuiID dock_top_right_id = ImGui::DockBuilderSplitNode(dock_top_left_id, ImGuiDir_Right, 0.70f, nullptr, &dock_top_left_id);
         
         ImGui::DockBuilderDockWindow("Playback Controls", dock_top_left_id);
@@ -532,27 +542,132 @@ namespace PillarEditor {
         // Create some default entities so the editor isn't empty
         auto player = m_ActiveScene->CreateEntity("Player");
         auto& playerTransform = player.GetComponent<Pillar::TransformComponent>();
-        playerTransform.Position = { 0.0f, 0.0f };
-        playerTransform.Scale = { 1.0f, 1.0f };
+        playerTransform.SetPosition(0.0f, 0.0f);
+        playerTransform.SetScale(1.0f, 1.0f);
 
         auto ground = m_ActiveScene->CreateEntity("Ground");
         auto& groundTransform = ground.GetComponent<Pillar::TransformComponent>();
-        groundTransform.Position = { 0.0f, -3.0f };
-        groundTransform.Scale = { 10.0f, 1.0f };
+        groundTransform.SetPosition(0.0f, -3.0f);
+        groundTransform.SetScale(10.0f, 1.0f);
 
         auto enemy1 = m_ActiveScene->CreateEntity("Enemy");
         auto& enemy1Transform = enemy1.GetComponent<Pillar::TransformComponent>();
-        enemy1Transform.Position = { 3.0f, 0.0f };
-        enemy1Transform.Scale = { 0.8f, 0.8f };
+        enemy1Transform.SetPosition(3.0f, 0.0f);
+        enemy1Transform.SetScale(0.8f, 0.8f);
 
         auto enemy2 = m_ActiveScene->CreateEntity("Enemy");
         auto& enemy2Transform = enemy2.GetComponent<Pillar::TransformComponent>();
-        enemy2Transform.Position = { -3.0f, 1.0f };
-        enemy2Transform.Scale = { 0.8f, 0.8f };
+        enemy2Transform.SetPosition(-3.0f, 1.0f);
+        enemy2Transform.SetScale(0.8f, 0.8f);
 
         auto camera = m_ActiveScene->CreateEntity("Camera");
         auto& cameraTransform = camera.GetComponent<Pillar::TransformComponent>();
-        cameraTransform.Position = { 0.0f, 0.0f };
+        cameraTransform.SetPosition(0.0f, 0.0f);
+    }
+
+    Pillar::Entity EditorLayer::CreateMeshEntity(const std::string& name, Pillar::AssetID mesh)
+    {
+        auto entity = m_ActiveScene->CreateEntity(name);
+        entity.AddComponent<Pillar::MeshRendererComponent>(mesh);
+        FinishAdding(entity);
+        m_ViewportPanel->Set3D(true);
+        return entity;
+    }
+
+    Pillar::Entity EditorLayer::CreateSunEntity()
+    {
+        auto sun = m_ActiveScene->CreateEntity("Sun");
+        auto& transform = sun.GetComponent<Pillar::TransformComponent>();
+        transform.Position = { -3.0f, 5.0f, 3.0f };
+        transform.Rotation = glm::quat(glm::radians(glm::vec3(-50.0f, -35.0f, 0.0f)));
+        sun.AddComponent<Pillar::DirectionalLightComponent>();
+        FinishAdding(sun);
+        return sun;
+    }
+
+    Pillar::Entity EditorLayer::Create3DCameraEntity()
+    {
+        auto entity = m_ActiveScene->CreateEntity("Camera");
+        auto& transform = entity.GetComponent<Pillar::TransformComponent>();
+        transform.Position = { 0.0f, 2.5f, 7.0f };
+        transform.Rotation = glm::quat(glm::radians(glm::vec3(-15.0f, 0.0f, 0.0f)));
+        auto& camera = entity.AddComponent<Pillar::CameraComponent>();
+        camera.Projection = Pillar::CameraProjection::Perspective;
+        // Only one camera is the game's. Another one stays that if there already is one.
+        for (auto [other, existing] : m_ActiveScene->GetRegistry().view<Pillar::CameraComponent>().each())
+            if (&existing != &camera && existing.Primary)
+                camera.Primary = false;
+        FinishAdding(entity);
+        return entity;
+    }
+
+    void EditorLayer::CreateDefault3DEntities()
+    {
+        auto floor = CreateMeshEntity("Floor", Pillar::BuiltinAssets::Plane);
+        floor.GetComponent<Pillar::TransformComponent>().Scale = { 10.0f, 1.0f, 10.0f };
+        auto cube = CreateMeshEntity("Cube", Pillar::BuiltinAssets::Cube);
+        cube.GetComponent<Pillar::TransformComponent>().Position.y = 0.5f;
+        CreateSunEntity();
+        Create3DCameraEntity();
+        m_SelectionContext.ClearSelection();
+        m_CommandHistory.Clear();
+        SetSceneModified(false);
+    }
+
+    void EditorLayer::FinishAdding(Pillar::Entity entity)
+    {
+        m_CommandHistory.ExecuteCommand(std::make_unique<AddEntityCommand>(this, entity));
+        m_SelectionContext.Select(entity);
+    }
+
+    void EditorLayer::PlacePrefab(const std::filesystem::path& prefab)
+    {
+        const std::string name = prefab.filename().u8string();
+        if (m_EditorState != EditorState::Edit)
+        {
+            ConsolePanel::Log("Stop the game first. What is added while it runs is lost.", LogLevel::Warn);
+            return;
+        }
+        const Pillar::Entity entity = Pillar::PrefabSerializer(m_ActiveScene.get()).DeserializeFromFile(prefab.u8string());
+        if (!entity)
+        {
+            ConsolePanel::Log("Can't read " + name, LogLevel::Error);
+            return;
+        }
+        FinishAdding(entity);
+        ConsolePanel::Log("Added " + name, LogLevel::Info);
+
+        for (const Pillar::Entity part : m_ActiveScene->GetEntityAndDescendants(entity))
+        {
+            if (part.HasComponent<Pillar::MeshRendererComponent>())
+            {
+                m_ViewportPanel->Set3D(true);
+                m_ViewportPanel->FocusOn(entity);
+                break;
+            }
+        }
+    }
+
+    void EditorLayer::ImportModel()
+    {
+        if (const auto file = FileDialog::OpenFile(L"3D model (*.glb;*.gltf)\0*.glb;*.gltf\0"))
+            OpenAsset(std::filesystem::u8path(*file));
+    }
+
+    void EditorLayer::OpenAsset(const std::filesystem::path& file)
+    {
+        const std::string name = file.filename().u8string();
+        if (ContentBrowserPanel::IsModel(file))
+            m_ModelImport.Start(file);
+        else if (Pillar::GetAssetTypeFromName(file) == Pillar::AssetType::Prefab)
+            PlacePrefab(file);
+        else if (name.find(".scene.json") != std::string::npos)
+        {
+            if (m_SceneModified || m_EditorState != EditorState::Edit)
+                ConsolePanel::Log("Save this scene before opening " + name, LogLevel::Warn);
+            else
+                OpenScene(file.u8string());
+        }
     }
 
     void EditorLayer::OnImGuiRender()
@@ -630,6 +745,9 @@ namespace PillarEditor {
         // Draw toolbar
         DrawToolbar();
 
+        if (const auto prefab = m_ModelImport.Update())
+            PlacePrefab(*prefab);
+
         // Draw panels (only if visible)
         if (m_HierarchyPanel->IsVisible())
             m_HierarchyPanel->OnImGuiRender();
@@ -669,6 +787,21 @@ namespace PillarEditor {
         DrawStatusBar();
     }
 
+    void EditorLayer::AddFileIDs()
+    {
+        const auto& registry = Pillar::AssetRegistry::Get();
+        int files = 0, paths = 0;
+        std::error_code error;
+        for (std::filesystem::recursive_directory_iterator entry(registry.GetRoot(), error), end; entry != end; entry.increment(error))
+        {
+            const int added = entry->path().extension() == ".json" ? registry.AddIDsToFile(entry->path()) : 0;
+            files += added > 0;
+            paths += added;
+        }
+        ConsolePanel::Log(paths == 0 ? "Every file already has its IDs"
+                                     : "Added " + std::to_string(paths) + " IDs to " + std::to_string(files) + " files", LogLevel::Info);
+    }
+
     void EditorLayer::OnEvent(Pillar::Event& event)
     {
         // In thesis menu we still want the viewport to keep its camera state stable,
@@ -676,8 +809,15 @@ namespace PillarEditor {
         if (m_ViewportPanel)
             m_ViewportPanel->OnEvent(event);
 
-        // Handle keyboard shortcuts
         Pillar::EventDispatcher dispatcher(event);
+        // Files may have been added or changed while another program was in front.
+        dispatcher.Dispatch<Pillar::WindowFocusEvent>([](Pillar::WindowFocusEvent&) {
+            Pillar::AssetRegistry::Get().Scan();
+            Pillar::AssetRegistry::Get().AssignMissingIDs();
+            return false;
+        });
+
+        // Handle keyboard shortcuts
         dispatcher.Dispatch<Pillar::KeyPressedEvent>(
             [this](Pillar::KeyPressedEvent& e) { return OnKeyPressed(e); }
         );
@@ -714,8 +854,14 @@ namespace PillarEditor {
             return false;
         }
 
+        if (m_ViewportPanel->GetCamera().IsFlying())
+            return false; // The letters steer the camera
+
         switch (e.GetKeyCode())
         {
+            case PIL_KEY_3:
+                m_ViewportPanel->Set3D(!m_ViewportPanel->GetCamera().Is3D());
+                break;
             case PIL_KEY_Z:
                 if (control)
                 {
@@ -805,10 +951,8 @@ namespace PillarEditor {
                     auto selected = m_SelectionContext.GetPrimarySelection();
                     if (selected)
                     {
-                        std::string name = selected.GetComponent<Pillar::TagComponent>().Tag;
-                        m_ActiveScene->DestroyEntity(selected);
+                        DeleteEntity(selected);
                         m_SelectionContext.ClearSelection();
-                        ConsolePanel::Log("Deleted entity: " + name, LogLevel::Info);
                     }
                 }
                 break;
@@ -856,8 +1000,7 @@ namespace PillarEditor {
                     auto selected = m_SelectionContext.GetPrimarySelection();
                     if (selected && selected.HasComponent<Pillar::TransformComponent>())
                     {
-                        auto& transform = selected.GetComponent<Pillar::TransformComponent>();
-                        m_ViewportPanel->GetCamera().FocusOnPosition(transform.Position);
+                        m_ViewportPanel->FocusOn(selected);
                         ConsolePanel::Log("Focused on: " + selected.GetComponent<Pillar::TagComponent>().Tag, LogLevel::Trace);
                     }
                 }
@@ -884,6 +1027,12 @@ namespace PillarEditor {
                     CreateDefaultEntities();
                 }
                 
+                if (ImGui::MenuItem("New 3D Scene"))
+                {
+                    NewScene();
+                    CreateDefault3DEntities();
+                }
+
                 if (ImGui::MenuItem("Open Scene...", "Ctrl+O"))
                     OpenScene();
 
@@ -894,6 +1043,21 @@ namespace PillarEditor {
                 
                 if (ImGui::MenuItem("Save Scene As...", "Ctrl+Shift+S"))
                     SaveSceneAs();
+
+                ImGui::Separator();
+
+                if (ImGui::MenuItem("Import 3D Model...", nullptr, false, !m_ModelImport.IsRunning()))
+                    ImportModel();
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    ImGui::SetTooltip("Blender: File > Export > glTF 2.0 (.glb)");
+
+                ImGui::Separator();
+
+                if (ImGui::MenuItem("Add File IDs to Old Scenes"))
+                    AddFileIDs();
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Lets scenes, prefabs, templates and animations saved by older versions\n"
+                                      "keep finding their images and sounds after you rename them");
 
                 ImGui::Separator();
 
@@ -954,7 +1118,7 @@ namespace PillarEditor {
                     auto selected = m_SelectionContext.GetPrimarySelection();
                     if (selected)
                     {
-                        m_ActiveScene->DestroyEntity(selected);
+                        DeleteEntity(selected);
                         m_SelectionContext.ClearSelection();
                     }
                 }
@@ -987,6 +1151,19 @@ namespace PillarEditor {
                 
                 ImGui::Separator();
 
+                if (ImGui::MenuItem("Cube"))
+                    CreateMeshEntity("Cube", Pillar::BuiltinAssets::Cube);
+                if (ImGui::MenuItem("Sphere"))
+                    CreateMeshEntity("Sphere", Pillar::BuiltinAssets::Sphere);
+                if (ImGui::MenuItem("Plane"))
+                    CreateMeshEntity("Plane", Pillar::BuiltinAssets::Plane);
+                if (ImGui::MenuItem("Sun"))
+                    CreateSunEntity();
+                if (ImGui::MenuItem("3D Camera"))
+                    Create3DCameraEntity();
+
+                ImGui::Separator();
+
                 if (ImGui::BeginMenu("Create..."))
                 {
                     if (ImGui::MenuItem("Player"))
@@ -1003,7 +1180,7 @@ namespace PillarEditor {
                     {
                         auto entity = m_ActiveScene->CreateEntity("Ground");
                         auto& transform = entity.GetComponent<Pillar::TransformComponent>();
-                        transform.Scale = { 10.0f, 1.0f };
+                        transform.SetScale(10.0f, 1.0f);
                         transform.Position.y = -3.0f;
                         m_SelectionContext.Select(entity);
                     }
@@ -1053,6 +1230,9 @@ namespace PillarEditor {
                 
                 ImGui::Separator();
                 
+                if (ImGui::MenuItem("3D View", "3", m_ViewportPanel->GetCamera().Is3D()))
+                    m_ViewportPanel->Set3D(!m_ViewportPanel->GetCamera().Is3D());
+
                 if (ImGui::MenuItem("Reset Camera", "H"))
                 {
                     m_ViewportPanel->ResetCamera();
@@ -1275,9 +1455,17 @@ namespace PillarEditor {
         ImGui::Separator();
         
         auto& cam = m_ViewportPanel->GetCamera();
-        glm::vec3 pos = cam.GetPosition();
-        ImGui::Text("Position: (%.2f, %.2f)", pos.x, pos.y);
-        ImGui::Text("Zoom: %.2fx", 1.0f / cam.GetZoomLevel());
+        if (cam.Is3D())
+        {
+            const glm::vec3 eye = cam.GetEye();
+            ImGui::Text("Position: (%.2f, %.2f, %.2f)", eye.x, eye.y, eye.z);
+        }
+        else
+        {
+            glm::vec3 pos = cam.GetPosition();
+            ImGui::Text("Position: (%.2f, %.2f)", pos.x, pos.y);
+            ImGui::Text("Zoom: %.2fx", 1.0f / cam.GetZoomLevel());
+        }
         
         ImGui::Spacing();
 
@@ -1496,8 +1684,10 @@ namespace PillarEditor {
             ImGui::SameLine();
             if (m_ViewportPanel)
             {
-                float zoom = m_ViewportPanel->GetCamera().GetZoomLevel();
-                ImGui::Text("Zoom: %.0f%%", zoom * 100.0f);
+                if (m_ViewportPanel->GetCamera().Is3D())
+                    ImGui::Text("3D view");
+                else
+                    ImGui::Text("Zoom: %.0f%%", m_ViewportPanel->GetCamera().GetZoomLevel() * 100.0f);
             }
             
             // Right side: Play mode indicator
@@ -1533,10 +1723,25 @@ namespace PillarEditor {
         ImGui::PopStyleVar(3);
     }
 
+    void EditorLayer::DeleteEntity(Pillar::Entity entity)
+    {
+        if (!entity)
+            return;
+
+        const auto* tag = entity.TryGetComponent<Pillar::TagComponent>();
+        std::string message = "Deleted entity: " + (tag ? tag->Tag : std::string("Entity"));
+        if (const size_t below = m_ActiveScene->GetEntityAndDescendants(entity).size() - 1; below > 0)
+            message += " and " + std::to_string(below) + " below it";
+
+        m_CommandHistory.ExecuteCommand(std::make_unique<DeleteEntityCommand>(this, entity));
+        ConsolePanel::Log(message, LogLevel::Info);
+    }
+
     void EditorLayer::NewScene()
     {
         m_ActiveScene = std::make_shared<Pillar::Scene>("Untitled");
         m_CurrentScenePath.clear();
+        m_CommandHistory.Clear();
         
         // Update panel contexts
         m_HierarchyPanel->SetContext(m_ActiveScene, &m_SelectionContext);
@@ -1582,6 +1787,7 @@ namespace PillarEditor {
         m_ThesisMenuScene = std::make_shared<Pillar::Scene>("Thesis Menu");
 
         // Switch active scene to the thesis background
+        m_ViewportPanel->Set3D(false);
         SetActiveScene(m_ThesisMenuScene, true);
         m_CurrentScenePath.clear();
         m_SelectionContext.ClearSelection();
@@ -1604,8 +1810,8 @@ namespace PillarEditor {
         {
             auto bg = m_ActiveScene->CreateEntity("Backdrop");
             auto& t = bg.GetComponent<Pillar::TransformComponent>();
-            t.Position = { 0.0f, 0.0f };
-            t.Scale = { 40.0f, 24.0f };
+            t.SetPosition(0.0f, 0.0f);
+            t.SetScale(40.0f, 24.0f);
 
             auto& s = bg.AddComponent<Pillar::SpriteComponent>();
             s.Color = { 0.08f, 0.09f, 0.11f, 1.0f };
@@ -1617,8 +1823,8 @@ namespace PillarEditor {
         {
             auto ground = m_ActiveScene->CreateEntity("Ground");
             auto& transform = ground.GetComponent<Pillar::TransformComponent>();
-            transform.Position = { 0.0f, -6.0f };
-            transform.Scale = { 1.0f, 1.0f };
+            transform.SetPosition(0.0f, -6.0f);
+            transform.SetScale(1.0f, 1.0f);
 
             auto& sprite = ground.AddComponent<Pillar::SpriteComponent>();
             sprite.Color = { 0.14f, 0.14f, 0.16f, 1.0f };
@@ -1648,8 +1854,8 @@ namespace PillarEditor {
             {
                 auto platform = m_ActiveScene->CreateEntity("Platform");
                 auto& t = platform.GetComponent<Pillar::TransformComponent>();
-                t.Position = { -8.0f + i * 8.0f, -1.5f + i * 1.5f };
-                t.Scale = { 1.0f, 1.0f };
+                t.SetPosition(-8.0f + i * 8.0f, -1.5f + i * 1.5f);
+                t.SetScale(1.0f, 1.0f);
 
                 auto& s = platform.AddComponent<Pillar::SpriteComponent>();
                 s.Color = { 0.18f, 0.18f, 0.20f, 1.0f };
@@ -1684,8 +1890,8 @@ namespace PillarEditor {
             {
                 auto e = m_ActiveScene->CreateEntity("ThesisDynamic_" + std::to_string(i));
                 auto& t = e.GetComponent<Pillar::TransformComponent>();
-                t.Position = { distX(rng), distY(rng) };
-                t.Scale = { 1.0f, 1.0f };
+                t.SetPosition(distX(rng), distY(rng));
+                t.SetScale(1.0f, 1.0f);
 
                 auto& s = e.AddComponent<Pillar::SpriteComponent>();
                 s.Size = { 1.0f, 1.0f };
@@ -1738,8 +1944,8 @@ namespace PillarEditor {
         {
             auto light = m_ActiveScene->CreateEntity("ThesisLight");
             auto& t = light.GetComponent<Pillar::TransformComponent>();
-            t.Position = { 5.0f, 3.0f };
-            t.Scale = { 1.0f, 1.0f };
+            t.SetPosition(5.0f, 3.0f);
+            t.SetScale(1.0f, 1.0f);
 
             auto& l = light.AddComponent<Pillar::Light2DComponent>();
             l.Type = Pillar::Light2DType::Point;
@@ -1753,7 +1959,7 @@ namespace PillarEditor {
         {
             auto warm = m_ActiveScene->CreateEntity("WarmLight");
             auto& t = warm.GetComponent<Pillar::TransformComponent>();
-            t.Position = { -7.0f, 1.0f };
+            t.SetPosition(-7.0f, 1.0f);
 
             auto& l = warm.AddComponent<Pillar::Light2DComponent>();
             l.Type = Pillar::Light2DType::Point;
@@ -1821,11 +2027,11 @@ namespace PillarEditor {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
         ImGui::Begin("##ThesisMenuBackground", nullptr, bgFlags);
 
-        uint32_t texID = m_ViewportPanel ? m_ViewportPanel->GetFramebufferTextureID() : 0;
+        std::uintptr_t texID = m_ViewportPanel ? m_ViewportPanel->GetFramebufferImGuiTextureID() : 0;
         if (texID != 0)
         {
             ImVec2 size = viewport->Size;
-            ImGui::Image((ImTextureID)(uint64_t)texID, size, ImVec2(0, 1), ImVec2(1, 0));
+            ImGui::Image((ImTextureID)texID, size, ImVec2(0, 1), ImVec2(1, 0));
         }
 
         ImGui::End();
@@ -1895,7 +2101,7 @@ namespace PillarEditor {
     void EditorLayer::OpenScene()
     {
         // Open file dialog
-        auto filepath = FileDialog::OpenFile("Pillar Scene (*.scene.json)\0*.scene.json\0All Files (*.*)\0*.*\0");
+        auto filepath = FileDialog::OpenFile(L"Pillar Scene (*.scene.json)\0*.scene.json\0All Files (*.*)\0*.*\0");
         
         if (filepath.has_value())
         {
@@ -1905,13 +2111,14 @@ namespace PillarEditor {
 
     void EditorLayer::OpenScene(const std::string& filepath)
     {
-        if (!std::filesystem::exists(filepath))
+        if (!std::filesystem::exists(std::filesystem::u8path(filepath)))
         {
             ConsolePanel::Log("File not found: " + filepath, LogLevel::Error);
             return;
         }
 
         m_ActiveScene = std::make_shared<Pillar::Scene>();
+        m_CommandHistory.Clear();
         Pillar::SceneSerializer serializer(m_ActiveScene.get());
         
         if (serializer.Deserialize(filepath))
@@ -1932,8 +2139,11 @@ namespace PillarEditor {
 
             m_SelectionContext.ClearSelection();
             
-            // Reset camera when loading scene
+            // Reset camera when loading scene, and look at it the way it was made
             m_ViewportPanel->ResetCamera();
+            const auto camera = Pillar::SceneRenderer::FindCamera(*m_ActiveScene, 1.0f);
+            m_ViewportPanel->Set3D(camera ? camera->IsPerspective()
+                                          : !m_ActiveScene->GetRegistry().storage<Pillar::MeshRendererComponent>().empty());
             
             // Add to recent files
             EditorSettings::Get().AddRecentFile(filepath);
@@ -1978,7 +2188,7 @@ namespace PillarEditor {
     void EditorLayer::SaveSceneAs()
     {
         // Open save file dialog
-        auto filepath = FileDialog::SaveFile("Pillar Scene (*.scene.json)\0*.scene.json\0All Files (*.*)\0*.*\0");
+        auto filepath = FileDialog::SaveFile(L"Pillar Scene (*.scene.json)\0*.scene.json\0All Files (*.*)\0*.*\0");
         
         if (filepath.has_value())
         {
@@ -2054,6 +2264,7 @@ namespace PillarEditor {
         
         // Backup the editor scene
         m_EditorScene = Pillar::Scene::Copy(m_ActiveScene);
+        m_CommandHistory.SetAside();
         
         // Attach all systems to the active scene
         if (m_AnimationSystem)
@@ -2127,6 +2338,7 @@ namespace PillarEditor {
         // Restore editor scene
         m_ActiveScene = m_EditorScene;
         m_EditorScene = nullptr;
+        m_CommandHistory.BringBack();
         
         // Update panel contexts
         m_HierarchyPanel->SetContext(m_ActiveScene, &m_SelectionContext);

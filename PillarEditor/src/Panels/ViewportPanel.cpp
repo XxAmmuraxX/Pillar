@@ -2,12 +2,17 @@
 #include "../SelectionContext.h"
 #include "../EditorLayer.h"
 #include "../Commands/TransformCommand.h"
+#include "Pillar/ECS/Components/Core/HierarchyComponent.h"
 #include "../EditorConstants.h"
 #include "../EditorSettings.h"
 #include "ConsolePanel.h"
 #include "Pillar/Renderer/Renderer.h"
+#include "Pillar/Assets/AssetRegistry.h"
+#include "Pillar/Renderer/CommandList.h"
+#include "Pillar/Renderer/Mesh.h"
 #include "Pillar/Renderer/Renderer2D.h"
-#include "Pillar/Renderer/RenderCommand.h"
+#include "Pillar/ECS/SceneRenderer.h"
+#include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
@@ -24,7 +29,6 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
-#include <glm/gtx/matrix_decompose.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -58,13 +62,13 @@ namespace PillarEditor {
     {
         // Update camera for panning (needs to track mouse even when just hovered)
         // Panning requires continuous updates when middle mouse is held
-        if (m_ViewportHovered)
+        if (m_ViewportHovered || m_EditorCamera.IsMoving())
         {
             m_EditorCamera.OnUpdate(deltaTime);
         }
         
         // Handle viewport keyboard shortcuts (only when focused and not typing)
-        if (m_ViewportFocused && !ImGui::GetIO().WantTextInput && !m_GizmoInUse)
+        if (m_ViewportFocused && !ImGui::GetIO().WantTextInput && !m_GizmoInUse && !m_EditorCamera.IsFlying())
         {
             // L - Toggle entity labels
             if (Pillar::Input::IsKeyPressed(PIL_KEY_L))
@@ -137,7 +141,7 @@ namespace PillarEditor {
     void ViewportPanel::OnEvent(Pillar::Event& e)
     {
         // Handle scroll events for zoom when viewport is hovered
-        if (m_ViewportHovered)
+        if (m_ViewportHovered || m_EditorCamera.IsMoving())
         {
             m_EditorCamera.OnEvent(e);
             
@@ -154,49 +158,59 @@ namespace PillarEditor {
         if (!m_Framebuffer)
             return;
 
-        // Determine which camera to use based on editor state
-        bool useGameCamera = m_EditorLayer &&
-            m_EditorLayer->GetEditorState() == PillarEditor::EditorState::Play;
-
-        Pillar::OrthographicCamera* activeCamera = &m_EditorCamera.GetCamera();
-
-        // Try to find primary game camera if in play mode
-        if (useGameCamera && m_Scene)
+        const bool playing = m_EditorLayer && m_EditorLayer->GetEditorState() == EditorState::Play;
+        const float aspectRatio = m_ViewportSize.x / m_ViewportSize.y;
+        m_View = m_EditorCamera.GetView();
+        m_ShowsGame = false;
+        if (playing && m_Scene)
         {
-            auto cameraView = m_Scene->GetRegistry().view<Pillar::CameraComponent, Pillar::TransformComponent>();
-            for (auto entity : cameraView)
+            if (const auto view = Pillar::SceneRenderer::FindCamera(*m_Scene, aspectRatio))
             {
-                auto& camera = cameraView.get<Pillar::CameraComponent>(entity);
-                if (camera.Primary)
-                {
-                    auto& transform = cameraView.get<Pillar::TransformComponent>(entity);
-                    float aspectRatio = m_ViewportSize.x / m_ViewportSize.y;
-
-                    // Update game camera projection based on camera component
-                    float orthoLeft = -camera.OrthographicSize * aspectRatio * 0.5f;
-                    float orthoRight = camera.OrthographicSize * aspectRatio * 0.5f;
-                    float orthoBottom = -camera.OrthographicSize * 0.5f;
-                    float orthoTop = camera.OrthographicSize * 0.5f;
-                    m_GameCamera.SetProjection(orthoLeft, orthoRight, orthoBottom, orthoTop);
-
-                    // Update game camera transform
-                    m_GameCamera.SetPosition(glm::vec3(transform.Position, 0.0f));
-                    m_GameCamera.SetRotation(transform.Rotation);
-
-                    activeCamera = &m_GameCamera;
-                    break;
-                }
+                m_View = *view;
+                m_ShowsGame = true;
             }
         }
 
-        if (m_EnableLitPreview && m_Scene)
-            RenderSceneLit(*activeCamera);
+        // The 2D lights need a camera that looks straight at the sprites.
+        const bool lit = m_EnableLitPreview && m_Scene && !m_View.IsPerspective() && m_View.GetForward().z < -0.999f;
+        if (lit)
+            RenderSceneLit();
         else
-            RenderSceneUnlit(*activeCamera);
+            RenderSceneUnlit();
+
+        RenderPick();
     }
 
-    void ViewportPanel::RenderSceneLit(Pillar::OrthographicCamera& activeCamera)
+    void ViewportPanel::RenderFlatOverlays()
     {
+        // These should always be full brightness and on top
+        if (m_EditorLayer && m_EditorLayer->GetEditorState() == PillarEditor::EditorState::ThesisMenu)
+            return;
+
+        if (!m_View.IsPerspective())
+            DrawSelectionOutlines();
+        if (m_ShowColliderGizmos)
+            DrawColliderGizmos();
+        if (m_ShowRigidbodyGizmos)
+            DrawRigidbodyGizmos();
+
+        // Draw light gizmos last so they stay on top
+        if (m_ShowLightGizmos)
+        {
+            DrawShadowCasterGizmos();
+            DrawLightGizmos();
+        }
+    }
+
+    void ViewportPanel::RenderSceneLit()
+    {
+        // Lighting2D wants its own kind of camera
+        const float halfHeight = 1.0f / m_View.Projection[1][1], halfWidth = 1.0f / m_View.Projection[0][0];
+        const glm::vec3 right(m_View.View[0][0], m_View.View[1][0], m_View.View[2][0]);
+        Pillar::OrthographicCamera activeCamera(-halfWidth, halfWidth, -halfHeight, halfHeight);
+        activeCamera.SetPosition(glm::vec3(glm::vec2(m_View.GetPosition()), 0.0f));
+        activeCamera.SetRotation(glm::degrees(std::atan2(right.y, right.x)));
+
         bool isThesisMenu = m_EditorLayer &&
             m_EditorLayer->GetEditorState() == PillarEditor::EditorState::ThesisMenu;
 
@@ -207,111 +221,20 @@ namespace PillarEditor {
         if (!isThesisMenu)
             DrawGrid();
 
-        // Render all entities with TransformComponent
-        auto view = m_Scene->GetRegistry().view<Pillar::TagComponent, Pillar::TransformComponent>();
-
-        // Sort entities by Z-index for proper layering
-        std::vector<entt::entity> sortedEntities(view.begin(), view.end());
-        std::sort(sortedEntities.begin(), sortedEntities.end(),
-            [this](entt::entity a, entt::entity b) {
-                auto* spriteA = m_Scene->GetRegistry().try_get<Pillar::SpriteComponent>(a);
-                auto* spriteB = m_Scene->GetRegistry().try_get<Pillar::SpriteComponent>(b);
-
-                // Entities without sprites go first (lower Z)
-                if (!spriteA && spriteB) return true;
-                if (spriteA && !spriteB) return false;
-                if (!spriteA && !spriteB) return false; // Keep original order
-
-                // Sort by Z-index (use final Z-index from layer system)
-                return spriteA->GetFinalZIndex() < spriteB->GetFinalZIndex();
-            });
-
-        for (auto entity : sortedEntities)
-        {
-            auto& tag = m_Scene->GetRegistry().get<Pillar::TagComponent>(entity);
-            auto& transform = m_Scene->GetRegistry().get<Pillar::TransformComponent>(entity);
-
-            // Check if entity has a SpriteComponent
-            auto* spriteComp = m_Scene->GetRegistry().try_get<Pillar::SpriteComponent>(entity);
-
-            // Skip invisible sprites (respects layer visibility)
-            if (spriteComp && !spriteComp->Visible)
-                continue;
-
-            // Determine color and size
-            glm::vec4 color;
-            glm::vec2 size;
-
-            if (spriteComp)
-            {
-                // Use sprite component data
-                color = spriteComp->Color;
-                size = spriteComp->Size * transform.Scale;
-            }
-            else
-            {
-                // Fallback to colored quad based on entity type
-                color = GetEntityColor(tag.Tag);
-                size = GetEntitySize(tag.Tag, transform.Scale);
-            }
-
-            // Check if entity is selected
-            bool isSelected = false;
-            if (m_SelectionContext)
-            {
-                Pillar::Entity e(entity, m_Scene.get());
-                isSelected = m_SelectionContext->IsSelected(e);
-            }
-
-            // Draw entity (with rotation if needed)
-            if (spriteComp && spriteComp->Texture)
-            {
-                // Draw textured sprite with UV coordinates and flip flags
-                // Use vec3 position with sprite's Z-index for depth sorting
-                glm::vec3 position3D(transform.Position.x, transform.Position.y, spriteComp->ZIndex);
-
-                if (std::abs(transform.Rotation) > 0.001f)
-                {
-                    Pillar::Renderer2D::DrawRotatedQuad(
-                        position3D, size, transform.Rotation,
-                        color, spriteComp->Texture,
-                        spriteComp->TexCoordMin, spriteComp->TexCoordMax,
-                        spriteComp->FlipX, spriteComp->FlipY
-                    );
-                }
-                else
-                {
-                    Pillar::Renderer2D::DrawQuad(
-                        position3D, size,
-                        color, spriteComp->Texture,
-                        spriteComp->TexCoordMin, spriteComp->TexCoordMax,
-                        spriteComp->FlipX, spriteComp->FlipY
-                    );
-                }
-            }
-            else
-            {
-                // Draw colored quad
-                if (std::abs(transform.Rotation) > 0.001f)
-                    Pillar::Renderer2D::DrawRotatedQuad(transform.Position, size, transform.Rotation, color);
-                else
-                    Pillar::Renderer2D::DrawQuad(transform.Position, size, color);
-            }
-
-        }
+        DrawPlaceholders();
+        Pillar::SceneRenderer::DrawSprites(*m_Scene, m_View);
 
         // Submit lights from scene
         {
             auto lightView = m_Scene->GetRegistry().view<Pillar::TransformComponent, Pillar::Light2DComponent>();
             for (auto entity : lightView)
             {
-                auto& transform = lightView.get<Pillar::TransformComponent>(entity);
                 auto& light = lightView.get<Pillar::Light2DComponent>(entity);
 
                 Pillar::Light2DSubmit submit;
                 submit.Type = light.Type;
-                submit.Position = transform.Position;
-                submit.Direction = Pillar::Transform2D::Forward(transform.Rotation);
+                submit.Position = glm::vec2(m_Scene->GetWorldPosition(entity));
+                submit.Direction = Pillar::Transform2D::Forward(m_Scene->GetWorldRotationZ(entity));
                 submit.Color = light.Color;
                 submit.Intensity = light.Intensity;
                 submit.Radius = light.Radius;
@@ -330,7 +253,6 @@ namespace PillarEditor {
             auto casterView = m_Scene->GetRegistry().view<Pillar::TransformComponent, Pillar::ShadowCaster2DComponent>();
             for (auto entity : casterView)
             {
-                auto& transform = casterView.get<Pillar::TransformComponent>(entity);
                 auto& caster = casterView.get<Pillar::ShadowCaster2DComponent>(entity);
 
                 if (caster.Points.size() < 2)
@@ -342,8 +264,9 @@ namespace PillarEditor {
                 submit.LayerMask = caster.LayerMask;
                 submit.WorldPoints.reserve(caster.Points.size());
 
+                const glm::mat4 world = m_Scene->ComputeWorldTransform(entity);
                 for (const auto& local : caster.Points)
-                    submit.WorldPoints.push_back(transform.TransformPoint(local));
+                    submit.WorldPoints.push_back(glm::vec2(world * glm::vec4(local, 0.0f, 1.0f)));
 
                 Pillar::Lighting2D::SubmitShadowCaster(submit);
             }
@@ -351,174 +274,105 @@ namespace PillarEditor {
 
         Pillar::Lighting2D::EndScene();
 
-        // Draw editor overlays ON TOP (after composite, directly to framebuffer)
-        if (!isThesisMenu)
-        {
-            m_Framebuffer->Bind();
-            Pillar::RenderCommand::SetViewport(0, 0, m_Framebuffer->GetSpecification().Width, m_Framebuffer->GetSpecification().Height);
-            auto overlayState = Pillar::Renderer2D::ScopedRenderState::SpritePass(false, true);
-            Pillar::Renderer2D::BeginScene(activeCamera);
-
-            DrawSelectionOutlines();
-            if (m_ShowColliderGizmos)
-                DrawColliderGizmos();
-            if (m_ShowRigidbodyGizmos)
-                DrawRigidbodyGizmos();
-
-            // Draw light gizmos last so they stay on top
-            if (m_ShowLightGizmos)
-            {
-                DrawShadowCasterGizmos();
-                DrawLightGizmos(activeCamera);
-            }
-
-            Pillar::Renderer2D::EndScene();
-            m_Framebuffer->Unbind();
-        }
+        // Meshes and editor overlays go on top (after composite, directly to framebuffer).
+        // The 2D lights fill the whole picture and don't reach meshes.
+        auto commands = Pillar::CommandList::Create();
+        if (!commands || !commands->Begin())
+            return;
+        Pillar::SceneRenderer::PrepareMeshes(*m_Scene, m_View, *commands, { m_Framebuffer->GetWidth(), m_Framebuffer->GetHeight() });
+        Pillar::RenderPassInfo pass;
+        pass.Name = "Editor overlays";
+        pass.Target = m_Framebuffer.get();
+        pass.ClearDepth = true;
+        commands->BeginRenderPass(pass);
+        Pillar::Renderer3D::Composite(*commands);
+        Pillar::Renderer2D::BeginScene(m_View.GetViewProjection(), *commands);
+        RenderFlatOverlays();
+        Pillar::Renderer2D::EndScene();
+        commands->EndRenderPass();
+        commands->End();
+        Pillar::Renderer::Submit(*commands);
     }
 
-    void ViewportPanel::RenderSceneUnlit(Pillar::OrthographicCamera& activeCamera)
+    void ViewportPanel::RenderSceneUnlit()
     {
-        bool isThesisMenu = m_EditorLayer &&
-            m_EditorLayer->GetEditorState() == PillarEditor::EditorState::ThesisMenu;
+        const bool showGrid = !(m_EditorLayer && m_EditorLayer->GetEditorState() == PillarEditor::EditorState::ThesisMenu);
+        const glm::mat4 viewProjection = m_View.GetViewProjection();
 
-        // Bind framebuffer and render scene
-        m_Framebuffer->Bind();
-        Pillar::RenderCommand::SetViewport(0, 0, m_Framebuffer->GetSpecification().Width, m_Framebuffer->GetSpecification().Height);
+        auto commands = Pillar::CommandList::Create();
+        if (!commands || !commands->Begin())
+            return;
+        if (m_Scene)
+            Pillar::SceneRenderer::PrepareMeshes(*m_Scene, m_View, *commands, { m_Framebuffer->GetWidth(), m_Framebuffer->GetHeight() });
 
-        // Dark gray background for editor viewport
-        Pillar::RenderCommand::SetClearColor({ Viewport::BACKGROUND_COLOR.x, Viewport::BACKGROUND_COLOR.y, Viewport::BACKGROUND_COLOR.z, Viewport::BACKGROUND_COLOR.w });
-        Pillar::RenderCommand::Clear();
+        Pillar::RenderPassInfo pass;
+        pass.Name = "Editor scene";
+        pass.Target = m_Framebuffer.get();
+        pass.ClearColor = pass.ClearDepth = true;
+        pass.ClearColorValue = { Viewport::BACKGROUND_COLOR.x, Viewport::BACKGROUND_COLOR.y, Viewport::BACKGROUND_COLOR.z, Viewport::BACKGROUND_COLOR.w };
+        commands->BeginRenderPass(pass);
+
+        // The 2D grid lies behind everything
+        if (showGrid && !m_View.IsPerspective())
+        {
+            Pillar::Renderer2D::BeginScene(viewProjection, *commands);
+            DrawGrid();
+            Pillar::Renderer2D::EndScene();
+        }
+        const bool hasMeshes = m_Scene && Pillar::Renderer3D::Composite(*commands);
+        if (showGrid && m_View.IsPerspective() && !m_ShowsGame)
+            m_Grid.Draw(*commands, m_View);
 
         if (m_Scene)
         {
-            Pillar::Renderer2D::BeginScene(activeCamera);
-
-            // Draw grid first (will be behind entities)
-            if (!isThesisMenu)
-                DrawGrid();
-
-            // Render all entities with TransformComponent
-            auto view = m_Scene->GetRegistry().view<Pillar::TagComponent, Pillar::TransformComponent>();
-
-            // Sort entities by Z-index for proper layering
-            std::vector<entt::entity> sortedEntities(view.begin(), view.end());
-            std::sort(sortedEntities.begin(), sortedEntities.end(),
-                [this](entt::entity a, entt::entity b) {
-                    auto* spriteA = m_Scene->GetRegistry().try_get<Pillar::SpriteComponent>(a);
-                    auto* spriteB = m_Scene->GetRegistry().try_get<Pillar::SpriteComponent>(b);
-
-                    // Entities without sprites go first (lower Z)
-                    if (!spriteA && spriteB) return true;
-                    if (spriteA && !spriteB) return false;
-                    if (!spriteA && !spriteB) return false; // Keep original order
-
-                    // Sort by Z-index (use final Z-index from layer system)
-                    return spriteA->GetFinalZIndex() < spriteB->GetFinalZIndex();
-                });
-
-            for (auto entity : sortedEntities)
-            {
-                auto& tag = m_Scene->GetRegistry().get<Pillar::TagComponent>(entity);
-                auto& transform = m_Scene->GetRegistry().get<Pillar::TransformComponent>(entity);
-
-                auto* spriteComp = m_Scene->GetRegistry().try_get<Pillar::SpriteComponent>(entity);
-                if (spriteComp && !spriteComp->Visible)
-                    continue;
-
-                glm::vec4 color;
-                glm::vec2 size;
-
-                if (spriteComp)
-                {
-                    color = spriteComp->Color;
-                    size = spriteComp->Size * transform.Scale;
-                }
-                else
-                {
-                    color = GetEntityColor(tag.Tag);
-                    size = GetEntitySize(tag.Tag, transform.Scale);
-                }
-
-                bool isSelected = false;
-                if (m_SelectionContext)
-                {
-                    Pillar::Entity e(entity, m_Scene.get());
-                    isSelected = m_SelectionContext->IsSelected(e);
-                }
-
-                if (spriteComp && spriteComp->Texture)
-                {
-                    glm::vec3 position3D(transform.Position.x, transform.Position.y, spriteComp->ZIndex);
-
-                    if (std::abs(transform.Rotation) > 0.001f)
-                    {
-                        Pillar::Renderer2D::DrawRotatedQuad(
-                            position3D, size, transform.Rotation,
-                            color, spriteComp->Texture,
-                            spriteComp->TexCoordMin, spriteComp->TexCoordMax,
-                            spriteComp->FlipX, spriteComp->FlipY
-                        );
-                    }
-                    else
-                    {
-                        Pillar::Renderer2D::DrawQuad(
-                            position3D, size,
-                            color, spriteComp->Texture,
-                            spriteComp->TexCoordMin, spriteComp->TexCoordMax,
-                            spriteComp->FlipX, spriteComp->FlipY
-                        );
-                    }
-                }
-                else
-                {
-                    if (std::abs(transform.Rotation) > 0.001f)
-                        Pillar::Renderer2D::DrawRotatedQuad(transform.Position, size, transform.Rotation, color);
-                    else
-                        Pillar::Renderer2D::DrawQuad(transform.Position, size, color);
-                }
-            }
+            Pillar::Renderer2D::BeginScene(viewProjection, *commands);
+            Pillar::Renderer2D::SetDepthTest(hasMeshes);
+            if (!m_View.IsPerspective())
+                DrawPlaceholders();
+            Pillar::SceneRenderer::DrawSprites(*m_Scene, m_View);
+            Pillar::Renderer2D::SetDepthTest(false);
+            RenderFlatOverlays();
             Pillar::Renderer2D::EndScene();
-
-            // Unlit overlay pass (selection outlines + gizmos should always be full brightness and on top)
-            if (!isThesisMenu)
-            {
-                auto overlayState = Pillar::Renderer2D::ScopedRenderState::SpritePass(false, true);
-                Pillar::Renderer2D::BeginScene(activeCamera);
-
-                DrawSelectionOutlines();
-                if (m_ShowColliderGizmos)
-                    DrawColliderGizmos();
-                if (m_ShowRigidbodyGizmos)
-                    DrawRigidbodyGizmos();
-
-                // Draw light gizmos last so they stay on top
-                if (m_ShowLightGizmos)
-                {
-                    DrawShadowCasterGizmos();
-                    DrawLightGizmos(activeCamera);
-                }
-
-                Pillar::Renderer2D::EndScene();
-            }
         }
-        else
+        commands->EndRenderPass();
+        commands->End();
+        Pillar::Renderer::Submit(*commands);
+    }
+
+    bool ViewportPanel::HasPicture(entt::entity entity) const
+    {
+        return m_Scene->GetRegistry().any_of<Pillar::SpriteComponent, Pillar::MeshRendererComponent>(entity);
+    }
+
+    // In 2D, objects without a picture show as a coloured square, so they can be seen and clicked.
+    // In 3D they get a marker instead (see ViewportPanel3D.cpp).
+    void ViewportPanel::DrawPlaceholders()
+    {
+        auto view = m_Scene->GetRegistry().view<Pillar::TagComponent, Pillar::TransformComponent>();
+        for (auto [entity, tag, transform] : view.each())
         {
-            auto overlayState = Pillar::Renderer2D::ScopedRenderState::SpritePass(false, true);
-            Pillar::Renderer2D::BeginScene(m_EditorCamera.GetCamera());
-            if (!isThesisMenu)
-            {
-                DrawGrid();
-                if (m_ShowLightGizmos)
-                {
-                    DrawShadowCasterGizmos();
-                    DrawLightGizmos(activeCamera);
-                }
-            }
-            Pillar::Renderer2D::EndScene();
+            if (HasPicture(entity))
+                continue;
+            const glm::mat4 quad = glm::scale(GetUnscaledWorldTransform(entity), glm::vec3(GetDrawnSize(entity), 1.0f));
+            Pillar::Renderer2D::DrawQuad(quad, GetEntityColor(tag.Tag));
         }
+    }
 
-        m_Framebuffer->Unbind();
+    glm::vec2 ViewportPanel::GetDrawnSize(entt::entity entity)
+    {
+        auto& registry = m_Scene->GetRegistry();
+        const glm::vec2 scale = registry.get<Pillar::TransformComponent>(entity).GetScale2D();
+        if (const auto* sprite = registry.try_get<Pillar::SpriteComponent>(entity))
+            return sprite->Size * scale;
+        return GetEntitySize(registry.get<Pillar::TagComponent>(entity).Tag, scale);
+    }
+
+    // GetDrawnSize already counts the entity's own scale, so this leaves it out.
+    glm::mat4 ViewportPanel::GetUnscaledWorldTransform(entt::entity entity)
+    {
+        Pillar::TransformComponent transform = m_Scene->GetRegistry().get<Pillar::TransformComponent>(entity);
+        transform.Scale = glm::vec3(1.0f);
+        return m_Scene->ComputeParentTransform(entity) * transform.GetTransform();
     }
 
     void ViewportPanel::DrawSelectionOutlines()
@@ -537,103 +391,60 @@ namespace PillarEditor {
 
             if (!selected.HasComponent<Pillar::TransformComponent>() || !selected.HasComponent<Pillar::TagComponent>())
                 continue;
-
-            const auto& transform = selected.GetComponent<Pillar::TransformComponent>();
-            const auto& tag = selected.GetComponent<Pillar::TagComponent>();
+            if (selected.HasComponent<Pillar::MeshRendererComponent>())
+                continue; // DrawOverlay3D draws a box around those
 
             auto* spriteComp = selected.TryGetComponent<Pillar::SpriteComponent>();
             if (spriteComp && !spriteComp->Visible)
                 continue;
 
-            glm::vec2 size;
-            if (spriteComp)
-                size = spriteComp->Size * transform.Scale;
-            else
-                size = GetEntitySize(tag.Tag, transform.Scale);
+            const glm::mat4 world = GetUnscaledWorldTransform(selected);
+            const glm::vec2 half = GetDrawnSize(selected) * 0.5f;
+            const glm::vec2 center(world[3]);
+            const glm::vec2 corners[4] = {
+                glm::vec2(world * glm::vec4(-half.x, -half.y, 0.0f, 1.0f)),
+                glm::vec2(world * glm::vec4( half.x, -half.y, 0.0f, 1.0f)),
+                glm::vec2(world * glm::vec4( half.x,  half.y, 0.0f, 1.0f)),
+                glm::vec2(world * glm::vec4(-half.x,  half.y, 0.0f, 1.0f))
+            };
 
-            float rotation = transform.Rotation;
-            float cosR = std::cos(rotation);
-            float sinR = std::sin(rotation);
-
-            if (std::abs(rotation) > 0.001f)
+            // A thin bar along each side, just outside it
+            for (int side = 0; side < 4; ++side)
             {
-                float halfWidth = size.x / 2.0f;
-                float halfHeight = size.y / 2.0f;
-                float offset = borderThickness / 2.0f;
+                const glm::vec2 from = corners[side];
+                const glm::vec2 to = corners[(side + 1) % 4];
+                const float length = glm::length(to - from);
+                if (length <= 0.0f)
+                    continue;
 
-                glm::vec2 topOffset = glm::vec2(-sinR * (halfHeight + offset), cosR * (halfHeight + offset));
-                Pillar::Renderer2D::DrawRotatedQuad(
-                    transform.Position + topOffset,
-                    glm::vec2(size.x + borderThickness * 2.0f, borderThickness),
-                    rotation, outlineColor
-                );
+                const glm::vec2 along = (to - from) / length;
+                const glm::vec2 middle = (from + to) * 0.5f;
+                glm::vec2 outward(along.y, -along.x);
+                if (glm::dot(outward, middle - center) < 0.0f)
+                    outward = -outward;
 
-                glm::vec2 bottomOffset = glm::vec2(sinR * (halfHeight + offset), -cosR * (halfHeight + offset));
-                Pillar::Renderer2D::DrawRotatedQuad(
-                    transform.Position + bottomOffset,
-                    glm::vec2(size.x + borderThickness * 2.0f, borderThickness),
-                    rotation, outlineColor
-                );
-
-                glm::vec2 leftOffset = glm::vec2(-cosR * (halfWidth + offset), -sinR * (halfWidth + offset));
-                Pillar::Renderer2D::DrawRotatedQuad(
-                    transform.Position + leftOffset,
-                    glm::vec2(borderThickness, size.y),
-                    rotation, outlineColor
-                );
-
-                glm::vec2 rightOffset = glm::vec2(cosR * (halfWidth + offset), sinR * (halfWidth + offset));
-                Pillar::Renderer2D::DrawRotatedQuad(
-                    transform.Position + rightOffset,
-                    glm::vec2(borderThickness, size.y),
-                    rotation, outlineColor
-                );
-            }
-            else
-            {
-                Pillar::Renderer2D::DrawQuad(
-                    glm::vec2(transform.Position.x, transform.Position.y + size.y / 2.0f + borderThickness / 2.0f),
-                    glm::vec2(size.x + borderThickness * 2.0f, borderThickness),
-                    outlineColor
-                );
-
-                Pillar::Renderer2D::DrawQuad(
-                    glm::vec2(transform.Position.x, transform.Position.y - size.y / 2.0f - borderThickness / 2.0f),
-                    glm::vec2(size.x + borderThickness * 2.0f, borderThickness),
-                    outlineColor
-                );
-
-                Pillar::Renderer2D::DrawQuad(
-                    glm::vec2(transform.Position.x - size.x / 2.0f - borderThickness / 2.0f, transform.Position.y),
-                    glm::vec2(borderThickness, size.y),
-                    outlineColor
-                );
-
-                Pillar::Renderer2D::DrawQuad(
-                    glm::vec2(transform.Position.x + size.x / 2.0f + borderThickness / 2.0f, transform.Position.y),
-                    glm::vec2(borderThickness, size.y),
-                    outlineColor
-                );
+                // The top and bottom bars also cover the corners
+                const float barLength = side % 2 == 0 ? length + borderThickness * 2.0f : length;
+                Pillar::Renderer2D::DrawRotatedQuad(middle + outward * (borderThickness * 0.5f),
+                    glm::vec2(barLength, borderThickness), std::atan2(along.y, along.x), outlineColor);
             }
         }
     }
 
-    void ViewportPanel::DrawLightGizmos(Pillar::OrthographicCamera& activeCamera)
+    void ViewportPanel::DrawLightGizmos()
     {
-        (void)activeCamera;
         if (!m_Scene)
             return;
 
         // NOTE: OrthographicCamera clips to z in [-200, 200]. Keep gizmos inside the frustum.
-        constexpr float kGizmoZ = 199.0f;
+        const float kGizmoZ = m_View.IsPerspective() ? 0.0f : 199.0f;
 
         auto view = m_Scene->GetRegistry().view<Pillar::TransformComponent, Pillar::Light2DComponent>();
         for (auto entity : view)
         {
-            auto& transform = view.get<Pillar::TransformComponent>(entity);
             auto& light = view.get<Pillar::Light2DComponent>(entity);
 
-            glm::vec2 pos = transform.Position;
+            glm::vec2 pos(m_Scene->GetWorldPosition(entity));
             glm::vec3 pos3(pos, kGizmoZ);
 
             Pillar::Entity e(entity, m_Scene.get());
@@ -655,7 +466,7 @@ namespace PillarEditor {
                 }
                 else if (light.Type == Pillar::Light2DType::Spot)
                 {
-                    float baseAngle = transform.Rotation;
+                    float baseAngle = m_Scene->GetWorldRotationZ(entity);
                     glm::vec3 dir = glm::vec3(std::cos(baseAngle), std::sin(baseAngle), 0.0f);
                     glm::vec3 tip = pos3 + dir * 0.55f;
                     Pillar::Renderer2D::DrawLine(pos3, tip, gizmoColor, 2.5f);
@@ -671,7 +482,7 @@ namespace PillarEditor {
             }
             else if (light.Type == Pillar::Light2DType::Spot)
             {
-                float baseAngle = transform.Rotation;
+                float baseAngle = m_Scene->GetWorldRotationZ(entity);
                 float outer = light.OuterAngleRadians;
 
                 float a0 = baseAngle - outer;
@@ -706,7 +517,6 @@ namespace PillarEditor {
         auto casterView = m_Scene->GetRegistry().view<Pillar::TransformComponent, Pillar::ShadowCaster2DComponent>();
         for (auto entity : casterView)
         {
-            auto& transform = casterView.get<Pillar::TransformComponent>(entity);
             auto& caster = casterView.get<Pillar::ShadowCaster2DComponent>(entity);
 
             if (caster.Points.size() < 2)
@@ -718,18 +528,21 @@ namespace PillarEditor {
             glm::vec4 color = isSelected ? selectedColor : baseColor;
             float thickness = isSelected ? 3.0f : 2.0f;
 
+            const glm::mat4 world = m_Scene->ComputeWorldTransform(entity);
+            auto toWorld = [&world](const glm::vec2& local) { return glm::vec2(world * glm::vec4(local, 0.0f, 1.0f)); };
+
             const size_t count = caster.Points.size();
             for (size_t i = 0; i + 1 < count; i++)
             {
-                glm::vec2 a2 = transform.TransformPoint(caster.Points[i]);
-                glm::vec2 b2 = transform.TransformPoint(caster.Points[i + 1]);
+                glm::vec2 a2 = toWorld(caster.Points[i]);
+                glm::vec2 b2 = toWorld(caster.Points[i + 1]);
                 Pillar::Renderer2D::DrawLine(glm::vec3(a2, kGizmoZ), glm::vec3(b2, kGizmoZ), color, thickness);
             }
 
             if (caster.Closed && count >= 3)
             {
-                glm::vec2 a2 = transform.TransformPoint(caster.Points[count - 1]);
-                glm::vec2 b2 = transform.TransformPoint(caster.Points[0]);
+                glm::vec2 a2 = toWorld(caster.Points[count - 1]);
+                glm::vec2 b2 = toWorld(caster.Points[0]);
                 Pillar::Renderer2D::DrawLine(glm::vec3(a2, kGizmoZ), glm::vec3(b2, kGizmoZ), color, thickness);
             }
         }
@@ -918,11 +731,12 @@ namespace PillarEditor {
         m_ViewportBounds[1] = { viewportMaxRegion.x + viewportOffset.x, viewportMaxRegion.y + viewportOffset.y };
 
         // Render framebuffer texture
-        uint32_t textureID = m_Framebuffer->GetColorAttachmentRendererID();
+        std::uintptr_t textureID = m_Framebuffer->GetColorAttachmentImGuiTextureID();
         // Flip Y coordinates for OpenGL texture (UV: 0,1 to 1,0)
-        ImGui::Image((void*)(intptr_t)textureID, viewportPanelSize, ImVec2(0, 1), ImVec2(1, 0));
+        ImGui::Image((ImTextureID)textureID, viewportPanelSize, ImVec2(0, 1), ImVec2(1, 0));
 
         // Draw gizmos overlay
+        DrawOverlay3D();
         DrawGizmos();
 
         // Draw entity name labels for selected entities
@@ -932,14 +746,7 @@ namespace PillarEditor {
         ImGui::SetCursorPos(ImVec2(10, 10));
         DrawGizmoToolbar();
 
-        // Show viewport info overlay using SetCursorPos (simpler, doesn't create child window)
-        ImGui::SetCursorPos(ImVec2(10, 60));
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.9f, 0.9f, 0.9f, 0.8f));
-        ImGui::Text("Zoom: %.1fx", 1.0f / m_EditorCamera.GetZoomLevel());
-        glm::vec3 pos = m_EditorCamera.GetPosition();
-        ImGui::SetCursorPos(ImVec2(10, 78));
-        ImGui::Text("Pos: %.1f, %.1f", pos.x, pos.y);
-        ImGui::PopStyleColor();
+        DrawInfo();
 
         ImGui::End();
         ImGui::PopStyleVar();
@@ -951,6 +758,7 @@ namespace PillarEditor {
     {
         m_EditorCamera.SetPosition({ 0.0f, 0.0f, 0.0f });
         m_EditorCamera.SetZoomLevel(5.0f);
+        m_EditorCamera.Reset3D();
     }
 
     bool ViewportPanel::OnMouseButtonPressed(Pillar::MouseButtonPressedEvent& e)
@@ -963,8 +771,8 @@ namespace PillarEditor {
         if (ImGuizmo::IsOver() || ImGuizmo::IsUsing())
             return false;
 
-        // Don't pick if we're panning (middle mouse) or if viewport isn't focused
-        if (Pillar::Input::IsMouseButtonPressed(2) || !m_ViewportFocused)
+        // Don't pick if we're panning (middle mouse)
+        if (Pillar::Input::IsMouseButtonPressed(2))
             return false;
 
         // Get mouse position using ImGui (which gives us the correct position relative to the window)
@@ -978,67 +786,41 @@ namespace PillarEditor {
             return false;
         }
 
-        // Convert to viewport-relative coordinates (0 to viewport size)
-        glm::vec2 viewportRelativePos = screenPos - m_ViewportBounds[0];
-        
-        // Convert to world space
-        glm::vec2 worldPos = ScreenToWorld(viewportRelativePos);
+        if (Pillar::Input::IsKeyPressed(PIL_KEY_LEFT_ALT) || Pillar::Input::IsKeyPressed(PIL_KEY_RIGHT_ALT))
+            return false; // Alt turns the 3D camera
 
-        // Find entity at this position
-        Pillar::Entity clickedEntity = GetEntityAtWorldPosition(worldPos);
+        const bool ctrlHeld = Pillar::Input::IsKeyPressed(PIL_KEY_LEFT_CONTROL) || Pillar::Input::IsKeyPressed(PIL_KEY_RIGHT_CONTROL);
+        PickAt(screenPos - m_ViewportBounds[0], ctrlHeld);
+        return true;
+    }
 
-        // Check if Ctrl is held for multi-select
-        bool ctrlHeld = Pillar::Input::IsKeyPressed(341) || Pillar::Input::IsKeyPressed(345); // Left/Right Ctrl
+    void ViewportPanel::SelectClicked(Pillar::Entity clickedEntity, bool ctrlHeld)
+    {
+        if (!m_SelectionContext)
+            return;
 
-        if (clickedEntity && m_SelectionContext)
+        if (clickedEntity)
         {
-            if (ctrlHeld)
-            {
-                // Toggle selection
-                if (m_SelectionContext->IsSelected(clickedEntity))
-                    m_SelectionContext->RemoveFromSelection(clickedEntity);
-                else
-                    m_SelectionContext->AddToSelection(clickedEntity);
-            }
-            else
-            {
-                // Replace selection
+            // Ctrl adds to the selection or takes away from it
+            if (!ctrlHeld)
                 m_SelectionContext->Select(clickedEntity);
-            }
-            
-            return true;
+            else if (m_SelectionContext->IsSelected(clickedEntity))
+                m_SelectionContext->RemoveFromSelection(clickedEntity);
+            else
+                m_SelectionContext->AddToSelection(clickedEntity);
         }
-        else if (!ctrlHeld && m_SelectionContext)
+        else if (!ctrlHeld)
         {
             // Clicked on empty space - clear selection
             m_SelectionContext->ClearSelection();
         }
-
-        return false;
     }
 
     glm::vec2 ViewportPanel::ScreenToWorld(const glm::vec2& screenPos)
     {
-        // Normalize to 0-1 range
-        glm::vec2 normalized = screenPos / m_ViewportSize;
-        
-        // Convert to -1 to 1 range (NDC)
-        normalized = normalized * 2.0f - 1.0f;
-        
-        // Flip Y axis (screen space has Y down, world space has Y up)
-        normalized.y = -normalized.y;
-        
-        // Get camera properties
-        float zoom = m_EditorCamera.GetZoomLevel();
-        float aspectRatio = m_ViewportSize.x / m_ViewportSize.y;
-        glm::vec3 cameraPos = m_EditorCamera.GetPosition();
-        
-        // Convert to world space
-        glm::vec2 worldPos;
-        worldPos.x = normalized.x * zoom * aspectRatio + cameraPos.x;
-        worldPos.y = normalized.y * zoom + cameraPos.y;
-        
-        return worldPos;
+        // Screen space has Y down, world space has Y up
+        const glm::vec2 normalized = (screenPos / m_ViewportSize * 2.0f - 1.0f) * glm::vec2(1.0f, -1.0f);
+        return glm::vec2(glm::inverse(m_View.GetViewProjection()) * glm::vec4(normalized, 0.5f, 1.0f));
     }
 
     Pillar::Entity ViewportPanel::GetEntityAtWorldPosition(const glm::vec2& worldPos)
@@ -1046,34 +828,27 @@ namespace PillarEditor {
         if (!m_Scene)
             return {};
 
-        // Iterate through all entities with transform and check for intersection
-        auto view = m_Scene->GetRegistry().view<Pillar::TagComponent, Pillar::TransformComponent>();
-        
-        // Store entities that intersect, we'll pick the one rendered on top (last in the list)
-        Pillar::Entity selectedEntity;
-        
-        for (auto entity : view)
-        {
-            auto& tag = view.get<Pillar::TagComponent>(entity);
-            auto& transform = view.get<Pillar::TransformComponent>(entity);
-            
-            // Get entity size
-            glm::vec2 size = GetEntitySize(tag.Tag, transform.Scale);
-            
-            // Calculate AABB bounds
-            glm::vec2 minBounds = transform.Position - (size * 0.5f);
-            glm::vec2 maxBounds = transform.Position + (size * 0.5f);
-            
-            // Check if world position is inside the AABB
-            if (worldPos.x >= minBounds.x && worldPos.x <= maxBounds.x &&
-                worldPos.y >= minBounds.y && worldPos.y <= maxBounds.y)
-            {
-                // Entity intersects - keep checking others (last one wins = on top)
-                selectedEntity = Pillar::Entity(entity, m_Scene.get());
-            }
-        }
-        
-        return selectedEntity;
+        const auto contains = [&](entt::entity entity) {
+            // Undo where its transform and parents put it, so the click can be compared with its own box
+            const glm::mat4 world = GetUnscaledWorldTransform(entity);
+            if (std::abs(glm::determinant(world)) < 1e-12f)
+                return false;
+            const glm::vec2 offset(glm::inverse(world) * glm::vec4(worldPos, world[3].z, 1.0f));
+            const glm::vec2 half = glm::abs(GetDrawnSize(entity)) * 0.5f;
+            return std::abs(offset.x) <= half.x && std::abs(offset.y) <= half.y;
+        };
+
+        // The one drawn last is on top: sprites first, then the squares behind them
+        const auto sprites = Pillar::SceneRenderer::GetSpriteOrder(*m_Scene, m_View);
+        for (auto it = sprites.rbegin(); it != sprites.rend(); ++it)
+            if (contains(*it))
+                return Pillar::Entity(*it, m_Scene.get());
+
+        entt::entity found = entt::null;
+        for (const auto entity : m_Scene->GetRegistry().view<Pillar::TagComponent, Pillar::TransformComponent>())
+            if (!HasPicture(entity) && contains(entity))
+                found = entity;
+        return found == entt::null ? Pillar::Entity() : Pillar::Entity(found, m_Scene.get());
     }
 
     void ViewportPanel::DrawGizmos()
@@ -1094,21 +869,65 @@ namespace PillarEditor {
         auto& tc = selectedEntity.GetComponent<Pillar::TransformComponent>();
 
         // Setup ImGuizmo for this window
-        ImGuizmo::SetOrthographic(true);
+        ImGuizmo::SetOrthographic(!m_View.IsPerspective());
         ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
         ImGuizmo::SetRect(m_ViewportBounds[0].x, m_ViewportBounds[0].y, 
                          m_ViewportSize.x, m_ViewportSize.y);
 
-        // Get camera matrices
-        const auto& camera = m_EditorCamera.GetCamera();
-        glm::mat4 viewMatrix = camera.GetViewMatrix();
-        glm::mat4 projectionMatrix = camera.GetProjectionMatrix();
+        const Pillar::TransformComponent before = tc;
+        if (m_EditorCamera.Is3D())
+            ManipulateIn3D(selectedEntity, tc);
+        else
+            ManipulateIn2D(selectedEntity, tc);
 
-        // Create transform matrix from 2D transform
-        glm::mat4 transform = glm::mat4(1.0f);
+        // One undo step covers the whole drag
+        const bool isCurrentlyUsing = ImGuizmo::IsUsing();
+        if (isCurrentlyUsing && !m_GizmoInUse)
+        {
+            m_GizmoInUse = true;
+            m_GizmoStartTransform = before;
+        }
+        
+        // Create undo command when gizmo manipulation ends
+        if (!isCurrentlyUsing && m_GizmoInUse)
+        {
+            m_GizmoInUse = false;
+            
+            if (tc != m_GizmoStartTransform && m_EditorLayer)
+            {
+                const uint64_t id = selectedEntity.GetUUID();
+                std::vector<TransformCommand::TransformState> oldStates{ { id, m_GizmoStartTransform } };
+                std::vector<TransformCommand::TransformState> newStates{ { id, tc } };
+                
+                // Determine action name based on gizmo mode
+                std::string actionName = "Transform";
+                if (m_GizmoMode == GizmoMode::Translate)
+                    actionName = "Move";
+                else if (m_GizmoMode == GizmoMode::Rotate)
+                    actionName = "Rotate";
+                else if (m_GizmoMode == GizmoMode::Scale)
+                    actionName = "Scale";
+                
+                auto command = std::make_unique<TransformCommand>(
+                    m_EditorLayer, oldStates, newStates, actionName);
+                m_EditorLayer->GetCommandHistory().ExecuteCommand(std::move(command));
+            }
+        }
+    }
+
+    void ViewportPanel::ManipulateIn2D(Pillar::Entity selectedEntity, Pillar::TransformComponent& tc)
+    {
+        const glm::mat4& viewMatrix = m_View.View;
+        const glm::mat4& projectionMatrix = m_View.Projection;
+
+        // Create transform matrix from 2D transform. The handles work in world space.
+        const auto entity = static_cast<entt::entity>(selectedEntity);
+        glm::mat4 transform = m_Scene->ComputeParentTransform(entity);
         transform = glm::translate(transform, glm::vec3(tc.Position.x, tc.Position.y, 0.0f));
-        transform = glm::rotate(transform, tc.Rotation, glm::vec3(0.0f, 0.0f, 1.0f));  // tc.Rotation is already in radians
+        transform = glm::rotate(transform, tc.GetRotationZ(), glm::vec3(0.0f, 0.0f, 1.0f));
         transform = glm::scale(transform, glm::vec3(tc.Scale.x, tc.Scale.y, 1.0f));
+        transform[3].z = 0.0f;
+        const glm::vec2 oldLengths(glm::length(glm::vec2(transform[0])), glm::length(glm::vec2(transform[1])));
 
         // Determine gizmo operation
         ImGuizmo::OPERATION operation = ImGuizmo::TRANSLATE;
@@ -1140,86 +959,24 @@ namespace PillarEditor {
             operation, mode, glm::value_ptr(transform),
             nullptr, snapping ? snapValues : nullptr);
 
-        // Track gizmo state for undo/redo
-        bool isCurrentlyUsing = ImGuizmo::IsUsing();
-        
-        // Capture initial state when gizmo manipulation starts
-        if (isCurrentlyUsing && !m_GizmoInUse)
+        // Write back only what this tool changes. That leaves depth and tilt alone, and moving a
+        // flipped object can't disturb its rotation or scale.
+        if (ImGuizmo::IsUsing())
         {
-            m_GizmoInUse = true;
-            m_GizmoStartPosition = tc.Position;
-            m_GizmoStartRotation = tc.Rotation;
-            m_GizmoStartScale = tc.Scale;
-        }
-
-        // If gizmo was used, decompose the matrix back to transform
-        if (isCurrentlyUsing)
-        {
-            glm::vec3 translation, scale;
-            glm::quat rotationQuat;
-            glm::vec3 skew;
-            glm::vec4 perspective;
-            glm::decompose(transform, scale, rotationQuat, translation, skew, perspective);
-
-            // Extract rotation in degrees
-            glm::vec3 eulerRotation = glm::eulerAngles(rotationQuat);
-            float rotationRadians = eulerRotation.z;
-            
-            // Normalize rotation to -PI to PI range (radians)
-            while (rotationRadians > glm::pi<float>())
-                rotationRadians -= glm::two_pi<float>();
-            while (rotationRadians < -glm::pi<float>())
-                rotationRadians += glm::two_pi<float>();
-            
-            // Update transform component - force Z to 0 for 2D
-            tc.Position = glm::vec2(translation.x, translation.y);
-            tc.Rotation = rotationRadians;  // Store in radians
-            tc.Scale = glm::vec2(scale.x, scale.y);
-        }
-        
-        // Create undo command when gizmo manipulation ends
-        if (!isCurrentlyUsing && m_GizmoInUse)
-        {
-            m_GizmoInUse = false;
-            
-            // Check if transform actually changed
-            bool changed = (tc.Position != m_GizmoStartPosition) ||
-                          (tc.Rotation != m_GizmoStartRotation) ||
-                          (tc.Scale != m_GizmoStartScale);
-            
-            if (changed && m_EditorLayer)
+            const glm::vec2 xAxis(transform[0]);
+            const glm::vec2 yAxis(transform[1]);
+            if (operation == ImGuizmo::TRANSLATE)
+                m_Scene->SetWorldPosition(entity, glm::vec2(transform[3]));
+            else if (operation == ImGuizmo::SCALE && !selectedEntity.GetParent())
+                tc.SetScale(std::copysign(glm::length(xAxis), tc.Scale.x), std::copysign(glm::length(yAxis), tc.Scale.y));
+            else if (operation == ImGuizmo::SCALE)
             {
-                // Create command with old and new states
-                std::vector<TransformCommand::TransformState> oldStates;
-                std::vector<TransformCommand::TransformState> newStates;
-                
-                oldStates.push_back({
-                    static_cast<entt::entity>(selectedEntity),
-                    m_GizmoStartPosition,
-                    m_GizmoStartRotation,
-                    m_GizmoStartScale
-                });
-                
-                newStates.push_back({
-                    static_cast<entt::entity>(selectedEntity),
-                    tc.Position,
-                    tc.Rotation,
-                    tc.Scale
-                });
-                
-                // Determine action name based on gizmo mode
-                std::string actionName = "Transform";
-                if (m_GizmoMode == GizmoMode::Translate)
-                    actionName = "Move";
-                else if (m_GizmoMode == GizmoMode::Rotate)
-                    actionName = "Rotate";
-                else if (m_GizmoMode == GizmoMode::Scale)
-                    actionName = "Scale";
-                
-                auto command = std::make_unique<TransformCommand>(
-                    m_Scene.get(), oldStates, newStates, actionName);
-                m_EditorLayer->GetCommandHistory().ExecuteCommand(std::move(command));
+                // The parents' scale is in these lengths too, so grow by the same factor instead.
+                if (oldLengths.x > 0.0f && oldLengths.y > 0.0f)
+                    tc.ScaleBy(glm::vec2(glm::length(xAxis), glm::length(yAxis)) / oldLengths);
             }
+            else if (glm::length(xAxis) > 0.0f)
+                m_Scene->SetWorldRotationZ(entity, tc.Scale.x < 0.0f ? std::atan2(-xAxis.y, -xAxis.x) : std::atan2(xAxis.y, xAxis.x));
         }
     }
 
@@ -1233,132 +990,43 @@ namespace PillarEditor {
 
         ImGui::Begin("Transform Tools", nullptr, toolbarFlags);
 
-        float buttonWidth = 90.0f;
-        float buttonHeight = 28.0f;
-        float buttonSize = 28.0f;
-        
-        // None/Select button (Q)
-        {
-            bool selected = m_GizmoMode == GizmoMode::None;
-            if (selected)
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.5f, 0.8f, 1.0f));
-            
-            if (ImGui::Button("Select (Q)", ImVec2(buttonWidth, buttonHeight)))
-                m_GizmoMode = GizmoMode::None;
-            
-            if (selected)
-                ImGui::PopStyleColor();
-                
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Select Mode (Q)\nClick to select entities");
-        }
-        
-        ImGui::SameLine();
-        
-        // Translate button (W)
-        {
-            bool selected = m_GizmoMode == GizmoMode::Translate;
-            if (selected)
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.5f, 0.8f, 1.0f));
-            
-            if (ImGui::Button("Move (W)", ImVec2(buttonWidth, buttonHeight)))
-                m_GizmoMode = GizmoMode::Translate;
-            
-            if (selected)
-                ImGui::PopStyleColor();
-                
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Translate Mode (W)\nMove entity position");
-        }
-        
-        ImGui::SameLine();
-        
-        // Rotate button (E)
-        {
-            bool selected = m_GizmoMode == GizmoMode::Rotate;
-            if (selected)
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.5f, 0.8f, 1.0f));
-            
-            if (ImGui::Button("Rotate (E)", ImVec2(buttonWidth, buttonHeight)))
-                m_GizmoMode = GizmoMode::Rotate;
-            
-            if (selected)
-                ImGui::PopStyleColor();
-                
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Rotate Mode (E)\nRotate entity");
-        }
-        
-        ImGui::SameLine();
-        
-        // Scale button (R)
-        {
-            bool selected = m_GizmoMode == GizmoMode::Scale;
-            if (selected)
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.5f, 0.8f, 1.0f));
-            
-            if (ImGui::Button("Scale (R)", ImVec2(buttonWidth, buttonHeight)))
-                m_GizmoMode = GizmoMode::Scale;
-            
-            if (selected)
-                ImGui::PopStyleColor();
-                
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Scale Mode (R)\\nResize entity");
-        }
-
-        // Separator
-        ImGui::SameLine();
-        ImGui::Dummy(ImVec2(8, buttonSize));
-        ImGui::SameLine();
-
-        // Lighting toggle
-        {
-            if (m_EnableLitPreview)
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.3f, 0.6f, 0.3f, 1.0f));
-            else
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.2f, 0.2f, 0.9f));
-
-            if (ImGui::Button(m_EnableLitPreview ? "\xF0\x9F\x92\xA1 Lit##LitToggle" : "\xF0\x9F\x92\xA1 Unlit##LitToggle", ImVec2(buttonSize * 2.2f, buttonSize)))
-                m_EnableLitPreview = !m_EnableLitPreview;
-
+        const auto button = [](const char* label, bool on, const char* tooltip) {
+            ImGui::PushStyleColor(ImGuiCol_Button, on ? ImVec4(0.2f, 0.5f, 0.8f, 1.0f) : ImVec4(0.2f, 0.2f, 0.2f, 0.9f));
+            const bool clicked = ImGui::Button(label, ImVec2(ImGui::CalcTextSize(label).x + 22.0f, 28.0f));
             ImGui::PopStyleColor();
             if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Toggle lit scene preview");
-        }
+                ImGui::SetTooltip("%s", tooltip);
+            ImGui::SameLine();
+            return clicked;
+        };
+        const auto toggle = [&](const char* label, bool& on, const char* tooltip) {
+            if (button(label, on, tooltip))
+                on = !on;
+        };
 
+        if (button("Select (Q)", m_GizmoMode == GizmoMode::None, "Click objects to select them"))
+            m_GizmoMode = GizmoMode::None;
+        if (button("Move (W)", m_GizmoMode == GizmoMode::Translate, "Drag an arrow to move the object. Hold Ctrl for whole steps."))
+            m_GizmoMode = GizmoMode::Translate;
+        if (button("Rotate (E)", m_GizmoMode == GizmoMode::Rotate, "Drag a ring to turn the object. Hold Ctrl for whole steps."))
+            m_GizmoMode = GizmoMode::Rotate;
+        if (button("Scale (R)", m_GizmoMode == GizmoMode::Scale, "Drag a handle to resize the object. Hold Ctrl for whole steps."))
+            m_GizmoMode = GizmoMode::Scale;
+        ImGui::Dummy(ImVec2(8, 28));
         ImGui::SameLine();
 
-        // Light gizmos toggle
+        if (button("3D view (3)", m_EditorCamera.Is3D(),
+                   "Look at the scene from any side\n\nRight mouse button: look around, fly with W A S D Q E, Shift is faster\n"
+                   "Middle mouse button: slide\nAlt + left mouse button: circle around\nMouse wheel: closer or away\nF: go to the selected object"))
+            Set3D(!m_EditorCamera.Is3D());
+        if (m_EditorCamera.Is3D())
+            toggle("World axes", m_GizmoWorldAxes, "The handles follow the axes of the world instead of the object's own");
+        toggle("Stats", m_ShowStats, "How long a frame takes and what is in it");
+        if (!m_EditorCamera.Is3D())
         {
-            if (m_ShowLightGizmos)
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.3f, 0.5f, 0.6f, 1.0f));
-            else
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.2f, 0.2f, 0.9f));
-
-            if (ImGui::Button("\xF0\x9F\x94\xA6##LightGizmos", ImVec2(buttonSize, buttonSize)))
-                m_ShowLightGizmos = !m_ShowLightGizmos;
-
-            ImGui::PopStyleColor();
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Toggle light gizmos");
-        }
-
-        ImGui::SameLine();
-
-        // Lighting settings panel
-        {
-            if (m_ShowLightingSettings)
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.35f, 0.35f, 0.35f, 0.9f));
-            else
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.2f, 0.2f, 0.9f));
-
-            if (ImGui::Button("\xE2\x9A\x99##LightingSettings", ImVec2(buttonSize, buttonSize)))
-                m_ShowLightingSettings = !m_ShowLightingSettings;
-
-            ImGui::PopStyleColor();
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Lighting settings (ambient + shadows)");
+            toggle("2D lights", m_EnableLitPreview, "Show the scene with its 2D lights");
+            toggle("Light shapes", m_ShowLightGizmos, "Show the reach of every 2D light");
+            toggle("Ambient", m_ShowLightingSettings, "Ambient light and shadows of the 2D lights");
         }
 
         ImGui::End();
@@ -1369,9 +1037,9 @@ namespace PillarEditor {
     {
         if (!m_ShowEntityLabels || !m_SelectionContext || !m_SelectionContext->HasSelection())
             return;
+        if (m_ShowsGame && m_View.IsPerspective()) // As the player sees it
+            return;
 
-        ImDrawList* drawList = ImGui::GetWindowDrawList();
-        
         auto& selected = m_SelectionContext->GetSelection();
         for (auto entityHandle : selected)
         {
@@ -1380,17 +1048,37 @@ namespace PillarEditor {
                 entity.HasComponent<Pillar::TransformComponent>())
             {
                 auto& tag = entity.GetComponent<Pillar::TagComponent>();
-                auto& transform = entity.GetComponent<Pillar::TransformComponent>();
                 
-                DrawEntityNameLabel(transform.Position, tag.Tag);
+                DrawEntityNameLabel(entity, tag.Tag);
             }
         }
     }
 
-    void ViewportPanel::DrawEntityNameLabel(const glm::vec2& worldPos, const std::string& name)
+    void ViewportPanel::DrawEntityNameLabel(entt::entity entity, const std::string& name)
     {
         // Convert world position to screen coordinates
-        ImVec2 screenPos = WorldToScreenImGui(worldPos);
+        ImVec2 screenPos;
+        if (!WorldToScreenImGui(m_Scene->GetWorldPosition(entity), screenPos))
+            return;
+
+        // Above the whole mesh, where it doesn't cover the handles
+        if (const auto* renderer = m_Scene->GetRegistry().try_get<Pillar::MeshRendererComponent>(entity))
+        {
+            if (const auto& mesh = Pillar::AssetRegistry::Get().GetMesh(renderer->MeshID))
+            {
+                const glm::mat4 world = m_Scene->ComputeWorldTransform(entity);
+                const auto& box = mesh->GetBox();
+                screenPos.y -= 20.0f;
+                for (int i = 0; i < 8; ++i)
+                {
+                    ImVec2 corner;
+                    if (WorldToScreenImGui(world * glm::vec4(i & 1 ? box.Max.x : box.Min.x, i & 2 ? box.Max.y : box.Min.y, i & 4 ? box.Max.z : box.Min.z, 1.0f), corner))
+                        screenPos.y = std::min(screenPos.y, corner.y);
+                }
+                // Stay inside the picture when the mesh fills it
+                screenPos.y = std::max(screenPos.y, m_ViewportBounds[0].y + 50.0f);
+            }
+        }
         
         // Get ImGui draw list
         ImDrawList* drawList = ImGui::GetWindowDrawList();
@@ -1411,21 +1099,16 @@ namespace PillarEditor {
         drawList->AddText(textPos, IM_COL32(255, 255, 255, 255), name.c_str());
     }
 
-    ImVec2 ViewportPanel::WorldToScreenImGui(const glm::vec2& worldPos)
+    bool ViewportPanel::WorldToScreenImGui(const glm::vec3& worldPos, ImVec2& screenPos) const
     {
-        // Get camera matrices
-        glm::mat4 viewProj = m_EditorCamera.GetCamera().GetViewProjectionMatrix();
-        
-        // Convert world to NDC (Normalized Device Coordinates)
-        glm::vec4 clipSpace = viewProj * glm::vec4(worldPos.x, worldPos.y, 0.0f, 1.0f);
-        glm::vec3 ndc = glm::vec3(clipSpace) / clipSpace.w;
-        
-        // Convert NDC to screen space (0 to viewport size)
-        float screenX = (ndc.x + 1.0f) * 0.5f * m_ViewportSize.x;
-        float screenY = (1.0f - ndc.y) * 0.5f * m_ViewportSize.y;
-        
-        // Add viewport bounds offset to get absolute window position
-        return ImVec2(m_ViewportBounds[0].x + screenX, m_ViewportBounds[0].y + screenY);
+        const glm::vec4 clipSpace = m_View.GetViewProjection() * glm::vec4(worldPos, 1.0f);
+        if (clipSpace.w <= 0.0f || clipSpace.z > clipSpace.w)
+            return false; // Behind the camera
+
+        const glm::vec2 ndc = glm::vec2(clipSpace) / clipSpace.w;
+        screenPos = ImVec2(m_ViewportBounds[0].x + (ndc.x + 1.0f) * 0.5f * m_ViewportSize.x,
+                           m_ViewportBounds[0].y + (1.0f - ndc.y) * 0.5f * m_ViewportSize.y);
+        return true;
     }
 
     void ViewportPanel::ApplyNudge(const glm::vec2& nudge)
@@ -1448,29 +1131,24 @@ namespace PillarEditor {
             if (!registry.valid(entityHandle))
                 continue;
 
-            if (registry.all_of<Pillar::TransformComponent>(entityHandle))
+            // A child already moves with a selected parent
+            bool movesWithParent = false;
+            for (Pillar::Entity above = entityHandle.GetParent(); above && !movesWithParent; above = above.GetParent())
+                movesWithParent = m_SelectionContext->IsSelected(above);
+
+            if (!movesWithParent && registry.all_of<Pillar::TransformComponent>(entityHandle))
             {
                 auto& transform = registry.get<Pillar::TransformComponent>(entityHandle);
 
                 // Store old state
-                TransformCommand::TransformState oldState;
-                oldState.EntityID = entityHandle;
-                oldState.Position = transform.Position;
-                oldState.Rotation = transform.Rotation;
-                oldState.Scale = transform.Scale;
-                oldStates.push_back(oldState);
+                oldStates.push_back({ entityHandle.GetUUID(), transform });
 
                 // Apply nudge
-                transform.Position += nudge;
-                transform.Dirty = true;
+                // In 3D, up and down go along the floor
+                m_Scene->TranslateInWorld(entityHandle, m_EditorCamera.Is3D() ? glm::vec3(nudge.x, 0.0f, -nudge.y) : glm::vec3(nudge, 0.0f));
 
                 // Store new state
-                TransformCommand::TransformState newState;
-                newState.EntityID = entityHandle;
-                newState.Position = transform.Position;
-                newState.Rotation = transform.Rotation;
-                newState.Scale = transform.Scale;
-                newStates.push_back(newState);
+                newStates.push_back({ entityHandle.GetUUID(), transform });
             }
         }
 
@@ -1478,7 +1156,7 @@ namespace PillarEditor {
         if (!oldStates.empty())
         {
             auto command = std::make_unique<TransformCommand>(
-                m_Scene.get(), oldStates, newStates, "Nudge Entity"
+                m_EditorLayer, oldStates, newStates, "Nudge Entity"
             );
             m_EditorLayer->GetCommandHistory().ExecuteCommand(std::move(command));
         }
@@ -1494,8 +1172,8 @@ namespace PillarEditor {
 
         for (auto entity : view)
         {
-            auto& transform = view.get<Pillar::TransformComponent>(entity);
             auto& collider = view.get<Pillar::ColliderComponent>(entity);
+            const float rotation = m_Scene->GetWorldRotationZ(entity);
 
             // Determine color based on selection and sensor status
             glm::vec4 color;
@@ -1514,15 +1192,15 @@ namespace PillarEditor {
             }
 
             // Rotate the collider offset by the entity's rotation
-            float cosR = glm::cos(transform.Rotation);
-            float sinR = glm::sin(transform.Rotation);
+            float cosR = glm::cos(rotation);
+            float sinR = glm::sin(rotation);
             glm::vec2 rotatedOffset = glm::vec2(
                 collider.Offset.x * cosR - collider.Offset.y * sinR,
                 collider.Offset.x * sinR + collider.Offset.y * cosR
             );
 
             // Calculate world position (transform + rotated offset)
-            glm::vec2 worldPos = transform.Position + rotatedOffset;
+            glm::vec2 worldPos = glm::vec2(m_Scene->GetWorldPosition(entity)) + rotatedOffset;
 
             // Draw based on shape type
             switch (collider.Type)
@@ -1536,7 +1214,7 @@ namespace PillarEditor {
             case Pillar::ColliderType::Box:
             {
                 glm::vec2 size = collider.HalfExtents * 2.0f;
-                DrawWireBox(worldPos, size, transform.Rotation, color);
+                DrawWireBox(worldPos, size, rotation, color);
                 break;
             }
 
@@ -1550,9 +1228,6 @@ namespace PillarEditor {
                         size_t nextIdx = (i + 1) % collider.Vertices.size();
                         
                         // Rotate vertices by transform rotation
-                        float cosR = glm::cos(transform.Rotation);
-                        float sinR = glm::sin(transform.Rotation);
-                        
                         glm::vec2 v1 = collider.Vertices[i];
                         glm::vec2 v2 = collider.Vertices[nextIdx];
                         
@@ -1589,7 +1264,7 @@ namespace PillarEditor {
 
         for (auto entity : view)
         {
-            auto& transform = view.get<Pillar::TransformComponent>(entity);
+            const glm::vec2 position(m_Scene->GetWorldPosition(entity));
             auto& rb = view.get<Pillar::RigidbodyComponent>(entity);
 
             Pillar::Entity e(entity, m_Scene.get());
@@ -1647,17 +1322,17 @@ namespace PillarEditor {
             if (rb.BodyType == b2_staticBody)
             {
                 // Static: Filled square (immovable)
-                Pillar::Renderer2D::DrawCircle(transform.Position, indicatorSize * 1.2f, bgColor, 4, 0.0f);
-                Pillar::Renderer2D::DrawCircle(transform.Position, indicatorSize, bodyColor, 4, 0.0f);
+                Pillar::Renderer2D::DrawCircle(position, indicatorSize * 1.2f, bgColor, 4, 0.0f);
+                Pillar::Renderer2D::DrawCircle(position, indicatorSize, bodyColor, 4, 0.0f);
             }
             else if (rb.BodyType == b2_kinematicBody)
             {
                 // Kinematic: Filled diamond shape (controlled movement)
                 float halfSize = indicatorSize;
-                glm::vec2 top = transform.Position + glm::vec2(0.0f, halfSize);
-                glm::vec2 right = transform.Position + glm::vec2(halfSize, 0.0f);
-                glm::vec2 bottom = transform.Position + glm::vec2(0.0f, -halfSize);
-                glm::vec2 left = transform.Position + glm::vec2(-halfSize, 0.0f);
+                glm::vec2 top = position + glm::vec2(0.0f, halfSize);
+                glm::vec2 right = position + glm::vec2(halfSize, 0.0f);
+                glm::vec2 bottom = position + glm::vec2(0.0f, -halfSize);
+                glm::vec2 left = position + glm::vec2(-halfSize, 0.0f);
 
                 // Background
                 Pillar::Renderer2D::DrawLine(top, right, bgColor, 4.0f);
@@ -1674,8 +1349,8 @@ namespace PillarEditor {
             else // Dynamic
             {
                 // Dynamic: Filled circle (fully simulated)
-                Pillar::Renderer2D::DrawCircle(transform.Position, indicatorSize * 1.3f, bgColor, 16, 0.0f);
-                Pillar::Renderer2D::DrawCircle(transform.Position, indicatorSize, bodyColor, 16, 0.0f);
+                Pillar::Renderer2D::DrawCircle(position, indicatorSize * 1.3f, bgColor, 16, 0.0f);
+                Pillar::Renderer2D::DrawCircle(position, indicatorSize, bodyColor, 16, 0.0f);
             }
 
             // === VELOCITY VECTOR (Play Mode, Dynamic Bodies Only) ===
@@ -1693,7 +1368,7 @@ namespace PillarEditor {
                     if (speed > 0.0f)
                         velDir = glm::normalize(velDir);
 
-                    glm::vec2 arrowEnd = transform.Position + velDir * arrowLength;
+                    glm::vec2 arrowEnd = position + velDir * arrowLength;
 
                     // Color based on speed (green -> yellow -> red)
                     glm::vec4 velColor;
@@ -1706,10 +1381,10 @@ namespace PillarEditor {
 
                     // Draw background shadow for contrast
                     glm::vec4 shadowColor(0.0f, 0.0f, 0.0f, 0.7f);
-                    Pillar::Renderer2D::DrawLine(transform.Position, arrowEnd, shadowColor, 4.0f);
+                    Pillar::Renderer2D::DrawLine(position, arrowEnd, shadowColor, 4.0f);
 
                     // Draw arrow shaft (thicker, more visible)
-                    Pillar::Renderer2D::DrawLine(transform.Position, arrowEnd, velColor, 3.0f);
+                    Pillar::Renderer2D::DrawLine(position, arrowEnd, velColor, 3.0f);
 
                     // Draw filled arrowhead (triangle)
                     float arrowheadSize = 0.15f;

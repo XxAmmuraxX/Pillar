@@ -1,6 +1,8 @@
 #include "AnimationEditorPanel.h"
 #include "ConsolePanel.h"
 #include "../Utils/AnimationLibraryManager.h"
+#include "../Utils/AssetField.h"
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Systems/AnimationSystem.h"
 #include "Pillar/Utils/AnimationLoader.h"
 #include "Pillar/Logger.h"
@@ -283,11 +285,8 @@ namespace PillarEditor {
 		// Clear undo history when loading new clip
 		ClearUndoHistory();
 
-		// Load texture if available
-		if (!m_CurrentClip.Frames.empty() && !m_CurrentClip.Frames[0].TexturePath.empty())
-		{
-			m_PreviewTexture = Pillar::Texture2D::Create(m_CurrentClip.Frames[0].TexturePath);
-		}
+		if (!m_CurrentClip.Frames.empty() && m_CurrentClip.Frames[0].TextureID)
+			m_PreviewTexture = Pillar::AssetRegistry::Get().GetTexture(m_CurrentClip.Frames[0].TextureID);
 
 		m_Visible = true;
 		ConsolePanel::Log("Opened animation clip: " + clipName, LogLevel::Info);
@@ -798,7 +797,7 @@ namespace PillarEditor {
 
 		// Draw image with UV coordinates (flip V coordinate for OpenGL)
 		ImGui::Image(
-			(void*)(intptr_t)m_PreviewTexture->GetRendererID(),
+			(ImTextureID)m_PreviewTexture->GetImGuiTextureID(),
 			imageSize,
 			ImVec2(frame.UVMin.x, frame.UVMax.y),
 			ImVec2(frame.UVMax.x, frame.UVMin.y)
@@ -931,7 +930,7 @@ namespace PillarEditor {
 
 	std::string AnimationEditorPanel::GenerateDefaultClipPath()
 	{
-		std::filesystem::path animDir = "assets/animations";
+		std::filesystem::path animDir = Pillar::AssetRegistry::Get().GetRoot() / "animations";
 		
 		// Create directory if it doesn't exist
 		if (!std::filesystem::exists(animDir))
@@ -1069,10 +1068,10 @@ namespace PillarEditor {
 		newFrame.UVMin = glm::vec2(0.0f, 0.0f);
 		newFrame.UVMax = glm::vec2(1.0f, 1.0f);
 
-		// If we have existing frames, copy texture path from first frame
+		// If we have existing frames, copy the texture from the first frame
 		if (!m_CurrentClip.Frames.empty())
 		{
-			newFrame.TexturePath = m_CurrentClip.Frames[0].TexturePath;
+			newFrame.TextureID = m_CurrentClip.Frames[0].TextureID;
 		}
 
 		// Insert after selected frame, or at end if no selection
@@ -1216,9 +1215,9 @@ namespace PillarEditor {
 
 		ImGui::Spacing();
 
-		// Texture path (read-only for now)
 		ImGui::Text("Texture");
-		ImGui::TextWrapped("%s", frame.TexturePath.c_str());
+		if (AssetField("Texture", Pillar::AssetType::Texture, frame.TextureID))
+			MarkModified();
 
 		ImGui::Spacing();
 

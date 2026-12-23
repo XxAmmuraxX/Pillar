@@ -124,11 +124,8 @@ public:
         }
 
         // Clear screen
-        Pillar::Renderer2D::SetClearColor({ 0.05f, 0.05f, 0.1f, 1.0f });
-        Pillar::Renderer2D::Clear();
-
         // Render visualization
-        Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
+        Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), { 0.05f, 0.05f, 0.1f, 1.0f });
 
         // Draw listener position (center)
         Pillar::Renderer2D::DrawQuad({ 0.0f, 0.0f }, { 0.3f, 0.3f }, { 0.2f, 0.8f, 0.2f, 1.0f });

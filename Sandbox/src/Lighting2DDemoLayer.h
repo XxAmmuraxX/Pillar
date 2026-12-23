@@ -54,12 +54,8 @@ public:
 
 		UpdateLightInteraction(dt);
 
-		Pillar::Renderer2D::SetClearColor({ 0.02f, 0.02f, 0.03f, 1.0f });
-		Pillar::Renderer2D::Clear();
-
-		auto& app = Pillar::Application::Get();
-		uint32_t w = app.GetWindow().GetWidth();
-		uint32_t h = app.GetWindow().GetHeight();
+		uint32_t w = Pillar::Renderer::GetFrameWidth();
+		uint32_t h = Pillar::Renderer::GetFrameHeight();
 
 		Pillar::Lighting2D::BeginScene(m_CameraController.GetCamera(), w, h, m_Settings);
 

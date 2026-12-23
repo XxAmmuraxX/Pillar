@@ -89,7 +89,7 @@ namespace Game {
                     boss.SpecialTimer -= dt;
 
                 // Calculate direction to player
-                glm::vec2 toPlayer = playerPos - transform.Position;
+                glm::vec2 toPlayer = playerPos - transform.GetPosition2D();
                 float distance = glm::length(toPlayer);
                 if (distance > 0.001f)
                     toPlayer = glm::normalize(toPlayer);
@@ -162,7 +162,7 @@ namespace Game {
                 float barHeight = 0.15f;
                 float healthPercent = health.CurrentHealth / health.MaxHealth;
                 
-                glm::vec2 barPos = transform.Position + glm::vec2(0.0f, 1.5f);
+                glm::vec2 barPos = transform.GetPosition2D() + glm::vec2(0.0f, 1.5f);
 
                 // Background (dark red)
                 Pillar::Renderer2D::DrawQuad(
@@ -201,14 +201,14 @@ namespace Game {
         {
             if (m_OnBossDefeated)
             {
-                m_OnBossDefeated(transform.Position, bossComp.XPReward, bossComp.ScoreReward);
+                m_OnBossDefeated(transform.GetPosition2D(), bossComp.XPReward, bossComp.ScoreReward);
             }
 
             // Update game stats
             GameState::Instance().GetStats().BossesKilled++;
 
             // Play death sound
-            AudioManager::Instance().PlaySound("death", transform.Position, 1.0f, 0.6f);
+            AudioManager::Instance().PlaySound("death", transform.GetPosition2D(), 1.0f, 0.6f);
 
             // Destroy boss
             m_Scene->DestroyEntity(boss);
@@ -244,7 +244,7 @@ namespace Game {
                     // Deal damage to player
                     DamagePlayer(boss.AttackDamage);
                     boss.AttackTimer = boss.AttackCooldown;
-                    AudioManager::Instance().PlaySound("hit", transform.Position, 0.8f, 0.7f);
+                    AudioManager::Instance().PlaySound("hit", transform.GetPosition2D(), 0.8f, 0.7f);
                 }
             }
         }
@@ -294,10 +294,10 @@ namespace Game {
                 {
                     float angle = (static_cast<float>(i) / count) * 6.28318f;
                     glm::vec2 spawnOffset(std::cos(angle) * 1.5f, std::sin(angle) * 1.5f);
-                    m_OnSpawnMinion(transform.Position + spawnOffset, EnemyType::Swarm);
+                    m_OnSpawnMinion(transform.GetPosition2D() + spawnOffset, EnemyType::Swarm);
                 }
                 boss.SpecialTimer = boss.SpecialCooldown;
-                AudioManager::Instance().PlaySound("enemy_shoot", transform.Position, 0.6f, 0.8f);
+                AudioManager::Instance().PlaySound("enemy_shoot", transform.GetPosition2D(), 0.6f, 0.8f);
             }
         }
 
@@ -353,11 +353,11 @@ namespace Game {
                 {
                     float angle = startAngle + spreadAngle * i;
                     glm::vec2 direction(std::cos(angle), std::sin(angle));
-                    SpawnBossProjectile(entity, transform.Position, direction, boss.AttackDamage * 0.5f);
+                    SpawnBossProjectile(entity, transform.GetPosition2D(), direction, boss.AttackDamage * 0.5f);
                 }
 
                 boss.AttackTimer = boss.AttackCooldown;
-                AudioManager::Instance().PlaySound("enemy_shoot", transform.Position, 0.7f, 0.6f);
+                AudioManager::Instance().PlaySound("enemy_shoot", transform.GetPosition2D(), 0.7f, 0.6f);
             }
         }
 
@@ -394,7 +394,7 @@ namespace Game {
                 projectile = m_Scene->CreateEntity("BossProjectile");
                 auto& transform = projectile.GetComponent<Pillar::TransformComponent>();
                 transform.SetPosition(spawnPos);
-                transform.SetRotation(std::atan2(direction.y, direction.x));
+                transform.SetRotationZ(std::atan2(direction.y, direction.x));
                 projectile.AddComponent<Pillar::VelocityComponent>().Velocity = direction * 10.0f;
                 auto& bc = projectile.AddComponent<Pillar::BulletComponent>(owner, damage);
                 bc.Lifetime = 6.0f;

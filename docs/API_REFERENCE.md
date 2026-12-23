@@ -13,8 +13,9 @@ A comprehensive guide to all public APIs available in the Pillar Engine. This do
 5. [Audio System](#audio-system)
 6. [Input System](#input-system)
 7. [Scene Management](#scene-management)
-8. [Utility Classes](#utility-classes)
-9. [Quick Reference Tables](#quick-reference-tables)
+8. [Assets](#assets)
+9. [Utility Classes](#utility-classes)
+10. [Quick Reference Tables](#quick-reference-tables)
 
 ---
 
@@ -126,14 +127,11 @@ PIL_CORE_ERROR("...");
 High-performance batched 2D renderer. **Use this for most 2D rendering.**
 
 ```cpp
-// Lifecycle (called once in OnAttach/OnDetach)
-Pillar::Renderer2D::Init();
-Pillar::Renderer2D::Shutdown();
+// Lifecycle: Application calls Pillar::Renderer::Init(window)/Shutdown(), which creates the
+// graphics backend and initializes Renderer2D and Lighting2D. Game code never calls these.
 
-// Frame rendering
-Pillar::Renderer2D::SetClearColor({0.1f, 0.1f, 0.1f, 1.0f});
-Pillar::Renderer2D::Clear();
-Pillar::Renderer2D::BeginScene(camera);
+// Application begins and ends the frame. BeginScene targets its window output.
+Pillar::Renderer2D::BeginScene(camera, {0.1f, 0.1f, 0.1f, 1.0f});
 
 // Draw colored quad
 Pillar::Renderer2D::DrawQuad({0, 0}, {1, 1}, {1, 0, 0, 1});
@@ -159,6 +157,16 @@ Pillar::Renderer2D::DrawCircle({3, 3}, 1.0f, {0, 0, 1, 1});
 Pillar::Renderer2D::DrawSprite(transform, sprite);
 
 Pillar::Renderer2D::EndScene();
+```
+
+Sprite colours are stored with 8 bits per channel. Values below 0 or above 1 are clamped before
+they are multiplied with the texture, so a tint cannot brighten a texture.
+
+`BeginScene` also accepts any view-projection matrix, for example to put sprites into a 3D view.
+Quads lie in the XY plane and cover each other in drawing order, whatever their distance.
+
+```cpp
+Pillar::Renderer2D::BeginScene(perspectiveCamera.GetViewProjectionMatrix(), pass); // or an open CommandList
 ```
 
 ### Camera
@@ -201,6 +209,21 @@ uint32_t width = texture->GetWidth();
 uint32_t height = texture->GetHeight();
 ```
 
+By default a texture has hard pixels when enlarged and no smaller copies, which suits pixel art.
+Textures on 3D surfaces usually want all three settings:
+
+```cpp
+Pillar::TextureSettings settings;
+settings.Magnification = Pillar::TextureFilter::Linear; // blend enlarged pixels
+settings.Mipmaps = true;                                // no flickering in the distance
+settings.MaxAnisotropy = 8;                             // sharp floors and walls at flat angles
+auto bricks = Pillar::Texture2D::Create("bricks.png", settings);
+```
+
+Leave `Mipmaps` off for sprite sheets and atlases: in the smaller copies neighbouring sprites run
+into each other. `MaxAnisotropy` only works with `Linear` magnification and is limited to what the
+GPU supports.
+
 ### Texture Atlas
 
 **Header:** `Pillar/Renderer/TextureAtlas.h`
@@ -234,24 +257,31 @@ spec.Height = 720;
 auto framebuffer = Pillar::Framebuffer::Create(spec);
 
 // Render to framebuffer
-framebuffer->Bind();
-// ... render scene ...
-framebuffer->Unbind();
+Pillar::Renderer2D::BeginScene(camera, *framebuffer);
+// ... draw scene ...
+Pillar::Renderer2D::EndScene();
 
-// Get result as texture
-uint32_t textureID = framebuffer->GetColorAttachmentRendererID();
+// Sample the color attachment in a different pass with a matching pipeline.
+Pillar::DescriptorSetLayout source{ { 0, Pillar::DescriptorType::SampledTexture, Pillar::ShaderStage::Fragment } };
+auto images = Pillar::DescriptorSet::Create(source, {
+    Pillar::DescriptorWrite::ColorAttachment(0, framebuffer)
+});
+commandList.BindDescriptorSet(0, images);
 
 // Resize on window resize
 framebuffer->Resize(newWidth, newHeight);
 ```
+
+`Create` returns null and logs why if a side is empty or longer than `Framebuffer::MaxSize` (8192
+pixels), if there is no attachment, or if a format is in the wrong place. Shaders read the colour
+blended between pixels and find the edge colour beyond the edges.
 
 ### 2D Lighting
 
 **Header:** `Pillar/Renderer/Lighting2D.h`
 
 ```cpp
-Pillar::Lighting2D::Init();
-
+// Lighting2D is initialized by Renderer::Init(window); just configure and use it.
 Pillar::Lighting2DSettings settings;
 settings.AmbientColor = {0.1f, 0.1f, 0.15f};
 settings.AmbientIntensity = 0.15f;
@@ -285,17 +315,457 @@ Pillar::Lighting2D::EndScene();
 
 ```cpp
 auto vignette = std::make_shared<Pillar::VignetteEffect>();
-vignette->Init();
 vignette->SetRadius(0.8f);
 vignette->SetSoftness(0.4f);
 
-auto bloom = std::make_shared<Pillar::BloomEffect>();
-bloom->Init();
-bloom->SetThreshold(0.8f);
+Pillar::PostProcessStack stack;
+stack.Init(width, height);
+stack.AddEffect(vignette); // AddEffect calls Init()
 
-// Apply effects
-vignette->Apply(inputTextureID, outputFramebuffer);
+// Apply effects; the last enabled effect renders to the screen
+stack.Process(sceneFramebuffer);
 ```
+
+The stack takes a shared framebuffer and binds the fullscreen quad buffers. Custom effects
+implement `Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)`.
+Bind the effect pipeline, call `cmd.BindDescriptorSet(0, input)`, set any push constants
+and call `DrawFullscreen(cmd)`. The input is a fragment texture at set 0, binding 0.
+
+### Meshes
+
+**Header:** `Pillar/Renderer/Mesh.h`
+
+`MeshData` is a mesh on the CPU and `Mesh` is its copy on the GPU. `MeshData::CreateCube()`,
+`CreatePlane()` and `CreateSphere(segments, rings)` make shapes one unit in size. Everything else
+goes through `Pack()`, which takes plain vertices, triangle indices and optionally submeshes
+(one index range per material):
+
+```cpp
+std::vector<Pillar::MeshVertex> vertices = { { position, normal, texCoord }, ... };
+Pillar::MeshData data = Pillar::MeshData::Pack(vertices, indices, { { 0, 36 }, { 36, 12 } });
+auto mesh = Pillar::Mesh::Create(data); // null if the data is not valid
+```
+
+A packed vertex takes 16 bytes in two buffers: the position alone in slot 0, normal and texture
+coordinate in slot 1. The pipeline gets its layouts from `Mesh`:
+
+```cpp
+spec.VertexLayout = Pillar::Mesh::GetPositionLayout();          // in vec3 a_Position; at location 0
+spec.ExtraVertexLayouts = { Pillar::Mesh::GetAttributeLayout() }; // in vec3 a_Normal; and in vec2 a_TexCoord;
+
+mesh->Bind(*cmd);
+cmd->SetPushConstants(objectMatrix * mesh->GetUnpackTransform());
+mesh->Draw(*cmd, 0);                                            // (subMesh, level = 0, instances = 1, firstInstance = 0)
+```
+
+- Positions are stored relative to the mesh's centre and size. Always multiply the object's matrix
+  by `GetUnpackTransform()`. It scales all axes equally, so normals stay correct.
+- If a texture repeats across the mesh, compute `offset + a_TexCoord * scale` in the shader with
+  `GetTexCoordOffset()` and `GetTexCoordScale()`. They are 0 and 1 for coordinates from 0 to 1.
+- `GetBox()` and `GetSphere()` enclose the mesh before the object's matrix is applied.
+- `MeshData::Levels` holds detail levels. All levels share the vertices and have the same submeshes.
+  `Pack()` fills in level 0. An importer can append indices and add more levels.
+- Indices take 2 bytes up to 65,535 vertices and 4 bytes above that.
+
+### Materials
+
+**Headers:** `Pillar/Renderer/Material.h`, `Pillar/Assets/MaterialFile.h`
+
+A material says what a surface looks like. It is an asset (`.material.json`), so many objects can share one, and changing it changes all of them.
+
+```cpp
+Pillar::MaterialData brick;
+brick.BaseColor = { 0.8f, 0.3f, 0.2f, 1.0f };      // As a colour picker shows it
+brick.BaseColorTexture = assets.FindByPath("textures/brick.png");
+brick.Roughness = 0.9f;                            // 0 is a mirror, 1 is chalk
+brick.Metallic = 0.0f;                             // 1 is bare metal
+Pillar::SaveMaterial(assets.GetRoot() / "materials/brick.material.json", brick);
+
+// Or without a file. The ID works until the asset folder is closed and can't be saved in a scene.
+const Pillar::AssetID id = assets.Add(Pillar::Material::Create(brick));
+```
+
+| Setting | Meaning |
+|---|---|
+| `Shading` | `Lit`, or `Unlit` to ignore all lights |
+| `Surface` | `Solid`, `Cutout` (each pixel is there or missing: leaves, fences) or `SeeThrough` (glass). `Solid` is the fastest |
+| `TwoSided` | Draws the back too. For leaves and cloth |
+| `NormalTexture`, `NormalStrength` | Fakes small bumps with light |
+| `MetallicRoughnessTexture` | Green multiplies `Roughness`, blue multiplies `Metallic`, as in glTF |
+| `Emissive`, `EmissiveStrength`, `EmissiveTexture` | Light the surface gives off by itself. It doesn't light other objects |
+| `AlphaCutoff` | `Cutout` pixels with less alpha than this are missing |
+| `TexCoordScale`, `TexCoordOffset` | Repeats and shifts all textures of the material |
+
+### Renderer3D
+
+**Header:** `Pillar/Renderer/Renderer3D.h`
+
+Most games never call this: put objects in a scene and use [SceneRenderer](#scenerenderer). Renderer3D collects meshes, leaves out those the camera can't see, sorts the rest so that equal ones are drawn together, and draws them into an image of its own. `Composite` then puts that image, with its depth, into the pass of your choice.
+
+```cpp
+Pillar::Renderer3D::BeginScene({ viewMatrix, projection }, light);
+Pillar::Renderer3D::DrawMesh(*mesh, 0, *material, transform);   // Part 0 of the mesh
+Pillar::Renderer3D::EndScene(commands, { width, height });      // Between render passes
+
+commands.BeginRenderPass(pass);                                 // Its target needs depth
+Pillar::Renderer3D::Composite(commands);
+```
+
+`Renderer3D::GetStats()` counts the meshes, how many were out of view and the draw calls. `Renderer3D::GetOptions()` switches each speed-up on and off:
+
+| Option | Default | What it does |
+|---|---|---|
+| `Culling` | on | Skips meshes the camera can't see |
+| `Instancing` | on | Draws equal meshes with equal materials in one draw call |
+| `DetailLevels`, `DetailError` | on, 1 pixel | Uses simpler versions of meshes that are small on screen |
+| `SmallTarget` | off | Half the bytes per pixel when nothing is see-through. Smooth gradients can show faint steps |
+| `Resolution` | 1 | Size of the 3D image, from 0.25 to 1. Sprites and text stay sharp |
+
+### Graphics device and resource creation
+
+`Renderer::Init(window)` creates the active `GraphicsDevice` before initializing the rendering frontends.
+`Application` manages this lifetime. In a standalone renderer, create the window first and release
+your GPU resources before `Renderer::Shutdown()`. OpenGL is always built. Vulkan is optional.
+
+`Renderer::GetDevice()` returns a borrowed pointer to the active device. It returns `nullptr`
+outside that lifetime, as do the static GPU resource factories. Use `Renderer::GetAPI()` to
+query the current backend or the configured default before initialization.
+
+```cpp
+// Both forms allocate on the same device during an active renderer lifetime.
+auto dynamicVertices = Pillar::VertexBuffer::Create(4096);
+auto indices = Pillar::Renderer::GetDevice()->CreateIndexBuffer(indexData, indexCount);
+auto camera = Pillar::UniformBuffer::Create(sizeof(glm::mat4));
+```
+
+`VertexBuffer::Create(data, byteSize)` accepts immutable vertex bytes, including arrays of
+interleaved structs. Put the layout in `PipelineSpecification::VertexLayout`. Bind the pipeline,
+buffers and textures through `CommandList`. Use push constants or uniform buffers for shader parameters.
+`Texture2D::Create(path)` decodes an RGBA8 image and falls back to the device's checkerboard on load failure.
+
+`Texture2D::Create(image)` takes a `TextureImage` with pixels that are ready for the GPU: `RGBA8`, or
+the compressed `BC4`, `BC5` and `BC7`. The image brings either one level or all of them down to 1x1.
+`TextureLevelSize()` gives the bytes in a level, and `Renderer::GetDevice()->SupportsTextureFormat()`
+says whether the GPU can read the format.
+
+### Vulkan backend
+
+Configure with `PILLAR_ENABLE_VULKAN=ON` as described in the [build instructions](../README.md#optional-vulkan-backend).
+`GraphicsDevice::IsBackendBuilt(RendererAPI::Vulkan)` reports compile-time availability.
+Choose the backend before window creation. Explicit properties take precedence over
+the `PILLAR_RENDERER=vulkan` launch override.
+
+```cpp
+Pillar::WindowProps props("My game", 1280, 720);
+props.API = Pillar::RendererAPI::Vulkan;
+Pillar::Application app(props);
+app.Run();
+```
+
+The Windows backend selects a Vulkan 1.3 GPU with a shared graphics/present queue,
+swapchain and dynamic rendering support, a UNORM RGBA8 or BGRA8 surface, a depth and a
+depth-stencil format, drawing into `R11G11B10F`, and non-uniform indexing of at least 32 sampled textures per stage.
+An unsupported request fails during startup. Set
+`PILLAR_VULKAN_VALIDATION=1` to enable the Khronos validation layer when installed.
+If the SDK was extracted locally, set `VK_LAYER_PATH` to its `Bin` directory first.
+
+### Choosing the GPU
+
+On a PC with two GPUs, both backends use the discrete one. `EntryPoint.h` exports the variables
+that the NVIDIA and AMD OpenGL drivers look for; Vulkan picks the device itself. Set
+`PILLAR_GPU=integrated` before launch to use the power-saving GPU on either backend. The log line
+`Graphics device: ...` and `Renderer::GetDevice()->GetAdapterName()` say which one is running.
+An executable without `EntryPoint.h` can include `Pillar/Renderer/GpuPreference.h` in one source
+file and call `ApplyGpuPreference()` before creating its window.
+
+### Depth
+
+Depth is reversed on every backend: 1 at the near plane, falling to 0 far away. The defaults match,
+so a pass only needs `ClearDepth = true` (clears to 0) and a pipeline only needs `DepthTest` and
+`DepthWrite` (compares with `CompareOp::Greater`). Build projections with `OrthographicProjection()`
+and `PerspectiveProjection()` from `Pillar/Renderer/Projection.h`. A matrix straight from
+`glm::perspective` or `glm::ortho` has the opposite direction. `PerspectiveCamera` has no far distance.
+
+### Frame stats
+
+`Renderer::GetStats()` returns a `FrameStats` for the newest fully measured frame, a few frames old:
+
+- `FrameMs`, `CpuMs`, `WaitMs` and `GpuMs`, plus GPU time per render pass. Name a pass with `RenderPassInfo::Name`.
+- `DrawCalls`, `Triangles`, `PipelineBinds`, `DescriptorBinds` and `UploadedBytes`.
+
+With VSync on, `WaitMs` is high and that is normal. ImGui's own draws are not counted, and detached
+ImGui windows are not timed. Reading the stats never makes the CPU wait for the GPU.
+
+`Renderer::GetDevice()->QueryVideoMemory()` returns the bytes of GPU memory in use and the budget, or
+zero for what the driver does not tell. Vulkan counts this program, OpenGL (NVIDIA only) all programs.
+
+### Measuring
+
+The sandbox measures itself. Use a Release build, close other programs, and plug a laptop in:
+
+```powershell
+.\bin\Release-x64\Sandbox\SandboxApp.exe --benchmark --out results.csv
+```
+
+It draws a list of scenes with a camera that takes the same path every time, once normally and once with each speed-up switched off. The variants take turns, five rounds each, so a laptop that slows down as it warms up treats all of them alike. It prints a summary, writes every round to the CSV file and closes.
+
+| Argument | Meaning |
+|---|---|
+| `--scene cubes` | Only scenes with this in their name. `--list` prints all names |
+| `--rounds 5`, `--frames 120` | How often, and how many frames each time |
+| `--model ship.glb` | Adds a scene with 400 copies of a model |
+| `--loading` | Times the first load of every asset instead, then loads all textures in the background |
+
+Set `PILLAR_RENDERER=vulkan` for Vulkan and `PILLAR_GPU=integrated` for the other graphics card. `Application::GetArguments()` gives a program its own arguments.
+
+### Speed-ups that can be switched off
+
+`Renderer::GetOptions()` returns a `RendererOptions` to change, for example to measure what a speed-up
+saves or to find out whether one breaks something. A change takes effect at the next `BeginFrame()`, and
+none of them changes what is drawn. All are on by default:
+
+- `InstancedSprites`: a sprite goes to the GPU as one record of 60 bytes instead of four vertices of 28.
+- `MappedBuffers` (OpenGL): per-frame data goes straight into memory that the GPU reads.
+- `StateCache` (OpenGL): the engine remembers what is bound and skips calls that would change nothing.
+  It then no longer puts back the OpenGL state that it found. OpenGL calls of your own belong between
+  command lists, where they cannot confuse the engine, and must set all the state they need.
+
+### Frames in flight
+
+Both backends use two frames in flight. A successful `EndFrame()` queues the work and can
+return while the GPU is still drawing. Keep writing dynamic buffer data each frame.
+A write between frames can wait for prior submissions and updates both frame slots.
+Use `Renderer::GetDevice()->WaitIdle()` when CPU code needs all queued work to finish.
+
+`Texture2D::SetData` copies the input pixels before returning. Pillar batches GPU
+transfers ahead of draws on the graphics queue at submission, including uploads
+requested before `BeginFrame()`. The next draw can use the texture without an
+explicit wait. To load files ahead of time on other threads, see [loading ahead](#loading-ahead).
+See [how Vulkan frames overlap](../Pillar/docs/Rendering_System_Guide.md#how-vulkan-frames-overlap).
+
+### Vulkan pipeline cache
+
+The Vulkan backend keeps the driver's compiled pipelines in
+`%LOCALAPPDATA%\Pillar\pipelines-<vendor>-<device>.bin`, so later runs create them faster. The file
+is written at renderer shutdown and can be deleted at any time. A damaged file, or one from another
+GPU or driver version, is ignored and replaced. Set `PILLAR_CACHE_DIR` to use another folder.
+
+### Vulkan shaders
+
+A Vulkan build compiles the engine's own shaders to SPIR-V and puts the result into the library.
+They are listed in `Pillar/Renderer/EngineShaders.h`: add every new engine shader there. All other
+shaders, including changed copies of the engine's, are compiled with shaderc when they are created.
+
+The backend checks shader bindings and push constant ranges with SPIRV-Reflect. Keep using the
+shared shader macros below.
+Vulkan-enabled executables need the Vulkan loader and `shaderc_shared.dll`. When
+consuming a Vulkan-enabled Pillar SDK, set `VULKAN_SDK` before configuring the client
+and use `pillar_copy_runtime_dependencies` to copy the shader compiler and OpenAL.
+
+### Window and frame lifecycle
+
+Choose `WindowProps::API` before constructing an `Application` or calling `Window::Create(props)`.
+The selected backend configures the native window, creates the device and supplies the ImGui renderer.
+The default is OpenGL. `RendererAPI::None` creates a standalone native window without a graphics
+context and cannot initialize a rendering application.
+
+`Application::Run()` polls events and manages frames for layers. Standalone renderers use
+the same sequence after `Renderer::Init(*window)` succeeds.
+
+```cpp
+// Inside the event loop
+window->PollEvents();
+Pillar::RenderPassInfo mainPass;
+mainPass.ClearColor = true;
+mainPass.ClearDepth = true;
+const auto begin = Pillar::Renderer::BeginFrame(mainPass);
+if (begin == Pillar::FrameResult::Skipped)
+    continue;
+if (begin == Pillar::FrameResult::Error)
+    break;
+
+// Record and submit scene and UI work here.
+if (Pillar::Renderer::EndFrame() == Pillar::FrameResult::Error)
+    break;
+```
+
+A null main target acquires the window swapchain. A non-null `mainPass.Target` renders
+offscreen and bypasses acquisition and presentation. Keep that framebuffer alive until
+`EndFrame()`. The main target supplies `Renderer::GetFrameWidth()` and `GetFrameHeight()`
+in pixels. `Window::GetWidth()` and `GetHeight()` report logical coordinates.
+`Window::SetVSync()` takes effect at the next window acquisition.
+
+Without VSync, Vulkan prefers a mode that does not tear, where waiting for the screen can hide what a
+frame costs. To measure, call `Renderer::GetDevice()->GetSwapchain().SetUncapped(true)`, which presents
+every frame at once. `GetPresentMode()` says which mode the swapchain really uses.
+
+Only a successful `BeginFrame()` opens a frame. A minimized window or a surface change
+can return `Skipped`. Poll events and retry on the next iteration. `EndFrame()` always
+closes an active frame, even when presentation returns `Skipped`. Shut down the renderer
+before destroying the window.
+
+### Pipelines and Command Lists
+
+**Headers:** `Pillar/Renderer/Pipeline.h`, `Pillar/Renderer/CommandList.h`, `Pillar/Renderer/UniformBuffer.h`
+
+Backend-agnostic, Vulkan-shaped rendering API used by `Renderer2D`, `Lighting2D` and `PostProcessStack`.
+All fixed-function state is baked into a `Pipeline`; draws are recorded into explicit render passes.
+
+```cpp
+Pillar::PipelineSpecification spec;
+spec.ShaderProgram = shader;
+spec.VertexLayout = { { Pillar::ShaderDataType::Float2, "a_Position" } };
+spec.Blend = Pillar::BlendMode::Additive;
+spec.Layout.PushConstants = { sizeof(params), Pillar::ShaderStage::Fragment };
+auto pipeline = Pillar::Pipeline::Create(spec);
+
+auto cmd = Pillar::CommandList::Create();
+cmd->Begin();                       // Inside a successful renderer frame
+Pillar::RenderPassInfo pass;
+pass.Target = framebuffer.get();    // nullptr selects this frame's main target
+pass.ClearColor = true;
+cmd->BeginRenderPass(pass);
+cmd->BindPipeline(*pipeline);       // bind after BeginRenderPass
+cmd->BindVertexBuffer(*vertexBuffer);
+cmd->BindIndexBuffer(*indexBuffer);
+cmd->SetPushConstants(params);      // <= 128 bytes
+cmd->DrawIndexed(6);                // (indexCount, firstIndex = 0, vertexOffset = 0, instanceCount = 1, firstInstance = 0)
+cmd->EndRenderPass();
+cmd->End();
+Pillar::Renderer::Submit(*cmd);
+```
+
+Each pass uses its target's pixel size. Submit each ended list once, in recording order.
+After submission you can record another list of commands with the same object. An incomplete
+frame fails at `EndFrame()` and is discarded without presentation.
+For `Renderer2D`, use `BeginScene(camera, framebuffer, &clearColor)` for an offscreen target,
+or pass a `RenderPassInfo` to describe the pass. To mix `Renderer2D` into your own pass, call
+`Renderer2D::BeginScene(camera, *cmd)` after `BeginRenderPass`; `Renderer2D::EndScene()`
+flushes into that pass and leaves the command list open.
+
+Vertex elements can be packed. `Byte4`, `UByte4`, `Short4`, `UShort2` and `UShort4` read as floats
+from -1 to 1 or 0 to 1 when `Normalized` is set, and as integers otherwise. `Half2` and `Half4` hold
+16-bit floats, and `Packed10_10_10_2` a signed normalized vector, for example from
+`glm::packSnorm3x10_1x2`. Some Vulkan GPUs cannot read the last one: check
+`Renderer::GetDevice()->SupportsVertexType()` or use `Mesh`, which falls back by itself.
+
+A pipeline reads up to four vertex buffers. `ExtraVertexLayouts` describes slots 1 and up, and shader
+locations count on from one slot to the next. A `VertexRate::PerInstance` buffer advances once per
+instance, which draws many copies of a mesh in one call:
+
+```cpp
+spec.VertexLayout = { { Pillar::ShaderDataType::Float3, "a_Position" } };          // location 0
+spec.ExtraVertexLayouts = { Pillar::BufferLayout(
+    { { Pillar::ShaderDataType::Mat4, "i_Transform" } }, Pillar::VertexRate::PerInstance) }; // locations 1 to 4
+
+cmd->BindVertexBuffer(*vertices, 0);
+cmd->BindVertexBuffer(*transforms, 1);
+cmd->DrawIndexed(indexCount, 0, 0, 100); // 100 instances
+```
+
+Use the per-instance data instead of `gl_InstanceID` or `gl_InstanceIndex`, which count differently
+on the two backends. Draws are skipped with an error while a slot has no buffer.
+
+`BlendMode::Alpha` and `BlendMode::Premultiplied` both leave the area covered in the target's alpha,
+so a target cleared to (0, 0, 0, 0) can be drawn over something else afterwards. Its colours are then
+already multiplied by alpha: draw it with `Premultiplied`.
+
+Set `RenderPassInfo::DiscardDepth` when nothing after a pass needs its depth and stencil. The GPU
+then does not have to write them to memory. A later pass must clear both before using them. Clearing
+colour, or depth and stencil together, also saves the GPU from loading the old contents.
+
+`ReadPixels` copies part of a framebuffer's colour to the CPU without making it wait for the GPU:
+
+```cpp
+cmd->EndRenderPass();                                  // the pass that drew the object ids
+auto picked = cmd->ReadPixels(*idTarget, mouseX, mouseY); // one pixel, bottom-left origin
+
+// In a later frame, usually the second one after it
+if (picked && picked->IsReady())
+    Select(picked->At<uint32_t>(0, 0));
+```
+
+The framebuffer can be resized or destroyed in the meantime. Pixels arrive in `Renderer::BeginFrame()`
+or `GraphicsDevice::WaitIdle()`, and never if their frame was discarded.
+
+Shader conventions (GLSL 450): write resources with the backend-neutral macros from
+`Pillar/Renderer/ShaderSource.h`, which each backend defines when it compiles the shader:
+`PIL_PUSH_CONSTANTS Name { ... };` (std140, <= 128 bytes), `PIL_UNIFORM_BUFFER(set, binding) Name { ... };`,
+`PIL_TEXTURE(set, binding) sampler2D u_Name;`, `PIL_NONUNIFORM(i)` for sampler-array indices, and
+`PIL_VERTEX_INDEX` for the number of the vertex.
+On OpenGL that index must be the same for the whole draw; select through constant indices to vary it per fragment.
+Every stage input and output needs `layout(location = N)`. Both set and binding numbers
+are significant. The OpenGL backend reflects active shader resources and assigns native slots.
+Pipeline creation fails if the layout omits a required binding, stage, array element or push range.
+
+Attachment formats (`Pillar/Renderer/RenderFormat.h`): every `FramebufferSpecification` and
+`PipelineSpecification` carries `AttachmentFormats Attachments` (default `RGBA8` color +
+`DepthStencil`, the same as the window's `WindowAttachmentFormats`). A pipeline only binds in a
+pass whose target has identical formats; mismatches are logged and its draws are skipped.
+Use `RenderFormat::RGBA16F` for HDR targets, or `R11G11B10F` for half the memory if they need no
+alpha and no negative values. `R32UInt` holds whole numbers such as object ids: the fragment shader
+writes a `uint`, `RenderPassInfo::ClearIntegerValue` clears it, and it can be neither blended nor
+sampled. `RenderFormat::None` omits an attachment; pipelines with depth or stencil state require a
+depth-stencil attachment.
+`DepthStencil` and `Depth` (no stencil) are 32-bit float wherever the GPU can store it. An OpenGL
+window normally has 24-bit depth, so draw 3D with long view distances into a framebuffer.
+
+Dynamic buffers (`Pillar/Renderer/Buffer.h`): buffers created with data are immutable. Data in
+`VertexBuffer::Create(size)` and `UniformBuffer` buffers is per frame, because a backend may keep a
+copy for each frame in flight. Inside a `Renderer` frame, `SetData(data, size, offset)` only appends:
+a write that would overwrite a range already written that frame is rejected, so draws recorded earlier
+keep their data. Use `FrameVertexStream::Upload()`, which returns the first vertex for `Draw`/`DrawIndexed`.
+### Descriptor sets and pipeline layouts
+
+`Pillar/Renderer/DescriptorSet.h` defines the resource layout for a pipeline. The index in
+`PipelineSpecification::Layout.Sets` is the shader set number (0 through 3). A binding
+number must be unique within its set. Use an empty layout for an unused set index.
+Each binding declares its type, shader stages and array count. Use `ShaderStage::AllGraphics`
+for both vertex and fragment access.
+
+For a vertex shader declaring `PIL_UNIFORM_BUFFER(0, 0) Camera { mat4 u_ViewProjection; };`
+and a fragment shader declaring `PIL_TEXTURE(1, 0) sampler2D u_Albedo;`, build two sets.
+
+```cpp
+using namespace Pillar;
+DescriptorSetLayout scene{ { 0, DescriptorType::UniformBuffer, ShaderStage::Vertex } };
+DescriptorSetLayout material{ { 0, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+spec.Layout.Sets = { scene, material };
+auto pipeline = Pipeline::Create(spec); // spec also supplies the matching shader and vertex layout
+
+auto camera = UniformBuffer::Create(sizeof(glm::mat4));
+camera->SetData(&viewProjection, sizeof(viewProjection));
+auto sceneSet = DescriptorSet::Create(scene, { DescriptorWrite::Uniform(0, camera) });
+auto materialSet = DescriptorSet::Create(material, { DescriptorWrite::Sampled(0, albedo) });
+
+// In a recording command list, inside the render pass
+cmd->BindPipeline(*pipeline);
+cmd->BindDescriptorSet(0, sceneSet);
+cmd->BindDescriptorSet(1, materialSet);
+// Bind geometry and draw.
+```
+
+- A descriptor set is an immutable snapshot. Creation requires exactly one write per
+  element. Invalid writes return a null set. Reuse an unchanged set across compatible
+  pipelines or create a replacement to change the resources.
+- `DescriptorWrite::Uniform(binding, buffer, offset, size)` selects a range. Align offsets to
+  `UniformBuffer::OffsetAlignment`. Size zero selects the remaining bytes. The range must
+  cover the shader block, including its std140 padding.
+- `DescriptorWrite::Sampled(binding, texture, element)` and
+  `DescriptorWrite::ColorAttachment(binding, framebuffer, element)` populate the same
+  sampled texture type. Array elements start at zero and share one binding. The renderer
+  rejects sampling the current render target.
+- `DescriptorWrite::DepthAttachment(binding, framebuffer, element)` reads a framebuffer's depth in a
+  later pass, from `.r` of a `sampler2D` and without filtering. Binding fails if the last pass into
+  that framebuffer set `DiscardDepth`, or if nothing was drawn since it was created or resized.
+- Each pipeline bind resets the sets and push constants. Bind all nonempty sets and write
+  the declared push range before drawing. The range starts at zero, must cover the block,
+  and accepts exactly its declared size up to 128 bytes.
+- Creating a set with the same resources every frame is fine: Vulkan reuses the native set it built
+  for them before.
+- Bound sets keep resources alive through frame submission. A framebuffer descriptor
+  follows its current color attachment on the next bind after a resize. Release persistent
+  sets before renderer shutdown.
 
 ---
 
@@ -368,36 +838,81 @@ if (entity.IsValid()) { ... }
 
 | Component | Header | Description |
 |-----------|--------|-------------|
-| `TransformComponent` | `ECS/Components/Core/TransformComponent.h` | Position, rotation, scale |
+| `TransformComponent` | `ECS/Components/Core/TransformComponent.h` | Position, rotation, scale (3D) |
+| `WorldTransformComponent` | `ECS/Components/Core/WorldTransformComponent.h` | Calculated world matrix, never saved |
 | `TagComponent` | `ECS/Components/Core/TagComponent.h` | Entity name |
 | `UUIDComponent` | `ECS/Components/Core/UUIDComponent.h` | Unique identifier |
-| `HierarchyComponent` | `ECS/Components/Core/HierarchyComponent.h` | Parent-child relationships |
+| `HierarchyComponent` | `ECS/Components/Core/HierarchyComponent.h` | Which object this one hangs from |
 
 #### TransformComponent
 
 ```cpp
 auto& t = entity.GetComponent<Pillar::TransformComponent>();
 
-// Position
-t.SetPosition({5.0f, 3.0f});
-t.Translate({1.0f, 0.0f});
+// The data: 40 bytes, 3D for every object
+t.Position;  // glm::vec3
+t.Rotation;  // glm::quat, keep it at length 1
+t.Scale;     // glm::vec3
 
-// Rotation (radians)
-t.SetRotation(glm::radians(45.0f));
-t.SetRotationDegrees(45.0f);
-t.Rotate(0.1f);
+// 2D helpers change X, Y and the turn around Z. Depth and tilt stay as they are.
+t.SetPosition(5.0f, 3.0f);          // or a glm::vec2; pass a glm::vec3 to set the depth too
+t.Translate(1.0f, 0.0f);
+t.SetRotationZ(glm::radians(45.0f));
+t.SetRotationZDegrees(45.0f);
+t.RotateZ(0.1f);
+t.SetScale(2.0f, 2.0f);
+t.SetScale(1.5f);                   // All three axes
 
-// Scale
-t.SetScale({2.0f, 2.0f});
-t.SetScale(1.5f);  // Uniform
+glm::vec2 position = t.GetPosition2D();
+float angle = t.GetRotationZ();     // Radians, always between -pi and pi
+glm::vec2 scale = t.GetScale2D();
 
-// Get transform matrix
+// Builds the matrix on every call, so keep the result if you need it more than once
 glm::mat4 matrix = t.GetTransform();
 
-// Helper methods
-glm::vec2 forward = t.GetForward();
-glm::vec2 right = t.GetRight();
+// Directions for an angle
+glm::vec2 forward = Pillar::Transform2D::Forward(angle);
+glm::vec2 right = Pillar::Transform2D::Right(angle);
 ```
+
+2D cameras see depths (`Position.z`) from -200 to 200. A sprite's depth does not decide what it covers: `SpriteComponent::ZIndex` does.
+
+#### WorldTransformComponent
+
+`WorldTransformSystem` works out every object's world matrix in one pass, parents before their children, and stores the top three rows (48 bytes), the layout the GPU will read. Run it once per frame, after movement and before drawing:
+
+```cpp
+Pillar::WorldTransformSystem::Update(scene);
+glm::mat4 world = entity.GetComponent<Pillar::WorldTransformComponent>().GetMatrix();
+```
+
+It is meant for drawing many objects at once. Nothing in the engine reads it yet; mesh drawing will. The systems below ask the scene for exact values instead, so a game has no extra call to remember.
+
+#### Parents and children
+
+A child moves, turns and scales with its parent. Its `TransformComponent` is relative to that parent.
+
+```cpp
+sword.SetParent(player);              // Stays where it is in the world
+sword.SetParent(player, false);       // Its transform is now read as relative to the player
+sword.SetParent({});                  // Detach
+
+Pillar::Entity owner = sword.GetParent();
+for (Pillar::Entity child : player.GetChildren()) { /* ... */ }
+
+// Where something is in the world, exact at any moment
+glm::vec3 tip     = scene.GetWorldPosition(sword);
+float angle       = scene.GetWorldRotationZ(sword);
+glm::mat4 world   = scene.ComputeWorldTransform(sword);
+scene.SetWorldPosition(sword, {4.0f, 2.0f});
+```
+
+- Destroying a parent with `Scene::DestroyEntity` destroys its children. `DuplicateEntity` copies them.
+- `SetParent` returns `false` and changes nothing if the object would end up inside itself.
+- Sprites, lights, shadows, sound, particles, physics and pickups all use world positions. `VelocityComponent` is in world units too.
+- A turned child of an unevenly stretched parent gets slanted. Sprites and shadows show that; physics shapes don't, and ignore scale altogether.
+- Don't destroy a parent while looping over its children with a registry view. Collect the entities first.
+- `HierarchyComponent` holds the parent's ID, which is what gets saved. The scene turns it into a direct link the first time it is needed, so change parents with `SetParent` and not by writing the ID.
 
 ### Rendering Components
 
@@ -405,7 +920,9 @@ glm::vec2 right = t.GetRight();
 |-----------|-------------|
 | `SpriteComponent` | 2D sprite with texture, color, UVs |
 | `AnimationComponent` | Animation playback control |
-| `CameraComponent` | In-game camera definition |
+| `MeshRendererComponent` | 3D mesh with one material per part |
+| `CameraComponent` | In-game camera, orthographic (2D) or perspective (3D) |
+| `DirectionalLightComponent` | The sun: light from one direction, plus light from the sky |
 | `Light2DComponent` | 2D light source |
 | `ShadowCaster2DComponent` | Shadow casting geometry |
 
@@ -425,6 +942,34 @@ sprite.OrderInLayer = 0;
 // For sprite sheets
 sprite.SetUVFromGrid(column, row, cellW, cellH, sheetW, sheetH);
 ```
+
+#### MeshRendererComponent
+
+```cpp
+Pillar::Entity crate = scene.CreateEntity("Crate");
+crate.AddComponent<Pillar::MeshRendererComponent>(Pillar::BuiltinAssets::Cube, brickID);
+crate.GetComponent<Pillar::TransformComponent>().Position = { 0.0f, 0.5f, -3.0f };
+```
+
+`BuiltinAssets` has `Cube`, `Sphere`, `Plane` and `DefaultMaterial`. `MaterialIDs` holds one material for each part of the mesh; a mesh with more parts uses the last one for the rest.
+
+#### Cameras and the sun
+
+Both look along the object's local -Z, so turn the object to aim them. +Y is up and distances are metres.
+
+```cpp
+Pillar::Entity camera = scene.CreateEntity("Camera");
+camera.GetComponent<Pillar::TransformComponent>().Position = { 0.0f, 2.0f, 6.0f };
+auto& lens = camera.AddComponent<Pillar::CameraComponent>();
+lens.Projection = Pillar::CameraProjection::Perspective;
+lens.FieldOfView = glm::radians(60.0f);   // From the bottom to the top of the picture
+
+Pillar::Entity sun = scene.CreateEntity("Sun");
+sun.GetComponent<Pillar::TransformComponent>().Rotation = glm::quat(glm::vec3(glm::radians(-50.0f), 0.5f, 0.0f));
+sun.AddComponent<Pillar::DirectionalLightComponent>().Intensity = 1.2f;
+```
+
+New cameras are orthographic. A scene without a sun gets light from above.
 
 #### AnimationComponent
 
@@ -542,6 +1087,27 @@ physics.OnAttach(&scene);
 // In game loop
 physics.OnUpdate(deltaTime);
 ```
+
+### SceneRenderer
+
+**Header:** `Pillar/ECS/SceneRenderer.h`
+
+Draws the meshes and sprites of a scene together. The editor uses it too, so both show the same picture.
+
+```cpp
+void OnUpdate(float deltaTime) override
+{
+    auto& window = Pillar::Application::Get().GetWindow();
+    const float aspect = float(window.GetWidth()) / window.GetHeight();
+    if (const auto view = Pillar::SceneRenderer::FindCamera(*m_Scene, aspect))
+        Pillar::SceneRenderer::Render(*m_Scene, *view);
+}
+```
+
+- Meshes come first, then sprites. A sprite is hidden behind solid meshes but covers see-through ones.
+- An orthographic camera shows sprites in the order of `ZIndex`. A perspective camera shows them from far to near.
+- The 2D lights only light sprites, and only when they are drawn through `Lighting2D`.
+- `PrepareMeshes` and `DrawSprites` are the steps of `Render`, for drawing something else in between.
 
 ### Object Pooling
 
@@ -746,6 +1312,182 @@ std::string data = serializer.SerializeToString();
 serializer.DeserializeFromString(data);
 ```
 
+Files are saved as version `2.0.0`, with 3D transforms: position and scale as `[x, y, z]`, rotation as a quaternion `[x, y, z, w]`. Version 1.x scenes and prefabs still load: depth becomes 0, Z scale becomes 1 and the old angle becomes a turn around Z. In those files a parent moved nothing, so transforms of children are converted to relative ones and nothing moves on screen. Older versions of the engine can't read 2.0.0 files.
+
+---
+
+## Assets
+
+Every asset has a permanent 64-bit ID. It is stored in a `.meta` file beside the asset (`player.png.meta`), so the asset can be renamed or moved without breaking what refers to it. **Commit `.meta` files.** If you move a file outside the engine, move its `.meta` too.
+
+Scenes, prefabs and animation files save these IDs. Files from before that, which store paths, still load: each path is looked up once and saved as an ID the next time.
+
+### AssetRegistry
+
+**Header:** `Pillar/Assets/AssetRegistry.h`
+
+```cpp
+auto& assets = Pillar::AssetRegistry::Get();
+
+// Read the asset folder. Writes nothing.
+assets.Open(Pillar::AssetManager::GetAssetsDirectory());
+
+// Editor only: write .meta files for new assets, and give copies an ID of their own.
+assets.AssignMissingIDs();
+
+// ID to path and back
+Pillar::AssetID hero = assets.FindByPath("textures/hero.png");
+std::string path = assets.GetPath(hero);  // "textures/hero.png"
+
+// Paths from old scenes: absolute, relative to assets/, or a bare name
+Pillar::AssetID old = assets.FindByStoredPath("hero.png");
+
+// Move or rename a file or folder with its .meta files. All of it or nothing.
+if (assets.Move("textures/hero.png", "characters/knight.png"))
+    ;  // hero still names the same asset
+
+// Load by ID. Each asset is loaded once and shared.
+auto texture = assets.GetTexture(hero);
+auto sound = assets.GetAudio(soundID);
+auto clip = assets.GetAnimation(clipID);
+
+// After changing scenes
+assets.ReleaseUnused();
+```
+
+#### Loading ahead
+
+Reading and unpacking a large picture takes longer than a frame lasts, so its first use can make the game stutter. `Preload` does that work on other threads:
+
+```cpp
+assets.Preload({ bossPicture, castleMesh, bossMaterial });
+assets.Preload(assets.List(Pillar::AssetType::Texture));  // Everything, behind the menu
+
+if (assets.GetPreloadCount() == 0)
+    StartLevel();  // For a loading screen
+```
+
+- `Application` hands the finished ones to the GPU, about 8 MB per frame. Without `Application`, call `FinishPreloads()` every frame.
+- Using something that isn't ready yet is safe: the call waits for it.
+- Works for textures and meshes. Materials and animations are small and load at once, and their textures follow in the background. Sounds are not included.
+- Opening a scene or a prefab does this by itself for everything in the file.
+
+| Situation | What happens |
+|---|---|
+| ID is none (`AssetID()`) | Null, nothing logged |
+| Texture is missing or broken | Pink checkerboard, logged once with its ID |
+| Sound or animation is missing or broken | Null, logged once with its ID |
+| Two files have the same ID | The file that already had it keeps it, otherwise the one with the shortest path, then the first by name. The other has no ID until `AssignMissingIDs()` |
+| `.meta` file is damaged | Logged and left alone. The asset has no ID until you restore or delete the file |
+| `.meta` file has no asset beside it | Logged and kept, in case the file comes back |
+| Files changed outside the engine | Call `Scan()`. It also retries assets that failed to load |
+
+Textures follow the settings in their `.meta`. Those with `smooth` or `compress` are converted on first use and kept in `.pillar-cache`, see [Cooked files](#cooked-files). After editing a `.meta` file, or replacing an asset while the program runs, call `Reload(id)`.
+
+### AssetID
+
+**Header:** `Pillar/Assets/AssetID.h`
+
+Its own type, so an entity UUID can't be passed by mistake. In JSON it is a string of 16 hex digits, because many JSON readers round large numbers.
+
+```cpp
+json["texture"] = id;                                   // "0123456789abcdef"
+auto id = json["texture"].get<Pillar::AssetID>();       // None, and a log line, if it isn't an ID
+```
+
+### .meta files
+
+**Header:** `Pillar/Assets/AssetMeta.h`
+
+```json
+{
+  "formatVersion": 1,
+  "id": "0123456789abcdef",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "pixelArt",
+    "compress": false
+  }
+}
+```
+
+| Setting | Values | Default |
+|---|---|---|
+| `usage` | `color`, `data` (numbers, such as roughness), `normal` (normal maps) | `color` |
+| `filter` | `pixelArt` (hard pixels), `smooth` (blended, with mipmaps and 8x anisotropic filtering; not for sprite sheets) | `pixelArt` |
+| `compress` | `true`, `false` | `false` |
+
+```cpp
+if (auto meta = Pillar::LoadAssetMeta(file))  // Path of the asset, not of its .meta
+{
+    meta->Texture.Style = Pillar::TextureStyle::Smooth;
+    Pillar::SaveAssetMeta(file, *meta);       // Keeps fields it doesn't know
+}
+```
+
+### Importing models
+
+**Headers:** `Pillar/Assets/ModelImporter.h`, `Pillar/Assets/ModelAssets.h`
+
+A glTF 2.0 model (`.glb` or `.gltf`, which Blender exports) becomes ordinary assets in a folder of your choice: a `.mesh` file per mesh, the image files as they were, a `.material.json` per material, and a `.prefab.json` with one object per part of the model. The editor does this with **File > Import 3D Model**.
+
+```cpp
+std::string error;
+const auto model = Pillar::ImportModel("C:/downloads/ship.glb", error);
+if (!model)
+    PIL_ERROR("Can't import the ship: {}", error);
+else
+{
+    const Pillar::WrittenModel ship = Pillar::WriteModel(*model, assets.GetRoot() / "models/ship");
+    Pillar::Entity entity = Pillar::PrefabSerializer(&scene).DeserializeFromFile(ship.PrefabFile.u8string());
+    // For the user: model->Warnings, ship.Warnings
+}
+```
+
+| When the model is imported again | Result |
+|---|---|
+| A mesh or image changed in the model | Its file is replaced. ID and import settings stay |
+| You renamed the file within the folder | It keeps your name |
+| You changed the file's content | Your version stays, with a warning. Delete it to get the model's version |
+| Another file already has the name | It is never touched. The import takes the next free name, such as `Hull 2.mesh` |
+
+Parts that are gone from the model keep their files, because a scene may still use them.
+
+Skeletons, animations, shape keys, vertex colours, cameras, lights and ambient occlusion textures are left out, with a warning for each. Files that need Draco or meshopt compression are refused: export them without it. A model can only load files from its own folder.
+
+### Mesh files
+
+**Headers:** `Pillar/Assets/MeshOptimizer.h`, `Pillar/Assets/MeshFile.h`
+
+```cpp
+// Fewer vertices, a better order for the GPU, and simpler levels for far away
+const Pillar::MeshData mesh = Pillar::OptimizeMesh(vertices, indices);
+Pillar::SaveMesh(path, mesh);
+
+const Pillar::MeshData loaded = Pillar::LoadMesh(path);  // Logged and not IsValid() if damaged
+```
+
+### Cooked files
+
+**Header:** `Pillar/Assets/CookedCache.h`
+
+A cooked file is an asset converted once into the form the engine loads. They go in `.pillar-cache` beside the asset folder. It can be deleted at any time and should not be committed. The editor removes copies of deleted assets when it starts.
+
+**Ship `.pillar-cache` with a finished game**, beside its `assets` folder. Without it the game still works, but converts its textures at the first start, which takes seconds for large ones.
+
+Textures are cooked by `Pillar/Assets/TextureCooker.h`: it makes the smaller copies of `smooth` textures and compresses those with `compress` on, as BC7 (colours), BC5 (normal maps) or the smallest of BC4, BC5 and BC7 that holds the channels in use (data).
+
+```cpp
+const auto folder = assets.GetCookedFolder();
+const auto key = Pillar::MakeCookedKey(*meta, sourceBytes, Pillar::TextureCookerVersion);
+const auto cooked = Pillar::GetOrCook(folder, key, [&] { return Pillar::CookTexture(sourceBytes, *meta); });
+const std::optional<Pillar::TextureImage> image = Pillar::ReadCookedTexture(cooked);  // Ready for the GPU
+
+// Delete cooked files of assets that no longer exist
+Pillar::PruneCooked(folder, [&](const Pillar::CookedKey& k) { return !assets.GetPath(k.Asset).empty(); });
+```
+
 ---
 
 ## Utility Classes
@@ -802,7 +1544,7 @@ Common 2D math utilities (distance, angle, lerp, etc.).
 | **Core** | `TransformComponent` | Position, Rotation, Scale |
 | | `TagComponent` | Name |
 | | `UUIDComponent` | UUID |
-| | `HierarchyComponent` | Parent, Children |
+| | `HierarchyComponent` | ParentUUID (use `Entity::SetParent`) |
 | **Rendering** | `SpriteComponent` | Texture, Color, Size, ZIndex, Layer |
 | | `AnimationComponent` | CurrentClipName, PlaybackSpeed, Playing |
 | | `CameraComponent` | OrthographicSize, Primary |
@@ -824,6 +1566,7 @@ Common 2D math utilities (distance, angle, lerp, etc.).
 | `PhysicsSystem` | Rigidbody, Collider | Box2D physics simulation |
 | `PhysicsSyncSystem` | Rigidbody, Transform | Sync Box2D ↔ ECS |
 | `VelocityIntegrationSystem` | Velocity, Transform | Simple physics (no Box2D) |
+| `WorldTransformSystem` | Transform, Hierarchy | Work out all world matrices, parents first |
 | `AnimationSystem` | Animation, Sprite | Animation playback |
 | `SpriteRenderSystem` | Transform, Sprite | Batched sprite rendering |
 | `ParticleEmitterSystem` | ParticleEmitter | Particle spawning |

@@ -100,7 +100,6 @@ public:
                 Pillar::FramebufferSpecification fbSpec;
                 fbSpec.Width = m_ViewportWidth;
                 fbSpec.Height = m_ViewportHeight;
-                fbSpec.Samples = 1;
                 m_SceneFramebuffer = Pillar::Framebuffer::Create(fbSpec);
                 m_PostProcessStack->Resize(m_ViewportWidth, m_ViewportHeight);
             }
@@ -244,7 +243,6 @@ private:
         Pillar::FramebufferSpecification fbSpec;
         fbSpec.Width = m_ViewportWidth;
         fbSpec.Height = m_ViewportHeight;
-        fbSpec.Samples = 1;
         m_SceneFramebuffer = Pillar::Framebuffer::Create(fbSpec);
         
         // Create post-process stack
@@ -286,28 +284,18 @@ private:
         if (m_PostProcessingEnabled && m_SceneFramebuffer && m_PostProcessStack)
         {
             // Render scene to framebuffer
-            m_SceneFramebuffer->Bind();
-            Pillar::Renderer2D::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
-            Pillar::Renderer2D::Clear();
-            
-            Pillar::Renderer2D::BeginScene(m_CameraController->GetCamera());
+            const glm::vec4 sceneClearColor{ 0.1f, 0.1f, 0.1f, 1.0f };
+            Pillar::Renderer2D::BeginScene(m_CameraController->GetCamera(), *m_SceneFramebuffer, &sceneClearColor);
             RenderSceneContent();
             Pillar::Renderer2D::EndScene();
             
-            m_SceneFramebuffer->Unbind();
-            
-            // Apply post-processing to screen
-            Pillar::Renderer2D::SetClearColor({ 0.0f, 0.0f, 0.0f, 1.0f });
-            Pillar::Renderer2D::Clear();
-            m_PostProcessStack->Process(m_SceneFramebuffer->GetColorAttachmentRendererID());
+            // Apply post-processing to the frame's explicit window target.
+            m_PostProcessStack->Process(m_SceneFramebuffer);
         }
         else
         {
-            // Render directly to screen without post-processing
-            Pillar::Renderer2D::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
-            Pillar::Renderer2D::Clear();
-            
-            Pillar::Renderer2D::BeginScene(m_CameraController->GetCamera());
+            // Render directly to the frame's window target without post-processing.
+            Pillar::Renderer2D::BeginScene(m_CameraController->GetCamera(), { 0.1f, 0.1f, 0.1f, 1.0f });
             RenderSceneContent();
             Pillar::Renderer2D::EndScene();
         }

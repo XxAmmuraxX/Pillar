@@ -59,7 +59,7 @@ namespace Game {
                 enemy.TargetEntity = playerEntity;
 
                 // Calculate direction to player
-                glm::vec2 toPlayer = playerPos - transform.Position;
+                glm::vec2 toPlayer = playerPos - transform.GetPosition2D();
                 float distanceToPlayer = glm::length(toPlayer);
 
                 if (distanceToPlayer > 0.001f)
@@ -252,7 +252,7 @@ namespace Game {
             const Pillar::TransformComponent& transform,
             const glm::vec2& direction)
         {
-            glm::vec2 spawnPos = transform.Position + direction * 0.6f;
+            glm::vec2 spawnPos = transform.GetPosition2D() + direction * 0.6f;
 
             Pillar::Entity bullet;
             if (m_BulletPool)
@@ -264,7 +264,7 @@ namespace Game {
                 bullet = m_Scene->CreateEntity("EnemyBullet");
                 auto& bt = bullet.GetComponent<Pillar::TransformComponent>();
                 bt.SetPosition(spawnPos);
-                bt.SetRotation(std::atan2(direction.y, direction.x));
+                bt.SetRotationZ(std::atan2(direction.y, direction.x));
                 bullet.AddComponent<Pillar::VelocityComponent>().Velocity = direction * 12.0f;
                 auto& bc = bullet.AddComponent<Pillar::BulletComponent>(entity, 10.0f);
                 bc.Lifetime = 5.0f;

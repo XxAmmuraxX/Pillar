@@ -7,6 +7,7 @@
 #include "Pillar/ECS/Components/Rendering/Light2DComponent.h"
 #include "Pillar/ECS/Components/Rendering/ShadowCaster2DComponent.h"
 
+#include <process.h> // _getpid, so that several test runs can go on at the same time
 #include <filesystem>
 
 using namespace Pillar;
@@ -46,7 +47,7 @@ TEST(LightingComponentTests, SceneSerializer_RoundTrip_PreservesLightingComponen
 {
 	ComponentRegistry::Get().EnsureBuiltinsRegistered();
 
-	auto testFilePath = std::filesystem::temp_directory_path() / "pillar_test_scene_lighting.json";
+	auto testFilePath = std::filesystem::temp_directory_path() / (std::to_string(_getpid()) + "_pillar_test_scene_lighting.json");
 	if (std::filesystem::exists(testFilePath))
 		std::filesystem::remove(testFilePath);
 

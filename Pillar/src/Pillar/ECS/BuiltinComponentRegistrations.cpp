@@ -14,15 +14,27 @@
 #include "Components/Rendering/Light2DComponent.h"
 #include "Components/Rendering/ShadowCaster2DComponent.h"
 #include "Components/Rendering/CameraComponent.h"
+#include "Components/Rendering/DirectionalLightComponent.h"
+#include "Components/Rendering/MeshRendererComponent.h"
 #include "Components/Rendering/AnimationComponent.h"
 #include "Components/Audio/AudioSourceComponent.h"
 #include "Components/Audio/AudioListenerComponent.h"
+#include "Pillar/Assets/AssetRegistry.h"
+#include "Pillar/Logger.h"
 #include <box2d/box2d.h>
+#include <cmath>
 
 namespace Pillar {
 
 	// Helper functions for GLM serialization
 	namespace JsonHelpers {
+		// Files written before assets had IDs only hold the path.
+		inline AssetID DeserializeAsset(const json& j, const char* idKey, const char* pathKey)
+		{
+			const auto id = j.find(idKey);
+			return AssetRegistry::Get().Resolve(id == j.end() ? AssetID() : id->get<AssetID>(), j.value(pathKey, std::string()));
+		}
+
 		inline json SerializeVec2(const glm::vec2& vec)
 		{
 			return json::array({ vec.x, vec.y });
@@ -52,6 +64,38 @@ namespace Pillar {
 		{
 			return glm::vec4(j[0].get<float>(), j[1].get<float>(), j[2].get<float>(), j[3].get<float>());
 		}
+
+		// Files older than 2.0.0 hold a flat transform: position [x, y], an angle in radians
+		// and scale [x, y]. The missing third value comes from the caller.
+		inline glm::vec3 DeserializeVec3OrVec2(const json& j, float missingZ)
+		{
+			return { j.at(0).get<float>(), j.at(1).get<float>(), j.size() > 2 ? j[2].get<float>() : missingZ };
+		}
+
+		// Quaternions are saved as [x, y, z, w].
+		inline json SerializeRotation(const glm::quat& rotation)
+		{
+			return json::array({ rotation.x, rotation.y, rotation.z, rotation.w });
+		}
+
+		inline glm::quat DeserializeRotation(const json& j)
+		{
+			if (j.is_number())
+			{
+				TransformComponent flat;
+				flat.SetRotationZ(j.get<float>());
+				return flat.Rotation;
+			}
+
+			const glm::quat rotation(j.at(3).get<float>(), j.at(0).get<float>(), j.at(1).get<float>(), j.at(2).get<float>());
+			const float lengthSquared = glm::dot(rotation, rotation);
+			if (std::abs(lengthSquared - 1.0f) < 1e-4f)
+				return rotation; // Untouched, so saving and loading again changes nothing.
+			if (lengthSquared > 1e-12f)
+				return glm::normalize(rotation);
+			PIL_CORE_WARN("Ignored a rotation of length 0");
+			return { 1.0f, 0.0f, 0.0f, 0.0f };
+		}
 	}
 
 	void RegisterBuiltinComponents()
@@ -73,9 +117,9 @@ namespace Pillar {
 				if (!e.HasComponent<TransformComponent>()) return nullptr;
 				auto& t = e.GetComponent<TransformComponent>();
 				return json{
-					{ "position", JsonHelpers::SerializeVec2(t.Position) },
-					{ "rotation", t.Rotation },
-					{ "scale", JsonHelpers::SerializeVec2(t.Scale) }
+					{ "position", JsonHelpers::SerializeVec3(t.Position) },
+					{ "rotation", JsonHelpers::SerializeRotation(t.Rotation) },
+					{ "scale", JsonHelpers::SerializeVec3(t.Scale) }
 				};
 			},
 			// Deserialize
@@ -83,22 +127,16 @@ namespace Pillar {
 				// TransformComponent is always added by CreateEntity, so we get it
 				auto& t = e.GetComponent<TransformComponent>();
 				if (j.contains("position"))
-					t.Position = JsonHelpers::DeserializeVec2(j["position"]);
+					t.Position = JsonHelpers::DeserializeVec3OrVec2(j["position"], 0.0f);
 				if (j.contains("rotation"))
-					t.Rotation = j["rotation"].get<float>();
+					t.Rotation = JsonHelpers::DeserializeRotation(j["rotation"]);
 				if (j.contains("scale"))
-					t.Scale = JsonHelpers::DeserializeVec2(j["scale"]);
-				t.Dirty = true;
+					t.Scale = JsonHelpers::DeserializeVec3OrVec2(j["scale"], 1.0f);
 			},
 			// Copy
 			[](Entity src, Entity dst) {
 				if (!src.HasComponent<TransformComponent>()) return;
-				auto& s = src.GetComponent<TransformComponent>();
-				auto& d = dst.GetComponent<TransformComponent>();
-				d.Position = s.Position;
-				d.Rotation = s.Rotation;
-				d.Scale = s.Scale;
-				d.Dirty = true;
+				dst.GetComponent<TransformComponent>() = src.GetComponent<TransformComponent>();
 			}
 		);
 
@@ -141,7 +179,11 @@ namespace Pillar {
 				return json{
 					{ "bodyType", bodyType },
 					{ "fixedRotation", rb.FixedRotation },
-					{ "gravityScale", rb.GravityScale }
+					{ "gravityScale", rb.GravityScale },
+					{ "linearDamping", rb.LinearDamping },
+					{ "angularDamping", rb.AngularDamping },
+					{ "isBullet", rb.IsBullet },
+					{ "isEnabled", rb.IsEnabled }
 				};
 			},
 			// Deserialize
@@ -158,6 +200,14 @@ namespace Pillar {
 					rb.FixedRotation = j["fixedRotation"].get<bool>();
 				if (j.contains("gravityScale"))
 					rb.GravityScale = j["gravityScale"].get<float>();
+				if (j.contains("linearDamping"))
+					rb.LinearDamping = j["linearDamping"].get<float>();
+				if (j.contains("angularDamping"))
+					rb.AngularDamping = j["angularDamping"].get<float>();
+				if (j.contains("isBullet"))
+					rb.IsBullet = j["isBullet"].get<bool>();
+				if (j.contains("isEnabled"))
+					rb.IsEnabled = j["isEnabled"].get<bool>();
 			},
 			// Copy - RigidbodyComponent has unique b2Body*, so we only copy data
 			[](Entity src, Entity dst) {
@@ -166,6 +216,10 @@ namespace Pillar {
 				auto& d = dst.AddComponent<RigidbodyComponent>(s.BodyType);
 				d.FixedRotation = s.FixedRotation;
 				d.GravityScale = s.GravityScale;
+				d.LinearDamping = s.LinearDamping;
+				d.AngularDamping = s.AngularDamping;
+				d.IsBullet = s.IsBullet;
+				d.IsEnabled = s.IsEnabled;
 				// Note: Body pointer stays null, will be created by physics system
 			}
 		);
@@ -369,7 +423,8 @@ namespace Pillar {
 			if (!e.HasComponent<SpriteComponent>()) return nullptr;
 			auto& s = e.GetComponent<SpriteComponent>();
 			return json{
-				{ "texturePath", s.TexturePath },
+				{ "texture", s.TextureID },
+				{ "texturePath", AssetRegistry::Get().GetPath(s.TextureID) },
 				{ "color", JsonHelpers::SerializeVec4(s.Color) },
 				{ "size", JsonHelpers::SerializeVec2(s.Size) },
 				{ "texCoordMin", JsonHelpers::SerializeVec2(s.TexCoordMin) },
@@ -386,23 +441,7 @@ namespace Pillar {
 			// Deserialize
 			[](Entity e, const json& j) {
 				auto& s = e.AddComponent<SpriteComponent>();
-				if (j.contains("texturePath"))
-				{
-					s.TexturePath = j["texturePath"].get<std::string>();
-					// Try to load texture if path is not empty
-					if (!s.TexturePath.empty())
-					{
-						try
-						{
-							s.Texture = Texture2D::Create(s.TexturePath);
-						}
-						catch (const std::exception& e)
-						{
-							PIL_CORE_WARN("Failed to load texture '{}' for sprite: {}", s.TexturePath, e.what());
-							s.Texture = nullptr;
-						}
-					}
-				}
+				s.TextureID = JsonHelpers::DeserializeAsset(j, "texture", "texturePath");
 				if (j.contains("color"))
 					s.Color = JsonHelpers::DeserializeVec4(j["color"]);
 				if (j.contains("size"))
@@ -444,8 +483,8 @@ namespace Pillar {
 				if (!src.HasComponent<SpriteComponent>()) return;
 				auto& s = src.GetComponent<SpriteComponent>();
 				auto& d = dst.AddComponent<SpriteComponent>();
+				d.TextureID = s.TextureID;
 				d.Texture = s.Texture;  // Shared pointer, shallow copy is fine
-				d.TexturePath = s.TexturePath;
 				d.Color = s.Color;
 				d.Size = s.Size;
 				d.TexCoordMin = s.TexCoordMin;
@@ -542,6 +581,62 @@ namespace Pillar {
 		);
 
 		// ============================================================
+		// 3D Components
+		// ============================================================
+
+		registry.Register<MeshRendererComponent>("meshRenderer",
+			[](Entity e) -> json {
+				if (!e.HasComponent<MeshRendererComponent>()) return nullptr;
+				const auto& m = e.GetComponent<MeshRendererComponent>();
+				json materials = json::array();
+				for (const AssetID id : m.MaterialIDs)
+					materials.push_back({ { "material", id }, { "materialPath", AssetRegistry::Get().GetPath(id) } });
+				return json{
+					{ "mesh", m.MeshID },
+					{ "meshPath", AssetRegistry::Get().GetPath(m.MeshID) },
+					{ "materials", materials },
+					{ "visible", m.Visible }
+				};
+			},
+			[](Entity e, const json& j) {
+				auto& m = e.AddComponent<MeshRendererComponent>();
+				m.MeshID = JsonHelpers::DeserializeAsset(j, "mesh", "meshPath");
+				if (const auto materials = j.find("materials"); materials != j.end())
+					for (const auto& material : *materials)
+						m.MaterialIDs.push_back(JsonHelpers::DeserializeAsset(material, "material", "materialPath"));
+				m.Visible = j.value("visible", true);
+			},
+			[](Entity src, Entity dst) {
+				if (src.HasComponent<MeshRendererComponent>())
+					dst.AddComponent<MeshRendererComponent>(src.GetComponent<MeshRendererComponent>());
+			}
+		);
+
+		registry.Register<DirectionalLightComponent>("directionalLight",
+			[](Entity e) -> json {
+				if (!e.HasComponent<DirectionalLightComponent>()) return nullptr;
+				const auto& l = e.GetComponent<DirectionalLightComponent>();
+				return json{
+					{ "color", JsonHelpers::SerializeVec3(l.Color) },
+					{ "intensity", l.Intensity },
+					{ "ambientColor", JsonHelpers::SerializeVec3(l.AmbientColor) },
+					{ "ambientIntensity", l.AmbientIntensity }
+				};
+			},
+			[](Entity e, const json& j) {
+				auto& l = e.AddComponent<DirectionalLightComponent>();
+				if (j.contains("color")) l.Color = JsonHelpers::DeserializeVec3(j["color"]);
+				l.Intensity = j.value("intensity", l.Intensity);
+				if (j.contains("ambientColor")) l.AmbientColor = JsonHelpers::DeserializeVec3(j["ambientColor"]);
+				l.AmbientIntensity = j.value("ambientIntensity", l.AmbientIntensity);
+			},
+			[](Entity src, Entity dst) {
+				if (src.HasComponent<DirectionalLightComponent>())
+					dst.AddComponent<DirectionalLightComponent>(src.GetComponent<DirectionalLightComponent>());
+			}
+		);
+
+		// ============================================================
 		// Camera Component
 		// ============================================================
 
@@ -551,9 +646,12 @@ namespace Pillar {
 				if (!e.HasComponent<CameraComponent>()) return nullptr;
 				auto& c = e.GetComponent<CameraComponent>();
 				return json{
+					{ "projection", c.Projection == CameraProjection::Perspective ? "perspective" : "orthographic" },
+					{ "fieldOfView", c.FieldOfView },
+					{ "perspectiveNear", c.PerspectiveNear },
 					{ "orthographicSize", c.OrthographicSize },
-					{ "nearClip", c.NearClip },
-					{ "farClip", c.FarClip },
+					{ "orthographicNear", c.NearClip },
+					{ "orthographicFar", c.FarClip },
 					{ "primary", c.Primary },
 					{ "fixedAspectRatio", c.FixedAspectRatio }
 				};
@@ -561,12 +659,16 @@ namespace Pillar {
 			// Deserialize
 			[](Entity e, const json& j) {
 				auto& c = e.AddComponent<CameraComponent>();
+				if (j.value("projection", "") == "perspective")
+					c.Projection = CameraProjection::Perspective;
+				c.FieldOfView = j.value("fieldOfView", c.FieldOfView);
+				c.PerspectiveNear = j.value("perspectiveNear", c.PerspectiveNear);
 				if (j.contains("orthographicSize"))
 					c.OrthographicSize = j["orthographicSize"].get<float>();
-				if (j.contains("nearClip"))
-					c.NearClip = j["nearClip"].get<float>();
-				if (j.contains("farClip"))
-					c.FarClip = j["farClip"].get<float>();
+				// Older files have "nearClip" and "farClip", which nothing used. Following them now
+				// would make objects disappear.
+				c.NearClip = j.value("orthographicNear", c.NearClip);
+				c.FarClip = j.value("orthographicFar", c.FarClip);
 				if (j.contains("primary"))
 					c.Primary = j["primary"].get<bool>();
 				if (j.contains("fixedAspectRatio"))
@@ -575,13 +677,7 @@ namespace Pillar {
 			// Copy
 			[](Entity src, Entity dst) {
 				if (!src.HasComponent<CameraComponent>()) return;
-				auto& s = src.GetComponent<CameraComponent>();
-				auto& d = dst.AddComponent<CameraComponent>();
-				d.OrthographicSize = s.OrthographicSize;
-				d.NearClip = s.NearClip;
-				d.FarClip = s.FarClip;
-				d.Primary = s.Primary;
-				d.FixedAspectRatio = s.FixedAspectRatio;
+				dst.AddComponent<CameraComponent>(src.GetComponent<CameraComponent>());
 			}
 		);
 
@@ -822,7 +918,8 @@ namespace Pillar {
 				if (!e.HasComponent<AudioSourceComponent>()) return nullptr;
 				auto& a = e.GetComponent<AudioSourceComponent>();
 				return json{
-					{ "audioFile", a.AudioFile },
+					{ "audio", a.AudioID },
+					{ "audioFile", AssetRegistry::Get().GetPath(a.AudioID) },
 					{ "volume", a.Volume },
 					{ "pitch", a.Pitch },
 					{ "loop", a.Loop },
@@ -835,8 +932,7 @@ namespace Pillar {
 			},
 			// Deserialize
 			[](Entity e, const json& j) {
-				std::string audioFile = j.value("audioFile", "");
-				auto& a = e.AddComponent<AudioSourceComponent>(audioFile);
+				auto& a = e.AddComponent<AudioSourceComponent>(JsonHelpers::DeserializeAsset(j, "audio", "audioFile"));
 				if (j.contains("volume"))
 					a.Volume = j["volume"].get<float>();
 				if (j.contains("pitch"))
@@ -859,7 +955,7 @@ namespace Pillar {
 			[](Entity src, Entity dst) {
 				if (!src.HasComponent<AudioSourceComponent>()) return;
 				auto& s = src.GetComponent<AudioSourceComponent>();
-				auto& d = dst.AddComponent<AudioSourceComponent>(s.AudioFile);
+				auto& d = dst.AddComponent<AudioSourceComponent>(s.AudioID);
 				d.Volume = s.Volume;
 				d.Pitch = s.Pitch;
 				d.Loop = s.Loop;

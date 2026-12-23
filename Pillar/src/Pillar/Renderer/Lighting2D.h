@@ -59,6 +59,7 @@ namespace Pillar
 			bool Valid = false;
 		};
 
+		// Lifetime is owned by Renderer::Init(window)/Shutdown(); don't call these from game code.
 		static void Init();
 		static void Shutdown();
 

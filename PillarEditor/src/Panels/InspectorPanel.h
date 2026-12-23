@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EditorPanel.h"
+#include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Entity.h"
 #include <glm/glm.hpp>
 
@@ -18,12 +19,15 @@ namespace PillarEditor {
     private:
         void DrawComponents(Pillar::Entity entity);
         void DrawAddComponentButton(Pillar::Entity entity);
+        void FinishTransformEdit();
 
         // Component-specific UI drawers
         void DrawTagComponent(Pillar::Entity entity);
         void DrawTransformComponent(Pillar::Entity entity);
         void DrawSpriteComponent(Pillar::Entity entity);
         void DrawCameraComponent(Pillar::Entity entity);
+        void DrawMeshRendererComponent(Pillar::Entity entity);
+        void DrawDirectionalLightComponent(Pillar::Entity entity);
         void DrawAnimationComponent(Pillar::Entity entity);
         void DrawLight2DComponent(Pillar::Entity entity);
         void DrawShadowCaster2DComponent(Pillar::Entity entity);
@@ -42,12 +46,13 @@ namespace PillarEditor {
         EditorLayer* m_EditorLayer = nullptr;
         
         // Track property edits for undo/redo
-        bool m_EditingPosition = false;
-        bool m_EditingRotation = false;
-        bool m_EditingScale = false;
-        glm::vec2 m_OldPosition{0.0f};
-        float m_OldRotation = 0.0f;
-        glm::vec2 m_OldScale{1.0f};
+        entt::entity m_EditedEntity = entt::null; // Set while a transform edit is in progress.
+        std::weak_ptr<Pillar::Scene> m_EditedScene;
+        Pillar::TransformComponent m_TransformBeforeEdit;
+
+        // The rotation as the user typed it, in degrees, and the rotation it stands for.
+        glm::vec3 m_Angles{ 0.0f };
+        glm::quat m_AnglesRotation{ 1.0f, 0.0f, 0.0f, 0.0f };
     };
 
 }

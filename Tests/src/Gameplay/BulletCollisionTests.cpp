@@ -5,6 +5,8 @@
 #include "Pillar/ECS/Entity.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Physics/VelocityComponent.h"
+#include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
+#include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Components/Gameplay/BulletComponent.h"
 #include "Pillar/ECS/Systems/BulletCollisionSystem.h"
 #include "Pillar/ECS/Systems/PhysicsSystem.h"
@@ -60,14 +62,14 @@ TEST(BulletCollisionTests, BulletLifetime_UpdatesTimeAlive)
 	bulletComp.Lifetime = 1.0f;
 	bulletComp.TimeAlive = 0.0f;
 
-	EXPECT_EQ(scene.GetRegistry().alive(), 1);
+	EXPECT_EQ(scene.GetEntityCount(), 1);
 
 	// Update for 0.5 seconds (TimeAlive should be tracked by game's BulletLifetimeSystem)
 	// BulletCollisionSystem only handles collision detection now
 	bulletSystem.OnUpdate(0.5f);
 	
 	// Bullet should still exist (collision system doesn't destroy bullets)
-	EXPECT_EQ(scene.GetRegistry().alive(), 1);
+	EXPECT_EQ(scene.GetEntityCount(), 1);
 }
 
 TEST(BulletCollisionTests, BulletHitsRemaining_StopsAtZero)
@@ -85,14 +87,14 @@ TEST(BulletCollisionTests, BulletHitsRemaining_StopsAtZero)
 	auto& bulletComp = bullet.AddComponent<BulletComponent>();
 	bulletComp.HitsRemaining = 0; // Already hit max targets
 
-	EXPECT_EQ(scene.GetRegistry().alive(), 1);
+	EXPECT_EQ(scene.GetEntityCount(), 1);
 
 	// BulletCollisionSystem doesn't destroy bullets - it just detects hits
 	// BulletLifetimeSystem (game code) handles destruction based on HitsRemaining
 	bulletSystem.OnUpdate(0.016f);
 	
 	// Bullet still exists (cleanup is done by BulletLifetimeSystem)
-	EXPECT_EQ(scene.GetRegistry().alive(), 1);
+	EXPECT_EQ(scene.GetEntityCount(), 1);
 }
 
 TEST(BulletCollisionTests, MultipleBullets_AllExist)
@@ -120,15 +122,53 @@ TEST(BulletCollisionTests, MultipleBullets_AllExist)
 	auto& b3 = bullet3.AddComponent<BulletComponent>();
 	b3.Lifetime = 1.5f;
 
-	EXPECT_EQ(scene.GetRegistry().alive(), 3);
+	EXPECT_EQ(scene.GetEntityCount(), 3);
 
 	// BulletCollisionSystem only detects collisions, doesn't manage lifetime
 	bulletSystem.OnUpdate(0.6f);
-	EXPECT_EQ(scene.GetRegistry().alive(), 3);  // All still exist
+	EXPECT_EQ(scene.GetEntityCount(), 3);  // All still exist
 
 	bulletSystem.OnUpdate(0.5f);
-	EXPECT_EQ(scene.GetRegistry().alive(), 3);  // All still exist
+	EXPECT_EQ(scene.GetEntityCount(), 3);  // All still exist
 
 	bulletSystem.OnUpdate(0.5f);
-	EXPECT_EQ(scene.GetRegistry().alive(), 3);  // All still exist
+	EXPECT_EQ(scene.GetEntityCount(), 3);  // All still exist
+}
+
+TEST(BulletCollisionTests, RaycastSkipsOwnerAndSensorFixtures)
+{
+	Scene scene;
+	Entity owner = scene.CreateEntity("Owner");
+	owner.GetComponent<TransformComponent>().SetPosition(1.5f, 0.0f);
+	owner.AddComponent<RigidbodyComponent>(b2_staticBody);
+	owner.AddComponent<ColliderComponent>(ColliderComponent::Box({ 0.5f, 0.5f }));
+
+	Entity sensor = scene.CreateEntity("Sensor");
+	sensor.GetComponent<TransformComponent>().SetPosition(3.0f, 0.0f);
+	sensor.AddComponent<RigidbodyComponent>(b2_staticBody);
+	auto& sensorCollider = sensor.AddComponent<ColliderComponent>(ColliderComponent::Box({ 0.5f, 0.5f }));
+	sensorCollider.IsSensor = true;
+
+	Entity target = scene.CreateEntity("Target");
+	target.GetComponent<TransformComponent>().SetPosition(5.0f, 0.0f);
+	target.AddComponent<RigidbodyComponent>(b2_staticBody);
+	target.AddComponent<ColliderComponent>(ColliderComponent::Box({ 0.5f, 0.5f }));
+
+	Entity bullet = scene.CreateEntity("Bullet");
+	bullet.AddComponent<VelocityComponent>(glm::vec2(10.0f, 0.0f));
+	bullet.AddComponent<BulletComponent>(owner, 1.0f);
+
+	PhysicsSystem physicsSystem;
+	physicsSystem.OnAttach(&scene);
+	BulletCollisionSystem bulletSystem(&physicsSystem);
+	bulletSystem.OnAttach(&scene);
+
+	std::string hitName;
+	bulletSystem.SetOnBulletHit([&hitName](Entity, Entity hit, float, const glm::vec2&)
+	{
+		hitName = hit.Name();
+	});
+
+	bulletSystem.OnUpdate(1.0f);
+	EXPECT_EQ(hitName, "Target");
 }

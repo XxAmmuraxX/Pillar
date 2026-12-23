@@ -19,7 +19,10 @@
 #include "Pillar/ECS/Components/Gameplay/BulletComponent.h"
 #include "Pillar/ECS/Components/Gameplay/XPGemComponent.h"
 #include <filesystem>
+#include <random>
 #include <fstream>
+#include <cmath>
+#include <glm/gtc/constants.hpp>
 #include <nlohmann/json.hpp>
 
 using namespace Pillar;
@@ -37,7 +40,7 @@ protected:
     {
         m_Scene = std::make_unique<Scene>("SerializationTestScene");
         
-        m_TempDir = std::filesystem::temp_directory_path() / "pillar_serialization_tests";
+        m_TempDir = std::filesystem::temp_directory_path() / ("pillar_serialization_tests" + std::to_string(std::random_device{}()));
         std::filesystem::create_directories(m_TempDir);
     }
 
@@ -87,9 +90,9 @@ TEST_F(ComponentSerializationTests, TransformComponent_ZeroValues)
 {
     Entity entity = m_Scene->CreateEntity("ZeroTransform");
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(0.0f, 0.0f);
-    transform.Scale = glm::vec2(0.0f, 0.0f);
-    transform.Rotation = 0.0f;
+    transform.SetPosition(0.0f, 0.0f);
+    transform.SetScale(0.0f, 0.0f);
+    transform.SetRotationZ(0.0f);
     
     Entity loaded = RoundTripEntity(entity);
     ASSERT_TRUE(loaded);
@@ -97,16 +100,16 @@ TEST_F(ComponentSerializationTests, TransformComponent_ZeroValues)
     auto& loadedTransform = loaded.GetComponent<TransformComponent>();
     EXPECT_NEAR(loadedTransform.Position.x, 0.0f, 0.001f);
     EXPECT_NEAR(loadedTransform.Scale.x, 0.0f, 0.001f);
-    EXPECT_NEAR(loadedTransform.Rotation, 0.0f, 0.001f);
+    EXPECT_NEAR(loadedTransform.GetRotationZ(), 0.0f, 0.001f);
 }
 
 TEST_F(ComponentSerializationTests, TransformComponent_NegativeValues)
 {
     Entity entity = m_Scene->CreateEntity("NegativeTransform");
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(-100.0f, -200.0f);
-    transform.Scale = glm::vec2(-1.0f, -2.0f);
-    transform.Rotation = -90.0f;
+    transform.SetPosition(-100.0f, -200.0f);
+    transform.SetScale(-1.0f, -2.0f);
+    transform.SetRotationZ(-90.0f);
     
     Entity loaded = RoundTripEntity(entity);
     ASSERT_TRUE(loaded);
@@ -115,16 +118,16 @@ TEST_F(ComponentSerializationTests, TransformComponent_NegativeValues)
     EXPECT_NEAR(loadedTransform.Position.x, -100.0f, 0.001f);
     EXPECT_NEAR(loadedTransform.Position.y, -200.0f, 0.001f);
     EXPECT_NEAR(loadedTransform.Scale.x, -1.0f, 0.001f);
-    EXPECT_NEAR(loadedTransform.Rotation, -90.0f, 0.001f);
+    EXPECT_NEAR(std::remainder(loadedTransform.GetRotationZ() - (-90.0f), glm::two_pi<float>()), 0.0f, 0.001f); // Radians: the same direction
 }
 
 TEST_F(ComponentSerializationTests, TransformComponent_LargeValues)
 {
     Entity entity = m_Scene->CreateEntity("LargeTransform");
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(1000000.0f, 2000000.0f);
-    transform.Scale = glm::vec2(1000.0f, 2000.0f);
-    transform.Rotation = 360.0f * 100;  // Many rotations
+    transform.SetPosition(1000000.0f, 2000000.0f);
+    transform.SetScale(1000.0f, 2000.0f);
+    transform.SetRotationZ(360.0f * 100);  // Many rotations
     
     Entity loaded = RoundTripEntity(entity);
     ASSERT_TRUE(loaded);
@@ -138,9 +141,9 @@ TEST_F(ComponentSerializationTests, TransformComponent_SmallValues)
 {
     Entity entity = m_Scene->CreateEntity("SmallTransform");
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(0.0001f, 0.0002f);
-    transform.Scale = glm::vec2(0.01f, 0.02f);
-    transform.Rotation = 0.001f;
+    transform.SetPosition(0.0001f, 0.0002f);
+    transform.SetScale(0.01f, 0.02f);
+    transform.SetRotationZ(0.001f);
     
     Entity loaded = RoundTripEntity(entity);
     ASSERT_TRUE(loaded);
@@ -238,7 +241,6 @@ TEST_F(ComponentSerializationTests, SpriteComponent_AllFields)
     sprite.FlipX = true;
     sprite.FlipY = true;
     // Empty path avoids AssetManager lookup during deserialization
-    sprite.TexturePath = "";
     
     Entity loaded = RoundTripEntity(entity);
     ASSERT_TRUE(loaded);
@@ -256,7 +258,7 @@ TEST_F(ComponentSerializationTests, SpriteComponent_AllFields)
     EXPECT_NEAR(loadedSprite.ZIndex, 10.0f, 0.001f);
     EXPECT_TRUE(loadedSprite.FlipX);
     EXPECT_TRUE(loadedSprite.FlipY);
-    EXPECT_TRUE(loadedSprite.TexturePath.empty());
+    EXPECT_FALSE(loadedSprite.TextureID);
 }
 
 TEST_F(ComponentSerializationTests, SpriteComponent_ZeroAlpha)
@@ -276,13 +278,12 @@ TEST_F(ComponentSerializationTests, SpriteComponent_EmptyTexturePath)
 {
     Entity entity = m_Scene->CreateEntity("NoTextureSprite");
     auto& sprite = entity.AddComponent<SpriteComponent>();
-    sprite.TexturePath = "";
     
     Entity loaded = RoundTripEntity(entity);
     ASSERT_TRUE(loaded);
     
     auto& loadedSprite = loaded.GetComponent<SpriteComponent>();
-    EXPECT_TRUE(loadedSprite.TexturePath.empty());
+    EXPECT_FALSE(loadedSprite.TextureID);
 }
 
 // -----------------------------------------------------------------------------
@@ -520,7 +521,7 @@ TEST_F(ComponentSerializationTests, MultipleComponents_AllPreserved)
     Entity entity = m_Scene->CreateEntity("FullEntity");
     
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(10.0f, 20.0f);
+    transform.SetPosition(10.0f, 20.0f);
     
     auto& sprite = entity.AddComponent<SpriteComponent>();
     sprite.Color = glm::vec4(0.5f, 0.5f, 0.5f, 1.0f);

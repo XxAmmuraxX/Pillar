@@ -6,6 +6,7 @@ namespace Pillar {
     ALCdevice* OpenALContext::s_Device = nullptr;
     ALCcontext* OpenALContext::s_Context = nullptr;
     bool OpenALContext::s_Initialized = false;
+    uint64_t OpenALContext::s_Generation = 0;
 
     bool OpenALContext::Init()
     {
@@ -57,6 +58,7 @@ namespace Pillar {
         PIL_CORE_INFO("OpenALContext: Version: {0}", version ? version : "Unknown");
 
         // Set default listener properties
+        ClearError();
         alListener3f(AL_POSITION, 0.0f, 0.0f, 0.0f);
         alListener3f(AL_VELOCITY, 0.0f, 0.0f, 0.0f);
         
@@ -64,8 +66,10 @@ namespace Pillar {
         ALfloat orientation[] = { 0.0f, 0.0f, -1.0f,  // Forward (looking into screen)
                                    0.0f, 1.0f, 0.0f }; // Up
         alListenerfv(AL_ORIENTATION, orientation);
+        CheckError("initialize listener");
 
         s_Initialized = true;
+        ++s_Generation;
         PIL_CORE_INFO("OpenALContext: Initialized successfully");
         return true;
     }
@@ -95,6 +99,7 @@ namespace Pillar {
         }
 
         s_Initialized = false;
+        ++s_Generation;
         PIL_CORE_INFO("OpenALContext: Shutdown complete");
     }
 
@@ -116,6 +121,13 @@ namespace Pillar {
             return false;
         }
         return true;
+    }
+
+    void OpenALContext::ClearError()
+    {
+        while (alGetError() != AL_NO_ERROR)
+        {
+        }
     }
 
 }

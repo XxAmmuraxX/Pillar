@@ -11,6 +11,7 @@
 #include <Pillar/ECS/Components/Gameplay/ParticleEmitterComponent.h>
 #include <Pillar/ECS/Components/Rendering/Light2DComponent.h>
 #include <Pillar/ECS/Components/Rendering/ShadowCaster2DComponent.h>
+#include <Pillar/Assets/AssetRegistry.h>
 #include <Pillar/Renderer/Texture.h>
 #include <Pillar/Utils/AssetManager.h>
 #include <box2d/b2_body.h>
@@ -31,6 +32,16 @@ namespace Game {
     class EntityFactory
     {
     public:
+        // Each picture is loaded once and shared by everything that shows it. Reading the file for
+        // every spawn would hold up the game, and sprites with different textures don't batch as well.
+        static std::shared_ptr<Pillar::Texture2D> GetTexture(const std::string& name)
+        {
+            auto& assets = Pillar::AssetRegistry::Get();
+            if (const auto id = assets.FindByPath("textures/" + name))
+                return assets.GetTexture(id);
+            return Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath(name)); // No .meta file
+        }
+
         // Create player entity at specified position
         static Pillar::Entity CreatePlayer(Pillar::Scene& scene, const glm::vec2& position)
         {
@@ -44,7 +55,7 @@ namespace Game {
             // Sprite - Red mage player character
             auto& sprite = player.AddComponent<Pillar::SpriteComponent>();
             sprite.Size = glm::vec2(1.5f, 1.5f);  // Larger player for visibility
-            sprite.Texture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("red_mage_wearing_a_hood/rotations/south.png"));
+            sprite.Texture = GetTexture("red_mage_wearing_a_hood/rotations/south.png");
             sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // White tint (no color change)
             sprite.Layer = "Player";
             sprite.OrderInLayer = 10;
@@ -165,17 +176,17 @@ namespace Game {
             switch (type)
             {
                 case EnemyType::Chaser:
-                    sprite.Texture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("hoodzy.png"));
+                    sprite.Texture = GetTexture("hoodzy.png");
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
                     sprite.Size = glm::vec2(1.8f, 1.8f);  // Increased from 1.0
                     break;
                 case EnemyType::Shooter:
-                    sprite.Texture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("evil_archer/rotations/south.png"));
+                    sprite.Texture = GetTexture("evil_archer/rotations/south.png");
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
                     sprite.Size = glm::vec2(1.8f, 1.8f);  // Increased from 1.0
                     break;
                 case EnemyType::Swarm:
-                    sprite.Texture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("goblin_with_a_sword/rotations/south.png"));
+                    sprite.Texture = GetTexture("goblin_with_a_sword/rotations/south.png");
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
                     sprite.Size = glm::vec2(1.4f, 1.4f);  // Increased from 0.8
                     break;
@@ -287,17 +298,17 @@ namespace Game {
             {
                 case PowerUpType::Health:
                     // MED-STIM: Cracked syringe with glowing green fluid
-                    sprite.Texture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("powerups/medstim.png"));
+                    sprite.Texture = GetTexture("powerups/medstim.png");
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // No tint, use texture colors
                     break;
                 case PowerUpType::SpeedBoost:
                     // ADRENALINE SHOT: Yellow auto-injector
-                    sprite.Texture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("powerups/adrenaline.png"));
+                    sprite.Texture = GetTexture("powerups/adrenaline.png");
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // No tint
                     break;
                 case PowerUpType::Magnet:
                     // SALVAGE BEACON: Blinking antenna
-                    sprite.Texture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("Coins.png"));
+                    sprite.Texture = GetTexture("Coins.png");
                     sprite.Color = glm::vec4(0.6f, 0.2f, 0.8f, 1.0f);  // Toxic purple tint
                     break;
                 default:
@@ -444,15 +455,15 @@ namespace Game {
             switch (type)
             {
                 case BossType::Behemoth:
-                    sprite.Texture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("Large_Behemoth/rotations/south.png"));
+                    sprite.Texture = GetTexture("Large_Behemoth/rotations/south.png");
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // No tint needed
                     break;
                 case BossType::Swarm_Queen:
-                    sprite.Texture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("goblin_queen_with_a_staff/rotations/south.png"));
+                    sprite.Texture = GetTexture("goblin_queen_with_a_staff/rotations/south.png");
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // No tint needed
                     break;
                 case BossType::Devastator:
-                    sprite.Texture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("monster_with_a_bow/rotations/south.png"));
+                    sprite.Texture = GetTexture("monster_with_a_bow/rotations/south.png");
                     sprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // No tint needed
                     break;
             }

@@ -50,8 +50,8 @@ public:
     static bool IsActionReleased(const std::string& actionName);
 
 private:
-    static void OnScroll(float xOffset, float yOffset);
-    friend class WindowsWindow;
+    friend class Application;
+    static void ResetWindowState();
 };
 
 }

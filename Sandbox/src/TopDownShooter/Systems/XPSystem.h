@@ -86,7 +86,7 @@ namespace Game {
                 }
 
                 // Calculate distance to player
-                float distance = glm::distance(transform.Position, playerPos);
+                float distance = glm::distance(transform.GetPosition2D(), playerPos);
 
                 // Check collection
                 if (distance < pickupRadius)
@@ -97,7 +97,7 @@ namespace Game {
                     gameState.GetStats().Score += orb.XPValue;
                     
                     // Spawn XP collect effect
-                    EffectFactory::SpawnXPCollectEffect(*m_Scene, transform.Position);
+                    EffectFactory::SpawnXPCollectEffect(*m_Scene, transform.GetPosition2D());
                     
                     // Check for level up
                     if (gameState.GetStats().PlayerLevel > previousLevel)
@@ -124,14 +124,14 @@ namespace Game {
                 // Magnet attraction
                 if (distance < magnetRadius)
                 {
-                    glm::vec2 toPlayer = playerPos - transform.Position;
+                    glm::vec2 toPlayer = playerPos - transform.GetPosition2D();
                     if (glm::length(toPlayer) > 0.001f)
                     {
                         toPlayer = glm::normalize(toPlayer);
                         
                         // Move faster as orb gets closer
                         float speedMultiplier = 1.0f + (1.0f - distance / magnetRadius) * 2.0f;
-                        glm::vec2 newPos = transform.Position + toPlayer * orb.MoveSpeed * speedMultiplier * dt;
+                        glm::vec2 newPos = transform.GetPosition2D() + toPlayer * orb.MoveSpeed * speedMultiplier * dt;
                         transform.SetPosition(newPos);
                         orb.OriginalPosition = newPos;  // Update original for bobbing
                     }

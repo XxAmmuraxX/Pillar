@@ -1,0 +1,146 @@
+﻿BUILD: MSVC 1952 SSE2 GLM default (packed)
+
+== hierarchy: trees of 21 nodes, depth 3, creation order shuffled, sizeof(LocalTRS)=40 sizeof(vec3)=12
+A linear-scan UUID lookup, walk to root per entity         N=2100    med    3.9222 ms  min    3.4757 ms   1867.71 ns/item
+B hash-map UUID lookup, walk to root per entity            N=2100    med    0.2252 ms  min    0.2228 ms    107.24 ns/item
+C entity-handle parent, walk to root per entity            N=2100    med    0.1648 ms  min    0.1622 ms     78.48 ns/item
+D recursion from roots via child links (registry.get)      N=2100    med    0.0801 ms  min    0.0777 ms     38.14 ns/item
+   one-off: registry.sort<Hier>(depth) 0.026 ms, sort_as two more pools 0.033 ms
+E EnTT pools sorted by depth, single linear pass           N=2100    med    0.0653 ms  min    0.0650 ms     31.10 ns/item
+E2 same after re-sorting an already sorted pool (sort cost) N=2100    med    0.0055 ms  min    0.0055 ms      2.62 ns/item
+F flat depth-ordered arrays, glm mat4, recompute all       N=2100    med    0.0438 ms  min    0.0435 ms     20.86 ns/item
+G flat arrays, 3x4 affine + SSE, recompute all             N=2100    med    0.0175 ms  min    0.0174 ms      8.33 ns/item
+H flat+SSE+dirty byte, 0% locals changed (0% updated)      N=2100    med    0.0020 ms  min    0.0019 ms      0.95 ns/item
+H flat+SSE+dirty byte, 1% locals changed (4% updated)      N=2100    med    0.0032 ms  min    0.0030 ms      1.52 ns/item
+H flat+SSE+dirty byte, 10% locals changed (26% updated)    N=2100    med    0.0078 ms  min    0.0074 ms      3.71 ns/item
+H flat+SSE+dirty byte, 50% locals changed (84% updated)    N=2100    med    0.0175 ms  min    0.0173 ms      8.33 ns/item
+H flat+SSE+dirty byte, 100% locals changed (100% updated)  N=2100    med    0.0181 ms  min    0.0180 ms      8.62 ns/item
+I memcpy all world matrices 64 B each (cached RAM)         N=2100    med    0.0027 ms  min    0.0026 ms      1.29 ns/item
+I2 memcpy all world matrices 48 B each (cached RAM)        N=2100    med    0.0021 ms  min    0.0020 ms      1.00 ns/item
+L1 random lookup: unordered_map<uuid,entity>               N=2100    med    0.0090 ms  min    0.0089 ms      4.29 ns/item
+L2 random lookup: registry.get<LocalTRS>(entity)           N=2100    med    0.0085 ms  min    0.0084 ms      4.05 ns/item
+L3 random lookup: flat array index                         N=2100    med    0.0012 ms  min    0.0012 ms      0.57 ns/item
+
+== hierarchy: trees of 21 nodes, depth 3, creation order shuffled, sizeof(LocalTRS)=40 sizeof(vec3)=12
+B hash-map UUID lookup, walk to root per entity            N=10500   med    1.6346 ms  min    1.4617 ms    155.68 ns/item
+C entity-handle parent, walk to root per entity            N=10500   med    0.9617 ms  min    0.9371 ms     91.59 ns/item
+D recursion from roots via child links (registry.get)      N=10500   med    0.4706 ms  min    0.4470 ms     44.82 ns/item
+   one-off: registry.sort<Hier>(depth) 0.144 ms, sort_as two more pools 0.164 ms
+E EnTT pools sorted by depth, single linear pass           N=10500   med    0.3587 ms  min    0.3509 ms     34.16 ns/item
+E2 same after re-sorting an already sorted pool (sort cost) N=10500   med    0.0279 ms  min    0.0275 ms      2.66 ns/item
+F flat depth-ordered arrays, glm mat4, recompute all       N=10500   med    0.2199 ms  min    0.2176 ms     20.94 ns/item
+G flat arrays, 3x4 affine + SSE, recompute all             N=10500   med    0.0868 ms  min    0.0865 ms      8.27 ns/item
+H flat+SSE+dirty byte, 0% locals changed (0% updated)      N=10500   med    0.0102 ms  min    0.0101 ms      0.97 ns/item
+H flat+SSE+dirty byte, 1% locals changed (2% updated)      N=10500   med    0.0143 ms  min    0.0141 ms      1.36 ns/item
+H flat+SSE+dirty byte, 10% locals changed (26% updated)    N=10500   med    0.0471 ms  min    0.0446 ms      4.49 ns/item
+H flat+SSE+dirty byte, 50% locals changed (83% updated)    N=10500   med    0.0931 ms  min    0.0927 ms      8.87 ns/item
+H flat+SSE+dirty byte, 100% locals changed (100% updated)  N=10500   med    0.0903 ms  min    0.0901 ms      8.60 ns/item
+I memcpy all world matrices 64 B each (cached RAM)         N=10500   med    0.0178 ms  min    0.0175 ms      1.70 ns/item
+I2 memcpy all world matrices 48 B each (cached RAM)        N=10500   med    0.0103 ms  min    0.0102 ms      0.98 ns/item
+L1 random lookup: unordered_map<uuid,entity>               N=10500   med    0.0686 ms  min    0.0614 ms      6.53 ns/item
+L2 random lookup: registry.get<LocalTRS>(entity)           N=10500   med    0.0461 ms  min    0.0460 ms      4.39 ns/item
+L3 random lookup: flat array index                         N=10500   med    0.0059 ms  min    0.0058 ms      0.56 ns/item
+
+== hierarchy: trees of 21 nodes, depth 3, creation order shuffled, sizeof(LocalTRS)=40 sizeof(vec3)=12
+B hash-map UUID lookup, walk to root per entity            N=105000  med   75.7637 ms  min   53.8109 ms    721.56 ns/item
+C entity-handle parent, walk to root per entity            N=105000  med   21.7413 ms  min   16.5939 ms    207.06 ns/item
+D recursion from roots via child links (registry.get)      N=105000  med   11.8439 ms  min   10.1367 ms    112.80 ns/item
+   one-off: registry.sort<Hier>(depth) 2.346 ms, sort_as two more pools 2.486 ms
+E EnTT pools sorted by depth, single linear pass           N=105000  med    4.7715 ms  min    4.1904 ms     45.44 ns/item
+E2 same after re-sorting an already sorted pool (sort cost) N=105000  med    0.2604 ms  min    0.2420 ms      2.48 ns/item
+F flat depth-ordered arrays, glm mat4, recompute all       N=105000  med    1.9943 ms  min    1.8770 ms     18.99 ns/item
+G flat arrays, 3x4 affine + SSE, recompute all             N=105000  med    0.8042 ms  min    0.7668 ms      7.66 ns/item
+H flat+SSE+dirty byte, 0% locals changed (0% updated)      N=105000  med    0.0898 ms  min    0.0881 ms      0.86 ns/item
+H flat+SSE+dirty byte, 1% locals changed (3% updated)      N=105000  med    0.1403 ms  min    0.1341 ms      1.34 ns/item
+H flat+SSE+dirty byte, 10% locals changed (25% updated)    N=105000  med    0.5750 ms  min    0.4687 ms      5.48 ns/item
+H flat+SSE+dirty byte, 50% locals changed (83% updated)    N=105000  med    0.9481 ms  min    0.8809 ms      9.03 ns/item
+H flat+SSE+dirty byte, 100% locals changed (100% updated)  N=105000  med    0.8860 ms  min    0.8373 ms      8.44 ns/item
+I memcpy all world matrices 64 B each (cached RAM)         N=105000  med    0.2264 ms  min    0.1881 ms      2.16 ns/item
+I2 memcpy all world matrices 48 B each (cached RAM)        N=105000  med    0.1570 ms  min    0.1428 ms      1.50 ns/item
+L1 random lookup: unordered_map<uuid,entity>               N=105000  med    2.5786 ms  min    1.9943 ms     24.56 ns/item
+L2 random lookup: registry.get<LocalTRS>(entity)           N=105000  med    1.5667 ms  min    0.7894 ms     14.92 ns/item
+L3 random lookup: flat array index                         N=105000  med    0.1252 ms  min    0.1132 ms      1.19 ns/item
+
+== ECS iteration (EnTT 3.13.2), pools filled in different random orders
+view<Pos,Vel> two unsorted pools                           N=10000   med    0.0471 ms  min    0.0468 ms      4.71 ns/item
+view<Pos,Vel> after sort<Pos,Vel>                          N=10000   med    0.0466 ms  min    0.0463 ms      4.66 ns/item
+owning group<Pos,Vel>                                      N=10000   med    0.0112 ms  min    0.0111 ms      1.12 ns/item
+single view, 12 B component                                N=10000   med    0.0048 ms  min    0.0048 ms      0.48 ns/item
+single view, same field inside a 200 B component           N=10000   med    0.0049 ms  min    0.0048 ms      0.49 ns/item
+plain arrays, same work                                    N=10000   med    0.0079 ms  min    0.0076 ms      0.79 ns/item
+
+== ECS iteration (EnTT 3.13.2), pools filled in different random orders
+view<Pos,Vel> two unsorted pools                           N=100000  med    0.8111 ms  min    0.7435 ms      8.11 ns/item
+view<Pos,Vel> after sort<Pos,Vel>                          N=100000  med    0.5969 ms  min    0.5566 ms      5.97 ns/item
+owning group<Pos,Vel>                                      N=100000  med    0.1211 ms  min    0.1159 ms      1.21 ns/item
+single view, 12 B component                                N=100000  med    0.0526 ms  min    0.0485 ms      0.53 ns/item
+single view, same field inside a 200 B component           N=100000  med    0.4153 ms  min    0.3129 ms      4.15 ns/item
+plain arrays, same work                                    N=100000  med    0.0757 ms  min    0.0708 ms      0.76 ns/item
+
+== culling wide view: 1000 objects, 23.3% visible
+naive: transform 8 corners per object (glm)                N=1000    med    0.0412 ms  min    0.0410 ms     41.20 ns/item
+scalar AoS centre/extent, 6 planes, early-out              N=1000    med    0.0043 ms  min    0.0043 ms      4.30 ns/item
+SoA SSE 4-wide brute force                                 N=1000    med    0.0020 ms  min    0.0019 ms      2.00 ns/item
+BVH (median split, leaf<=64, SIMD leaves)                  N=1000    med    0.0010 ms  min    0.0009 ms      1.00 ns/item
+   BVH build 0.083 ms (31 nodes); visible brute=233 bvh=233 naive=233
+
+== culling wide view: 10000 objects, 25.2% visible
+naive: transform 8 corners per object (glm)                N=10000   med    0.4251 ms  min    0.4126 ms     42.51 ns/item
+scalar AoS centre/extent, 6 planes, early-out              N=10000   med    0.1056 ms  min    0.1023 ms     10.56 ns/item
+SoA SSE 4-wide brute force                                 N=10000   med    0.0191 ms  min    0.0190 ms      1.91 ns/item
+BVH (median split, leaf<=64, SIMD leaves)                  N=10000   med    0.0039 ms  min    0.0038 ms      0.39 ns/item
+   BVH build 1.466 ms (511 nodes); visible brute=2521 bvh=2521 naive=2521
+
+== culling wide view: 100000 objects, 25.5% visible
+naive: transform 8 corners per object (glm)                N=100000  med    4.7347 ms  min    4.4872 ms     47.35 ns/item
+scalar AoS centre/extent, 6 planes, early-out              N=100000  med    1.4412 ms  min    1.3901 ms     14.41 ns/item
+SoA SSE 4-wide brute force                                 N=100000  med    0.2156 ms  min    0.2123 ms      2.16 ns/item
+BVH (median split, leaf<=64, SIMD leaves)                  N=100000  med    0.0273 ms  min    0.0271 ms      0.27 ns/item
+   BVH build 26.315 ms (4095 nodes); visible brute=25506 bvh=25506 naive=25506
+
+== culling wide view: 1000000 objects, 25.6% visible
+naive: transform 8 corners per object (glm)                N=1000000 med   46.6983 ms  min   44.3169 ms     46.70 ns/item
+scalar AoS centre/extent, 6 planes, early-out              N=1000000 med   14.7142 ms  min   13.8899 ms     14.71 ns/item
+SoA SSE 4-wide brute force                                 N=1000000 med    2.0332 ms  min    1.9478 ms      2.03 ns/item
+BVH (median split, leaf<=64, SIMD leaves)                  N=1000000 med    0.1739 ms  min    0.1726 ms      0.17 ns/item
+   BVH build 445.770 ms (32767 nodes); visible brute=256260 bvh=256260 naive=256260
+
+== culling narrow view: 10000 objects, 1.7% visible
+naive: transform 8 corners per object (glm)                N=10000   med    0.4161 ms  min    0.3934 ms     41.61 ns/item
+scalar AoS centre/extent, 6 planes, early-out              N=10000   med    0.0727 ms  min    0.0678 ms      7.27 ns/item
+SoA SSE 4-wide brute force                                 N=10000   med    0.0193 ms  min    0.0191 ms      1.93 ns/item
+BVH (median split, leaf<=64, SIMD leaves)                  N=10000   med    0.0023 ms  min    0.0023 ms      0.23 ns/item
+   BVH build 1.459 ms (511 nodes); visible brute=172 bvh=172 naive=172
+
+== culling narrow view: 100000 objects, 1.6% visible
+naive: transform 8 corners per object (glm)                N=100000  med    4.3022 ms  min    4.1150 ms     43.02 ns/item
+scalar AoS centre/extent, 6 planes, early-out              N=100000  med    0.9982 ms  min    0.9332 ms      9.98 ns/item
+SoA SSE 4-wide brute force                                 N=100000  med    0.1963 ms  min    0.1868 ms      1.96 ns/item
+BVH (median split, leaf<=64, SIMD leaves)                  N=100000  med    0.0115 ms  min    0.0114 ms      0.12 ns/item
+   BVH build 24.033 ms (4095 nodes); visible brute=1603 bvh=1603 naive=1603
+
+== sorting draws: 16-byte {64-bit key, index}; 16 pipelines, 512 materials, 1024 meshes, 16-bit depth
+std::sort                                                  N=1000    med    0.0088 ms  min    0.0086 ms      8.80 ns/item
+LSD radix 8-bit, skip constant bytes                       N=1000    med    0.0090 ms  min    0.0087 ms      9.00 ns/item
+std::sort, ~2% out of place (last frame's order)           N=1000    med    0.0037 ms  min    0.0035 ms      3.70 ns/item
+
+== sorting draws: 16-byte {64-bit key, index}; 16 pipelines, 512 materials, 1024 meshes, 16-bit depth
+std::sort                                                  N=10000   med    0.4666 ms  min    0.4309 ms     46.66 ns/item
+LSD radix 8-bit, skip constant bytes                       N=10000   med    0.1090 ms  min    0.1053 ms     10.90 ns/item
+std::sort, ~2% out of place (last frame's order)           N=10000   med    0.0602 ms  min    0.0582 ms      6.02 ns/item
+
+== sorting draws: 16-byte {64-bit key, index}; 16 pipelines, 512 materials, 1024 meshes, 16-bit depth
+std::sort                                                  N=100000  med    6.0599 ms  min    5.6789 ms     60.60 ns/item
+LSD radix 8-bit, skip constant bytes                       N=100000  med    1.2813 ms  min    1.1521 ms     12.81 ns/item
+std::sort, ~2% out of place (last frame's order)           N=100000  med    0.7842 ms  min    0.7414 ms      7.84 ns/item
+
+== resource reference per draw, 200 shared meshes, one thread
+copy shared_ptr into a draw list, then clear it            N=10000   med    0.0980 ms  min    0.0977 ms      9.80 ns/item
+copy raw pointer                                           N=10000   med    0.0091 ms  min    0.0090 ms      0.91 ns/item
+copy 32-bit handle, index + generation check               N=10000   med    0.0110 ms  min    0.0109 ms      1.10 ns/item
+
+== per-frame allocation: N blocks of 64 bytes, allocate all then free all
+new/delete (Windows process heap)                          N=10000   med    0.5859 ms  min    0.5199 ms     58.59 ns/item
+bump arena, reset once                                     N=10000   med    0.0189 ms  min    0.0184 ms      1.89 ns/item
+std::vector<uint64_t> push_back, no reserve                N=10000   med    0.0132 ms  min    0.0124 ms      1.32 ns/item
+std::vector<uint64_t> kept across frames, clear()          N=10000   med    0.0067 ms  min    0.0064 ms      0.67 ns/item
