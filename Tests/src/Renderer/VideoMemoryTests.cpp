@@ -3,6 +3,8 @@
 #include "BackendFixture.h"
 #include "Pillar/Renderer/Texture.h"
 
+#include <string>
+
 using namespace Pillar;
 using namespace BackendTests;
 
@@ -24,6 +26,10 @@ namespace {
             EXPECT_GT(before.Budget, before.Used);
         if (GetParam() == RendererAPI::OpenGL)
             return; // Other programs change the number too.
+        // Vulkan without a graphics card reports the memory of the whole computer, and a texture
+        // only counts once something is written into it.
+        if (device->GetAdapterName().find("llvmpipe") != std::string::npos)
+            return;
 
         constexpr uint64_t textureBytes = 4096ull * 4096 * 4;
         auto texture = Texture2D::Create(4096, 4096);
