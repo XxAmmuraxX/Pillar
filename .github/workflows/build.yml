@@ -101,7 +101,6 @@ jobs:
         with:
           install_runtime: true
           install_lavapipe: true
-          lavapipe_destination: C:\lavapipe
           cache: true
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -115,12 +114,15 @@ jobs:
 
       - name: Run Vulkan tests
         run: |
-          $env:VK_LAYER_PATH = "$env:VULKAN_SDK\Bin"
+          # These machines run everything as administrator, and then Vulkan ignores VK_LAYER_PATH and
+          # VK_DRIVER_FILES. The step above registered the driver. This registers the validation layer.
+          $layers = 'HKLM:\SOFTWARE\Khronos\Vulkan\ExplicitLayers'
+          New-Item $layers -Force | Out-Null
+          New-ItemProperty $layers -Name "$env:VULKAN_SDK\Bin\VkLayer_khronos_validation.json" -Value 0 -PropertyType DWord -Force | Out-Null
           .\bin\Debug-x64\Tests\PillarTests.exe --gtest_output=xml:vulkan-results.xml "--gtest_filter=*Vulkan*:*EngineShader*-*Performance*"
         env:
           GALLIUM_DRIVER: llvmpipe
           PILLAR_VULKAN_VALIDATION: 1
-          VK_DRIVER_FILES: C:\lavapipe\share\vulkan\icd.d\lvp_icd.x86_64.json
 
       - name: Publish Test Results
         uses: EnricoMi/publish-unit-test-result-action/windows@v2
