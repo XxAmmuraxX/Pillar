@@ -19,7 +19,7 @@ The team chose the best end result over the quickest route for each design quest
 | 4 | Meshes, materials, cameras and mesh rendering | Done |
 | 5 | 3D editor | Done |
 | 6 | glTF import | Done |
-| 7 | Measure and widen test coverage | Done. Still open: an AMD card, and a green run of the new CI job |
+| 7 | Measure and widen test coverage | Done. Still open: an AMD card |
 | 8 | Instancing and other tuning | Done |
 | 9 | Lamps, sun shadows, smooth edges, many objects | Done |
 
@@ -186,7 +186,7 @@ Known limits: no animation, no skins, and occlusion maps are left out with a war
 - [ ] Test on one recent AMD card before claiming support. Not possible on this laptop.
 - [x] Move disk and decode work to background jobs if measurements show stalls. They did: one large picture held up the game for 30 to 180 ms.
 - [x] Test resizing, minimize and restore, repeated asset replacement and memory pressure.
-- [ ] Add a Vulkan CI job and keep the OpenGL-only build. CI checks counts (draws, triangles, bytes), never times. The job is written (`vulkan` in `.github/workflows/build.yml`). Its first run stopped while configuring, because ImGuizmo's newest version brings a CMake file that uses the same target name as ours. That is fixed, but no run has passed yet.
+- [x] Add a Vulkan CI job and keep the OpenGL-only build. CI checks counts (draws, triangles, bytes), never times. The job is `vulkan` in `.github/workflows/build.yml`. Both jobs build with GCC and draw on the processor, so they also catch code that only MSVC accepts.
 
 ## Phase 8: Instancing and other tuning
 
