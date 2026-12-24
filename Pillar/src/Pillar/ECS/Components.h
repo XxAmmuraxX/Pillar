@@ -23,6 +23,8 @@
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Components/Physics/VelocityComponent.h"
+#include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
+#include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
 
 // Rendering components
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"

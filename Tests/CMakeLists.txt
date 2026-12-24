@@ -124,6 +124,8 @@ add_executable(PillarTests
     src/Physics/Box2DContactListenerTests.cpp
     src/Physics/Box2DBodyFactoryTests.cpp
     src/Physics/PhysicsSystemTests.cpp
+    src/Physics/Physics3DTests.cpp
+    src/Physics/Physics3DSpeed.cpp
     
     # ===================
     # Integration Tests

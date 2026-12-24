@@ -64,6 +64,7 @@ namespace PillarEditor {
         m_VelocitySystem = std::make_unique<Pillar::VelocityIntegrationSystem>();
         m_PhysicsSystem = std::make_unique<Pillar::PhysicsSystem>(glm::vec2(0.0f, -9.81f)); // Gravity
         m_PhysicsSyncSystem = std::make_unique<Pillar::PhysicsSyncSystem>();
+        m_Physics3DSystem = std::make_unique<Pillar::Physics3DSystem>();
         m_BulletCollisionSystem = std::make_unique<Pillar::BulletCollisionSystem>(m_PhysicsSystem.get()); // Needs PhysicsSystem
         m_XPCollectionSystem = std::make_unique<Pillar::XPCollectionSystem>(2.0f); // Cell size
         m_AudioSystem = std::make_unique<Pillar::AudioSystem>();
@@ -160,6 +161,9 @@ namespace PillarEditor {
             if (m_PhysicsSyncSystem)
                 m_PhysicsSyncSystem->OnUpdate(deltaTime);
             
+            if (m_Physics3DSystem)
+                m_Physics3DSystem->OnUpdate(deltaTime);
+
             // 3. Collision & Gameplay
             if (m_BulletCollisionSystem)
                 m_BulletCollisionSystem->OnUpdate(deltaTime);
@@ -1169,6 +1173,10 @@ namespace PillarEditor {
                     CreateMeshEntity("Cube", Pillar::BuiltinAssets::Cube);
                 if (ImGui::MenuItem("Sphere"))
                     CreateMeshEntity("Sphere", Pillar::BuiltinAssets::Sphere);
+                if (ImGui::MenuItem("Capsule"))
+                    CreateMeshEntity("Capsule", Pillar::BuiltinAssets::Capsule);
+                if (ImGui::MenuItem("Cylinder"))
+                    CreateMeshEntity("Cylinder", Pillar::BuiltinAssets::Cylinder);
                 if (ImGui::MenuItem("Plane"))
                     CreateMeshEntity("Plane", Pillar::BuiltinAssets::Plane);
                 if (ImGui::MenuItem("Sun"))
@@ -2293,6 +2301,8 @@ namespace PillarEditor {
             m_PhysicsSystem->OnAttach(m_ActiveScene.get());
         if (m_PhysicsSyncSystem)
             m_PhysicsSyncSystem->OnAttach(m_ActiveScene.get());
+        if (m_Physics3DSystem)
+            m_Physics3DSystem->OnAttach(m_ActiveScene.get());
         if (m_AudioSystem)
             m_AudioSystem->OnAttach(m_ActiveScene.get());
         if (m_ParticleSystem)
@@ -2337,6 +2347,8 @@ namespace PillarEditor {
             m_PhysicsSystem->OnDetach();
         if (m_PhysicsSyncSystem)
             m_PhysicsSyncSystem->OnDetach();
+        if (m_Physics3DSystem)
+            m_Physics3DSystem->OnDetach();
         if (m_AudioSystem)
             m_AudioSystem->OnDetach();
         if (m_ParticleSystem)

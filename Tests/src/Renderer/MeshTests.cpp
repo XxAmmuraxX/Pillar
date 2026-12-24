@@ -161,8 +161,30 @@ namespace {
         for (uint32_t i = 0; i < sphere.PositionStream.size(); ++i)
             ExpectNear(sphere.Unpack(i).Position, sphere.Unpack(i).Normal * 0.5f, 0.001f);
         ExpectFrontFacesFollowNormals(sphere);
+
+        const MeshData capsule = MeshData::CreateCapsule(0.5f, 2.0f);
+        ASSERT_TRUE(capsule.IsValid());
+        ExpectNear(capsule.Box.Min, glm::vec3(-0.5f, -1.0f, -0.5f), 0.001f);
+        ExpectNear(capsule.Box.Max, glm::vec3(0.5f, 1.0f, 0.5f), 0.001f);
+        for (uint32_t i = 0; i < capsule.PositionStream.size(); ++i)
+        {
+            const MeshVertex vertex = capsule.Unpack(i);
+            const glm::vec3 middle(0.0f, vertex.Position.y > 0.0f ? 0.5f : -0.5f, 0.0f);
+            ExpectNear(vertex.Position, middle + vertex.Normal * 0.5f, 0.001f);
+        }
+        ExpectFrontFacesFollowNormals(capsule);
+
+        const MeshData cylinder = MeshData::CreateCylinder(0.5f, 1.0f, 32);
+        ASSERT_TRUE(cylinder.IsValid());
+        EXPECT_EQ(cylinder.Indices.size(), 32u * 4 * 3); // One triangle for each end, and two for the side
+        ExpectNear(cylinder.Box.Min, glm::vec3(-0.5f), 0.001f);
+        ExpectNear(cylinder.Box.Max, glm::vec3(0.5f), 0.001f);
+        ExpectFrontFacesFollowNormals(cylinder);
+
         // Too few parts to enclose anything are raised to the smallest closed shape.
         EXPECT_TRUE(MeshData::CreateSphere(0, 0).IsValid());
+        EXPECT_TRUE(MeshData::CreateCapsule(0.5f, 0.0f, 0, 0).IsValid());
+        EXPECT_TRUE(MeshData::CreateCylinder(0.5f, 1.0f, 0).IsValid());
     }
 
     constexpr uint32_t kSize = 128;

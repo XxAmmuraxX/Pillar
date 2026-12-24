@@ -14,6 +14,7 @@ namespace Pillar {
 	// Forward declarations
 	class Entity;
 	class PhysicsSystem;
+	class Physics3DSystem;
 	class AnimationSystem;
 	class SceneSerializer;
 
@@ -98,6 +99,8 @@ namespace Pillar {
 		// Physics system management
 		void SetPhysicsSystem(PhysicsSystem* physicsSystem) { m_PhysicsSystem = physicsSystem; }
 		PhysicsSystem* GetPhysicsSystem() const { return m_PhysicsSystem; }
+		void SetPhysics3DSystem(Physics3DSystem* physics) { m_Physics3DSystem = physics; }
+		Physics3DSystem* GetPhysics3DSystem() const { return m_Physics3DSystem; }
 
 		// Animation system management
 		void SetAnimationSystem(AnimationSystem* animationSystem) { m_AnimationSystem = animationSystem; }
@@ -142,6 +145,7 @@ namespace Pillar {
 		std::string m_FilePath;
 		SceneState m_State = SceneState::Edit;
 		PhysicsSystem* m_PhysicsSystem = nullptr;
+		Physics3DSystem* m_Physics3DSystem = nullptr;
 		AnimationSystem* m_AnimationSystem = nullptr;
 
 		friend class Entity;

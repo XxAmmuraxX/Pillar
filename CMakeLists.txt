@@ -239,6 +239,8 @@ if(PILLAR_ENABLE_VULKAN)
     target_link_libraries(imgui PRIVATE Vulkan::Vulkan)
 endif()
 
+include(cmake/Jolt.cmake)
+
 function(pillar_copy_vulkan_runtime target)
     if(PILLAR_ENABLE_VULKAN)
         add_custom_command(TARGET ${target} POST_BUILD
@@ -434,6 +436,7 @@ if(PILLAR_ENABLE_SDK_INSTALL)
   install(FILES "${glm_SOURCE_DIR}/copying.txt" DESTINATION "licenses/third-party/glm")
   install(FILES "${imgui_SOURCE_DIR}/LICENSE.txt" DESTINATION "licenses/third-party/imgui")
   install(FILES "${IMGUIZMO_DIR}/../LICENSE" DESTINATION "licenses/third-party/imguizmo")
+  install(FILES "${jolt_SOURCE_DIR}/LICENSE" DESTINATION "licenses/third-party/jolt")
   install(FILES "${meshoptimizer_SOURCE_DIR}/LICENSE.md" DESTINATION "licenses/third-party/meshoptimizer")
   install(FILES "${nlohmann_json_SOURCE_DIR}/LICENSE.MIT" DESTINATION "licenses/third-party/nlohmann-json")
   install(FILES "${openal_SOURCE_DIR}/COPYING" "${openal_SOURCE_DIR}/LICENSE-pffft"

@@ -10,6 +10,8 @@
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
+#include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
+#include "Pillar/ECS/Systems/Physics3DSystem.h"
 #include "Pillar/ECS/SceneRenderer.h"
 #include "Pillar/Input.h"
 #include "Pillar/KeyCodes.h"
@@ -105,13 +107,13 @@ namespace PillarEditor {
                     DrawWorldLine(corner(i), corner(i | axis), color);
     }
 
-    void ViewportPanel::DrawWorldCircle(const glm::vec3& center, const glm::vec3& right, const glm::vec3& up, uint32_t color)
+    void ViewportPanel::DrawWorldCircle(const glm::vec3& center, const glm::vec3& right, const glm::vec3& up, uint32_t color, float turn)
     {
         constexpr int parts = 48;
         glm::vec3 last = center + right;
         for (int i = 1; i <= parts; ++i)
         {
-            const float angle = glm::two_pi<float>() * i / parts;
+            const float angle = turn * i / parts;
             const glm::vec3 next = center + right * std::cos(angle) + up * std::sin(angle);
             DrawWorldLine(last, next, color);
             last = next;
@@ -140,6 +142,47 @@ namespace PillarEditor {
         const glm::vec3 along = forward * std::cos(lamp.OuterAngle);
         for (const glm::vec3 side : { right, -right, up, -up })
             DrawWorldLine(center, center + (along + side * std::sin(lamp.OuterAngle)) * lamp.Range, color);
+    }
+
+    // The shape that the 3D physics uses, which is often simpler than what is drawn.
+    void ViewportPanel::DrawCollider3DShape(entt::entity entity, uint32_t color)
+    {
+        const auto& registry = m_Scene->GetRegistry();
+        Pillar::TransformComponent transform = registry.get<Pillar::TransformComponent>(entity);
+        transform.SetFromMatrix(m_Scene->ComputeWorldTransform(entity));
+        const Pillar::Collider3DComponent collider = registry.get<Pillar::Collider3DComponent>(entity).Scaled(transform.Scale);
+
+        const glm::mat3 axes = glm::mat3_cast(transform.Rotation);
+        const glm::vec3 center = transform.Position + axes * collider.Offset;
+        if (collider.Type == Pillar::Collider3DType::Box)
+        {
+            glm::mat4 world(axes);
+            world[3] = glm::vec4(center, 1.0f);
+            DrawBoxOutline(world, -collider.HalfExtents, collider.HalfExtents, color);
+            return;
+        }
+
+        const glm::vec3 x = axes[0] * collider.Radius, y = axes[1] * collider.Radius, z = axes[2] * collider.Radius;
+        if (collider.Type == Pillar::Collider3DType::Sphere)
+        {
+            DrawWorldCircle(center, x, y, color);
+            DrawWorldCircle(center, y, z, color);
+            DrawWorldCircle(center, z, x, color);
+            return;
+        }
+        const bool isRound = collider.Type == Pillar::Collider3DType::Capsule;
+        const glm::vec3 end = axes[1] * (collider.Height * 0.5f - (isRound ? collider.Radius : 0.0f));
+        for (const float side : { 1.0f, -1.0f })
+        {
+            DrawWorldCircle(center + end * side, x, z, color);
+            if (isRound)
+            {
+                DrawWorldCircle(center + end * side, x, y * side, color, glm::pi<float>());
+                DrawWorldCircle(center + end * side, z, y * side, color, glm::pi<float>());
+            }
+        }
+        for (const glm::vec3& side : { x, -x, z, -z })
+            DrawWorldLine(center - end + side, center + end + side, color);
     }
 
     // The part of the world that the camera shows, up to a short distance.
@@ -195,6 +238,12 @@ namespace PillarEditor {
                 if (const auto* sprite = registry.try_get<Pillar::SpriteComponent>(selected); sprite && m_View.IsPerspective())
                     DrawBoxOutline(world, glm::vec3(-sprite->Size * 0.5f, 0.0f), glm::vec3(sprite->Size * 0.5f, 0.0f), kSelected);
             }
+        }
+
+        for (auto [entity, collider, transform] : registry.view<Pillar::Collider3DComponent, Pillar::TransformComponent>().each())
+        {
+            if (m_ShowColliderGizmos || isSelected(entity))
+                DrawCollider3DShape(entity, collider.IsSensor ? IM_COL32(255, 205, 0, 200) : isSelected(entity) ? IM_COL32(60, 255, 90, 230) : IM_COL32(60, 150, 255, 160));
         }
 
         if (m_View.IsPerspective())
@@ -433,6 +482,9 @@ namespace PillarEditor {
         const auto& meshes = Pillar::Renderer3D::GetStats();
         if (meshes.Meshes)
             line("%u mesh parts, %u out of view", meshes.Meshes, meshes.Culled);
+        const auto* physics = m_Scene ? m_Scene->GetPhysics3DSystem() : nullptr;
+        if (physics && physics->GetStats().Bodies)
+            line("Physics %.2f ms, %u 3D objects, %u awake", physics->GetStats().TotalMilliseconds, physics->GetStats().Bodies, physics->GetStats().AwakeBodies);
     }
 
 }

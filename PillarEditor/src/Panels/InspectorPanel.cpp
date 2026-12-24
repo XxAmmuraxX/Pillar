@@ -21,6 +21,8 @@
 #include "Pillar/ECS/Components/Rendering/ShadowCaster2DComponent.h"
 #include "Pillar/ECS/Components/Physics/VelocityComponent.h"
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
+#include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
+#include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Components/Gameplay/BulletComponent.h"
 #include "Pillar/ECS/Components/Gameplay/XPGemComponent.h"
@@ -244,6 +246,11 @@ namespace PillarEditor {
         {
             DrawColliderComponent(entity);
         }
+
+        if (entity.HasComponent<Pillar::Rigidbody3DComponent>())
+            DrawRigidbody3DComponent(entity);
+        if (entity.HasComponent<Pillar::Collider3DComponent>())
+            DrawCollider3DComponent(entity);
 
         // Bullet Component
         if (entity.HasComponent<Pillar::BulletComponent>())
@@ -2963,6 +2970,30 @@ namespace PillarEditor {
                 }
             }
 
+            if (!entity.HasComponent<Pillar::Rigidbody3DComponent>())
+            {
+                if (ImGui::Selectable("Rigidbody (3D)"))
+                {
+                    entity.AddComponent<Pillar::Rigidbody3DComponent>();
+                    if (!entity.HasComponent<Pillar::Collider3DComponent>()) // Or it would fall through the floor.
+                        entity.AddComponent<Pillar::Collider3DComponent>(MakeFittingCollider(entity));
+                    ImGui::CloseCurrentPopup();
+                }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Falls, bounces and gets pushed. Comes with a collider.");
+            }
+
+            if (!entity.HasComponent<Pillar::Collider3DComponent>())
+            {
+                if (ImGui::Selectable("Collider (3D)"))
+                {
+                    entity.AddComponent<Pillar::Collider3DComponent>(MakeFittingCollider(entity));
+                    ImGui::CloseCurrentPopup();
+                }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Solid, but fixed in place: floors, walls and scenery");
+            }
+
             if (!entity.HasComponent<Pillar::BulletComponent>())
             {
                 if (ImGui::Selectable("Bullet"))
@@ -3817,6 +3848,8 @@ namespace PillarEditor {
     template bool InspectorPanel::DrawComponentHeader<Pillar::VelocityComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::RigidbodyComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::ColliderComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::Rigidbody3DComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::Collider3DComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::Light2DComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::ShadowCaster2DComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::BulletComponent>(const char*, Pillar::Entity, bool);

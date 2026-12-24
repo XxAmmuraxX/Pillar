@@ -352,8 +352,8 @@ and call `DrawFullscreen(cmd)`. The input is a fragment texture at set 0, bindin
 **Header:** `Pillar/Renderer/Mesh.h`
 
 `MeshData` is a mesh on the CPU and `Mesh` is its copy on the GPU. `MeshData::CreateCube()`,
-`CreatePlane()` and `CreateSphere(segments, rings)` make shapes one unit in size. Everything else
-goes through `Pack()`, which takes plain vertices, triangle indices and optionally submeshes
+`CreatePlane()` and `CreateSphere(segments, rings)` make shapes one unit in size. `CreateCapsule()`
+and `CreateCylinder()` take a radius and a height, and stand up along Y. Everything else goes through `Pack()`, which takes plain vertices, triangle indices and optionally submeshes
 (one index range per material):
 
 ```cpp
@@ -987,7 +987,7 @@ crate.AddComponent<Pillar::MeshRendererComponent>(Pillar::BuiltinAssets::Cube, b
 crate.GetComponent<Pillar::TransformComponent>().Position = { 0.0f, 0.5f, -3.0f };
 ```
 
-`BuiltinAssets` has `Cube`, `Sphere`, `Plane` and `DefaultMaterial`. `MaterialIDs` holds one material for each part of the mesh; a mesh with more parts uses the last one for the rest.
+`BuiltinAssets` has `Cube`, `Sphere`, `Plane`, `Capsule`, `Cylinder` and `DefaultMaterial`. `MaterialIDs` holds one material for each part of the mesh; a mesh with more parts uses the last one for the rest.
 
 #### Cameras, the sun and lamps
 
@@ -1039,6 +1039,8 @@ anim.OnAnimationEvent = [](const std::string& event, entt::entity e) { /* ... */
 |-----------|-------------|
 | `RigidbodyComponent` | Physics body (Box2D integration) |
 | `ColliderComponent` | Collision shape definition |
+| `Rigidbody3DComponent` | Makes a 3D object fall and get pushed |
+| `Collider3DComponent` | The solid shape of a 3D object. On its own it is scenery |
 | `VelocityComponent` | Simple velocity for lightweight entities |
 
 #### RigidbodyComponent
@@ -1071,6 +1073,38 @@ col.Friction = 0.3f;
 col.Restitution = 0.2f;  // Bounciness
 col.IsSensor = false;    // Trigger-only?
 ```
+
+#### Rigidbody3DComponent
+
+Settings only. `Physics3DSystem` has the functions that move and push the object.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Type` | `BodyType3D::Dynamic` | `Static` never moves, `Kinematic` moves as the game says, `Dynamic` falls |
+| `Mass` | 0 | Kilograms. 0 works it out from the collider's size and density |
+| `GravityScale` | 1 | 0 floats, below 0 it falls upwards |
+| `LinearDamping`, `AngularDamping` | 0.05 | How fast it stops moving and turning by itself |
+| `LockPosition`, `LockRotation` | false | For the X, Y and Z axis of the world |
+| `IsBullet` | false | For small, fast things that would otherwise jump through walls |
+| `IsEnabled` | true | Off: it stays where it is, and nothing touches it |
+
+#### Collider3DComponent
+
+`Box(halfExtents)`, `Sphere(radius)`, `Capsule(radius, height)` and `Cylinder(radius, height)` make one.
+The height is from end to end. `Around(type, min, max)` fits one around a box, such as `mesh->GetBox()`.
+All sizes grow with the object's scale and that of its parents.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Offset` | 0 | Moves the shape away from the middle of the object |
+| `Friction` | 0.5 | 0 slides like ice, 1 grips like rubber |
+| `Restitution` | 0 | 0 doesn't bounce, 1 bounces back as high as it fell from |
+| `RollingResistance` | 0.02 | How soon a ball comes to rest: 0 never, 0.02 on a hard floor, 0.1 on grass. The higher one of the two that touch counts |
+| `Density` | 1000 | Kilograms per cubic metre |
+| `CategoryBits`, `MaskBits` | 1, all | Two objects touch if each one's category is in the other one's mask. The highest bit is not used |
+| `IsSensor` | false | Lets everything through |
+
+A collider below an object with a `Rigidbody3DComponent` does nothing yet, and says so in the log.
 
 ### Gameplay Components
 
@@ -1119,6 +1153,7 @@ Systems process entities with specific components. Use the built-in systems or c
 | System | Description |
 |--------|-------------|
 | `PhysicsSystem` | Box2D physics simulation |
+| `Physics3DSystem` | 3D physics, by Jolt |
 | `AnimationSystem` | Animation playback |
 | `SpriteRenderSystem` | Sprite batch rendering |
 | `ParticleEmitterSystem` | Particle emission |
@@ -1134,6 +1169,30 @@ physics.OnAttach(&scene);
 // In game loop
 physics.OnUpdate(deltaTime);
 ```
+
+#### Physics3DSystem
+
+**Header:** `Pillar/ECS/Systems/Physics3DSystem.h`
+
+`Physics3DSystem(gravity = { 0, -9.81, 0 }, maxBodies = 65536)`. It takes 60 steps a second whatever
+the frame rate, and puts what is drawn between the last two, so that movement is smooth on any screen.
+After a hiccup it catches up on at most a tenth of a second. Each update looks for changes in the
+scene, so components and transforms can be added, changed and removed at any time.
+
+| Function | What it does |
+|---|---|
+| `SetLinearVelocity`, `GetLinearVelocity` | Metres per second |
+| `SetAngularVelocity`, `GetAngularVelocity` | Radians per second, around the axis it points along |
+| `AddForce`, `AddTorque` | A steady push. Call it in every frame |
+| `AddImpulse` | A single kick |
+| `GetMass`, `IsAwake`, `WakeUp` | About one object |
+| `SetGravity`, `GetGravity` | For everything |
+| `GetStats` | How many objects there are, how many are awake, and how long the last update took |
+
+What lies still for half a second falls asleep and costs nothing until something touches it.
+`scene.GetPhysics3DSystem()` gives the system that the scene is attached to.
+
+No header that a game includes mentions Jolt. How to change Jolt itself is in `patches/jolt/README.md`.
 
 ### SceneRenderer
 

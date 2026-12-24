@@ -4,6 +4,7 @@
 #include "BenchmarkLayer.h"
 #include "Cube3DDemoLayer.h"
 #include "MatriarchDemoLayer.h"
+#include "Physics3DDemoLayer.h"
 #include "Platform/Environment.h"
 
 // Demo Layers (commented out)
@@ -28,11 +29,13 @@ class Sandbox : public Pillar::Application
 public:
 	Sandbox()
 	{
-		const std::string demo = Pillar::ReadEnvironmentVariable("PILLAR_DEMO"); // cube or matriarch
+		const std::string demo = Pillar::ReadEnvironmentVariable("PILLAR_DEMO"); // cube, matriarch or physics
 		if (BenchmarkLayer::IsRequested())
 			PushLayer(new BenchmarkLayer());
 		else if (demo == "matriarch")
 			PushLayer(new MatriarchDemoLayer());
+		else if (demo == "physics")
+			PushLayer(new Physics3DDemoLayer());
 		else if (demo == "cube")
 			PushLayer(new Cube3DDemoLayer());
 		else

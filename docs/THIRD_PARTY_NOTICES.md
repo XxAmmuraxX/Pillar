@@ -14,6 +14,7 @@ respective authors. The SDK includes the upstream license texts under
 | GLFW | 3.4 | `glfw/LICENSE.md` |
 | GLM | 1.0.1 | `glm/copying.txt` |
 | ImGuizmo | pinned upstream commit | `imguizmo/LICENSE` |
+| Jolt Physics | 5.7.0 | `jolt/LICENSE` |
 | meshoptimizer | 1.3 | `meshoptimizer/LICENSE.md` |
 | nlohmann/json | 3.12.0 | `nlohmann-json/LICENSE.MIT` |
 | OpenAL-Soft | 1.24.3 | `openal-soft/COPYING`, `openal-soft/LICENSE-pffft` |

@@ -86,6 +86,9 @@ namespace Pillar {
         static MeshData CreateCube();
         static MeshData CreatePlane();
         static MeshData CreateSphere(uint32_t segments = 32, uint32_t rings = 16);
+        // Standing up along Y and centred on the origin. The height is from end to end.
+        static MeshData CreateCapsule(float radius = 0.5f, float height = 2.0f, uint32_t segments = 32, uint32_t rings = 16);
+        static MeshData CreateCylinder(float radius = 0.5f, float height = 1.0f, uint32_t segments = 32);
 
         bool IsValid() const;
         // Centre and scale as a matrix.

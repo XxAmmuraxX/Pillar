@@ -7,6 +7,7 @@
 #include "Pillar/ECS/Systems/VelocityIntegrationSystem.h"
 #include "Pillar/ECS/Systems/PhysicsSystem.h"
 #include "Pillar/ECS/Systems/PhysicsSyncSystem.h"
+#include "Pillar/ECS/Systems/Physics3DSystem.h"
 #include "Pillar/ECS/Systems/AudioSystem.h"
 #include "Pillar/ECS/Systems/ParticleSystem.h"
 #include "Pillar/ECS/Systems/ParticleEmitterSystem.h"
@@ -150,6 +151,7 @@ namespace PillarEditor {
         std::unique_ptr<Pillar::VelocityIntegrationSystem> m_VelocitySystem;
         std::unique_ptr<Pillar::PhysicsSystem> m_PhysicsSystem;
         std::unique_ptr<Pillar::PhysicsSyncSystem> m_PhysicsSyncSystem;
+        std::unique_ptr<Pillar::Physics3DSystem> m_Physics3DSystem;
         std::unique_ptr<Pillar::AudioSystem> m_AudioSystem;
         std::unique_ptr<Pillar::ParticleSystem> m_ParticleSystem;
         std::unique_ptr<Pillar::ParticleEmitterSystem> m_ParticleEmitterSystem;

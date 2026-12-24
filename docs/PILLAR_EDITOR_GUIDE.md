@@ -141,7 +141,7 @@ If you've rearranged panels and want to restore the default:
 
 #### Entity Menu
 - **Create Entity** - Create a new empty entity
-- **Cube**, **Sphere**, **Plane** - Create a 3D shape
+- **Cube**, **Sphere**, **Capsule**, **Cylinder**, **Plane** - Create a 3D shape
 - **Sun** - Light from one direction, with shadows. The strongest one is the sun; others only add light
 - **Lamp** - Light that shines in all directions from one place
 - **Spotlight** - A lamp that only shines the way it faces
@@ -281,6 +281,37 @@ Physics collision shape.
 ![Box Collider component with visualization in viewport](screenshots/box-collider-component.png)
 
 
+### Rigidbody (3D) Component
+
+Makes an object fall, bounce and get pushed in a 3D scene while it plays. Adding it also adds a
+collider that fits the mesh.
+
+- **Kind** - Static never moves, Kinematic moves as the game says and pushes what is in its way, Dynamic falls
+- **Own mass** - Off works the weight out from the size and density of the collider
+- **Gravity** - 1 is normal, 0 floats, and below 0 it falls upwards
+- **Air drag**, **Turn drag** - How fast it stops moving and turning by itself
+- **Can't move**, **Can't turn** - Along or around the axes of the world. Lock all three turns for a character that must not fall over
+- **Bullet** - For small, fast things that would otherwise jump through walls
+- **Switched on** - Off: it stays where it is, and nothing touches it
+
+While the scene plays, the last line shows the weight, the speed, and whether the object is asleep.
+
+### Collider (3D) Component
+
+The solid shape of an object. Without a Rigidbody (3D) it is scenery, fixed in place.
+
+- **Shape** - Box, sphere, capsule or cylinder. Picking one fits it to the mesh
+- **Fit to the mesh** - Sets the size and offset again
+- **Grip** - 0 slides like ice, 1 grips like rubber
+- **Bounce** - 0 doesn't bounce, 1 bounces back as high as it fell from
+- **Rolling** - How soon a ball on it comes to rest: 0 never, 0.02 on a hard floor, 0.1 on grass
+- **Density** - Kilograms per cubic metre. Water is 1000, wood about 600, steel 7800
+- **Sensor** - Lets everything through
+- **What it touches** - Categories, so that some things ignore others
+
+The viewport outlines colliders: blue, green when selected, yellow for sensors. **C** hides the
+outlines of what isn't selected.
+
 ### Mesh (3D) Component
 
 Draws a 3D mesh.
@@ -353,6 +384,8 @@ Click **"Add Component"** button at bottom of Inspector to open component menu.
 - Lamp (3D)
 - Velocity
 - Rigidbody
+- Rigidbody (3D)
+- Collider (3D)
 - Box Collider
 - Circle Collider
 - Sprite

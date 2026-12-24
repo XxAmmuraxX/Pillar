@@ -72,6 +72,8 @@ namespace Pillar {
     static constexpr BuiltinAsset Builtins[] = {
         { BuiltinAssets::Cube, AssetType::Mesh, "Cube" },
         { BuiltinAssets::Sphere, AssetType::Mesh, "Sphere" },
+        { BuiltinAssets::Capsule, AssetType::Mesh, "Capsule" },
+        { BuiltinAssets::Cylinder, AssetType::Mesh, "Cylinder" },
         { BuiltinAssets::Plane, AssetType::Mesh, "Plane" },
         { BuiltinAssets::DefaultMaterial, AssetType::Material, "Default" },
     };
@@ -665,6 +667,10 @@ namespace Pillar {
             mesh->second = Mesh::Create(MeshData::CreateCube());
         else if (id == BuiltinAssets::Sphere)
             mesh->second = Mesh::Create(MeshData::CreateSphere());
+        else if (id == BuiltinAssets::Capsule)
+            mesh->second = Mesh::Create(MeshData::CreateCapsule());
+        else if (id == BuiltinAssets::Cylinder)
+            mesh->second = Mesh::Create(MeshData::CreateCylinder());
         else if (id == BuiltinAssets::Plane)
             mesh->second = Mesh::Create(MeshData::CreatePlane());
         else

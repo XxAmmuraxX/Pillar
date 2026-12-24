@@ -7,6 +7,7 @@
 #include "Components/Core/UUIDComponent.h"
 #include "Components/Physics/RigidbodyComponent.h"
 #include "Systems/PhysicsSystem.h"
+#include "Systems/Physics3DSystem.h"
 #include "Pillar/Logger.h"
 #include <glm/gtc/matrix_inverse.hpp>
 #include <algorithm>
@@ -42,6 +43,8 @@ namespace Pillar {
 		{
 			m_PhysicsSystem->OnDetach();
 		}
+		if (m_Physics3DSystem)
+			m_Physics3DSystem->OnDetach();
 		PIL_CORE_TRACE("Scene '{}' destroyed", m_Name);
 	}
 

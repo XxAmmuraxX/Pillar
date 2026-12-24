@@ -143,8 +143,9 @@ Pillar::Entity ship = Pillar::PrefabSerializer(scene.get()).DeserializeFromFile(
 
 #### What is missing in 3D
 
-3D shapes don't collide yet: Pillar's physics are 2D. Gem Run compares distances instead, which is
-enough for many small games. Models with skeletal animation are shown standing still.
+Things fall, land and stack (see [3D physics](#3d-physics)), but a game can't ask yet what touched
+what. Gem Run compares distances instead, which is enough for many small games. Models with skeletal
+animation are shown standing still.
 
 ---
 
@@ -635,6 +636,37 @@ collider.CategoryBits = 0x0002;  // What am I?
 collider.MaskBits = 0x0001;      // What do I collide with?
 collider.GroupIndex = -1;        // Negative = never collide with same group
 ```
+
+### 3D physics
+
+3D has its own two components and its own system. Both kinds of physics can run in the same scene, but
+2D bodies and 3D bodies don't touch each other.
+
+```cpp
+// A collider alone is scenery: solid, and fixed in place. It grows with the object's scale.
+floor.AddComponent<Pillar::Collider3DComponent>();
+
+// With a rigidbody the object falls, bounces and gets pushed.
+crate.AddComponent<Pillar::Collider3DComponent>();                                       // A box around the engine's cube
+crate.AddComponent<Pillar::Rigidbody3DComponent>();
+ball.AddComponent<Pillar::Collider3DComponent>(Pillar::Collider3DComponent::Sphere(0.5f)); // Also Box, Capsule and Cylinder
+ball.AddComponent<Pillar::Rigidbody3DComponent>();
+
+Pillar::Physics3DSystem m_Physics;    // #include "Pillar/ECS/Systems/Physics3DSystem.h"
+m_Physics.OnAttach(m_Scene.get());    // Once
+m_Physics.OnUpdate(dt);               // For every frame, before drawing
+
+m_Physics.AddImpulse(ball, { 0.0f, 2000.0f, 0.0f }); // A kick, in the world's directions
+```
+
+- One unit is a metre. Weights come from the size and `Density`, unless you set `Mass`.
+- For a player, use a capsule and set `LockRotation` to true on all three axes, so that it doesn't fall over.
+- For a flat character in a 3D world, set `LockPosition.z`, `LockRotation.x` and `LockRotation.y`.
+- For lifts and doors, use `BodyType3D::Kinematic` and change the object's `TransformComponent`. They push and carry what is in their way.
+- Changing the transform of anything else puts it there at once, like picking it up and setting it down.
+- Small, fast things can jump through a thin wall between two steps. `IsBullet` prevents that. It costs more, so use it for shots.
+- Rolling things come to rest because of `RollingResistance`. Set it to 0.1 on a lawn, and to 0 on the ball and the floor for one that rolls for ever.
+- Towers of single crates stand up to a height of about 20. Build higher ones in a pattern, like a brick wall, or let the lower part be scenery.
 
 ---
 

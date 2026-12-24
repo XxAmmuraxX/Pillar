@@ -24,5 +24,8 @@ add_custom_command(TARGET Sandbox POST_BUILD
 target_link_libraries(Sandbox PRIVATE Pillar)
 
 target_compile_definitions(Sandbox PRIVATE PIL_STATIC_LIB)
+if(MSVC)
+    target_compile_options(Sandbox PRIVATE /bigobj) # All demos are one file, with more sections than the usual format can number.
+endif()
 
 pillar_copy_vulkan_runtime(Sandbox)

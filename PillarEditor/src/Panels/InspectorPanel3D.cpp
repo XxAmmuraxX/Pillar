@@ -1,8 +1,9 @@
-// The inspector's controls for cameras, meshes, materials and the sun.
+// The inspector's controls for cameras, meshes, materials, lights and 3D physics.
 
 #include "InspectorPanel.h"
 #include "ConsolePanel.h"
 #include "../EditorConstants.h"
+#include "../EditorLayer.h"
 #include "../Utils/AssetField.h"
 #include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/Assets/MaterialFile.h"
@@ -11,6 +12,10 @@
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
+#include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
+#include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
+#include "Pillar/ECS/Scene.h"
+#include "Pillar/ECS/Systems/Physics3DSystem.h"
 #include "Pillar/Renderer/Mesh.h"
 
 #include <imgui.h>
@@ -148,6 +153,162 @@ namespace PillarEditor {
                 if (ImGui::DragFloat("##InnerAngle", &inner, 0.5f, 0.0f, 179.0f, "%.0f degrees", ImGuiSliderFlags_AlwaysClamp))
                     lamp.InnerAngle = glm::radians(inner * 0.5f);
                 lamp.InnerAngle = std::min(lamp.InnerAngle, lamp.OuterAngle);
+            }
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+
+    void InspectorPanel::DrawRigidbody3DComponent(Pillar::Entity entity)
+    {
+        ImGui::PushID("Rigidbody3DComponent");
+        const bool open = DrawComponentHeader<Pillar::Rigidbody3DComponent>("Rigidbody (3D)", entity);
+        if (!open && !entity.HasComponent<Pillar::Rigidbody3DComponent>())
+            return; // Component was removed
+
+        if (open)
+        {
+            auto& body = entity.GetComponent<Pillar::Rigidbody3DComponent>();
+            int type = static_cast<int>(body.Type);
+            Label("Kind", "Static: never moves by itself.\nKinematic: moves as the game says and pushes what is in its way, like a lift.\nDynamic: falls, bounces and gets pushed.");
+            if (ImGui::Combo("##Type", &type, "Static\0" "Kinematic\0" "Dynamic\0"))
+                body.Type = static_cast<Pillar::BodyType3D>(type);
+
+            if (body.Type == Pillar::BodyType3D::Dynamic)
+            {
+                bool isGiven = body.Mass > 0.0f;
+                Label("Own mass", "Off: the mass comes from the size and density of the collider.");
+                if (ImGui::Checkbox("##OwnMass", &isGiven))
+                    body.Mass = isGiven ? 1.0f : 0.0f;
+                if (isGiven)
+                {
+                    Label("Mass");
+                    ImGui::DragFloat("##Mass", &body.Mass, 0.1f, 0.001f, 1000000.0f, "%.3f kg", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+                }
+                Label("Gravity", "1 is normal, 0 floats, and below 0 it falls upwards.");
+                ImGui::DragFloat("##GravityScale", &body.GravityScale, 0.01f, -10.0f, 10.0f, "%.2f");
+                Label("Air drag", "How fast it stops moving by itself, as in thick air");
+                ImGui::DragFloat("##LinearDamping", &body.LinearDamping, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                Label("Turn drag", "How fast it stops turning by itself");
+                ImGui::DragFloat("##AngularDamping", &body.AngularDamping, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+
+                const auto axes = [](const char* label, const char* tooltip, glm::bvec3& locks) {
+                    Label(label, tooltip);
+                    ImGui::PushID(label);
+                    for (int axis = 0; axis < 3; ++axis)
+                    {
+                        const char* names[] = { "X", "Y", "Z" };
+                        if (axis > 0)
+                            ImGui::SameLine();
+                        ImGui::Checkbox(names[axis], &locks[axis]);
+                    }
+                    ImGui::PopID();
+                };
+                axes("Can't move", "Along these axes of the world. Lock Z for a flat game.", body.LockPosition);
+                axes("Can't turn", "Around these axes of the world. Lock all three for a character that must not fall over.", body.LockRotation);
+                Label("Bullet", "For small, fast things that would otherwise jump through walls. Costs more.");
+                ImGui::Checkbox("##IsBullet", &body.IsBullet);
+            }
+            Label("Switched on", "Off: it stays where it is, and nothing touches it.");
+            ImGui::Checkbox("##IsEnabled", &body.IsEnabled);
+
+            const auto* physics = entity.GetScene()->GetPhysics3DSystem();
+            if (physics && m_EditorLayer && m_EditorLayer->GetEditorState() != EditorState::Edit)
+                ImGui::TextDisabled("%.1f kg, %.2f m/s, %s", physics->GetMass(entity), glm::length(physics->GetLinearVelocity(entity)), physics->IsAwake(entity) ? "awake" : "asleep");
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+
+    Pillar::Collider3DComponent InspectorPanel::MakeFittingCollider(Pillar::Entity entity, std::optional<Pillar::Collider3DType> type)
+    {
+        const auto* renderer = entity.TryGetComponent<Pillar::MeshRendererComponent>();
+        if (!type)
+        {
+            const Pillar::AssetID mesh = renderer ? renderer->MeshID : Pillar::AssetID();
+            type = mesh == Pillar::BuiltinAssets::Sphere ? Pillar::Collider3DType::Sphere
+                 : mesh == Pillar::BuiltinAssets::Capsule ? Pillar::Collider3DType::Capsule
+                 : mesh == Pillar::BuiltinAssets::Cylinder ? Pillar::Collider3DType::Cylinder : Pillar::Collider3DType::Box;
+        }
+        if (renderer)
+        {
+            if (const auto& mesh = Pillar::AssetRegistry::Get().GetMesh(renderer->MeshID))
+                return Pillar::Collider3DComponent::Around(*type, mesh->GetBox().Min, mesh->GetBox().Max);
+        }
+        Pillar::Collider3DComponent collider;
+        collider.Type = *type;
+        return collider;
+    }
+
+    void InspectorPanel::DrawCollider3DComponent(Pillar::Entity entity)
+    {
+        ImGui::PushID("Collider3DComponent");
+        const bool open = DrawComponentHeader<Pillar::Collider3DComponent>("Collider (3D)", entity);
+        if (!open && !entity.HasComponent<Pillar::Collider3DComponent>())
+            return; // Component was removed
+
+        if (open)
+        {
+            auto& collider = entity.GetComponent<Pillar::Collider3DComponent>();
+            const auto fit = [&](Pillar::Collider3DType type) {
+                const auto fitting = MakeFittingCollider(entity, type);
+                collider.Type = type;
+                collider.HalfExtents = fitting.HalfExtents;
+                collider.Radius = fitting.Radius;
+                collider.Height = fitting.Height;
+                collider.Offset = fitting.Offset;
+            };
+
+            int type = static_cast<int>(collider.Type);
+            Label("Shape", "Simple shapes are the fastest. Capsules suit characters, because they don't catch on steps and edges.");
+            if (ImGui::Combo("##Type", &type, "Box\0" "Sphere\0" "Capsule\0" "Cylinder\0"))
+                fit(static_cast<Pillar::Collider3DType>(type));
+
+            constexpr auto flags = ImGuiSliderFlags_AlwaysClamp;
+            if (collider.Type == Pillar::Collider3DType::Box)
+            {
+                glm::vec3 size = collider.HalfExtents * 2.0f;
+                Label("Size", "Before the object's own scale");
+                if (ImGui::DragFloat3("##Size", &size.x, 0.01f, 0.0f, 10000.0f, "%.2f", flags))
+                    collider.HalfExtents = size * 0.5f;
+            }
+            else
+            {
+                Label("Radius", "Before the object's own scale");
+                ImGui::DragFloat("##Radius", &collider.Radius, 0.01f, 0.0f, 10000.0f, "%.2f", flags);
+                if (collider.Type != Pillar::Collider3DType::Sphere)
+                {
+                    Label("Height", "From end to end, before the object's own scale");
+                    ImGui::DragFloat("##Height", &collider.Height, 0.01f, 0.0f, 10000.0f, "%.2f", flags);
+                }
+            }
+            Label("Offset", "Moves the shape away from the middle of the object");
+            ImGui::DragFloat3("##Offset", &collider.Offset.x, 0.01f, 0.0f, 0.0f, "%.2f");
+            if (ImGui::Button("Fit to the mesh", ImVec2(-1, 0)))
+                fit(collider.Type);
+
+            Label("Grip", "0 slides like ice, 1 grips like rubber.");
+            ImGui::SliderFloat("##Friction", &collider.Friction, 0.0f, 1.0f, "%.2f");
+            Label("Bounce", "0 doesn't bounce, 1 bounces back as high as it fell from.");
+            ImGui::SliderFloat("##Restitution", &collider.Restitution, 0.0f, 1.0f, "%.2f", flags);
+            Label("Rolling", "How soon a ball on it comes to rest: 0 never, 0.02 on a hard floor, 0.1 on grass. The higher one of the two that touch counts.");
+            ImGui::DragFloat("##RollingResistance", &collider.RollingResistance, 0.001f, 0.0f, 1.0f, "%.3f", flags);
+            Label("Density", "Kilograms per cubic metre. Water is 1000, wood about 600, steel 7800.");
+            ImGui::DragFloat("##Density", &collider.Density, 5.0f, 0.001f, 100000.0f, "%.0f", flags);
+            Label("Sensor", "Notices touches, but lets everything through");
+            ImGui::Checkbox("##IsSensor", &collider.IsSensor);
+
+            if (ImGui::TreeNode("What it touches"))
+            {
+                const auto bits = [](const char* label, const char* tooltip, uint16_t& value) {
+                    Label(label, tooltip);
+                    int number = value;
+                    if (ImGui::InputInt(("##" + std::string(label)).c_str(), &number, 0, 0, ImGuiInputTextFlags_CharsHexadecimal))
+                        value = static_cast<uint16_t>(number & 0x7FFF);
+                };
+                bits("Category", "What it is: one bit for each kind of thing, written as a hexadecimal number", collider.CategoryBits);
+                bits("Touches", "The categories it touches. Two objects touch only if both want to.", collider.MaskBits);
+                ImGui::TreePop();
             }
             ImGui::TreePop();
         }

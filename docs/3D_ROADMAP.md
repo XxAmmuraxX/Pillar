@@ -22,6 +22,12 @@ The team chose the best end result over the quickest route for each design quest
 | 7 | Measure and widen test coverage | Done. Still open: an AMD card |
 | 8 | Instancing and other tuning | Done |
 | 9 | Lamps, sun shadows, smooth edges, many objects | Done |
+| 10 | 3D physics: things fall, land and stack | Done |
+| 11 | Touch messages, "what does this line hit?", shapes made from models | Planned |
+| 12 | Creatures that work out their own steps | Planned |
+| 13 | A walking character for players | Planned |
+| 14 | Bones, so that people and animals can bend | Planned |
+| 15 | Muscles, so that they stumble when hit | Planned |
 
 The [optimisation report](research/reports/Pillar%203D%20rendering%20optimisation.md) explains the numbers and data layouts used below, with the evidence for each.
 
@@ -39,6 +45,8 @@ The [optimisation report](research/reports/Pillar%203D%20rendering%20optimisatio
 | Click selection | Object IDs drawn to a hidden image | Picks exactly what is visible |
 | Depth | Reversed (near 1, far 0), 32-bit float wherever the GPU can | Distant surfaces do not flicker; works on AMD |
 | Lighting | Forward rendering: light each object as it is drawn | Suits large triangles, sprites, transparency and smooth edges |
+| 3D physics | [Jolt](https://github.com/jrouwe/JoltPhysics), hidden behind Pillar's own components, with our own changes on top | Proven in big games, and has room for our own shapes, joints and rules |
+| What makes Pillar special | Creatures that work out their own steps, built on our own maths | Easy to see, cheap enough for many at once, and rare as a ready-made part |
 | Data sizes | Colour 4 bytes, sprite 40 (once instanced), mesh vertex 16, world matrix 48, object record 64 | Saves memory and CPU copying; instancing needs no rewrite |
 
 ## Rules for every phase
@@ -306,11 +314,95 @@ Known limits:
 - Smooth edges only smooth the outlines of shapes. Shiny surfaces can still sparkle.
 - Pictures with four samples can't be drawn straight into a window; the engine always goes through its own image.
 
+## Phases 10 to 15: Physics and creatures
+
+Agreed on 24 December 2026. Jolt does the ordinary part: falling, landing, stacking, joints and walking into things. Our own work goes into the special part: creatures that work out their own steps.
+
+**How we change Jolt.** We want to change, tune and extend it, and still be able to take its updates. So, in this order:
+
+1. **Settings and sockets first.** Jolt has room for our own shapes, joints, vehicles, touch rules and threads. Code that uses these lives in Pillar and survives updates.
+2. **A patch if there is no socket.** Every change to Jolt's own code is one small file in `patches/jolt/`, with the reason at the top. The build applies them to the exact version of Jolt it downloads. If an update no longer fits a patch, the build stops and names it.
+3. **Measure before and after.** A patch for speed needs numbers. Without a gain, it goes.
+
+No Jolt type appears in a header that games include. That keeps games working when Jolt changes, and lets us swap it if we ever have to.
+
+### Phase 10: Things fall, land and stack
+
+- [x] Jolt in the build, pinned to one version, with patches applied by the build. In the SDK too.
+- [x] `Rigidbody3DComponent` and `Collider3DComponent`: box, ball, capsule and cylinder. They follow the object's scale.
+- [x] A collider without a body is a wall or a floor, so scenery needs only one component.
+- [x] Smooth movement on fast screens: physics runs 60 times a second, and what is drawn lies in between.
+- [x] Moving an object by hand moves its body, also while playing.
+- [x] Locking axes, so that flat characters and 3D objects can share a world.
+- [x] Saving, loading, copying and the inspector, with outlines of the shapes in the viewport.
+- [x] Our first additions to Jolt: rolling things come to rest, and tall towers stand.
+- [x] A demo to play with, and timings.
+
+**Done when:** a stack of boxes stands still, a ball rolls down a slope, a saved scene behaves the same after loading, and 2D games play as before.
+
+**Rolling resistance.** Jolt slows down rolling and spinning only a little and never stops it. Everything that touches has to fall asleep together, so one spinning ball kept a settled pile of 1,000 things awake. Pillar now brakes what rolls, with the force a real ball feels. It uses Jolt's socket for touches, so no patch was needed. The time for one step once the pile looks still, 20 seconds after the start:
+
+| | Awake | Time |
+|---|---|---|
+| Before | 988 of 1,000 | 1.97 ms |
+| After | 0 | 0.04 ms |
+
+It adds about 2% to the time of a pile that moves.
+
+**Towers.** In every step, Jolt goes through all pairs that touch 10 times and pushes them apart. For a tall tower of single crates that isn't enough: it sways for ever and falls over in the end. Pillar now notices towers and gives each one 3 passes per floor. Heaps and walls keep their 10. They don't need more, and with more, a pile of 5,000 took 20% longer. It uses a socket as well: each body may ask for more passes. 24 towers of each height, one minute after they were dropped:
+
+| | 10 crates high | 15 crates high | 20 crates high |
+|---|---|---|---|
+| Before | 24 at rest | 9 at rest, 3 sway, 12 fell | 2 at rest, 22 fell |
+| After | 24 at rest | 23 at rest, 1 sways | 18 at rest, 5 sway, 1 fell |
+
+Tried and dropped, because it didn't help or not enough: going through the pairs from bottom to top (a patch in Jolt), more position passes, a smaller allowed overlap, and two half steps instead of one, which also took more than twice as long.
+
+**Timings** in Release on the i5-12450HX, using half of its 12 threads. One step, 60 times a second:
+
+| Scene | Jolt | Our own part |
+|---|---|---|
+| Pile of 5,000 mixed shapes, all moving | 9.8 ms | 0.2 ms |
+| Wall of 2,000 boxes | 3.8 ms | 0.1 ms |
+| 20,000 things in the air | 7.4 ms | 1.1 ms |
+| 20,000 pieces of scenery | 0 ms | 0.3 ms |
+
+More threads help less and less: 1 thread needs 34.6 ms for the pile, 4 need 11.4, 6 need 9.7 and 11 need 7.8. Building Jolt for newer processors only (AVX2) gave 2% to 3%, so it isn't done.
+
+Known limits:
+- Towers of single things higher than about 20 still sway, and so do shorter ones inside or on top of a heap.
+- A collider below an object with a body does nothing yet. Phase 11 joins them.
+- Games can't hear about touches yet, so sensors only let things through.
+- Changes to components in the inspector can't be undone, as for every component but the transform.
+
+To repeat the timings: `PillarTests --gtest_filter=Physics3DSpeed.* --gtest_also_run_disabled_tests`.
+
+### Phase 11: Touches, lines and shapes from models
+
+- [ ] Games hear when two things start and stop touching, in 3D and in 2D. The 2D listener exists but does nothing yet.
+- [ ] "What does this line hit?" and "what is in this area?", for shooting, clicking and finding the floor.
+- [ ] Exact shapes for scenery that never moves, and a shrink-wrap for things that do, made from a mesh. Pillar suggests one.
+- [ ] Several shapes for one body, taken from its children.
+- [ ] Smooth movement for 2D physics as well.
+
+### Phase 12: Creatures that work out their own steps
+
+- [ ] Legs that bend to reach a point.
+- [ ] Feet that find the ground, and step when the body has moved on.
+- [ ] A spider made of stiff parts that walks through the Matriarch street, then hundreds of them.
+- [ ] A test that replays a known walk and warns if an update of Jolt changes it.
+
+### Phases 13 to 15
+
+- **13, walking character:** climbs steps, stays put on slopes, rides on lifts. Jolt has the hard part.
+- **14, bones:** read skins and animations from glTF, and bend meshes on the graphics card.
+- **15, muscles:** bodies that hold a pose but stumble when hit, from Jolt's ragdolls.
+
 ## Not planned yet
 
-Skeletal animation, 3D physics and a render graph. A render graph is worth revisiting once there are several drawing passes.
+A render graph, which is worth revisiting once there are several drawing passes.
 
-Good next steps: shadows from lamps, a pixel-art shader that stays sharp when sprites turn, and collisions in 3D, which games miss most. Slug text can be added at any time. If bloom is built, use a chain of half-size images.
+Good next steps besides physics: shadows from lamps, and a pixel-art shader that stays sharp when sprites turn. Slug text can be added at any time. If bloom is built, use a chain of half-size images.
 
 Skip for now: everything marked Skip in Group C of the report.
 
@@ -361,3 +453,9 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-23 | An installed SDK brings the Vulkan files that games link with | Games made with it needed a Vulkan SDK of their own to build |
 | 2026-12-23 | `PILLAR_RENDERER` counts for every program that doesn't choose a backend itself | Programs with their own window title ignored it |
 | 2026-12-23 | The sun keeps four large shadow maps | Tried side by side with fewer, smaller and cheaper ones. Two small maps for the far parts also look good and can be taken when a game needs the time |
+| 2026-12-24 | Jolt for 3D physics, not Box3D or our own | Proven in big games, a ready walking character and ragdolls, and free slots for our own shapes and joints. Box3D was faster in one outside test, but is at version 0.1 and has no such slots |
+| 2026-12-24 | Our changes to Jolt are patches that the build applies, not a copy of its code | We can change anything and still take updates. A copy would have to be merged by hand each time |
+| 2026-12-24 | Creatures that work out their own steps are Pillar's special part | People see it at once, and its first level is our own maths |
+| 2026-12-24 | Rolling resistance on every collider, 0.02 unless changed | Without it a single ball keeps a whole pile awake, and balls roll for ever |
+| 2026-12-24 | More passes only for towers, not for everything | As steady as 50 passes for all, and piles stay as fast as before |
+| 2026-12-24 | 2D physics stays on Box2D, next to Jolt | Existing games keep working. New games can put flat objects into the 3D world by locking axes |
