@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Sidewalk | West.mesh",
+    "hash": "aa9d1aa5e615bdc6"
+  },
+  "formatVersion": 1,
+  "id": "a478c488c894a945",
+  "type": "mesh"
+}

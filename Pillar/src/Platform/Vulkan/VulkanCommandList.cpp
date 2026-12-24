@@ -190,7 +190,8 @@ namespace Pillar::VK {
                 if (!image || &image->GPU != &GPU)
                     return false;
                 descriptor.Resource = image->Id;
-                descriptor.Image = { image->Sampler, image->ShaderView, image->Layout };
+                descriptor.Image = { write.Compare ? GPU.GetCompareSampler() : image->Sampler, image->ShaderView, image->Layout };
+                descriptor.Compare = write.Compare;
             }
             Contents.push_back(descriptor);
         }

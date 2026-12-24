@@ -215,6 +215,78 @@ namespace {
         EXPECT_EQ(ReadMiddle()[0], 0);
     }
 
+    TEST_P(SceneRendererTest, LampsShineFromWhereTheirObjectIs)
+    {
+        Scene scene;
+        AddCamera(scene, { 0, 0, 5 });
+        AddCube(scene, { 0, 0, 0 }, AssetRegistry::Get().Add(Material::Create()));
+        auto& sun = scene.CreateEntity("Sun").AddComponent<DirectionalLightComponent>();
+        sun.Intensity = sun.AmbientIntensity = 0.0f;
+
+        Entity holder = scene.CreateEntity("Holder"), object = scene.CreateEntity("Lamp");
+        ASSERT_TRUE(scene.SetParent(object, holder, false));
+        auto& lamp = object.AddComponent<LampComponent>();
+        lamp.Color = { 1, 0, 0 };
+        lamp.Intensity = 0.7f;
+        holder.GetComponent<TransformComponent>().Position = { 0, 0, 1.5f };
+        holder.GetComponent<TransformComponent>().Scale = { 5, 5, 5 }; // Lamps have no size
+        Render(scene);
+        EXPECT_GT(ReadMiddle()[0], 200);
+        EXPECT_EQ(ReadMiddle()[1], 0);
+        holder.GetComponent<TransformComponent>().Position = { 0, 0, -1.5f };
+        Render(scene);
+        EXPECT_EQ(ReadMiddle()[0], 0);
+
+        holder.GetComponent<TransformComponent>().Position = { 0, 0, 1.5f };
+        lamp.Shape = LampShape::Spot; // Objects look along -Z
+        Render(scene);
+        EXPECT_GT(ReadMiddle()[0], 200);
+        holder.GetComponent<TransformComponent>().Rotation = glm::quat(glm::vec3(0, glm::pi<float>(), 0));
+        Render(scene);
+        EXPECT_EQ(ReadMiddle()[0], 0);
+    }
+
+    TEST_P(SceneRendererTest, TheStrongestSunIsTheSunAndOthersAddLight)
+    {
+        Scene scene;
+        AddCamera(scene, { 0, 0, 5 });
+        AddCube(scene, { 0, 0, 0 }, AssetRegistry::Get().Add(Material::Create()));
+        for (const float intensity : { 0.3f, 0.5f, 0.2f })
+        {
+            auto& sun = scene.CreateEntity("Sun").AddComponent<DirectionalLightComponent>();
+            sun.Color = { intensity == 0.2f, intensity == 0.5f, intensity == 0.3f };
+            sun.Intensity = intensity;
+            sun.AmbientIntensity = intensity == 0.5f ? 0.0f : 100.0f; // Only the sun's sky counts
+        }
+        EXPECT_FLOAT_EQ(SceneRenderer::FindLight(scene).Intensity, 0.5f);
+        Render(scene);
+        const Color color = ReadMiddle();
+        EXPECT_NEAR(color[1], 188, 6); // Linear 0.5
+        EXPECT_NEAR(color[2], 149, 6); // 0.3
+        EXPECT_NEAR(color[0], 124, 6); // 0.2
+    }
+
+    // The shortest way to get a scene on the screen.
+    TEST_P(SceneRendererTest, OneCallDrawsAScene)
+    {
+        const auto render = [this](Scene& scene) {
+            EXPECT_EQ(Renderer::BeginFrame({ Target.get() }), FrameResult::Success);
+            const bool result = SceneRenderer::Render(scene, glm::vec4(0, 0, 1, 1));
+            EXPECT_EQ(Renderer::EndFrame(), FrameResult::Success);
+            return result;
+        };
+        Scene scene;
+        AddCube(scene, { 0, 0, 0 }, Plain(kRed));
+        EXPECT_FALSE(render(scene)); // No camera
+        EXPECT_EQ(ReadMiddle(), (Color{ 0, 0, 255, 255 }));
+
+        Entity camera = AddCamera(scene, { 3, 4, 5 });
+        camera.GetComponent<TransformComponent>().LookAt({ 0, 0, 0 });
+        EXPECT_TRUE(render(scene));
+        EXPECT_GT(ReadMiddle()[0], 200);
+        EXPECT_EQ(Read(2, 2), (Color{ 0, 0, 255, 255 }));
+    }
+
     TEST_P(SceneRendererTest, EveryPartCanHaveItsOwnMaterial)
     {
         // Two squares side by side as two parts of one mesh, and a third part without a material.
@@ -244,6 +316,38 @@ namespace {
 
         AssetRegistry::Get().Reload(mesh); // Made in code, so there is nothing to load again
         EXPECT_TRUE(AssetRegistry::Get().GetMesh(mesh));
+    }
+
+    TEST_P(SceneRendererTest, ThousandsOfObjectsAreCollectedOnSeveralThreads)
+    {
+        MeshData twoParts = MeshData::CreateCube();
+        ASSERT_EQ(twoParts.Levels.size(), 1u);
+        const SubMesh whole = twoParts.Levels[0].SubMeshes[0];
+        twoParts.Levels[0].SubMeshes = { { whole.FirstIndex, whole.IndexCount / 2 }, { whole.FirstIndex + whole.IndexCount / 2, whole.IndexCount / 2 } };
+        const AssetID mesh = AssetRegistry::Get().Add(Mesh::Create(twoParts));
+        const AssetID red = Plain({ 1, 0, 0, 1 }), green = Plain({ 0, 1, 0, 1 });
+
+        Scene scene;
+        AddCamera(scene, { 0, 0, 5 });
+        for (int i = 0; i < 5000; ++i) // Every second one is behind the camera.
+        {
+            Entity cube = AddCube(scene, { 0, 0, i % 2 ? 10 + i : -i * 0.001f }, red);
+            auto& renderer = cube.GetComponent<MeshRendererComponent>();
+            renderer.MeshID = mesh;
+            renderer.MaterialIDs.push_back(green);
+        }
+        // This one has to be loaded, which only the main thread can do.
+        Entity late = AddCube(scene, { 1.5f, 0, 0 }, {});
+        late.GetComponent<MeshRendererComponent>().MeshID = BuiltinAssets::Sphere;
+
+        for (int frame = 0; frame < 2; ++frame)
+        {
+            Render(scene);
+            const auto& stats = Renderer3D::GetStats();
+            EXPECT_EQ(stats.Meshes, 10001u);
+            EXPECT_EQ(stats.Culled, 5000u);
+            EXPECT_EQ(stats.DrawCalls, 3u);
+        }
     }
 
     // The goal of the roadmap's phase 4.

@@ -6,6 +6,8 @@
 #include "Components/Physics/RigidbodyComponent.h"
 #include "Components/Physics/ColliderComponent.h"
 #include "Components/Physics/VelocityComponent.h"
+#include "Components/Physics/Rigidbody3DComponent.h"
+#include "Components/Physics/Collider3DComponent.h"
 #include "Components/Gameplay/XPGemComponent.h"
 #include "Components/Gameplay/BulletComponent.h"
 #include "Components/Gameplay/ParticleComponent.h"
@@ -15,6 +17,7 @@
 #include "Components/Rendering/ShadowCaster2DComponent.h"
 #include "Components/Rendering/CameraComponent.h"
 #include "Components/Rendering/DirectionalLightComponent.h"
+#include "Components/Rendering/LampComponent.h"
 #include "Components/Rendering/MeshRendererComponent.h"
 #include "Components/Rendering/AnimationComponent.h"
 #include "Components/Audio/AudioSourceComponent.h"
@@ -293,6 +296,100 @@ namespace Pillar {
 				d.Restitution = s.Restitution;
 				d.IsSensor = s.IsSensor;
 				dst.AddComponent<ColliderComponent>(d);
+			}
+		);
+
+		// Rigidbody3DComponent
+		registry.Register<Rigidbody3DComponent>("rigidbody3D",
+			// Serialize
+			[](Entity e) -> json {
+				if (!e.HasComponent<Rigidbody3DComponent>()) return nullptr;
+				const auto& rb = e.GetComponent<Rigidbody3DComponent>();
+				return json{
+					{ "bodyType", rb.Type == BodyType3D::Static ? "static" : rb.Type == BodyType3D::Kinematic ? "kinematic" : "dynamic" },
+					{ "mass", rb.Mass },
+					{ "gravityScale", rb.GravityScale },
+					{ "linearDamping", rb.LinearDamping },
+					{ "angularDamping", rb.AngularDamping },
+					{ "lockPosition", json::array({ rb.LockPosition.x, rb.LockPosition.y, rb.LockPosition.z }) },
+					{ "lockRotation", json::array({ rb.LockRotation.x, rb.LockRotation.y, rb.LockRotation.z }) },
+					{ "isBullet", rb.IsBullet },
+					{ "isEnabled", rb.IsEnabled }
+				};
+			},
+			// Deserialize
+			[](Entity e, const json& j) {
+				Rigidbody3DComponent rb;
+				const std::string type = j.value("bodyType", "dynamic");
+				rb.Type = type == "static" ? BodyType3D::Static : type == "kinematic" ? BodyType3D::Kinematic : BodyType3D::Dynamic;
+				rb.Mass = j.value("mass", rb.Mass);
+				rb.GravityScale = j.value("gravityScale", rb.GravityScale);
+				rb.LinearDamping = j.value("linearDamping", rb.LinearDamping);
+				rb.AngularDamping = j.value("angularDamping", rb.AngularDamping);
+				for (int axis = 0; axis < 3; ++axis)
+				{
+					if (j.contains("lockPosition"))
+						rb.LockPosition[axis] = j["lockPosition"].at(axis).get<bool>();
+					if (j.contains("lockRotation"))
+						rb.LockRotation[axis] = j["lockRotation"].at(axis).get<bool>();
+				}
+				rb.IsBullet = j.value("isBullet", rb.IsBullet);
+				rb.IsEnabled = j.value("isEnabled", rb.IsEnabled);
+				e.AddComponent<Rigidbody3DComponent>(rb);
+			},
+			// Copy
+			[](Entity src, Entity dst) {
+				if (!src.HasComponent<Rigidbody3DComponent>()) return;
+				dst.AddComponent<Rigidbody3DComponent>(src.GetComponent<Rigidbody3DComponent>());
+			}
+		);
+
+		// Collider3DComponent
+		registry.Register<Collider3DComponent>("collider3D",
+			// Serialize
+			[](Entity e) -> json {
+				if (!e.HasComponent<Collider3DComponent>()) return nullptr;
+				const auto& c = e.GetComponent<Collider3DComponent>();
+				const char* types[] = { "box", "sphere", "capsule", "cylinder" };
+				return json{
+					{ "type", types[static_cast<int>(c.Type)] },
+					{ "halfExtents", JsonHelpers::SerializeVec3(c.HalfExtents) },
+					{ "radius", c.Radius },
+					{ "height", c.Height },
+					{ "offset", JsonHelpers::SerializeVec3(c.Offset) },
+					{ "friction", c.Friction },
+					{ "restitution", c.Restitution },
+					{ "rollingResistance", c.RollingResistance },
+					{ "density", c.Density },
+					{ "categoryBits", c.CategoryBits },
+					{ "maskBits", c.MaskBits },
+					{ "isSensor", c.IsSensor }
+				};
+			},
+			// Deserialize
+			[](Entity e, const json& j) {
+				Collider3DComponent c;
+				const std::string type = j.value("type", "box");
+				c.Type = type == "sphere" ? Collider3DType::Sphere : type == "capsule" ? Collider3DType::Capsule : type == "cylinder" ? Collider3DType::Cylinder : Collider3DType::Box;
+				if (j.contains("halfExtents"))
+					c.HalfExtents = JsonHelpers::DeserializeVec3(j["halfExtents"]);
+				c.Radius = j.value("radius", c.Radius);
+				c.Height = j.value("height", c.Height);
+				if (j.contains("offset"))
+					c.Offset = JsonHelpers::DeserializeVec3(j["offset"]);
+				c.Friction = j.value("friction", c.Friction);
+				c.Restitution = j.value("restitution", c.Restitution);
+				c.RollingResistance = j.value("rollingResistance", c.RollingResistance);
+				c.Density = j.value("density", c.Density);
+				c.CategoryBits = j.value("categoryBits", c.CategoryBits);
+				c.MaskBits = j.value("maskBits", c.MaskBits);
+				c.IsSensor = j.value("isSensor", c.IsSensor);
+				e.AddComponent<Collider3DComponent>(c);
+			},
+			// Copy
+			[](Entity src, Entity dst) {
+				if (!src.HasComponent<Collider3DComponent>()) return;
+				dst.AddComponent<Collider3DComponent>(src.GetComponent<Collider3DComponent>());
 			}
 		);
 
@@ -595,7 +692,8 @@ namespace Pillar {
 					{ "mesh", m.MeshID },
 					{ "meshPath", AssetRegistry::Get().GetPath(m.MeshID) },
 					{ "materials", materials },
-					{ "visible", m.Visible }
+					{ "visible", m.Visible },
+					{ "castsShadows", m.CastsShadows }
 				};
 			},
 			[](Entity e, const json& j) {
@@ -605,6 +703,7 @@ namespace Pillar {
 					for (const auto& material : *materials)
 						m.MaterialIDs.push_back(JsonHelpers::DeserializeAsset(material, "material", "materialPath"));
 				m.Visible = j.value("visible", true);
+				m.CastsShadows = j.value("castsShadows", true);
 			},
 			[](Entity src, Entity dst) {
 				if (src.HasComponent<MeshRendererComponent>())
@@ -620,7 +719,9 @@ namespace Pillar {
 					{ "color", JsonHelpers::SerializeVec3(l.Color) },
 					{ "intensity", l.Intensity },
 					{ "ambientColor", JsonHelpers::SerializeVec3(l.AmbientColor) },
-					{ "ambientIntensity", l.AmbientIntensity }
+					{ "ambientIntensity", l.AmbientIntensity },
+					{ "castsShadows", l.CastsShadows },
+					{ "shadowDistance", l.ShadowDistance }
 				};
 			},
 			[](Entity e, const json& j) {
@@ -629,10 +730,40 @@ namespace Pillar {
 				l.Intensity = j.value("intensity", l.Intensity);
 				if (j.contains("ambientColor")) l.AmbientColor = JsonHelpers::DeserializeVec3(j["ambientColor"]);
 				l.AmbientIntensity = j.value("ambientIntensity", l.AmbientIntensity);
+				l.CastsShadows = j.value("castsShadows", l.CastsShadows);
+				l.ShadowDistance = j.value("shadowDistance", l.ShadowDistance);
 			},
 			[](Entity src, Entity dst) {
 				if (src.HasComponent<DirectionalLightComponent>())
 					dst.AddComponent<DirectionalLightComponent>(src.GetComponent<DirectionalLightComponent>());
+			}
+		);
+
+		registry.Register<LampComponent>("lamp",
+			[](Entity e) -> json {
+				if (!e.HasComponent<LampComponent>()) return nullptr;
+				const auto& l = e.GetComponent<LampComponent>();
+				return json{
+					{ "shape", l.Shape == LampShape::Spot ? "spot" : "point" },
+					{ "color", JsonHelpers::SerializeVec3(l.Color) },
+					{ "intensity", l.Intensity },
+					{ "range", l.Range },
+					{ "innerAngle", l.InnerAngle },
+					{ "outerAngle", l.OuterAngle }
+				};
+			},
+			[](Entity e, const json& j) {
+				auto& l = e.AddComponent<LampComponent>();
+				l.Shape = j.value("shape", std::string("point")) == "spot" ? LampShape::Spot : LampShape::Point;
+				if (j.contains("color")) l.Color = JsonHelpers::DeserializeVec3(j["color"]);
+				l.Intensity = j.value("intensity", l.Intensity);
+				l.Range = j.value("range", l.Range);
+				l.InnerAngle = j.value("innerAngle", l.InnerAngle);
+				l.OuterAngle = j.value("outerAngle", l.OuterAngle);
+			},
+			[](Entity src, Entity dst) {
+				if (src.HasComponent<LampComponent>())
+					dst.AddComponent<LampComponent>(src.GetComponent<LampComponent>());
 			}
 		);
 

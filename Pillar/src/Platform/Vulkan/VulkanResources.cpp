@@ -57,6 +57,24 @@ namespace Pillar::VK {
         return handle;
     }
 
+    VkSampler Device::GetCompareSampler()
+    {
+        if (!CompareSampler)
+        {
+            // Blending between comparisons is optional for depth formats, though every desktop GPU can.
+            VkFormatProperties properties{};
+            vkGetPhysicalDeviceFormatProperties(Physical, Depths.Depth, &properties);
+            const bool smooth = properties.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+            VkSamplerCreateInfo info{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
+            info.minFilter = info.magFilter = smooth ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+            info.addressModeU = info.addressModeV = info.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+            info.compareEnable = VK_TRUE;
+            info.compareOp = VK_COMPARE_OP_GREATER_OR_EQUAL;
+            Check(vkCreateSampler(Handle, &info, nullptr, &CompareSampler), "vkCreateSampler");
+        }
+        return CompareSampler;
+    }
+
     VkImageAspectFlags AspectOf(VkFormat format)
     {
         switch (format)
@@ -334,7 +352,7 @@ namespace Pillar::VK {
             PIL_CORE_ERROR("Cannot update an immutable vertex buffer");
     }
 
-    Image::Image(Device& gpu, Extent2D size, VkFormat format, VkImageUsageFlags usage, VkSampler sampler, uint32_t levels)
+    Image::Image(Device& gpu, Extent2D size, VkFormat format, VkImageUsageFlags usage, VkSampler sampler, uint32_t levels, uint32_t samples)
         : GPU(gpu), Format(format), Extent(size), Levels(levels), Sampler(sampler),
           Layout(usage & VK_IMAGE_USAGE_SAMPLED_BIT ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL :
                                                       VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
@@ -346,7 +364,7 @@ namespace Pillar::VK {
         info.extent = { size.Width, size.Height, 1 };
         info.mipLevels = Levels;
         info.arrayLayers = 1;
-        info.samples = VK_SAMPLE_COUNT_1_BIT;
+        info.samples = static_cast<VkSampleCountFlagBits>(samples);
         info.tiling = VK_IMAGE_TILING_OPTIMAL;
         info.usage = usage;
         if (Levels > 1)
@@ -490,10 +508,11 @@ namespace Pillar::VK {
         if (Spec.Attachments.Color != RenderFormat::None)
             color = std::make_unique<Image>(GPU, size, GPU.FormatOf(Spec.Attachments.Color),
                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
-                GPU.GetTargetSampler(VK_FILTER_LINEAR));
+                GPU.GetTargetSampler(VK_FILTER_LINEAR), 1, Spec.Attachments.Samples);
         if (Spec.Attachments.DepthStencil != RenderFormat::None)
             depth = std::make_unique<Image>(GPU, size, GPU.FormatOf(Spec.Attachments.DepthStencil),
-                VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, GPU.GetTargetSampler(VK_FILTER_NEAREST));
+                VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, GPU.GetTargetSampler(VK_FILTER_NEAREST),
+                1, Spec.Attachments.Samples);
         Color = std::move(color);
         Depth = std::move(depth);
         m_DepthReadable = false;

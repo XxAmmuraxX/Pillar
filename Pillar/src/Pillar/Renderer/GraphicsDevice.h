@@ -53,6 +53,8 @@ namespace Pillar {
     {
     public:
         static constexpr RendererAPI DefaultAPI = RendererAPI::OpenGL;
+        // What PILLAR_RENDERER asks for: Vulkan if it is "vulkan", otherwise DefaultAPI.
+        static RendererAPI GetLaunchAPI();
         static std::unique_ptr<GraphicsDevice> Create(Window& window);
         // Reports compiled backends. Runtime support also depends on the driver.
         static bool IsBackendBuilt(RendererAPI api);

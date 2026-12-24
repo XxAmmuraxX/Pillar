@@ -322,9 +322,25 @@ Pillar::PostProcessStack stack;
 stack.Init(width, height);
 stack.AddEffect(vignette); // AddEffect calls Init()
 
-// Apply effects; the last enabled effect renders to the screen
+// Draw the scene into an image, then put the effects over it. The last one renders to the screen.
+Pillar::RenderPassInfo pass;
+pass.Target = sceneFramebuffer.get();
+pass.ClearColor = true;
+Pillar::SceneRenderer::Render(scene, view, pass);
 stack.Process(sceneFramebuffer);
 ```
+
+| Effect | What it does |
+|---|---|
+| `GrayscaleEffect` | Takes the colours away. |
+| `VignetteEffect` | Darkens the corners. |
+| `ChromaticAberrationEffect` | Coloured fringes towards the edges. |
+| `GrainGradientEffect` | A grainy print in seven inks, from dark to bright: `SetPalette`, `SetGrain`, `SetGrainSize`, `SetExposure`. |
+| `ThresholdEffect` | Three colours only: `SetPalette`, and `SetThresholds(low, high)` for where the middle one starts and ends. |
+
+All have `SetEnabled` and `SetIntensity`. With every effect off, the picture reaches the screen as it
+is. The stack follows the size of the picture, so only the framebuffer has to be resized.
+The sandbox shows them on a real scene: set `PILLAR_DEMO=matriarch`.
 
 The stack takes a shared framebuffer and binds the fullscreen quad buffers. Custom effects
 implement `Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)`.
@@ -336,8 +352,8 @@ and call `DrawFullscreen(cmd)`. The input is a fragment texture at set 0, bindin
 **Header:** `Pillar/Renderer/Mesh.h`
 
 `MeshData` is a mesh on the CPU and `Mesh` is its copy on the GPU. `MeshData::CreateCube()`,
-`CreatePlane()` and `CreateSphere(segments, rings)` make shapes one unit in size. Everything else
-goes through `Pack()`, which takes plain vertices, triangle indices and optionally submeshes
+`CreatePlane()` and `CreateSphere(segments, rings)` make shapes one unit in size. `CreateCapsule()`
+and `CreateCylinder()` take a radius and a height, and stand up along Y. Everything else goes through `Pack()`, which takes plain vertices, triangle indices and optionally submeshes
 (one index range per material):
 
 ```cpp
@@ -404,6 +420,7 @@ Most games never call this: put objects in a scene and use [SceneRenderer](#scen
 
 ```cpp
 Pillar::Renderer3D::BeginScene({ viewMatrix, projection }, light);
+Pillar::Renderer3D::AddLamp({ { 0.0f, 3.0f, 0.0f } });          // At this place
 Pillar::Renderer3D::DrawMesh(*mesh, 0, *material, transform);   // Part 0 of the mesh
 Pillar::Renderer3D::EndScene(commands, { width, height });      // Between render passes
 
@@ -420,6 +437,19 @@ Pillar::Renderer3D::Composite(commands);
 | `DetailLevels`, `DetailError` | on, 1 pixel | Uses simpler versions of meshes that are small on screen |
 | `SmallTarget` | off | Half the bytes per pixel when nothing is see-through. Smooth gradients can show faint steps |
 | `Resolution` | 1 | Size of the 3D image, from 0.25 to 1. Sprites and text stay sharp |
+| `Samples` | 4 | Smooths the edges of meshes. 1 leaves them jagged and is faster |
+| `Shadows` | on | Shadows from the sun |
+| `ShadowMapSize` | 4096 | Pixels on a side, from 256 to 8192. More makes sharper shadows |
+
+`DrawMeshes` shares the collecting between the processor's cores. It pays off from a few thousand objects, and SceneRenderer always uses it.
+
+```cpp
+Pillar::Renderer3D::DrawMeshes(objects.size(), [&](Pillar::MeshList& list, size_t begin, size_t end) {
+    for (size_t i = begin; i < end; ++i) // Other ranges run at the same time
+        if (Pillar::Renderer3D::BeginObject(list, *objects[i].Mesh, 1, objects[i].Rows, uint32_t(i), true))
+            Pillar::Renderer3D::DrawPart(list, 0, *objects[i].Material);
+});
+```
 
 ### Graphics device and resource creation
 
@@ -452,8 +482,8 @@ says whether the GPU can read the format.
 
 Configure with `PILLAR_ENABLE_VULKAN=ON` as described in the [build instructions](../README.md#optional-vulkan-backend).
 `GraphicsDevice::IsBackendBuilt(RendererAPI::Vulkan)` reports compile-time availability.
-Choose the backend before window creation. Explicit properties take precedence over
-the `PILLAR_RENDERER=vulkan` launch override.
+Choose the backend before window creation. `PILLAR_RENDERER=vulkan` selects Vulkan for every
+window whose `WindowProps::API` the program does not set itself.
 
 ```cpp
 Pillar::WindowProps props("My game", 1280, 720);
@@ -707,6 +737,8 @@ alpha and no negative values. `R32UInt` holds whole numbers such as object ids: 
 writes a `uint`, `RenderPassInfo::ClearIntegerValue` clears it, and it can be neither blended nor
 sampled. `RenderFormat::None` omits an attachment; pipelines with depth or stencil state require a
 depth-stencil attachment.
+`AttachmentFormats::Samples` can be 1 or 4. A framebuffer with 4 keeps four values per pixel. Only a
+shader can read it, with `texelFetch` from a `sampler2DMS`, and has to combine them itself.
 `DepthStencil` and `Depth` (no stencil) are 32-bit float wherever the GPU can store it. An OpenGL
 window normally has 24-bit depth, so draw 3D with long view distances into a framebuffer.
 
@@ -758,6 +790,9 @@ cmd->BindDescriptorSet(1, materialSet);
 - `DescriptorWrite::DepthAttachment(binding, framebuffer, element)` reads a framebuffer's depth in a
   later pass, from `.r` of a `sampler2D` and without filtering. Binding fails if the last pass into
   that framebuffer set `DiscardDepth`, or if nothing was drawn since it was created or resized.
+- `DescriptorWrite::ShadowMap(binding, framebuffer, element)` reads a depth through a
+  `sampler2DShadow`, which compares it with a depth you give: 1 where nothing is in front, 0 in full
+  shadow. Outside the map, nothing is in front.
 - Each pipeline bind resets the sets and push constants. Bind all nonempty sets and write
   the declared push range before drawing. The range starts at zero, must cover the block,
   and accepts exactly its declared size up to 128 bytes.
@@ -922,7 +957,8 @@ scene.SetWorldPosition(sword, {4.0f, 2.0f});
 | `AnimationComponent` | Animation playback control |
 | `MeshRendererComponent` | 3D mesh with one material per part |
 | `CameraComponent` | In-game camera, orthographic (2D) or perspective (3D) |
-| `DirectionalLightComponent` | The sun: light from one direction, plus light from the sky |
+| `DirectionalLightComponent` | The sun: light from one direction with shadows, plus light from the sky |
+| `LampComponent` | A lamp or spotlight that lights meshes around it |
 | `Light2DComponent` | 2D light source |
 | `ShadowCaster2DComponent` | Shadow casting geometry |
 
@@ -951,11 +987,11 @@ crate.AddComponent<Pillar::MeshRendererComponent>(Pillar::BuiltinAssets::Cube, b
 crate.GetComponent<Pillar::TransformComponent>().Position = { 0.0f, 0.5f, -3.0f };
 ```
 
-`BuiltinAssets` has `Cube`, `Sphere`, `Plane` and `DefaultMaterial`. `MaterialIDs` holds one material for each part of the mesh; a mesh with more parts uses the last one for the rest.
+`BuiltinAssets` has `Cube`, `Sphere`, `Plane`, `Capsule`, `Cylinder` and `DefaultMaterial`. `MaterialIDs` holds one material for each part of the mesh; a mesh with more parts uses the last one for the rest.
 
-#### Cameras and the sun
+#### Cameras, the sun and lamps
 
-Both look along the object's local -Z, so turn the object to aim them. +Y is up and distances are metres.
+They all look along the object's local -Z, so turn the object to aim them. +Y is up and distances are metres.
 
 ```cpp
 Pillar::Entity camera = scene.CreateEntity("Camera");
@@ -967,9 +1003,20 @@ lens.FieldOfView = glm::radians(60.0f);   // From the bottom to the top of the p
 Pillar::Entity sun = scene.CreateEntity("Sun");
 sun.GetComponent<Pillar::TransformComponent>().Rotation = glm::quat(glm::vec3(glm::radians(-50.0f), 0.5f, 0.0f));
 sun.AddComponent<Pillar::DirectionalLightComponent>().Intensity = 1.2f;
+
+Pillar::Entity torch = scene.CreateEntity("Torch");
+torch.GetComponent<Pillar::TransformComponent>().Position = { 0.0f, 2.0f, 0.0f };
+auto& lamp = torch.AddComponent<Pillar::LampComponent>();
+lamp.Shape = Pillar::LampShape::Spot;     // Point shines all around
+lamp.Intensity = 8.0f;                    // 1 is as bright at a distance of 1 as a sun of strength 1
+lamp.Range = 15.0f;                       // Nothing farther away is lit
 ```
 
-New cameras are orthographic. A scene without a sun gets light from above.
+- New cameras are orthographic. A scene without a sun gets light from above, with shadows.
+- The strongest `DirectionalLightComponent` is the sun. Others add light without shadows.
+- `ShadowDistance` (60) is how far from the camera there are shadows. Shorter makes near ones sharper.
+- `MeshRendererComponent::CastsShadows = false` leaves an object out of the shadows. See-through materials cast none, and neither do lamps.
+- Each part of the picture only pays for the lamps that reach it. 128 can light one picture; if there are more, the farthest go out.
 
 #### AnimationComponent
 
@@ -992,6 +1039,8 @@ anim.OnAnimationEvent = [](const std::string& event, entt::entity e) { /* ... */
 |-----------|-------------|
 | `RigidbodyComponent` | Physics body (Box2D integration) |
 | `ColliderComponent` | Collision shape definition |
+| `Rigidbody3DComponent` | Makes a 3D object fall and get pushed |
+| `Collider3DComponent` | The solid shape of a 3D object. On its own it is scenery |
 | `VelocityComponent` | Simple velocity for lightweight entities |
 
 #### RigidbodyComponent
@@ -1024,6 +1073,38 @@ col.Friction = 0.3f;
 col.Restitution = 0.2f;  // Bounciness
 col.IsSensor = false;    // Trigger-only?
 ```
+
+#### Rigidbody3DComponent
+
+Settings only. `Physics3DSystem` has the functions that move and push the object.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Type` | `BodyType3D::Dynamic` | `Static` never moves, `Kinematic` moves as the game says, `Dynamic` falls |
+| `Mass` | 0 | Kilograms. 0 works it out from the collider's size and density |
+| `GravityScale` | 1 | 0 floats, below 0 it falls upwards |
+| `LinearDamping`, `AngularDamping` | 0.05 | How fast it stops moving and turning by itself |
+| `LockPosition`, `LockRotation` | false | For the X, Y and Z axis of the world |
+| `IsBullet` | false | For small, fast things that would otherwise jump through walls |
+| `IsEnabled` | true | Off: it stays where it is, and nothing touches it |
+
+#### Collider3DComponent
+
+`Box(halfExtents)`, `Sphere(radius)`, `Capsule(radius, height)` and `Cylinder(radius, height)` make one.
+The height is from end to end. `Around(type, min, max)` fits one around a box, such as `mesh->GetBox()`.
+All sizes grow with the object's scale and that of its parents.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Offset` | 0 | Moves the shape away from the middle of the object |
+| `Friction` | 0.5 | 0 slides like ice, 1 grips like rubber |
+| `Restitution` | 0 | 0 doesn't bounce, 1 bounces back as high as it fell from |
+| `RollingResistance` | 0.02 | How soon a ball comes to rest: 0 never, 0.02 on a hard floor, 0.1 on grass. The higher one of the two that touch counts |
+| `Density` | 1000 | Kilograms per cubic metre |
+| `CategoryBits`, `MaskBits` | 1, all | Two objects touch if each one's category is in the other one's mask. The highest bit is not used |
+| `IsSensor` | false | Lets everything through |
+
+A collider below an object with a `Rigidbody3DComponent` does nothing yet, and says so in the log.
 
 ### Gameplay Components
 
@@ -1072,6 +1153,7 @@ Systems process entities with specific components. Use the built-in systems or c
 | System | Description |
 |--------|-------------|
 | `PhysicsSystem` | Box2D physics simulation |
+| `Physics3DSystem` | 3D physics, by Jolt |
 | `AnimationSystem` | Animation playback |
 | `SpriteRenderSystem` | Sprite batch rendering |
 | `ParticleEmitterSystem` | Particle emission |
@@ -1087,6 +1169,30 @@ physics.OnAttach(&scene);
 // In game loop
 physics.OnUpdate(deltaTime);
 ```
+
+#### Physics3DSystem
+
+**Header:** `Pillar/ECS/Systems/Physics3DSystem.h`
+
+`Physics3DSystem(gravity = { 0, -9.81, 0 }, maxBodies = 65536)`. It takes 60 steps a second whatever
+the frame rate, and puts what is drawn between the last two, so that movement is smooth on any screen.
+After a hiccup it catches up on at most a tenth of a second. Each update looks for changes in the
+scene, so components and transforms can be added, changed and removed at any time.
+
+| Function | What it does |
+|---|---|
+| `SetLinearVelocity`, `GetLinearVelocity` | Metres per second |
+| `SetAngularVelocity`, `GetAngularVelocity` | Radians per second, around the axis it points along |
+| `AddForce`, `AddTorque` | A steady push. Call it in every frame |
+| `AddImpulse` | A single kick |
+| `GetMass`, `IsAwake`, `WakeUp` | About one object |
+| `SetGravity`, `GetGravity` | For everything |
+| `GetStats` | How many objects there are, how many are awake, and how long the last update took |
+
+What lies still for half a second falls asleep and costs nothing until something touches it.
+`scene.GetPhysics3DSystem()` gives the system that the scene is attached to.
+
+No header that a game includes mentions Jolt. How to change Jolt itself is in `patches/jolt/README.md`.
 
 ### SceneRenderer
 
@@ -1107,6 +1213,7 @@ void OnUpdate(float deltaTime) override
 - Meshes come first, then sprites. A sprite is hidden behind solid meshes but covers see-through ones.
 - An orthographic camera shows sprites in the order of `ZIndex`. A perspective camera shows them from far to near.
 - The 2D lights only light sprites, and only when they are drawn through `Lighting2D`.
+- `Render(scene, background)` does all of the code above in one call: it finds the camera, fills the background and draws. It returns false if the scene has no camera.
 - `PrepareMeshes` and `DrawSprites` are the steps of `Render`, for drawing something else in between.
 
 ### Object Pooling

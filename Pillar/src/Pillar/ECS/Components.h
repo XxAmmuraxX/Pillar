@@ -23,12 +23,15 @@
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Components/Physics/VelocityComponent.h"
+#include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
+#include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
 
 // Rendering components
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/AnimationComponent.h"
 #include "Pillar/ECS/Components/Rendering/AnimationClip.h"
 #include "Pillar/ECS/Components/Rendering/AnimationClipBuilder.h"

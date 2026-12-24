@@ -34,6 +34,8 @@ namespace Pillar {
         OpenGLPixelReads& GetPixelReads() { return m_PixelReads; }
         // The part of every dynamic buffer that belongs to the current frame.
         uint32_t GetFramePart() const { return m_FramePart; }
+        // Makes a depth texture answer comparisons, see DescriptorWrite::ShadowMap.
+        uint32_t GetCompareSampler();
         // Gives the following draws their push constants.
         void BindPushConstants(const void* data, uint32_t size);
 
@@ -61,6 +63,7 @@ namespace Pillar {
         uint32_t m_PushConstantsUsed = 0;
         // Holds one set at a time, without RendererOptions::MappedBuffers.
         uint32_t m_OnePushConstants = 0;
+        uint32_t m_CompareSampler = 0;
 
         // OpenGL already issued this list in order during recording.
         bool Submit(CommandList&) override { return true; }

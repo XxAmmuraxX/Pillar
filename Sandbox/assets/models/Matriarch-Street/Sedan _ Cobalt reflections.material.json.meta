@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Sedan | Cobalt reflections.material.json",
+    "hash": "ba7b08194f1db0c6"
+  },
+  "formatVersion": 1,
+  "id": "4a32089061654925",
+  "type": "material"
+}

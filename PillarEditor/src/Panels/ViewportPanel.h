@@ -80,6 +80,9 @@ namespace PillarEditor {
         void DrawWorldLine(const glm::vec3& from, const glm::vec3& to, uint32_t color, float thickness = 1.5f);
         void DrawBoxOutline(const glm::mat4& world, const glm::vec3& min, const glm::vec3& max, uint32_t color);
         void DrawCameraShape(entt::entity entity, uint32_t color);
+        void DrawWorldCircle(const glm::vec3& center, const glm::vec3& right, const glm::vec3& up, uint32_t color, float turn = 6.2831853f);
+        void DrawLampShape(entt::entity entity, uint32_t color);
+        void DrawCollider3DShape(entt::entity entity, uint32_t color);
         void DrawGizmoToolbar();
         void DrawEntityLabels();
         void DrawEntityNameLabel(entt::entity entity, const std::string& name);

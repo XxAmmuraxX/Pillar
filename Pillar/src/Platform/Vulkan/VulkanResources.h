@@ -103,7 +103,8 @@ namespace Pillar::VK {
         uint32_t Levels;
         VkSampler Sampler; // Used wherever a shader reads this image. Null if none does.
         VkImageLayout Layout; // Between passes and uploads.
-        Image(Device& device, Extent2D extent, VkFormat format, VkImageUsageFlags usage, VkSampler sampler, uint32_t levels = 1);
+        Image(Device& device, Extent2D extent, VkFormat format, VkImageUsageFlags usage, VkSampler sampler, uint32_t levels = 1,
+              uint32_t samples = 1);
         ~Image();
         Image(const Image&) = delete;
         Image& operator=(const Image&) = delete;
@@ -131,7 +132,7 @@ namespace Pillar::VK {
     public:
         Target(Device& device, const FramebufferSpecification& spec);
         void Resize(uint32_t width, uint32_t height) override;
-        uintptr_t GetColorAttachmentImGuiTextureID() const override { return Color ? GPU.ImGuiTexture(Color->View) : 0; }
+        uintptr_t GetColorAttachmentImGuiTextureID() const override { return Color && Spec.Attachments.Samples == 1 ? GPU.ImGuiTexture(Color->View) : 0; }
         const FramebufferSpecification& GetSpecification() const override { return Spec; }
         uint32_t GetWidth() const override { return Spec.Width; }
         uint32_t GetHeight() const override { return Spec.Height; }

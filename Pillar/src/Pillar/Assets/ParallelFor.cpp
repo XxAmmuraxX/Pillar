@@ -2,8 +2,8 @@
 #include <algorithm>
 #include <atomic>
 #include <exception>
+#include <execution>
 #include <mutex>
-#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -31,23 +31,25 @@ namespace Pillar {
             }
         };
 
-        // This thread works too.
-        const size_t threads = std::min<size_t>(count, std::max(1u, std::thread::hardware_concurrency() / 2));
-        std::vector<std::thread> helpers;
-        try
+        // This thread works too. The others belong to the system and wait for work between calls,
+        // which is quick enough to use them several times per frame.
+        static const size_t most = std::max(1u, std::thread::hardware_concurrency() / 2);
+        if (count <= 1 || most == 1)
+            run();
+        else
         {
-            while (helpers.size() + 1 < threads)
-                helpers.emplace_back(run);
+            const std::vector<char> threads(std::min(count, most));
+            std::for_each(std::execution::par, threads.begin(), threads.end(), [&](char) { run(); });
         }
-        catch (const std::system_error&)
-        {
-            // The system has no more threads to give. Those that started finish the work.
-        }
-        run();
-        for (std::thread& helper : helpers)
-            helper.join();
         if (failure)
             std::rethrow_exception(failure);
+    }
+
+    void ParallelForRanges(size_t count, size_t rangeSize, const std::function<void(size_t, size_t)>& work)
+    {
+        ParallelFor((count + rangeSize - 1) / rangeSize, [&](size_t range) {
+            work(range * rangeSize, std::min(count, (range + 1) * rangeSize));
+        });
     }
 
 }

@@ -27,6 +27,8 @@ namespace Pillar {
                 if (!write.FramebufferSource)
                     return false;
                 const AttachmentFormats& formats = write.FramebufferSource->GetSpecification().Attachments;
+                if (write.Compare && formats.Samples != 1)
+                    return false;
                 if (write.Depth)
                     return formats.DepthStencil != RenderFormat::None;
                 if (formats.Color == RenderFormat::R32UInt)
@@ -119,6 +121,13 @@ namespace Pillar {
     {
         DescriptorWrite write = ColorAttachment(binding, std::move(target), element);
         write.Depth = true;
+        return write;
+    }
+
+    DescriptorWrite DescriptorWrite::ShadowMap(uint32_t binding, std::shared_ptr<const Framebuffer> target, uint32_t element)
+    {
+        DescriptorWrite write = DepthAttachment(binding, std::move(target), element);
+        write.Compare = true;
         return write;
     }
 

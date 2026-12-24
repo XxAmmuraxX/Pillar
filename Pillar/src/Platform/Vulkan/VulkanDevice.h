@@ -135,6 +135,8 @@ namespace Pillar::VK {
         VkSampler GetSampler(const TextureSettings& settings);
         // For images that passes draw into: one level, clamped at the edges.
         VkSampler GetTargetSampler(VkFilter filter);
+        // See DescriptorWrite::ShadowMap.
+        VkSampler GetCompareSampler();
         void WriteTimestamp(VkCommandBuffer commands, uint32_t index);
         MemoryStats GetMemoryStats() const;
         VkCommandBuffer UploadCommands();
@@ -218,6 +220,7 @@ namespace Pillar::VK {
         VkCommandPool UploadPool{};
         std::map<std::tuple<TextureFilter, bool, uint32_t>, VkSampler> Samplers;
         std::map<VkFilter, VkSampler> TargetSamplers;
+        VkSampler CompareSampler{};
         bool Anisotropy = false;
         DepthFormats Depths{};
         std::string AdapterName;

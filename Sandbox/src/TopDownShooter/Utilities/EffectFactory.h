@@ -11,6 +11,7 @@
 #include <cmath>
 
 #include "../Components/EffectComponents.h"
+#include "GameSprites.h"
 #include "ParticleManager.h"
 
 namespace Game {
@@ -121,8 +122,7 @@ namespace Game {
             auto& sprite = gem.AddComponent<Pillar::SpriteComponent>();
             sprite.Size = glm::vec2(0.25f, 0.25f);
             sprite.Color = glm::vec4(0.2f, 0.8f, 1.0f, 1.0f);  // Cyan
-            sprite.Layer = "Items";
-            sprite.OrderInLayer = 2;
+            sprite.ZIndex = DrawOrder::Items;
 
             // Could add XPGemComponent here for collection logic
             // gem.AddComponent<XPGemComponent>(value);

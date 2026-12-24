@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Sedan | Bonnet & deck.mesh",
+    "hash": "8cff1f2bbe1def11"
+  },
+  "formatVersion": 1,
+  "id": "a3634b6179c69992",
+  "type": "mesh"
+}

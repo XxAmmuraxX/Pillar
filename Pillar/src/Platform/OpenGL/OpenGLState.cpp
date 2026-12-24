@@ -4,6 +4,7 @@
 
 #include <glad/gl.h>
 #include <array>
+#include <cstring>
 #include <optional>
 #include <vector>
 
@@ -18,14 +19,14 @@ namespace Pillar {
         struct Memory
         {
             Values<1> Framebuffer, ColorWrite, DepthWrite, DepthCompare, CullFace, StencilWriteMask, Program, VertexArray, IndexBuffer;
-            Values<1> Blend, Cull, DepthTest, ScissorTest, StencilTest;
+            Values<1> Blend, Cull, DepthTest, ScissorTest, StencilTest, DepthBias, DepthBiasSlope;
             Values<2> Viewport;
             Values<3> StencilOps, StencilFunction;
             Values<4> Scissor, BlendFactors;
             std::array<Values<3>, PipelineSpecification::MaxVertexBuffers> VertexBuffers;
         };
         Memory s_Known;
-        std::vector<Values<1>> s_Textures;
+        std::vector<Values<2>> s_Textures;
         std::vector<Values<3>> s_Uniforms;
 
         // True if OpenGL has to be told.
@@ -54,6 +55,7 @@ namespace Pillar {
                 case GL_CULL_FACE:    return s_Known.Cull;
                 case GL_DEPTH_TEST:   return s_Known.DepthTest;
                 case GL_SCISSOR_TEST: return s_Known.ScissorTest;
+                case GL_POLYGON_OFFSET_FILL: return s_Known.DepthBias;
                 default:              return s_Known.StencilTest;
             }
         }
@@ -117,6 +119,14 @@ namespace Pillar {
             glDepthFunc(function);
     }
 
+    void OpenGLState::SetDepthBiasSlope(float slope)
+    {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &slope, sizeof(bits));
+        if (Changes(s_Known.DepthBiasSlope, { bits }))
+            glPolygonOffset(slope, 0.0f);
+    }
+
     void OpenGLState::SetCullFace(uint32_t face)
     {
         if (Changes(s_Known.CullFace, { face }))
@@ -168,12 +178,11 @@ namespace Pillar {
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffer);
     }
 
-    void OpenGLState::BindTexture(uint32_t unit, uint32_t texture)
+    void OpenGLState::BindTexture(uint32_t unit, uint32_t texture, uint32_t sampler)
     {
-        if (!Changes(At(s_Textures, unit), { texture }))
+        if (!Changes(At(s_Textures, unit), { texture, sampler }))
             return;
-        // A sampler object would replace the texture's own settings.
-        glBindSampler(unit, 0);
+        glBindSampler(unit, sampler);
         glBindTextureUnit(unit, texture);
     }
 

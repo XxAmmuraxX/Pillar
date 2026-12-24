@@ -44,10 +44,13 @@ namespace Pillar {
     {
         RenderFormat Color = RenderFormat::RGBA8;
         RenderFormat DepthStencil = RenderFormat::DepthStencil;
+        // 4 stores four samples in every pixel, for smooth edges. Shaders read such a target with
+        // sampler2DMS, and only they can: it can't be shown, read back or stretched.
+        uint8_t Samples = 1;
 
         bool operator==(const AttachmentFormats& other) const
         {
-            return Color == other.Color && DepthStencil == other.DepthStencil;
+            return Color == other.Color && DepthStencil == other.DepthStencil && Samples == other.Samples;
         }
         bool operator!=(const AttachmentFormats& other) const { return !(*this == other); }
     };

@@ -72,6 +72,13 @@ namespace Game {
                 if (!hazard.IsActive) continue;
 
                 hazard.Update(dt);
+                if (auto* sprite = registry.try_get<Pillar::SpriteComponent>(entity))
+                {
+                    if (!hazard.SpriteColor)
+                        hazard.SpriteColor = sprite->Color;
+                    const glm::vec4 bright(1.0f, 1.0f, 1.0f, hazard.SpriteColor->a);
+                    sprite->Color = glm::mix(*hazard.SpriteColor, bright, hazard.GetPulseFactor() * 0.3f);
+                }
 
                 // Check for entities in range
                 switch (hazard.Type)

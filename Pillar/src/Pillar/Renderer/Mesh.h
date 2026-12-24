@@ -86,6 +86,9 @@ namespace Pillar {
         static MeshData CreateCube();
         static MeshData CreatePlane();
         static MeshData CreateSphere(uint32_t segments = 32, uint32_t rings = 16);
+        // Standing up along Y and centred on the origin. The height is from end to end.
+        static MeshData CreateCapsule(float radius = 0.5f, float height = 2.0f, uint32_t segments = 32, uint32_t rings = 16);
+        static MeshData CreateCylinder(float radius = 0.5f, float height = 1.0f, uint32_t segments = 32);
 
         bool IsValid() const;
         // Centre and scale as a matrix.
@@ -116,6 +119,8 @@ namespace Pillar {
 
         // Binds vertex buffer slots 0 and 1 and the index buffer. Per-instance data can use slot 2.
         void Bind(CommandList& commands) const;
+        // Without the attributes, for shaders that only need to know where the surface is.
+        void BindPositions(CommandList& commands) const;
         // Draws one submesh of a level. Bind the mesh first.
         void Draw(CommandList& commands, uint32_t subMesh, uint32_t level = 0,
                   uint32_t instanceCount = 1, uint32_t firstInstance = 0) const;

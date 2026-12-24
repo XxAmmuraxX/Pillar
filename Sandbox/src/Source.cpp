@@ -3,6 +3,8 @@
 #include "TopDownShooter/SwarmSlayerLayer.h"
 #include "BenchmarkLayer.h"
 #include "Cube3DDemoLayer.h"
+#include "MatriarchDemoLayer.h"
+#include "Physics3DDemoLayer.h"
 #include "Platform/Environment.h"
 
 // Demo Layers (commented out)
@@ -27,10 +29,14 @@ class Sandbox : public Pillar::Application
 public:
 	Sandbox()
 	{
-		// PILLAR_DEMO=cube shows the 3D renderer prototype.
+		const std::string demo = Pillar::ReadEnvironmentVariable("PILLAR_DEMO"); // cube, matriarch or physics
 		if (BenchmarkLayer::IsRequested())
 			PushLayer(new BenchmarkLayer());
-		else if (Pillar::ReadEnvironmentVariable("PILLAR_DEMO") == "cube")
+		else if (demo == "matriarch")
+			PushLayer(new MatriarchDemoLayer());
+		else if (demo == "physics")
+			PushLayer(new Physics3DDemoLayer());
+		else if (demo == "cube")
 			PushLayer(new Cube3DDemoLayer());
 		else
 			// SWARM SLAYER - Top-Down Shooter Game

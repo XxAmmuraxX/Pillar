@@ -40,6 +40,11 @@ namespace Pillar {
         throw std::invalid_argument("Unknown graphics API");
     }
 
+    RendererAPI GraphicsDevice::GetLaunchAPI()
+    {
+        return ReadEnvironmentVariable("PILLAR_RENDERER") == "vulkan" ? RendererAPI::Vulkan : DefaultAPI;
+    }
+
     bool GraphicsDevice::IsBackendBuilt(RendererAPI api)
     {
 #ifdef PIL_VULKAN

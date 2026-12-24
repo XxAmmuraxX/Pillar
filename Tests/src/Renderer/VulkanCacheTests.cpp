@@ -237,6 +237,8 @@ namespace {
     TEST_P(EngineShaderTest, EngineCompilesNothingAtRunTime)
     {
         GrayscaleEffect().Init();
+        GrainGradientEffect().Init();
+        ThresholdEffect().Init();
         VignetteEffect().Init();
         ChromaticAberrationEffect().Init();
         EXPECT_EQ(Gpu().ShadersCompiled, 0u) << "list the new shader in EngineShaders.h";

@@ -169,6 +169,10 @@ namespace Pillar {
             OpenGLState::SetDepthCompare(ToGLCompare(s.DepthCompare));
         OpenGLState::SetDepthWrite(s.DepthWrite);
 
+        OpenGLState::Enable(GL_POLYGON_OFFSET_FILL, s.DepthBiasSlope != 0.0f);
+        if (s.DepthBiasSlope != 0.0f)
+            OpenGLState::SetDepthBiasSlope(s.DepthBiasSlope);
+
         OpenGLState::Enable(GL_CULL_FACE, s.Cull != CullMode::None);
         if (s.Cull != CullMode::None)
             OpenGLState::SetCullFace(s.Cull == CullMode::Back ? GL_BACK : GL_FRONT);

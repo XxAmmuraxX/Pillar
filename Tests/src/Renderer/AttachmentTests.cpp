@@ -219,6 +219,30 @@ namespace {
         EXPECT_TRUE(create(8, 8, RenderFormat::None, RenderFormat::Depth));
     }
 
+    TEST_P(AttachmentTest, SeveralSamplesAreOnlyForShaders)
+    {
+        FramebufferSpecification spec{ kSize, kSize };
+        spec.Attachments = { RenderFormat::RGBA8, RenderFormat::Depth, 3 };
+        EXPECT_FALSE(Framebuffer::Create(spec));
+        spec.Attachments.Samples = 4;
+        const auto target = Framebuffer::Create(spec);
+        ASSERT_TRUE(target);
+        EXPECT_EQ(target->GetColorAttachmentImGuiTextureID(), 0u);
+
+        ASSERT_EQ(Renderer::BeginFrame({ nullptr }), FrameResult::Success);
+        ASSERT_TRUE(Commands->Begin());
+        RenderPassInfo pass;
+        pass.Target = target.get();
+        pass.ClearColor = pass.ClearDepth = true;
+        Commands->BeginRenderPass(pass);
+        Commands->EndRenderPass();
+        EXPECT_FALSE(Commands->ReadPixels(*target, 0, 0, 1, 1));
+        Commands->End();
+        ASSERT_TRUE(Renderer::Submit(*Commands));
+        ASSERT_EQ(Renderer::EndFrame(), FrameResult::Success);
+        EXPECT_FALSE(DescriptorSet::Create(kOneTexture, { DescriptorWrite::ShadowMap(0, target) }));
+    }
+
     TEST_P(AttachmentTest, WholeNumbersCannotBeBlendedOrSampled)
     {
         const AttachmentFormats formats{ RenderFormat::R32UInt, RenderFormat::None };

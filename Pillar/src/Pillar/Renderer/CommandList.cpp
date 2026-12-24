@@ -217,6 +217,11 @@ namespace Pillar {
             return nullptr;
         }
         const RenderFormat format = source.GetSpecification().Attachments.Color;
+        if (source.GetSpecification().Attachments.Samples != 1)
+        {
+            PIL_CORE_ERROR("ReadPixels cannot read a framebuffer with several samples per pixel");
+            return nullptr;
+        }
         if (format == RenderFormat::None || !width || !height ||
             uint64_t(x) + width > source.GetWidth() || uint64_t(y) + height > source.GetHeight())
         {

@@ -141,8 +141,10 @@ If you've rearranged panels and want to restore the default:
 
 #### Entity Menu
 - **Create Entity** - Create a new empty entity
-- **Cube**, **Sphere**, **Plane** - Create a 3D shape
-- **Sun** - Light from one direction. A scene uses the first one it finds
+- **Cube**, **Sphere**, **Capsule**, **Cylinder**, **Plane** - Create a 3D shape
+- **Sun** - Light from one direction, with shadows. The strongest one is the sun; others only add light
+- **Lamp** - Light that shines in all directions from one place
+- **Spotlight** - A lamp that only shines the way it faces
 - **3D Camera** - What the player sees in a 3D game
 - **Create Template** - Create entity from template library
 
@@ -279,6 +281,37 @@ Physics collision shape.
 ![Box Collider component with visualization in viewport](screenshots/box-collider-component.png)
 
 
+### Rigidbody (3D) Component
+
+Makes an object fall, bounce and get pushed in a 3D scene while it plays. Adding it also adds a
+collider that fits the mesh.
+
+- **Kind** - Static never moves, Kinematic moves as the game says and pushes what is in its way, Dynamic falls
+- **Own mass** - Off works the weight out from the size and density of the collider
+- **Gravity** - 1 is normal, 0 floats, and below 0 it falls upwards
+- **Air drag**, **Turn drag** - How fast it stops moving and turning by itself
+- **Can't move**, **Can't turn** - Along or around the axes of the world. Lock all three turns for a character that must not fall over
+- **Bullet** - For small, fast things that would otherwise jump through walls
+- **Switched on** - Off: it stays where it is, and nothing touches it
+
+While the scene plays, the last line shows the weight, the speed, and whether the object is asleep.
+
+### Collider (3D) Component
+
+The solid shape of an object. Without a Rigidbody (3D) it is scenery, fixed in place.
+
+- **Shape** - Box, sphere, capsule or cylinder. Picking one fits it to the mesh
+- **Fit to the mesh** - Sets the size and offset again
+- **Grip** - 0 slides like ice, 1 grips like rubber
+- **Bounce** - 0 doesn't bounce, 1 bounces back as high as it fell from
+- **Rolling** - How soon a ball on it comes to rest: 0 never, 0.02 on a hard floor, 0.1 on grass
+- **Density** - Kilograms per cubic metre. Water is 1000, wood about 600, steel 7800
+- **Sensor** - Lets everything through
+- **What it touches** - Categories, so that some things ignore others
+
+The viewport outlines colliders: blue, green when selected, yellow for sensors. **C** hides the
+outlines of what isn't selected.
+
 ### Mesh (3D) Component
 
 Draws a 3D mesh.
@@ -288,9 +321,27 @@ Draws a 3D mesh.
 
 The material's own settings are below it: colour, textures, roughness, metal, glow and see-through. Changing a material changes every object that uses it.
 
+**Shadow** can be switched off for single objects. See-through materials never cast one.
+
 ### Sun (3D) Component
 
 Light for 3D meshes. Turn the entity to change where the light comes from; its position means nothing. Sky light also reaches the sides that face away from the sun.
+
+- **Shadows** - Whether things keep its light from what is behind them
+- **Up to** - How far from the camera there are shadows. Shorter makes the near ones sharper
+
+With several suns, the strongest casts the shadows and sets the sky light. The others only add light.
+
+### Lamp (3D) Component
+
+Light for 3D meshes that shines from one place, like a light bulb or a torch.
+
+- **Kind** - A lamp shines in every direction, a spotlight where the object points
+- **Colour**, **Strength** - 1 is as bright as the sun at a distance of 1. Twice as far away is a quarter of that
+- **Range** - Nothing farther away is lit. The viewport shows it while the lamp is selected. A small range is faster
+- **Beam angle**, **Bright middle** - Spotlight only: how wide the beam is, and the part of it with the full strength
+
+Up to 128 lamps can light one picture. If there are more, the nearest are used. Lamps cast no shadows.
 
 ### Camera Component
 
@@ -330,8 +381,11 @@ Click **"Add Component"** button at bottom of Inspector to open component menu.
 **Available Components:**
 - Mesh (3D)
 - Sun (3D)
+- Lamp (3D)
 - Velocity
 - Rigidbody
+- Rigidbody (3D)
+- Collider (3D)
 - Box Collider
 - Circle Collider
 - Sprite
@@ -453,7 +507,7 @@ The model appears in the scene, selected. Its meshes, pictures, materials and a 
 
 After changing the model in Blender, export and import it again. The files are updated in place and everything that uses them keeps working. Files that you changed yourself are left alone, and the Console says so.
 
-The Console also lists what the engine can't use yet and leaves out, such as lights, cameras, skeletons, animations and shape keys. Light the model with a **Sun** in the editor instead.
+The Console also lists what the engine can't use yet and leaves out, such as cameras, skeletons, animations and shape keys. Lamps and suns come along. Pillar turns their strengths into its own units, so check them in the Inspector if the model looks too bright or too dark.
 
 ### Asset Operations
 

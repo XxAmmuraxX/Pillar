@@ -292,8 +292,10 @@ namespace Pillar::VK {
                           Spec.Cull == CullMode::Front ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_NONE;
         raster.frontFace = window ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
         raster.lineWidth = 1.0f;
+        raster.depthBiasEnable = Spec.DepthBiasSlope != 0.0f;
+        raster.depthBiasSlopeFactor = Spec.DepthBiasSlope;
         VkPipelineMultisampleStateCreateInfo samples{ VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
-        samples.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+        samples.rasterizationSamples = static_cast<VkSampleCountFlagBits>(Spec.Attachments.Samples);
 
         VkPipelineDepthStencilStateCreateInfo depth{ VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
         depth.depthTestEnable = Spec.DepthTest;

@@ -484,6 +484,8 @@ Post-processing effects are screen-space shaders applied to the final rendered i
 - **Grayscale**: Desaturation effect
 - **Vignette**: Darkens edges
 - **Chromatic Aberration**: Color fringing
+- **Grain Gradient**: A grainy print in a few inks
+- **Threshold**: Only three colors
 - **Bloom**: Glow for bright areas (stubbed - needs implementation)
 
 ### Basic Usage
@@ -510,12 +512,13 @@ public:
     
     void OnUpdate(float dt) override
     {
-        // Render scene normally
-        Pillar::Renderer2D::BeginScene(m_Camera);
-        // ... draw stuff ...
-        Pillar::Renderer2D::EndScene();
-        
-        // Apply post-processing (scene was rendered into m_SceneFramebuffer)
+        // Render the scene into m_SceneFramebuffer
+        Pillar::RenderPassInfo pass;
+        pass.Target = m_SceneFramebuffer.get();
+        pass.ClearColor = true;
+        Pillar::SceneRenderer::Render(m_Scene, view, pass);
+
+        // Put the effects over it, on the screen
         m_PostProcessStack->Process(m_SceneFramebuffer);
     }
     
@@ -565,6 +568,23 @@ vignette->SetSoftness(0.5f);   // Edge softness (0.0 - 1.0)
 **Chromatic Aberration:**
 ```cpp
 chroma->SetOffset(0.005f);     // Color separation amount
+```
+
+**Grain Gradient:** replaces each color by the ink that fits its brightness. The grain stays still
+when the camera moves, as if it were part of the paper.
+```cpp
+Pillar::GrainGradientPalette inks;        // Seven, from dark to bright
+inks.Stops[0] = { 0.0f, 0.0f, 0.1f };
+print->SetPalette(inks);
+print->SetGrain(0.76f);                   // 0.0 - 1.0
+print->SetGrainSize(1.0f);                // In pixels, 1 - 8
+print->SetExposure(1.0f);                 // Brighter or darker before the inks are chosen
+```
+
+**Threshold:** after a grain gradient, its borders are rough. On its own, they are sharp.
+```cpp
+threshold->SetThresholds(0.18f, 0.45f);   // The brightness where the middle color starts and ends
+threshold->SetPalette({ dark, middle, bright });
 ```
 
 ### Performance Considerations
@@ -1102,7 +1122,7 @@ void OnUpdate(float dt) override
 - `void ClearEffects()` - Remove all effects
 
 **Rendering:**
-- `void Process(const Framebuffer& input)` - Apply all effects to a framebuffer's color attachment
+- `void Process(const shared_ptr<Framebuffer>& input)` - Apply all enabled effects to a framebuffer's color attachment and draw the result to the screen. The input may have any size
 
 **Control:**
 - `void SetEnabled(bool enabled)` - Enable/disable entire stack

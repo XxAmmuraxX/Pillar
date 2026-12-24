@@ -175,8 +175,7 @@ Entity ParticlePool::SpawnParticle(
 	sprite.Color = color;
 	sprite.Size = glm::vec2(size);
 	sprite.Visible = true; // Make particle visible when spawned
-	sprite.Layer = "Particles"; // Render on top of most game elements
-	sprite.OrderInLayer = 10;
+	sprite.ZIndex = ZIndex;
 
 	// Set particle properties
 	auto& particleComp = particle.GetComponent<ParticleComponent>();

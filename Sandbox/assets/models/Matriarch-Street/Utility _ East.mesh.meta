@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Utility | East.mesh",
+    "hash": "21ffb8bc739c2077"
+  },
+  "formatVersion": 1,
+  "id": "df6dcf5e9a93f70c",
+  "type": "mesh"
+}

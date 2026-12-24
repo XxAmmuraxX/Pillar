@@ -10,4 +10,8 @@ namespace Pillar {
     // If a call throws, calls that have not begun are left out and the exception is passed on.
     void ParallelFor(size_t count, const std::function<void(size_t)>& work);
 
+    // The same for many small pieces of work: calls work(begin, end) for ranges that together cover
+    // 0 to count. What fits into one range stays on this thread, because waking others takes time too.
+    void ParallelForRanges(size_t count, size_t rangeSize, const std::function<void(size_t, size_t)>& work);
+
 }

@@ -32,13 +32,9 @@ namespace Pillar {
             using std::runtime_error::runtime_error;
         };
 
-        constexpr std::array<std::string_view, 4> SupportedExtensions{
-            "KHR_materials_emissive_strength", "KHR_materials_unlit", "KHR_mesh_quantization", "KHR_texture_transform"
+        constexpr std::array<std::string_view, 5> SupportedExtensions{
+            "KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_materials_unlit", "KHR_mesh_quantization", "KHR_texture_transform"
         };
-
-        // The rest of a file is right without lights, so they don't stop the import even when the
-        // file calls them required, as Blender's files do. CheckFeatures says they are left out.
-        constexpr std::string_view LightsExtension = "KHR_lights_punctual";
 
         std::string Quote(const std::string& text) { return "'" + text + "'"; }
 
@@ -195,6 +191,7 @@ namespace Pillar {
             void AddPrimitive(const cgltf_primitive& primitive, const std::string& meshName, PlainMesh& mesh);
             void AddNodes();
             TransformComponent GetTransform(const cgltf_node& node, const std::string& name);
+            void AddLight(const cgltf_light& light, ImportedNode& node) const;
 
             std::filesystem::path m_Folder;
             std::vector<uint8_t> m_File;
@@ -267,8 +264,7 @@ namespace Pillar {
                 throw ImportError("it needs a newer version of glTF than 2.0");
 
             const auto canImport = [](const std::string& extension) {
-                return extension == LightsExtension ||
-                       std::find(SupportedExtensions.begin(), SupportedExtensions.end(), extension) != SupportedExtensions.end();
+                return std::find(SupportedExtensions.begin(), SupportedExtensions.end(), extension) != SupportedExtensions.end();
             };
             std::string missing;
             bool compressed = false;
@@ -296,8 +292,6 @@ namespace Pillar {
                 Warn("Skeletons are not supported. Meshes stay in the pose they were modelled in");
             if (m_Data->cameras_count)
                 Warn("Cameras are not imported");
-            if (m_Data->lights_count)
-                Warn("Lights are not imported");
         }
 
         void Importer::LoadBuffers()
@@ -686,16 +680,57 @@ namespace Pillar {
                 node.Name = Decode(source->name);
                 if (node.Name.empty() && source->mesh)
                     node.Name = Decode(source->mesh->name);
+                if (node.Name.empty() && source->light)
+                    node.Name = Decode(source->light->name);
                 if (node.Name.empty())
                     node.Name = "Node";
                 node.Transform = GetTransform(*source, node.Name);
                 node.Parent = parent;
                 node.Mesh = source->mesh ? m_MeshNumbers[source->mesh - m_Data->meshes] : -1;
+                if (source->light)
+                    AddLight(*source->light, node);
 
                 const int place = static_cast<int>(m_Model.Nodes.size());
                 m_Model.Nodes.push_back(std::move(node));
                 for (size_t i = source->children_count; i-- > 0;)
                     open.push_back({ source->children[i], place });
+            }
+        }
+
+        void Importer::AddLight(const cgltf_light& light, ImportedNode& node) const
+        {
+            // glTF gives the light that arrives. A white surface spreads it over all directions,
+            // which makes it pi times weaker towards any one of them, and that is what Pillar's
+            // strengths say. Blender counts in watts and writes 683 lumens for each. Undoing that
+            // gives the picture that Blender shows.
+            const std::string generator = Decode(m_Data->asset.generator);
+            const float unit = glm::pi<float>() * (generator.find("Blender") != std::string::npos ? 683.0f : 1.0f);
+            const float intensity = std::max(light.intensity, 0.0f) / unit;
+            const glm::vec3 linear = glm::max(glm::make_vec3(light.color), glm::vec3(0.0f));
+            // Colours above 1 are allowed. Pillar puts that into the strength.
+            const float peak = std::max({ linear.r, linear.g, linear.b, 1.0f });
+            const glm::vec3 color(LinearToSrgb(linear.r / peak), LinearToSrgb(linear.g / peak), LinearToSrgb(linear.b / peak));
+            if (!std::isfinite(intensity * peak) || !std::isfinite(light.range))
+                throw ImportError("the light of node " + Quote(node.Name) + " has a number that is out of range");
+
+            if (light.type == cgltf_light_type_directional)
+            {
+                node.Sun.emplace();
+                node.Sun->Color = color;
+                node.Sun->Intensity = intensity * peak;
+                return;
+            }
+            node.Lamp.emplace();
+            node.Lamp->Color = color;
+            node.Lamp->Intensity = intensity * peak;
+            // Light without a range goes on forever. Cut it where nobody can see it any more.
+            constexpr float faintest = 0.0025f;
+            node.Lamp->Range = light.range > 0.0f ? light.range : std::clamp(std::sqrt(intensity * peak / faintest), 0.1f, 1000.0f);
+            if (light.type == cgltf_light_type_spot)
+            {
+                node.Lamp->Shape = LampShape::Spot;
+                node.Lamp->InnerAngle = light.spot_inner_cone_angle;
+                node.Lamp->OuterAngle = light.spot_outer_cone_angle;
             }
         }
 

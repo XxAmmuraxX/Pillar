@@ -10,17 +10,24 @@ The team chose the best end result over the quickest route for each design quest
 
 | Phase | What | Status |
 |---|---|---|
-| Done | Textured cube on both backends | Built, not committed |
-| Done | Sprite batcher keeps draw order | Built, not committed |
-| 0 | Foundations: right GPU, precise depth, timers | Built, not committed |
-| 1 | 3D transform | Built, not committed |
-| 2 | Parents and children | Built, not committed |
-| 3 | Asset registry | Built, not committed |
-| 4 | Meshes, materials, cameras and mesh rendering | Built, not committed |
-| 5 | 3D editor | Built, not committed |
-| 6 | glTF import | Built, not committed |
-| 7 | Measure and widen test coverage | Built, not committed. Still open: an AMD card, and the first run of the new CI job |
-| 8 | Instancing and other tuning | Built, not committed |
+| Done | Textured cube on both backends | Done |
+| Done | Sprite batcher keeps draw order | Done |
+| 0 | Foundations: right GPU, precise depth, timers | Done |
+| 1 | 3D transform | Done |
+| 2 | Parents and children | Done |
+| 3 | Asset registry | Done |
+| 4 | Meshes, materials, cameras and mesh rendering | Done |
+| 5 | 3D editor | Done |
+| 6 | glTF import | Done |
+| 7 | Measure and widen test coverage | Done. Still open: an AMD card |
+| 8 | Instancing and other tuning | Done |
+| 9 | Lamps, sun shadows, smooth edges, many objects | Done |
+| 10 | 3D physics: things fall, land and stack | Done |
+| 11 | Touch messages, "what does this line hit?", shapes made from models | Planned |
+| 12 | Creatures that work out their own steps | Planned |
+| 13 | A walking character for players | Planned |
+| 14 | Bones, so that people and animals can bend | Planned |
+| 15 | Muscles, so that they stumble when hit | Planned |
 
 The [optimisation report](research/reports/Pillar%203D%20rendering%20optimisation.md) explains the numbers and data layouts used below, with the evidence for each.
 
@@ -38,6 +45,8 @@ The [optimisation report](research/reports/Pillar%203D%20rendering%20optimisatio
 | Click selection | Object IDs drawn to a hidden image | Picks exactly what is visible |
 | Depth | Reversed (near 1, far 0), 32-bit float wherever the GPU can | Distant surfaces do not flicker; works on AMD |
 | Lighting | Forward rendering: light each object as it is drawn | Suits large triangles, sprites, transparency and smooth edges |
+| 3D physics | [Jolt](https://github.com/jrouwe/JoltPhysics), hidden behind Pillar's own components, with our own changes on top | Proven in big games, and has room for our own shapes, joints and rules |
+| What makes Pillar special | Creatures that work out their own steps, built on our own maths | Easy to see, cheap enough for many at once, and rare as a ready-made part |
 | Data sizes | Colour 4 bytes, sprite 40 (once instanced), mesh vertex 16, world matrix 48, object record 64 | Saves memory and CPU copying; instancing needs no rewrite |
 
 ## Rules for every phase
@@ -148,8 +157,7 @@ How it differs from the plan: components hold the ID and ask the registry when d
 
 Known limits:
 - Sprites are drawn after all meshes, so a sprite behind a see-through mesh covers it.
-- One sun lights the meshes. The 2D lights only light sprites.
-- Meshes cast no shadows yet.
+- The 2D lights only light sprites. Lamps and the sun only light meshes.
 
 ## Phase 5: 3D editor
 
@@ -186,7 +194,7 @@ Known limits: no animation, no skins, and occlusion maps are left out with a war
 - [ ] Test on one recent AMD card before claiming support. Not possible on this laptop.
 - [x] Move disk and decode work to background jobs if measurements show stalls. They did: one large picture held up the game for 30 to 180 ms.
 - [x] Test resizing, minimize and restore, repeated asset replacement and memory pressure.
-- [ ] Add a Vulkan CI job and keep the OpenGL-only build. CI checks counts (draws, triangles, bytes), never times. The job is written (`vulkan` in `.github/workflows/build.yml`) but has never run, because that takes a push.
+- [x] Add a Vulkan CI job and keep the OpenGL-only build. CI checks counts (draws, triangles, bytes), never times. The job is `vulkan` in `.github/workflows/build.yml`. Both jobs build with GCC and draw on the processor, so they also catch code that only MSVC accepts.
 
 ## Phase 8: Instancing and other tuning
 
@@ -235,11 +243,166 @@ The Vulkan barriers have no switch. Old and new builds were compared: about 1 mi
 
 Loading the sample game's 210 assets one by one takes 0.6 to 0.7 s. Loading all its textures in the background takes 0.2 s, and the longest frame meanwhile is 4 to 29 ms.
 
+## Phase 9: Lamps, sun shadows, smooth edges and many objects
+
+- [x] Lamps and spotlights (`LampComponent`), up to 128 per picture. The picture is cut into 32 x 18 tiles and the distance into 64 slices. Each has one bit per lamp, filled in by the CPU, and a pixel only looks at lamps whose bit is set in both its tile and its slice.
+- [x] Import the lamps and suns of a glTF file (`KHR_lights_punctual`).
+- [x] Shadows from the sun: four shadow maps in one 4096 x 4096 picture, each for a part of the view that is farther away and larger. One map for orthographic cameras.
+- [x] Smooth edges: four samples per pixel, averaged after the tone curve so that very bright edges are smooth too. Holes in cut-out materials get them as well.
+- [x] Controls for all of it in the editor, saved with scenes and prefabs.
+- [x] Measure where the time goes with 100,000 objects before deciding on multi-draw indirect.
+- [x] Collect, sort and update many objects on several processor cores.
+- [x] A small 3D game made without the editor, [templates/GemRun](../templates/GemRun/README.md), that also builds against the installed SDK.
+- [x] The sample game draws its sprites through the engine and loads each picture once.
+- [x] Screen effects over a 3D scene: a grainy print and a three-colour version, with a demo scene in the sample project.
+
+**Done when:** the Matriarch scene shows its own lamps with shadows and smooth edges on both backends and both GPUs, and all tests pass.
+
+### Why the GPU doesn't write its own draw calls
+
+The plan was multi-draw indirect. Measuring came first. This is one frame of 100,000 cubes before this phase's tuning (CPU, RTX laptop, Vulkan):
+
+| Step | Time | Share |
+|---|---|---|
+| Work out where every object is | 3.2 ms | 29% |
+| Look up its mesh and material, check whether it is in view | 6.0 ms | 55% |
+| Sort | 0.7 ms | 6% |
+| Lists for the shadow map | 0.5 ms | 5% |
+| **Write the draw calls** | **0.3 ms** | **3%** |
+
+Multi-draw indirect replaces only the last line. So the first two were made faster instead: objects out of view are dropped before their material is looked up, and the work is shared between cores from 1,000 objects on. This helps on every GPU and both backends:
+
+| CPU time per frame | Before | After |
+|---|---|---|
+| 10,000 cubes, 1 material | 1.4 ms | 0.7 ms |
+| 100,000 cubes, 1 material | 10.9 ms | 2.5 ms |
+| 100,000 cubes, 500 materials | 12.8 ms | 2.9 ms |
+
+**Look at this again** when a real scene spends more than 5 ms collecting and drawing meshes. It then has to be the full version, where the GPU keeps the objects and also decides what is in view. That needs compute shaders, storage buffers and indirect draws in both backends.
+
+### Measured on 23 December 2026, phase 9
+
+Release build, 1920x1080, everything on, as CPU ms / GPU ms. These replace the numbers of phase 8 for meshes, because shadows and smooth edges are now part of every picture.
+
+| Scene | RTX, OpenGL | RTX, Vulkan | Intel, OpenGL | Intel, Vulkan |
+|---|---|---|---|---|
+| 10,000 cubes, 1 material | 0.80 / 0.59 | 0.72 / 0.59 | 3.3 / 13.0 | 2.1 / 13.5 |
+| The same with 100 lamps | 0.78 / 0.65 | 0.70 / 0.64 | 3.3 / 16.1 | 2.5 / 16.3 |
+| 100,000 cubes, 1 material | 2.5 / 0.87 | 2.5 / 0.80 | 9.1 / 15.7 | 8.6 / 15.8 |
+| 100,000 cubes, 500 materials | 3.9 / 0.87 | 2.9 / 0.86 | 12.6 / 18.1 | 10.5 / 17.9 |
+| 3,000 detailed meshes | 0.53 / 1.6 | 0.57 / 1.5 | 1.8 / 24.0 | 1.8 / 24.4 |
+| Large lit surfaces | 0.29 / 0.54 | 0.19 / 0.56 | 1.3 / 15.5 | 0.76 / 16.9 |
+
+GPU time saved by switching something off:
+
+| Switched off | Scene | RTX | Intel |
+|---|---|---|---|
+| Shadows | 10,000 cubes | 42% | 27% to 36% |
+| Shadows | 3,000 detailed meshes | 69% to 73% | 35% to 42% |
+| Smooth edges | 10,000 cubes | 34% to 36% | 41% to 52% |
+| Smooth edges | Large lit surfaces | 31% to 34% | 29% to 37% |
+| Full resolution (3D at half size) | Large lit surfaces | 44% to 49% | 51% to 57% |
+
+The Matriarch scene (896,000 triangles, 7 lamps and 2 suns) at 1600x900 on Vulkan takes 0.8 ms on the RTX. The Intel chip needs 23 ms, or 5 ms without shadows, lamps and smooth edges. **A game that should run at 60 pictures per second on such a chip has to offer those as settings.** They are in `Renderer3D::GetOptions()`.
+
+The shadow map draws simpler versions of meshes than the picture does, where its pixels are too coarse to show the difference. That halved the cost of the shadows of detailed meshes on the RTX, from 2.0 to 1.1 ms.
+
+Known limits:
+- Only the strongest sun casts shadows. Lamps cast none, so their light goes through walls.
+- See-through materials cast no shadow.
+- Past 128 lamps in view, the farthest go out.
+- Smooth edges only smooth the outlines of shapes. Shiny surfaces can still sparkle.
+- Pictures with four samples can't be drawn straight into a window; the engine always goes through its own image.
+
+## Phases 10 to 15: Physics and creatures
+
+Agreed on 24 December 2026. Jolt does the ordinary part: falling, landing, stacking, joints and walking into things. Our own work goes into the special part: creatures that work out their own steps.
+
+**How we change Jolt.** We want to change, tune and extend it, and still be able to take its updates. So, in this order:
+
+1. **Settings and sockets first.** Jolt has room for our own shapes, joints, vehicles, touch rules and threads. Code that uses these lives in Pillar and survives updates.
+2. **A patch if there is no socket.** Every change to Jolt's own code is one small file in `patches/jolt/`, with the reason at the top. The build applies them to the exact version of Jolt it downloads. If an update no longer fits a patch, the build stops and names it.
+3. **Measure before and after.** A patch for speed needs numbers. Without a gain, it goes.
+
+No Jolt type appears in a header that games include. That keeps games working when Jolt changes, and lets us swap it if we ever have to.
+
+### Phase 10: Things fall, land and stack
+
+- [x] Jolt in the build, pinned to one version, with patches applied by the build. In the SDK too.
+- [x] `Rigidbody3DComponent` and `Collider3DComponent`: box, ball, capsule and cylinder. They follow the object's scale.
+- [x] A collider without a body is a wall or a floor, so scenery needs only one component.
+- [x] Smooth movement on fast screens: physics runs 60 times a second, and what is drawn lies in between.
+- [x] Moving an object by hand moves its body, also while playing.
+- [x] Locking axes, so that flat characters and 3D objects can share a world.
+- [x] Saving, loading, copying and the inspector, with outlines of the shapes in the viewport.
+- [x] Our first additions to Jolt: rolling things come to rest, and tall towers stand.
+- [x] A demo to play with, and timings.
+
+**Done when:** a stack of boxes stands still, a ball rolls down a slope, a saved scene behaves the same after loading, and 2D games play as before.
+
+**Rolling resistance.** Jolt slows down rolling and spinning only a little and never stops it. Everything that touches has to fall asleep together, so one spinning ball kept a settled pile of 1,000 things awake. Pillar now brakes what rolls, with the force a real ball feels. It uses Jolt's socket for touches, so no patch was needed. The time for one step once the pile looks still, 20 seconds after the start:
+
+| | Awake | Time |
+|---|---|---|
+| Before | 988 of 1,000 | 1.97 ms |
+| After | 0 | 0.04 ms |
+
+It adds about 2% to the time of a pile that moves.
+
+**Towers.** In every step, Jolt goes through all pairs that touch 10 times and pushes them apart. For a tall tower of single crates that isn't enough: it sways for ever and falls over in the end. Pillar now notices towers and gives each one 3 passes per floor. Heaps and walls keep their 10. They don't need more, and with more, a pile of 5,000 took 20% longer. It uses a socket as well: each body may ask for more passes. 24 towers of each height, one minute after they were dropped:
+
+| | 10 crates high | 15 crates high | 20 crates high |
+|---|---|---|---|
+| Before | 24 at rest | 9 at rest, 3 sway, 12 fell | 2 at rest, 22 fell |
+| After | 24 at rest | 23 at rest, 1 sways | 18 at rest, 5 sway, 1 fell |
+
+Tried and dropped, because it didn't help or not enough: going through the pairs from bottom to top (a patch in Jolt), more position passes, a smaller allowed overlap, and two half steps instead of one, which also took more than twice as long.
+
+**Timings** in Release on the i5-12450HX, using half of its 12 threads. One step, 60 times a second:
+
+| Scene | Jolt | Our own part |
+|---|---|---|
+| Pile of 5,000 mixed shapes, all moving | 9.8 ms | 0.2 ms |
+| Wall of 2,000 boxes | 3.8 ms | 0.1 ms |
+| 20,000 things in the air | 7.4 ms | 1.1 ms |
+| 20,000 pieces of scenery | 0 ms | 0.3 ms |
+
+More threads help less and less: 1 thread needs 34.6 ms for the pile, 4 need 11.4, 6 need 9.7 and 11 need 7.8. Building Jolt for newer processors only (AVX2) gave 2% to 3%, so it isn't done.
+
+Known limits:
+- Towers of single things higher than about 20 still sway, and so do shorter ones inside or on top of a heap.
+- A collider below an object with a body does nothing yet. Phase 11 joins them.
+- Games can't hear about touches yet, so sensors only let things through.
+- Changes to components in the inspector can't be undone, as for every component but the transform.
+
+To repeat the timings: `PillarTests --gtest_filter=Physics3DSpeed.* --gtest_also_run_disabled_tests`.
+
+### Phase 11: Touches, lines and shapes from models
+
+- [ ] Games hear when two things start and stop touching, in 3D and in 2D. The 2D listener exists but does nothing yet.
+- [ ] "What does this line hit?" and "what is in this area?", for shooting, clicking and finding the floor.
+- [ ] Exact shapes for scenery that never moves, and a shrink-wrap for things that do, made from a mesh. Pillar suggests one.
+- [ ] Several shapes for one body, taken from its children.
+- [ ] Smooth movement for 2D physics as well.
+
+### Phase 12: Creatures that work out their own steps
+
+- [ ] Legs that bend to reach a point.
+- [ ] Feet that find the ground, and step when the body has moved on.
+- [ ] A spider made of stiff parts that walks through the Matriarch street, then hundreds of them.
+- [ ] A test that replays a known walk and warns if an update of Jolt changes it.
+
+### Phases 13 to 15
+
+- **13, walking character:** climbs steps, stays put on slopes, rides on lifts. Jolt has the hard part.
+- **14, bones:** read skins and animations from glTF, and bend meshes on the graphics card.
+- **15, muscles:** bodies that hold a pose but stumble when hit, from Jolt's ragdolls.
+
 ## Not planned yet
 
-Skeletal animation, 3D physics and a render graph. A render graph is worth revisiting once there are several drawing passes.
+A render graph, which is worth revisiting once there are several drawing passes.
 
-After Phase 8, in this order: tiled light lists filled on the CPU, 3 to 4 sun shadow cascades, 4x MSAA with a sharp pixel-art shader, and multi-draw indirect. Slug text can be added at any time. If bloom is built, use a chain of half-size images.
+Good next steps besides physics: shadows from lamps, and a pixel-art shader that stays sharp when sprites turn. Slug text can be added at any time. If bloom is built, use a chain of half-size images.
 
 Skip for now: everything marked Skip in Group C of the report.
 
@@ -282,3 +445,17 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-23 | Drawing order is found with a radix sort of the 64-bit keys, for meshes and sprites alike | Faster for thousands of items, and equal keys keep their order, so nothing flickers |
 | 2026-12-23 | Each low-level speed-up can be switched off while running | To measure it, and to find out quickly whether it causes a problem |
 | 2026-12-23 | The Vulkan barrier grouping has no switch and stays, although it gains almost nothing today | Keeping both ways would complicate every pass. It pays off once there are more passes, such as shadows |
+| 2026-12-23 | Lamps are found with one bit per lamp in each tile and each depth slice, filled in by the CPU | No compute shaders needed, it can't overflow like lists do, and a lamp in the background costs little for what is in front of it |
+| 2026-12-23 | Shadow maps are fitted to balls around parts of the view, and move in whole pixels | Edges of shadows stay still when the camera moves or turns. Costs some sharpness |
+| 2026-12-23 | Four samples per pixel are on by default, and the tone curve comes before the averaging | Averaging bright light first leaves edges as jagged as before |
+| 2026-12-23 | A half-size 3D picture is smoothed at its own size before it is enlarged | Doing both at once read 32 values per pixel and was 20% slower than full size on the Intel chip. Now it saves over half |
+| 2026-12-23 | No multi-draw indirect. Collecting on several cores instead | Writing draw calls was 3% of the CPU time with 100,000 objects. See phase 9 for when to look again |
+| 2026-12-23 | An installed SDK brings the Vulkan files that games link with | Games made with it needed a Vulkan SDK of their own to build |
+| 2026-12-23 | `PILLAR_RENDERER` counts for every program that doesn't choose a backend itself | Programs with their own window title ignored it |
+| 2026-12-23 | The sun keeps four large shadow maps | Tried side by side with fewer, smaller and cheaper ones. Two small maps for the far parts also look good and can be taken when a game needs the time |
+| 2026-12-24 | Jolt for 3D physics, not Box3D or our own | Proven in big games, a ready walking character and ragdolls, and free slots for our own shapes and joints. Box3D was faster in one outside test, but is at version 0.1 and has no such slots |
+| 2026-12-24 | Our changes to Jolt are patches that the build applies, not a copy of its code | We can change anything and still take updates. A copy would have to be merged by hand each time |
+| 2026-12-24 | Creatures that work out their own steps are Pillar's special part | People see it at once, and its first level is our own maths |
+| 2026-12-24 | Rolling resistance on every collider, 0.02 unless changed | Without it a single ball keeps a whole pile awake, and balls roll for ever |
+| 2026-12-24 | More passes only for towers, not for everything | As steady as 50 passes for all, and piles stay as fast as before |
+| 2026-12-24 | 2D physics stays on Box2D, next to Jolt | Existing games keep working. New games can put flat objects into the 3D world by locking axes |

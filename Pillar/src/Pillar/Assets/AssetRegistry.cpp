@@ -72,6 +72,8 @@ namespace Pillar {
     static constexpr BuiltinAsset Builtins[] = {
         { BuiltinAssets::Cube, AssetType::Mesh, "Cube" },
         { BuiltinAssets::Sphere, AssetType::Mesh, "Sphere" },
+        { BuiltinAssets::Capsule, AssetType::Mesh, "Capsule" },
+        { BuiltinAssets::Cylinder, AssetType::Mesh, "Cylinder" },
         { BuiltinAssets::Plane, AssetType::Mesh, "Plane" },
         { BuiltinAssets::DefaultMaterial, AssetType::Material, "Default" },
     };
@@ -665,6 +667,10 @@ namespace Pillar {
             mesh->second = Mesh::Create(MeshData::CreateCube());
         else if (id == BuiltinAssets::Sphere)
             mesh->second = Mesh::Create(MeshData::CreateSphere());
+        else if (id == BuiltinAssets::Capsule)
+            mesh->second = Mesh::Create(MeshData::CreateCapsule());
+        else if (id == BuiltinAssets::Cylinder)
+            mesh->second = Mesh::Create(MeshData::CreateCylinder());
         else if (id == BuiltinAssets::Plane)
             mesh->second = Mesh::Create(MeshData::CreatePlane());
         else
@@ -683,6 +689,18 @@ namespace Pillar {
                 PIL_CORE_ERROR("Asset {} ('{}') can't be loaded", id.ToString(), GetPath(id));
         }
         return mesh->second;
+    }
+
+    const std::shared_ptr<Mesh>* AssetRegistry::FindLoadedMesh(AssetID id) const
+    {
+        const auto mesh = m_Meshes.find(id);
+        return mesh != m_Meshes.end() ? &mesh->second : nullptr;
+    }
+
+    const std::shared_ptr<Material>* AssetRegistry::FindLoadedMaterial(AssetID id) const
+    {
+        const auto material = m_Materials.find(id);
+        return material != m_Materials.end() ? &material->second : nullptr;
     }
 
     const std::shared_ptr<Material>& AssetRegistry::GetMaterial(AssetID id)

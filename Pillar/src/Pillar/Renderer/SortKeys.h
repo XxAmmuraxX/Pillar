@@ -11,6 +11,8 @@ namespace Pillar {
     {
         uint64_t Key;
         uint32_t Index; // Into whatever is being sorted
+        // For meshes: which MeshList the index belongs to, and the detail level to draw.
+        uint16_t List = 0, Level = 0;
     };
 
     // Whole numbers in the same order as the floats.

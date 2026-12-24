@@ -120,6 +120,11 @@ TEST_F(WindowTest, GraphicsAPISelectionIsIsolatedPerWindow)
     EXPECT_EQ(window->GetFramebufferSize().Width, width);
     EXPECT_EQ(window->GetFramebufferSize().Height, height);
 
+    _putenv_s("PILLAR_RENDERER", "vulkan"); // For every window that doesn't choose
+    EXPECT_EQ(WindowProps("Switched", 160, 120).API, RendererAPI::Vulkan);
+    _putenv_s("PILLAR_RENDERER", "");
+    EXPECT_EQ(WindowProps().API, GraphicsDevice::DefaultAPI);
+
     auto second = Window::Create(props);
     EXPECT_EQ(glfwGetWindowAttrib(static_cast<GLFWwindow*>(second->GetNativeWindow()), GLFW_CLIENT_API), GLFW_NO_API);
 }

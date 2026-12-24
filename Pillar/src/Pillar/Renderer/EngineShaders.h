@@ -21,6 +21,8 @@ namespace Pillar {
         { "BatchQuadFragment", ShaderStage::Fragment, EmbeddedShaders::BatchQuadFragment },
         { "FullscreenVertex", ShaderStage::Vertex, EmbeddedShaders::FullscreenVertex },
         { "GrayscaleFragment", ShaderStage::Fragment, EmbeddedShaders::GrayscaleFragment },
+        { "GrainGradientFragment", ShaderStage::Fragment, EmbeddedShaders::GrainGradientFragment },
+        { "ThresholdFragment", ShaderStage::Fragment, EmbeddedShaders::ThresholdFragment },
         { "VignetteFragment", ShaderStage::Fragment, EmbeddedShaders::VignetteFragment },
         { "ChromaticAberrationFragment", ShaderStage::Fragment, EmbeddedShaders::ChromaticAberrationFragment },
         { "LightVertex", ShaderStage::Vertex, EmbeddedShaders::LightVertex },
@@ -36,6 +38,11 @@ namespace Pillar {
         { "MeshNumberFragment", ShaderStage::Fragment, EmbeddedShaders::MeshNumberFragment },
         { "MeshCompositeVertex", ShaderStage::Vertex, EmbeddedShaders::MeshCompositeVertex },
         { "MeshCompositeFragment", ShaderStage::Fragment, EmbeddedShaders::MeshCompositeFragment },
+        { "MeshCompositeSamplesFragment", ShaderStage::Fragment, EmbeddedShaders::MeshCompositeSamplesFragment },
+        { "MeshShadowVertex", ShaderStage::Vertex, EmbeddedShaders::MeshShadowVertex },
+        { "MeshShadowFragment", ShaderStage::Fragment, EmbeddedShaders::MeshShadowFragment },
+        { "MeshShadowCutoutVertex", ShaderStage::Vertex, EmbeddedShaders::MeshShadowCutoutVertex },
+        { "MeshShadowCutoutFragment", ShaderStage::Fragment, EmbeddedShaders::MeshShadowCutoutFragment },
     };
 
 }

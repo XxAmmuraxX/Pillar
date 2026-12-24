@@ -79,7 +79,7 @@ namespace Pillar {
             glGetProgramResourceiv(m_RendererID, GL_UNIFORM, i, 6, props, 6, nullptr, values);
             if (values[0] != -1)
                 continue; // Block members were reflected above.
-            if (values[1] != GL_SAMPLER_2D || values[2] < 0)
+            if ((values[1] != GL_SAMPLER_2D && values[1] != GL_SAMPLER_2D_SHADOW && values[1] != GL_SAMPLER_2D_MULTISAMPLE) || values[2] < 0)
                 return false;
 
             GLint initialUnit = 0;

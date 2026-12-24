@@ -1,0 +1,63 @@
+#pragma once
+
+#include "Pillar/Core.h"
+
+#include <glm/glm.hpp>
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace Pillar {
+
+    struct SceneLamp;
+    struct SceneView;
+
+    // Finds out which lamps can reach which part of the picture, so that a pixel only has to look
+    // at a few of them. The picture is divided into tiles, and the distance from the camera into
+    // slices. Each tile and each slice has one bit per lamp. A lamp whose bit is set in both may
+    // reach the pixel. Compared to a list of lamps for every tile, this never overflows.
+    class PIL_API LampGrid
+    {
+    public:
+        static constexpr uint32_t MaxLamps = 128;
+        static constexpr uint32_t Columns = 32, Rows = 18, Slices = 64;
+
+        using Mask = std::array<uint32_t, MaxLamps / 32>;
+        // What the mesh shader reads. It fills the largest block that every GPU can bind.
+        struct Constants
+        {
+            struct Lamp
+            {
+                glm::vec4 Place; // Position and 1 / range^2. For a sun the way to it and -1.
+                glm::vec4 Color; // And the offset of the beam
+                glm::vec4 Beam;  // Its direction and scale
+            };
+            Lamp Lamps[MaxLamps];
+            Mask Tiles[Rows * Columns];
+            Mask SliceMasks[Slices];
+        };
+        static_assert(sizeof(Constants) == 16384, "Must fit the smallest limit of uniform blocks");
+
+        // Replaces the content. Lamps the camera can't see the light of are left out.
+        void Build(const SceneView& view, const std::vector<SceneLamp>& lamps, bool cull);
+
+        uint32_t GetCount() const { return m_Count; }
+        const Constants& GetConstants() const { return m_Constants; }
+        // How a distance along the view becomes a slice: x * log2(distance) + y * distance + z.
+        const glm::vec3& GetSliceFormula() const { return m_SliceFormula; }
+
+    private:
+        struct Item
+        {
+            const SceneLamp* Lamp;
+            glm::vec4 Sphere; // Around everything it reaches
+            float Near;       // Distance of the sphere's nearest point along the view
+        };
+        std::vector<Item> m_Items;
+        Constants m_Constants{};
+        glm::vec3 m_SliceFormula{ 0.0f };
+        uint32_t m_Count = 0;
+    };
+
+}

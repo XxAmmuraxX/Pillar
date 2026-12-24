@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Sedan | Undercarriage.mesh",
+    "hash": "ebc488d3562cedf4"
+  },
+  "formatVersion": 1,
+  "id": "1a8c3eb1a65eae06",
+  "type": "mesh"
+}

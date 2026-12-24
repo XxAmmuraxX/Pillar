@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Sedan | Brushed steel.material.json",
+    "hash": "8402e27ce202ef93"
+  },
+  "formatVersion": 1,
+  "id": "7c682fdd6671f6f8",
+  "type": "material"
+}

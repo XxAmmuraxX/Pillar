@@ -5,18 +5,22 @@
 #include "Pillar/ECS/Components/Core/WorldTransformComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
 #include "Pillar/ECS/Scene.h"
 #include "Pillar/ECS/Systems/WorldTransformSystem.h"
 #include "Pillar/Renderer/Framebuffer.h"
+#include "Pillar/Renderer/Material.h"
 #include "Pillar/Renderer/Mesh.h"
 #include "Pillar/Renderer/Renderer.h"
 #include "Pillar/Renderer/Renderer2D.h"
 #include "Pillar/Renderer/SortKeys.h"
 #include "Pillar/Renderer/ViewVolume.h"
 
+#include <algorithm>
 #include <cmath>
+#include <mutex>
 #include <vector>
 
 namespace Pillar {
@@ -29,19 +33,75 @@ namespace Pillar {
 		return std::nullopt;
 	}
 
+	// Of equally strong ones, the one that was made first stays the sun.
+	static entt::entity FindSun(Scene& scene)
+	{
+		entt::entity sun = entt::null;
+		float strongest = 0.0f;
+		for (auto [entity, light, transform] : scene.GetRegistry().view<DirectionalLightComponent, TransformComponent>().each())
+		{
+			const float strength = light.Intensity * std::max({ light.Color.r, light.Color.g, light.Color.b });
+			if (sun == entt::null || strength > strongest || (strength == strongest && entity < sun))
+			{
+				sun = entity;
+				strongest = strength;
+			}
+		}
+		return sun;
+	}
+
 	SceneLight SceneRenderer::FindLight(Scene& scene)
 	{
 		SceneLight result;
-		for (auto [entity, light, transform] : scene.GetRegistry().view<DirectionalLightComponent, TransformComponent>().each())
+		const entt::entity sun = FindSun(scene);
+		if (sun != entt::null)
 		{
-			result.Direction = -glm::vec3(scene.ComputeWorldTransform(entity)[2]);
+			const auto& light = scene.GetRegistry().get<DirectionalLightComponent>(sun);
+			result.Direction = -glm::vec3(scene.ComputeWorldTransform(sun)[2]);
 			result.Color = light.Color;
 			result.Intensity = light.Intensity;
 			result.AmbientColor = light.AmbientColor;
 			result.AmbientIntensity = light.AmbientIntensity;
-			break;
+			result.CastsShadows = light.CastsShadows;
+			result.ShadowDistance = light.ShadowDistance;
 		}
 		return result;
+	}
+
+	void SceneRenderer::CollectLamps(Scene& scene)
+	{
+		auto& registry = scene.GetRegistry();
+		for (auto [entity, light, transform] : registry.view<LampComponent, TransformComponent>().each())
+		{
+			const glm::mat4 world = scene.ComputeWorldTransform(entity);
+			SceneLamp lamp;
+			lamp.Position = world[3];
+			lamp.Direction = -glm::vec3(world[2]);
+			lamp.Color = light.Color;
+			lamp.Intensity = light.Intensity;
+			lamp.Range = light.Range;
+			if (light.Shape == LampShape::Spot)
+			{
+				lamp.InnerAngle = light.InnerAngle;
+				lamp.OuterAngle = std::max(light.OuterAngle, 0.001f); // 0 would mean all around
+			}
+			Renderer3D::AddLamp(lamp);
+		}
+
+		if (registry.storage<DirectionalLightComponent>().size() < 2)
+			return;
+		const entt::entity sun = FindSun(scene);
+		for (auto [entity, light, transform] : registry.view<DirectionalLightComponent, TransformComponent>().each())
+		{
+			if (entity == sun)
+				continue;
+			SceneLamp lamp;
+			lamp.HasPlace = false;
+			lamp.Direction = -glm::vec3(scene.ComputeWorldTransform(entity)[2]);
+			lamp.Color = light.Color;
+			lamp.Intensity = light.Intensity;
+			Renderer3D::AddLamp(lamp);
+		}
 	}
 
 	void SceneRenderer::Render(Scene& scene, const SceneView& view, const RenderPassInfo& pass)
@@ -76,9 +136,32 @@ namespace Pillar {
 		Renderer::Submit(*commands);
 	}
 
+	bool SceneRenderer::Render(Scene& scene, const glm::vec4& background)
+	{
+		const Framebuffer* target = Renderer::GetFrameTarget();
+		const float width = static_cast<float>(target ? target->GetWidth() : Renderer::GetFrameWidth());
+		const float height = static_cast<float>(target ? target->GetHeight() : Renderer::GetFrameHeight());
+		if (width == 0.0f || height == 0.0f)
+			return false; // Minimized
+
+		RenderPassInfo pass;
+		pass.Name = "Scene";
+		pass.ClearColor = true;
+		pass.ClearColorValue = background;
+		if (const auto view = FindCamera(scene, width / height))
+		{
+			Render(scene, *view, pass);
+			return true;
+		}
+		Scene nothing;
+		Render(nothing, SceneView(), pass);
+		return false;
+	}
+
 	void SceneRenderer::PrepareMeshes(Scene& scene, const SceneView& view, CommandList& commands, Extent2D size)
 	{
 		Renderer3D::BeginScene(view, FindLight(scene));
+		CollectLamps(scene);
 		CollectMeshes(scene);
 		Renderer3D::EndScene(commands, size);
 	}
@@ -90,20 +173,66 @@ namespace Pillar {
 			return;
 		WorldTransformSystem::Update(scene);
 
+		// Files can only be loaded on this thread. Whatever needs one waits here until the others are done.
+		struct Unfinished { entt::entity Entity; uint32_t Part; };
+		std::vector<Unfinished> unfinished;
+		std::mutex unfinishedMutex;
+
 		auto& assets = AssetRegistry::Get();
-		for (auto [entity, renderer, world] : registry.view<const MeshRendererComponent, const WorldTransformComponent>().each())
-		{
-			if (!renderer.Visible)
-				continue;
-			const auto& mesh = assets.GetMesh(renderer.MeshID);
-			if (!mesh)
-				continue;
-			const uint32_t parts = static_cast<uint32_t>(mesh->GetLevels()[0].SubMeshes.size());
-			for (uint32_t part = 0; part < parts; ++part)
+		const auto& renderers = registry.storage<MeshRendererComponent>();
+		const auto& worlds = registry.storage<WorldTransformComponent>();
+		Renderer3D::DrawMeshes(renderers.size(), [&](MeshList& list, size_t begin, size_t end) {
+			// Neighbours often look the same, and then there is no need to search again.
+			AssetID meshID, materialID;
+			const std::shared_ptr<Mesh>* mesh = nullptr;
+			const std::shared_ptr<Material>* material = nullptr;
+			for (size_t i = begin; i < end; ++i)
 			{
-				if (const auto& material = assets.GetMaterial(renderer.GetMaterial(part)))
-					Renderer3D::DrawMesh(*mesh, part, *material, world.Rows, static_cast<uint32_t>(entity));
+				const entt::entity entity = renderers.data()[i];
+				const MeshRendererComponent& renderer = renderers.rbegin()[i];
+				if (!renderer.Visible || !renderer.MeshID || !worlds.contains(entity))
+					continue;
+				if (!mesh || renderer.MeshID != meshID)
+				{
+					meshID = renderer.MeshID;
+					mesh = assets.FindLoadedMesh(meshID);
+				}
+				if (mesh && !*mesh)
+					continue;
+				const uint32_t parts = mesh ? static_cast<uint32_t>((*mesh)->GetLevels()[0].SubMeshes.size()) : 0;
+				if (mesh && !Renderer3D::BeginObject(list, **mesh, parts, worlds.get(entity).Rows, static_cast<uint32_t>(entity), renderer.CastsShadows))
+					continue;
+
+				uint32_t part = 0;
+				for (; part < parts; ++part)
+				{
+					const AssetID id = renderer.GetMaterial(part);
+					if (!material || id != materialID)
+					{
+						materialID = id;
+						material = assets.FindLoadedMaterial(id);
+					}
+					if (!material)
+						break;
+					if (*material)
+						Renderer3D::DrawPart(list, part, **material);
+				}
+				if (!mesh || part < parts)
+				{
+					const std::lock_guard lock(unfinishedMutex);
+					unfinished.push_back({ entity, part });
+				}
 			}
+		});
+
+		for (const auto [entity, firstPart] : unfinished)
+		{
+			const auto& renderer = renderers.get(entity);
+			const auto& mesh = assets.GetMesh(renderer.MeshID);
+			const uint32_t parts = mesh ? static_cast<uint32_t>(mesh->GetLevels()[0].SubMeshes.size()) : 0;
+			for (uint32_t part = firstPart; part < parts; ++part)
+				if (const auto& material = assets.GetMaterial(renderer.GetMaterial(part)))
+					Renderer3D::DrawMesh(*mesh, part, *material, worlds.get(entity).Rows, static_cast<uint32_t>(entity), renderer.CastsShadows);
 		}
 	}
 

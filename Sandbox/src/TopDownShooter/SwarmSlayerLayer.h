@@ -8,7 +8,9 @@
 #include <Pillar/ECS/Systems/VelocityIntegrationSystem.h>
 #include <Pillar/ECS/Systems/BulletCollisionSystem.h>
 #include <Pillar/ECS/Systems/AnimationSystem.h>
+#include <Pillar/ECS/SceneRenderer.h>
 #include <Pillar/ECS/SpecializedPools.h>
+#include <Pillar/Renderer/Renderer.h>
 #include <Pillar/Renderer/Renderer2D.h>
 #include <Pillar/Renderer/Lighting2D.h>
 #include <Pillar/ECS/Systems/Lighting2DSystem.h>
@@ -47,6 +49,7 @@
 #include "Utilities/EffectFactory.h"
 #include "Utilities/AudioManager.h"
 #include "Utilities/ParticleManager.h"
+#include "Utilities/GameSprites.h"
 #include "Utilities/GameUtils.h"
 
 // Components
@@ -79,10 +82,7 @@ namespace Game {
 
         void OnAttach() override
         {
-            // Pictures come in while the menu is showing, so no enemy holds up the game when it
-            // first appears.
-            auto& assets = Pillar::AssetRegistry::Get();
-            assets.Preload(assets.List(Pillar::AssetType::Texture));
+            PreloadPictures(); // They come in while the menu is showing.
 
             PIL_INFO("SwarmSlayerLayer::OnAttach - SWARM SLAYER");
 
@@ -598,7 +598,6 @@ namespace Game {
         void LoadAnimations()
         {
             m_AnimationSystem->LoadAnimationClip("animations/hoodzy_chaser_enemy_animation.anim.json");
-            m_AnimationSystem->LoadAnimationClip("animations/floaty_enemy_animation.anim.json");
             m_AnimationSystem->LoadAnimationClip("animations/swarmer_run_animation.anim.json");
             
             // Evil Archer - all directions
@@ -651,7 +650,7 @@ namespace Game {
 
             // === SCRAPYARD SALVATION: Arena Floor Background ===
             // Tile the floor texture across the arena
-            auto floorTexture = Pillar::Texture2D::Create(Pillar::AssetManager::GetTexturePath("levels/level_background.png"));
+            auto floorTexture = GetPicture(Pictures::Floor);
             float tileSize = 8.0f;  // Size of each tile in world units
             
             // Calculate number of tiles needed
@@ -675,8 +674,7 @@ namespace Game {
                     floorSprite.Size = glm::vec2(tileSize, tileSize);
                     floorSprite.Texture = floorTexture;
                     floorSprite.Color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);  // No tint
-                    floorSprite.Layer = "Background";  // Sorts first alphabetically
-                    floorSprite.OrderInLayer = -100;   // Rendered first within layer
+                    floorSprite.ZIndex = DrawOrder::Floor;
                 }
             }
 
@@ -974,30 +972,6 @@ namespace Game {
             uint32_t vpWidth = static_cast<uint32_t>(window.GetWidth());
             uint32_t vpHeight = static_cast<uint32_t>(window.GetHeight());
 
-            // Collect and sort all renderable sprites
-            auto& registry = m_Scene->GetRegistry();
-            auto view = registry.view<Pillar::TransformComponent, Pillar::SpriteComponent>();
-
-            std::vector<entt::entity> renderables;
-            renderables.reserve(static_cast<size_t>(view.size_hint()));
-
-            for (auto entity : view)
-            {
-                const auto& sprite = view.get<Pillar::SpriteComponent>(entity);
-                if (!sprite.Visible)
-                    continue;
-
-                renderables.push_back(entity);
-            }
-
-            std::sort(renderables.begin(), renderables.end(), [&](entt::entity a, entt::entity b) {
-                const auto& spriteA = view.get<Pillar::SpriteComponent>(a);
-                const auto& spriteB = view.get<Pillar::SpriteComponent>(b);
-                if (spriteA.Layer != spriteB.Layer)
-                    return spriteA.Layer < spriteB.Layer;
-                return spriteA.OrderInLayer < spriteB.OrderInLayer;
-            });
-
             // === LIT PASS ===
             Pillar::Lighting2D::BeginScene(
                 m_CameraController->GetCamera(),
@@ -1010,41 +984,9 @@ namespace Game {
             if (m_BulletTrailSystem)
                 m_BulletTrailSystem->RenderTrails();
 
-            // Flush trails before sprites while keeping the lit render pass active.
-            Pillar::Renderer2D::Flush();
-
-            // Render sorted sprites with mid-scene flushes on layer changes
-            std::string currentLayer = "";
-            for (size_t i = 0; i < renderables.size(); ++i)
-            {
-                auto entity = renderables[i];
-                auto& transform = view.get<Pillar::TransformComponent>(entity);
-                auto& sprite = view.get<Pillar::SpriteComponent>(entity);
-
-                if (sprite.Layer != currentLayer && !currentLayer.empty())
-                {
-                    // Mid-scene flush preserves draw order inside the active lit pass.
-                    Pillar::Renderer2D::Flush();
-                }
-                currentLayer = sprite.Layer;
-
-                Pillar::Entity ent(entity, m_Scene.get());
-                if (auto* hazard = ent.TryGetComponent<HazardComponent>())
-                {
-                    Pillar::SpriteComponent pulsedSprite = sprite;
-                    float pulse = hazard->GetPulseFactor();
-                    pulsedSprite.Color = glm::mix(sprite.Color,
-                        glm::vec4(1.0f, 1.0f, 1.0f, sprite.Color.a), pulse * 0.3f);
-                    Pillar::Renderer2D::DrawSprite(transform, pulsedSprite);
-                }
-                else
-                {
-                    Pillar::Renderer2D::DrawSprite(transform, sprite);
-                }
-            }
-
-            // Flush final sprite batch; Lighting2D::EndScene ends the owned pass.
-            Pillar::Renderer2D::Flush();
+            // Everything in the arena, in the order of DrawOrder. What is out of view is skipped.
+            const auto& camera2D = m_CameraController->GetCamera();
+            Pillar::SceneRenderer::DrawSprites(*m_Scene, { camera2D.GetViewMatrix(), camera2D.GetProjectionMatrix() });
 
             // Submit lights and shadow casters
             if (m_Lighting2DSystem)
@@ -1071,8 +1013,6 @@ namespace Game {
                 Pillar::SpriteComponent flashSprite;
                 flashSprite.Size = glm::vec2(zoom * 4.0f, zoom * 4.0f);
                 flashSprite.Color = glm::vec4(1.0f, 0.0f, 0.0f, flashAlpha);
-                flashSprite.Layer = "Overlay";
-                flashSprite.OrderInLayer = 100;
                 Pillar::Renderer2D::DrawSprite(flashTransform, flashSprite);
             }
 
@@ -1095,8 +1035,6 @@ namespace Game {
                     Pillar::SpriteComponent vignetteSprite;
                     vignetteSprite.Size = glm::vec2(zoom * 4.0f, zoom * 4.0f);
                     vignetteSprite.Color = glm::vec4(0.8f, 0.0f, 0.0f, intensity);
-                    vignetteSprite.Layer = "Overlay";
-                    vignetteSprite.OrderInLayer = 99;
                     Pillar::Renderer2D::DrawSprite(vignetteTransform, vignetteSprite);
                 }
             }
@@ -1116,12 +1054,13 @@ namespace Game {
             ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
             
             // Render stats for debugging texture/batch issues
-            auto renderStats = Pillar::Renderer2D::GetStats();
+            // Of the whole last frame. Renderer2D only counts since its last BeginScene.
+            const Pillar::FrameStats& renderStats = Pillar::Renderer::GetStats();
             ImGui::Separator();
             ImGui::Text("Draw Calls: %u", renderStats.DrawCalls);
-            ImGui::Text("Quads: %u", renderStats.QuadCount);
-            ImGui::Text("Flush Count: %u", renderStats.FlushCount);
-            ImGui::Text("Buffer Uploads: %u", renderStats.BufferUploads);
+            ImGui::Text("Triangles: %llu", static_cast<unsigned long long>(renderStats.Triangles));
+            ImGui::Text("Uploaded: %.1f KB", renderStats.UploadedBytes / 1024.0);
+            ImGui::Text("CPU %.2f ms, GPU %.2f ms", renderStats.CpuMs, renderStats.GpuMs);
 
             if (m_WaveManager.IsBossWave())
             {

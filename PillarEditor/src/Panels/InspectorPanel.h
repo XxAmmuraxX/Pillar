@@ -2,8 +2,10 @@
 
 #include "EditorPanel.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
 #include "Pillar/ECS/Entity.h"
 #include <glm/glm.hpp>
+#include <optional>
 
 namespace PillarEditor {
 
@@ -28,12 +30,17 @@ namespace PillarEditor {
         void DrawCameraComponent(Pillar::Entity entity);
         void DrawMeshRendererComponent(Pillar::Entity entity);
         void DrawDirectionalLightComponent(Pillar::Entity entity);
+        void DrawLampComponent(Pillar::Entity entity);
         void DrawAnimationComponent(Pillar::Entity entity);
         void DrawLight2DComponent(Pillar::Entity entity);
         void DrawShadowCaster2DComponent(Pillar::Entity entity);
         void DrawVelocityComponent(Pillar::Entity entity);
         void DrawRigidbodyComponent(Pillar::Entity entity);
         void DrawColliderComponent(Pillar::Entity entity);
+        void DrawRigidbody3DComponent(Pillar::Entity entity);
+        void DrawCollider3DComponent(Pillar::Entity entity);
+        // A collider that fits the object's mesh.
+        static Pillar::Collider3DComponent MakeFittingCollider(Pillar::Entity entity, std::optional<Pillar::Collider3DType> type = std::nullopt);
         void DrawBulletComponent(Pillar::Entity entity);
         void DrawXPGemComponent(Pillar::Entity entity);
         void DrawHierarchyComponent(Pillar::Entity entity);

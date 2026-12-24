@@ -39,6 +39,22 @@ namespace Pillar {
         for (GLsync end : m_FrameEnds)
             glDeleteSync(end);
         glDeleteBuffers(1, &m_OnePushConstants);
+        glDeleteSamplers(1, &m_CompareSampler);
+    }
+
+    uint32_t OpenGLGraphicsDevice::GetCompareSampler()
+    {
+        if (!m_CompareSampler)
+        {
+            glCreateSamplers(1, &m_CompareSampler);
+            glSamplerParameteri(m_CompareSampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glSamplerParameteri(m_CompareSampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glSamplerParameteri(m_CompareSampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glSamplerParameteri(m_CompareSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glSamplerParameteri(m_CompareSampler, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+            glSamplerParameteri(m_CompareSampler, GL_TEXTURE_COMPARE_FUNC, GL_GEQUAL);
+        }
+        return m_CompareSampler;
     }
 
     bool OpenGLGraphicsDevice::BeginFrame()

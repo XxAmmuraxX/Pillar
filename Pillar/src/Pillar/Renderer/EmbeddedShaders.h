@@ -159,6 +159,76 @@ void main()
 }
 )";
 
+    // The grain belongs to the paper: it depends on the place in the picture only, counted from the
+    // bottom left on both backends.
+    constexpr const char* GrainGradientFragment = R"(#version 450 core
+
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 0) out vec4 o_Color;
+PIL_TEXTURE(0, 0) sampler2D u_Texture;
+PIL_PUSH_CONSTANTS GrainGradientParams
+{
+    float u_Intensity;
+    float u_Grain;
+    float u_GrainSize;
+    float u_Exposure;
+    vec4 u_Stops[7];
+};
+
+float speckle(uvec2 cell)
+{
+    uint h = cell.x * 1597334677u + cell.y * 3812015801u;
+    h = (h ^ (h >> 16u)) * 2246822519u;
+    h = (h ^ (h >> 13u)) * 3266489917u;
+    return float(h ^ (h >> 16u)) * (1.0 / 4294967296.0) - 0.5;
+}
+
+vec3 ink(float value)
+{
+    vec3 c = mix(u_Stops[0].rgb, u_Stops[1].rgb, smoothstep(0.02, 0.235, value));
+    c = mix(c, u_Stops[2].rgb, smoothstep(0.21, 0.36, value));
+    c = mix(c, u_Stops[3].rgb, smoothstep(0.36, 0.46, value));
+    c = mix(c, u_Stops[4].rgb, smoothstep(0.45, 0.535, value));
+    c = mix(c, u_Stops[5].rgb, smoothstep(0.515, 0.68, value));
+    return mix(c, u_Stops[6].rgb, smoothstep(0.68, 0.96, value));
+}
+
+void main()
+{
+    vec4 source = texture(u_Texture, v_TexCoord);
+    // The picture already holds what the screen shows, so this is brightness as people see it.
+    float value = dot(source.rgb, vec3(0.2126, 0.7152, 0.0722)) * u_Exposure;
+    vec2 p = v_TexCoord * vec2(textureSize(u_Texture, 0)) / u_GrainSize;
+    float grain = speckle(uvec2(p)) + 0.45 * speckle(uvec2(p * 0.47));
+    // Strongest in the middle tones, where the inks meet.
+    float weight = 1.0 - smoothstep(0.18, 0.55, abs(value - 0.5));
+    vec3 printColor = ink(value + grain * u_Grain * 0.29 * weight);
+    o_Color = vec4(mix(source.rgb, printColor, u_Intensity), source.a);
+}
+)";
+
+    constexpr const char* ThresholdFragment = R"(#version 450 core
+
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 0) out vec4 o_Color;
+PIL_TEXTURE(0, 0) sampler2D u_Texture;
+PIL_PUSH_CONSTANTS ThresholdParams
+{
+    vec4 u_ShadowsLow;
+    vec4 u_MidtonesHigh;
+    vec4 u_HighlightsIntensity;
+};
+
+void main()
+{
+    vec4 source = texture(u_Texture, v_TexCoord);
+    float value = dot(source.rgb, vec3(0.2126, 0.7152, 0.0722));
+    vec3 band = value < u_ShadowsLow.w ? u_ShadowsLow.rgb :
+                value < u_MidtonesHigh.w ? u_MidtonesHigh.rgb : u_HighlightsIntensity.rgb;
+    o_Color = vec4(mix(source.rgb, band, u_HighlightsIntensity.w), source.a);
+}
+)";
+
     // ========================================================================
     // Post-Processing: Vignette Effect
     // ========================================================================
@@ -352,6 +422,13 @@ PIL_UNIFORM_BUFFER(0, 0) Scene
     vec4 u_ToLight;
     vec4 u_LightColor;
     vec4 u_AmbientColor;
+    vec4 u_Forward;      // Its dot product with (position, 1) is the distance along the view.
+    vec4 u_LampGrid;     // Tiles per pixel, whether there are any lamps, and samples per pixel.
+    vec4 u_LampDepth;    // Distance to slice: x * log2(distance) + y * distance + z
+    vec4 u_ShadowRows[3];   // The rest is SunShadows::Constants.
+    vec4 u_ShadowPlaces[4];
+    vec4 u_ShadowTiles[4];
+    vec4 u_ShadowInfo;
 };
 
 PIL_PUSH_CONSTANTS Material
@@ -416,11 +493,134 @@ PIL_TEXTURE(1, 1) sampler2D u_MetallicRoughnessTexture;
 PIL_TEXTURE(1, 2) sampler2D u_NormalTexture;
 PIL_TEXTURE(1, 3) sampler2D u_EmissiveTexture;
 
+// The picture is divided into 32 x 18 tiles, and the distance into 64 slices. Each has one bit per
+// lamp that reaches it. Only lamps with both bits can light a pixel.
+PIL_UNIFORM_BUFFER(0, 1) Lamps
+{
+    // Each lamp: position and 1 / range^2, or below 0 for a sun and then the way to it;
+    // colour and offset of the beam; the way the beam goes and its scale.
+    vec4 u_Lamps[3 * 128];
+    uvec4 u_LampTiles[32 * 18];
+    uvec4 u_LampSlices[64];
+};
+
+PIL_TEXTURE(0, 2) sampler2DShadow u_ShadowMap;
+
 layout(location = 0) out vec4 o_Color;
 
 vec3 ToLinear(vec3 color)
 {
     return mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)), greaterThan(color, vec3(0.04045)));
+}
+
+// How much of the 5 x 5 pixels around a place in the shadow map leaves it in the sun. The middle
+// counts most. Each read already blends 4 pixels, so 9 reads do (Castano, "Shadow Mapping Summary").
+float ReadShadowMap(vec2 place, float depth)
+{
+    vec2 pixel = place / u_ShadowInfo.z + 0.5;
+    vec2 corner = floor(pixel);
+    vec2 f = pixel - corner;
+    corner = (corner - 0.5) * u_ShadowInfo.z;
+    vec3 weightX = vec3(4.0 - 3.0 * f.x, 7.0, 1.0 + 3.0 * f.x), weightY = vec3(4.0 - 3.0 * f.y, 7.0, 1.0 + 3.0 * f.y);
+    vec3 x = vec3((3.0 - 2.0 * f.x) / weightX.x - 2.0, (3.0 + f.x) / 7.0, f.x / weightX.z + 2.0) * u_ShadowInfo.z;
+    vec3 y = vec3((3.0 - 2.0 * f.y) / weightY.x - 2.0, (3.0 + f.y) / 7.0, f.y / weightY.z + 2.0) * u_ShadowInfo.z;
+    float sum = 0.0;
+    for (int row = 0; row < 3; ++row)
+        for (int column = 0; column < 3; ++column)
+            sum += weightX[column] * weightY[row] * textureLod(u_ShadowMap, vec3(corner + vec2(x[column], y[row]), depth), 0.0);
+    return sum / 144.0;
+}
+
+// 1 in the sun and 0 in the shadow.
+float SunShadow(vec3 normal)
+{
+    float distance = dot(u_Forward, vec4(v_Position, 1.0));
+    float fade = clamp((u_ShadowInfo.y - distance) * 10.0 / u_ShadowInfo.y, 0.0, 1.0);
+    if (fade == 0.0)
+        return 1.0;
+
+    mat3 toSun = mat3(u_ShadowRows[0].xyz, u_ShadowRows[1].xyz, u_ShadowRows[2].xyz);
+    vec3 turned = v_Position * toSun;
+    // A pixel of the map covers a small square of the surface but knows only one depth. Starting a
+    // little above the surface keeps it from shading itself, more so where light hits it flatly.
+    vec3 above = normal * toSun;
+    above *= sqrt(clamp(1.0 - above.z * above.z, 0.0, 1.0));
+
+    float light = 0.0, rest = 1.0;
+    for (int i = 0; i < int(u_ShadowInfo.x); ++i)
+    {
+        vec4 area = u_ShadowPlaces[i], tile = u_ShadowTiles[i];
+        float pixel = u_ShadowInfo.z / tile.z; // As a part of the area's radius
+        vec3 place = turned + above * (2.0 * pixel / area.w);
+        vec2 inside = (place.xy - area.xy) * area.w;
+        float edge = 1.0 - 3.0 * pixel - max(abs(inside.x), abs(inside.y));
+        if (edge <= 0.0 || place.z < area.z)
+            continue;
+        // Close to the edge, blend with the next, coarser one, so there is no visible line.
+        float part = rest * min(edge * 10.0, 1.0);
+        light += part * ReadShadowMap(tile.xy + inside * tile.z, (place.z - area.z) * tile.w);
+        rest -= part;
+        if (rest <= 0.0)
+            break;
+    }
+    return mix(1.0, light + rest, fade);
+}
+
+struct Surface
+{
+    vec3 Normal, ToCamera, Diffuse, Mirrored;
+    float ToEye; // dot(Normal, ToCamera)
+    float Roughness;
+};
+
+// How much of the light from one direction reaches the camera: a GGX highlight with Smith
+// shadowing (Hammon's approximation) and Schlick's Fresnel, over an evenly spread base colour.
+vec3 Reflect(Surface s, vec3 direction)
+{
+    vec3 halfway = normalize(direction + s.ToCamera);
+    float toLight = clamp(dot(s.Normal, direction), 0.0, 1.0);
+    float toHalf = clamp(dot(s.Normal, halfway), 0.0, 1.0);
+    float eyeToHalf = clamp(dot(s.ToCamera, halfway), 0.0, 1.0);
+
+    float a = s.Roughness * s.Roughness;
+    float spread = (toHalf * a * a - toHalf) * toHalf + 1.0;
+    float highlight = a * a / (spread * spread);
+    float visibility = 0.5 / mix(2.0 * toLight * s.ToEye, toLight + s.ToEye, a);
+    vec3 fresnel = s.Mirrored + (1.0 - s.Mirrored) * pow(1.0 - eyeToHalf, 5.0);
+    return (s.Diffuse * (1.0 - fresnel) + highlight * visibility * fresnel) * toLight;
+}
+
+vec3 LampLight(Surface s)
+{
+    float distance = dot(u_Forward, vec4(v_Position, 1.0));
+    int slice = int(clamp(u_LampDepth.x * log2(max(distance, 1e-6)) + u_LampDepth.y * distance + u_LampDepth.z, 0.0, 63.0));
+    ivec2 tile = min(ivec2(gl_FragCoord.xy * u_LampGrid.xy), ivec2(31, 17));
+    uvec4 lamps = u_LampTiles[tile.y * 32 + tile.x] & u_LampSlices[slice];
+
+    vec3 sum = vec3(0.0);
+    for (int word = 0; word < 4; ++word)
+    {
+        for (uint bits = lamps[word]; bits != 0u; bits &= bits - 1u)
+        {
+            int lamp = (word * 32 + findLSB(bits)) * 3;
+            vec4 place = u_Lamps[lamp], color = u_Lamps[lamp + 1], beam = u_Lamps[lamp + 2];
+            if (place.w < 0.0)
+            {
+                sum += Reflect(s, place.xyz) * color.rgb;
+                continue;
+            }
+            vec3 way = place.xyz - v_Position;
+            float squared = dot(way, way);
+            // Light gets weaker with the square of the distance. The window takes it to 0 at the range.
+            float window = clamp(1.0 - squared * squared * place.w * place.w, 0.0, 1.0);
+            vec3 direction = way * inversesqrt(max(squared, 1e-12));
+            float inBeam = clamp(dot(-direction, beam.xyz) * beam.w + color.w, 0.0, 1.0);
+            float strength = window * window * inBeam * inBeam / max(squared, 1e-4);
+            if (strength > 0.0)
+                sum += Reflect(s, direction) * color.rgb * strength;
+        }
+    }
+    return sum;
 }
 
 // Finds which way the texture runs across the surface from how both change between neighbouring
@@ -448,7 +648,17 @@ void main()
     vec4 baseColor = texture(u_BaseColorTexture, v_TexCoord);
     baseColor = vec4(ToLinear(baseColor.rgb), baseColor.a) * u_BaseColor;
 #ifdef CUTOUT
-    if (baseColor.a < u_Emissive.w)
+    gl_SampleMask[0] = ~0;
+    if (u_LampGrid.w > 1.0 && u_Emissive.w > 0.0)
+    {
+        // Covers as many of the pixel's samples as the shape covers of the pixel.
+        float covered = (baseColor.a - u_Emissive.w) / max(fwidth(baseColor.a), 1e-4) + 0.5;
+        int samples = int(clamp(covered, 0.0, 1.0) * 4.0 + 0.5);
+        if (samples == 0)
+            discard;
+        gl_SampleMask[0] = samples == 1 ? 1 : samples == 2 ? 9 : samples == 3 ? 13 : 15;
+    }
+    else if (baseColor.a < u_Emissive.w)
         discard;
 #endif
     int flags = int(u_Surface.w);
@@ -464,26 +674,21 @@ void main()
         vec3 normal = normalize(v_Normal);
         if ((flags & 2) != 0 && dot(normal, toCamera) < 0.0)
             normal = -normal;
+        vec3 flatNormal = normal;
         if (u_Surface.z > 0.0)
             normal = ApplyNormalMap(normal);
 
         // Metals tint what they mirror and have no colour of their own. Everything else mirrors 4 %.
         vec3 diffuse = baseColor.rgb * (1.0 - metallic);
         vec3 mirrored = mix(vec3(0.04), baseColor.rgb, metallic);
-
-        vec3 halfway = normalize(u_ToLight.xyz + toCamera);
-        float toLight = clamp(dot(normal, u_ToLight.xyz), 0.0, 1.0);
         float toEye = max(dot(normal, toCamera), 1e-4);
-        float toHalf = clamp(dot(normal, halfway), 0.0, 1.0);
-        float eyeToHalf = clamp(dot(toCamera, halfway), 0.0, 1.0);
 
-        // GGX highlight with Smith shadowing (Hammon's approximation) and Schlick's Fresnel.
-        float a = roughness * roughness;
-        float spread = (toHalf * a * a - toHalf) * toHalf + 1.0;
-        float highlight = a * a / (spread * spread);
-        float visibility = 0.5 / mix(2.0 * toLight * toEye, toLight + toEye, a);
-        vec3 fresnel = mirrored + (1.0 - mirrored) * pow(1.0 - eyeToHalf, 5.0);
-        vec3 direct = (diffuse * (1.0 - fresnel) + highlight * visibility * fresnel) * toLight * u_LightColor.rgb;
+        Surface s = Surface(normal, toCamera, diffuse, mirrored, toEye, roughness);
+        vec3 direct = Reflect(s, u_ToLight.xyz) * u_LightColor.rgb;
+        if (u_ShadowInfo.x > 0.0 && dot(normal, u_ToLight.xyz) > 0.0)
+            direct *= SunShadow(flatNormal);
+        if (u_LampGrid.z > 0.0)
+            direct += LampLight(s);
 
         // The sky is brighter than the ground. The mirrored part is Karis' approximation.
         vec4 fit = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
@@ -497,6 +702,7 @@ void main()
     }
 
     color += ToLinear(texture(u_EmissiveTexture, v_TexCoord).rgb) * u_Emissive.rgb;
+    color = min(color, vec3(60000.0)); // Brighter than this doesn't fit into the image.
 #ifdef SEE_THROUGH
     o_Color = vec4(color * baseColor.a, baseColor.a);
 #else
@@ -525,6 +731,66 @@ void main()
 }
 )";
 
+    // Fills the sun's shadow map. Nothing but depth comes out.
+#define PIL_MESH_SHADOW_CONSTANTS R"(
+PIL_PUSH_CONSTANTS Shadow
+{
+    mat4 u_ToMap;
+    vec4 u_TexCoord;
+    vec4 u_Cutout; // Alpha of the base colour, then the alpha below which pixels are missing.
+};
+)"
+
+    constexpr const char* MeshShadowVertex = "#version 450 core\n" PIL_MESH_SHADOW_CONSTANTS R"(
+layout(location = 0) in vec3 a_Position;
+layout(location = 1) in vec4 a_Row0;
+layout(location = 2) in vec4 a_Row1;
+layout(location = 3) in vec4 a_Row2;
+layout(location = 4) in int a_Object;
+
+void main()
+{
+    vec4 local = vec4(a_Position, 1.0);
+    gl_Position = u_ToMap * vec4(dot(a_Row0, local), dot(a_Row1, local), dot(a_Row2, local), 1.0);
+}
+)";
+
+    constexpr const char* MeshShadowFragment = R"(#version 450 core
+void main() {}
+)";
+
+    constexpr const char* MeshShadowCutoutVertex = "#version 450 core\n" PIL_MESH_SHADOW_CONSTANTS R"(
+layout(location = 0) in vec3 a_Position;
+layout(location = 1) in vec3 a_Normal;
+layout(location = 2) in vec2 a_TexCoord;
+layout(location = 3) in vec4 a_Row0;
+layout(location = 4) in vec4 a_Row1;
+layout(location = 5) in vec4 a_Row2;
+layout(location = 6) in int a_Object;
+
+layout(location = 0) out vec2 v_TexCoord;
+
+void main()
+{
+    vec4 local = vec4(a_Position, 1.0);
+    v_TexCoord = a_TexCoord * u_TexCoord.xy + u_TexCoord.zw;
+    gl_Position = u_ToMap * vec4(dot(a_Row0, local), dot(a_Row1, local), dot(a_Row2, local), 1.0);
+}
+)";
+
+    constexpr const char* MeshShadowCutoutFragment = "#version 450 core\n" PIL_MESH_SHADOW_CONSTANTS R"(
+layout(location = 0) in vec2 v_TexCoord;
+
+PIL_TEXTURE(0, 0) sampler2D u_BaseColorTexture;
+
+void main()
+{
+    if (texture(u_BaseColorTexture, v_TexCoord).a * u_Cutout.x < u_Cutout.y)
+        discard;
+}
+)";
+
+#undef PIL_MESH_SHADOW_CONSTANTS
 #undef PIL_MESH_FRAGMENT
 #undef PIL_MESH_VERTEX
 #undef PIL_MESH_BLOCKS
@@ -543,33 +809,35 @@ void main()
 }
 )";
 
-    constexpr const char* MeshCompositeFragment = R"(#version 450 core
-
+#define PIL_MESH_COMPOSITE R"(
 layout(location = 0) in vec2 v_TexCoord;
 
 PIL_PUSH_CONSTANTS Composite
 {
-    vec4 u_HasAlpha; // x: 0 when the colour has no alpha. Then depth says where there is a mesh.
+    // x: 0 when the colour has no alpha. Then depth says where there is a mesh.
+    // y: 1 when the tone curve has been applied already.
+    // z: 1 to write amounts of light, for another shader, and not what a screen expects.
+    vec4 u_Image;
 };
 
+#ifdef SAMPLES
+PIL_TEXTURE(0, 0) sampler2DMS u_Color;
+PIL_TEXTURE(0, 1) sampler2DMS u_Depth;
+#else
 PIL_TEXTURE(0, 0) sampler2D u_Color;
 PIL_TEXTURE(0, 1) sampler2D u_Depth;
+#endif
 
 layout(location = 0) out vec4 o_Color;
 
-void main()
+// Leaves everything up to 0.8 as it is and squeezes what is brighter into the rest, so bright
+// spots keep their colour and shape instead of turning into flat patches. Extremely bright
+// ones fade to white. This is the curve of the Khronos PBR Neutral tone mapper, except that
+// colours a screen can show don't fade at all. The colour stays multiplied by its alpha.
+vec4 ToneMap(vec4 color)
 {
-    vec4 color = texture(u_Color, v_TexCoord);
-    float depth = texture(u_Depth, v_TexCoord).r;
-    if (u_HasAlpha.x == 0.0)
-        color.a = depth > 0.0 ? 1.0 : 0.0;
     if (color.a <= 0.0)
-        discard;
-
-    // Leaves everything up to 0.8 as it is and squeezes what is brighter into the rest, so bright
-    // spots keep their colour and shape instead of turning into flat patches. Extremely bright
-    // ones fade to white. This is the curve of the Khronos PBR Neutral tone mapper, except that
-    // colours a screen can show don't fade at all.
+        return vec4(0.0);
     vec3 light = color.rgb / color.a;
     float peak = max(max(light.r, light.g), light.b);
     if (peak > 0.8)
@@ -577,11 +845,60 @@ void main()
         float squeezed = 1.0 - 0.04 / (peak - 0.6);
         light = mix(light * (squeezed / peak), vec3(squeezed), 1.0 - 1.0 / (0.15 * max(peak - 1.0, 0.0) + 1.0));
     }
-    light = mix(light * 12.92, 1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, greaterThan(light, vec3(0.0031308)));
+    return vec4(light * color.a, color.a);
+}
 
-    o_Color = vec4(light * color.a, color.a);
+#ifdef SAMPLES
+// Averages what the samples look like, not how bright they are. One very bright sample would
+// otherwise outshine the others, and the edge would be as jagged as before.
+vec4 Average(ivec2 pixel, out float farthest)
+{
+    vec4 sum = vec4(0.0);
+    // So that a sprite behind an edge isn't cut off by a line of background.
+    farthest = 1.0;
+    for (int i = 0; i < 4; ++i)
+    {
+        vec4 color = texelFetch(u_Color, pixel, i);
+        float depth = texelFetch(u_Depth, pixel, i).r;
+        if (u_Image.x == 0.0)
+            color.a = depth > 0.0 ? 1.0 : 0.0;
+        sum += ToneMap(color) * 0.25;
+        farthest = min(farthest, depth);
+    }
+    return sum;
+}
+#endif
+
+void main()
+{
+#ifdef SAMPLES
+    float depth;
+    vec4 color = Average(ivec2(v_TexCoord * vec2(textureSize(u_Color))), depth);
+#else
+    vec4 color = texture(u_Color, v_TexCoord);
+    float depth = texture(u_Depth, v_TexCoord).r;
+    if (u_Image.x == 0.0)
+        color.a = depth > 0.0 ? 1.0 : 0.0;
+    if (u_Image.y == 0.0)
+        color = ToneMap(color);
+#endif
+    if (color.a <= 0.0)
+        discard;
+
+    if (u_Image.z == 0.0)
+    {
+        vec3 light = color.rgb / color.a;
+        light = mix(light * 12.92, 1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, greaterThan(light, vec3(0.0031308)));
+        color.rgb = light * color.a;
+    }
+    o_Color = color;
     gl_FragDepth = depth;
 }
-)";
+)"
+
+    constexpr const char* MeshCompositeFragment = "#version 450 core\n" PIL_MESH_COMPOSITE;
+    constexpr const char* MeshCompositeSamplesFragment = "#version 450 core\n#define SAMPLES\n" PIL_MESH_COMPOSITE;
+
+#undef PIL_MESH_COMPOSITE
 
 } // namespace Pillar::EmbeddedShaders

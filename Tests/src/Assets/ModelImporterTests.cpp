@@ -522,7 +522,7 @@ TEST_F(ModelImporterTests, WhatIsLeftOutIsReported)
 
     const char* expected[] = {
         "Ambient occlusion textures are not supported and are left out: 'm'",
-        "Animations are not supported", "Cameras are not imported", "Lights are not imported", "Skeletons are not supported",
+        "Animations are not supported", "Cameras are not imported", "Skeletons are not supported",
         "Extra sets of texture coordinates are left out: 'busy'",
         "Meshes without usable triangles are left out: 'dots', 'z1', 'z2' and 2 more",
         "Points and lines are not supported and are left out: 'busy', 'dots'",
@@ -539,20 +539,53 @@ TEST_F(ModelImporterTests, WhatIsLeftOutIsReported)
     EXPECT_EQ(model.Warnings.size(), std::size(expected)) << json(model.Warnings).dump(1);
 }
 
-// Blender calls lights required, but everything else in the file is right without them.
-TEST_F(ModelImporterTests, RequiredLightsAreLeftOut)
+TEST_F(ModelImporterTests, LightsBecomeLampsAndSuns)
 {
     GltfFile file;
     file.AddMesh({ file.MakeSquare() });
     file.Json["extensionsRequired"] = file.Json["extensionsUsed"] = { "KHR_lights_punctual" };
-    file.Json["extensions"]["KHR_lights_punctual"]["lights"] = json::array({ { { "type", "point" } } });
-    file.Add("nodes", { { "name", "Lamp" }, { "extensions", { { "KHR_lights_punctual", { { "light", 0 } } } } } });
+    file.Json["extensions"]["KHR_lights_punctual"]["lights"] = json::array({
+        { { "type", "point" }, { "name", "Bulb" }, { "intensity", 4 * glm::pi<float>() }, { "color", { 1, 0.25f, 0 } } },
+        { { "type", "spot" }, { "range", 7 }, { "intensity", 1 }, { "color", { 0, 3, 0 } },
+          { "spot", { { "innerConeAngle", 0.2f }, { "outerConeAngle", 0.4f } } } },
+        { { "type", "directional" }, { "intensity", 683 } } });
+    for (int light = 0; light < 3; ++light)
+        file.Json["scenes"][0]["nodes"].push_back(file.Add("nodes", { { "extensions", { { "KHR_lights_punctual", { { "light", light } } } } } }));
 
     const ImportedModel model = ImportGood(file);
-    EXPECT_EQ(model.Meshes.size(), 1u);
-    ASSERT_EQ(model.Warnings.size(), 1u) << json(model.Warnings).dump(1);
-    EXPECT_EQ(model.Warnings[0], "Lights are not imported");
+    EXPECT_TRUE(model.Warnings.empty()) << json(model.Warnings).dump(1);
+    ASSERT_EQ(model.Nodes.size(), 4u);
+    EXPECT_FALSE(model.Nodes[0].Lamp || model.Nodes[0].Sun);
 
+    ASSERT_TRUE(model.Nodes[1].Lamp);
+    EXPECT_EQ(model.Nodes[1].Name, "Bulb");
+    EXPECT_EQ(model.Nodes[1].Lamp->Shape, LampShape::Point);
+    EXPECT_NEAR(model.Nodes[1].Lamp->Intensity, 4.0f, 1e-4f);
+    EXPECT_NEAR(model.Nodes[1].Lamp->Range, 40.0f, 1e-3f); // It has none, so where it gets too dark
+    EXPECT_NEAR(model.Nodes[1].Lamp->Color.g, 0.537f, 1e-3f);
+
+    ASSERT_TRUE(model.Nodes[2].Lamp);
+    const LampComponent& spot = *model.Nodes[2].Lamp;
+    EXPECT_EQ(spot.Shape, LampShape::Spot);
+    EXPECT_FLOAT_EQ(spot.Range, 7.0f);
+    EXPECT_NEAR(spot.Intensity, 3.0f / glm::pi<float>(), 1e-4f);
+    EXPECT_NEAR(spot.Color.g, 1.0f, 1e-4f);
+    EXPECT_FLOAT_EQ(spot.InnerAngle, 0.2f);
+    EXPECT_FLOAT_EQ(spot.OuterAngle, 0.4f);
+
+    ASSERT_TRUE(model.Nodes[3].Sun);
+    EXPECT_FALSE(model.Nodes[3].Lamp);
+    EXPECT_NEAR(model.Nodes[3].Sun->Intensity, 683.0f / glm::pi<float>(), 1e-2f);
+
+    // Blender writes 683 for each watt.
+    file.Json["asset"]["generator"] = "Khronos glTF Blender I/O v5.2.40";
+    EXPECT_NEAR(ImportGood(file).Nodes[3].Sun->Intensity, 1.0f / glm::pi<float>(), 1e-4f);
+}
+
+TEST_F(ModelImporterTests, UnknownRequiredExtensionsStopTheImport)
+{
+    GltfFile file;
+    file.AddMesh({ file.MakeSquare() });
     file.Json["extensionsRequired"] = { "KHR_lights_punctual", "EXT_mesh_gpu_instancing" };
     Write("instances.glb", file.ToGlb());
     EXPECT_FALSE(Import("instances.glb"));

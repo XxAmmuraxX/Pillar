@@ -11,6 +11,7 @@
 // Assets
 #include "Pillar/Assets/AssetID.h"
 #include "Pillar/Assets/AssetRegistry.h"
+#include "Pillar/Assets/ModelAssets.h"
 
 // Utils
 #include "Pillar/Utils/AssetManager.h"
@@ -55,4 +56,6 @@
 #include "Pillar/ECS/Entity.h"
 #include "Pillar/ECS/Scene.h"
 #include "Pillar/ECS/SceneRenderer.h"
+#include "Pillar/ECS/SceneSerializer.h"
+#include "Pillar/ECS/PrefabSerializer.h"
 

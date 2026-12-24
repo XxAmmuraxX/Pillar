@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Vegetation | West.mesh",
+    "hash": "8d058efb132060e9"
+  },
+  "formatVersion": 1,
+  "id": "da46cff03de6840a",
+  "type": "mesh"
+}

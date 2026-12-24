@@ -55,6 +55,7 @@ add_executable(PillarTests
     src/Assets/ModelAssetsTests.cpp
     src/Assets/ModelImporterTests.cpp
     src/Assets/TextureCookerTests.cpp
+    src/Assets/ParallelForTests.cpp
 
     # ===================
     # ECS Tests
@@ -82,6 +83,7 @@ add_executable(PillarTests
     src/Renderer/RenderBackendTests.cpp
     src/Renderer/ShaderSourceTests.cpp
     src/Renderer/CubeSceneTests.cpp
+    src/Renderer/ScreenEffectTests.cpp
     src/Renderer/DepthTests.cpp
     src/Renderer/FrameStatsTests.cpp
     src/Renderer/VertexInputTests.cpp
@@ -91,6 +93,8 @@ add_executable(PillarTests
     src/Renderer/RenderPassTests.cpp
     src/Renderer/AttachmentTests.cpp
     src/Renderer/Renderer3DTests.cpp
+    src/Renderer/LampTests.cpp
+    src/Renderer/SunShadowTests.cpp
     src/Renderer/DrawOrderTests.cpp
     src/Renderer/SceneRendererTests.cpp
     src/Renderer/PixelReadbackTests.cpp
@@ -120,6 +124,8 @@ add_executable(PillarTests
     src/Physics/Box2DContactListenerTests.cpp
     src/Physics/Box2DBodyFactoryTests.cpp
     src/Physics/PhysicsSystemTests.cpp
+    src/Physics/Physics3DTests.cpp
+    src/Physics/Physics3DSpeed.cpp
     
     # ===================
     # Integration Tests
@@ -136,7 +142,7 @@ add_executable(PillarTests
     src/Integration/PrefabSerializationTests.cpp
 )
 
-# CubeScene.h is the sandbox prototype scene that CubeSceneTests renders on each backend.
+# Render the Sandbox scenes on each backend.
 target_include_directories(PillarTests PRIVATE ${PROJECT_SOURCE_DIR}/Sandbox/src)
 
 # Set output directory

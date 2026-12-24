@@ -1,8 +1,11 @@
 #include "Pillar/Renderer/Renderer3D.h"
+#include "Pillar/Renderer/LampGrid.h"
 #include "Pillar/Renderer/SortKeys.h"
+#include "Pillar/Renderer/SunShadows.h"
 #include "Pillar/Renderer/ViewVolume.h"
 #include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/Assets/ColorSpace.h"
+#include "Pillar/Assets/ParallelFor.h"
 #include "Pillar/Logger.h"
 #include "Pillar/Renderer/CommandList.h"
 #include "Pillar/Renderer/EmbeddedShaders.h"
@@ -41,13 +44,25 @@ namespace Pillar {
             glm::vec4 ToLight;
             glm::vec4 LightColor;
             glm::vec4 AmbientColor;
+            glm::vec4 Forward;
+            glm::vec4 LampGrid;
+            glm::vec4 LampDepth;
+            SunShadows::Constants Shadows;
         };
+        static_assert(Renderer3D::MaxLamps == LampGrid::MaxLamps);
+
         struct MaterialConstants
         {
             glm::vec4 BaseColor;
             glm::vec4 Emissive;
             glm::vec4 Surface;
             glm::vec4 TexCoord;
+        };
+        struct ShadowConstants
+        {
+            glm::mat4 ToMap;
+            glm::vec4 TexCoord;
+            glm::vec4 Cutout;
         };
 
         enum Pass : uint64_t { SolidPass, CutoutPass, SeeThroughPass };
@@ -58,28 +73,69 @@ namespace Pillar {
             const Mesh* MeshData;
             Material* Look;
             uint16_t SubMesh;
-            uint16_t Level;
-            uint32_t Pipeline; // Pass * 3 + CullMode
+            uint16_t Pipeline; // Pass * 3 + CullMode
+            bool Visible, CastsShadow;
 
             bool operator==(const Draw& other) const
             {
-                return MeshData == other.MeshData && Look == other.Look && SubMesh == other.SubMesh &&
-                       Level == other.Level && Pipeline == other.Pipeline;
+                return MeshData == other.MeshData && Look == other.Look && SubMesh == other.SubMesh && Pipeline == other.Pipeline;
             }
         };
+
+    }
+
+    struct MeshList
+    {
+        std::vector<Draw> Draws;
+        std::vector<ObjectRecord> Records;
+        std::vector<glm::vec4> Spheres; // Where each draw is and how large, for its detail level
+        uint32_t Meshes = 0, Culled = 0;
+
+        // The object of BeginObject
+        const Mesh* MeshData = nullptr;
+        glm::vec4 Sphere{ 0.0f };
+        ObjectRecord Record;
+        bool Visible = false, CastsShadow = false, Mirrored = false;
+
+        // Working memory: the draws in order, for the picture and for the shadow map
+        std::vector<SortItem> Order, ShadowOrder;
+        SunShadows Shadows;
+
+        void Clear()
+        {
+            Draws.clear();
+            Records.clear();
+            Spheres.clear();
+            Meshes = Culled = 0;
+        }
+    };
+
+    namespace {
+
+        // Objects that one thread takes at a time
+        constexpr size_t RangeSize = 1024;
+
         struct Data
         {
             Renderer3D::Options Options;
             Renderer3D::Stats Stats, Finished;
 
             // Made when the first mesh is drawn, so 2D games don't pay for them.
-            std::array<std::array<std::shared_ptr<Pipeline>, 9>, 2> Pipelines; // Without and with SmallTarget
+            std::array<std::array<std::shared_ptr<Pipeline>, 9>, 4> Pipelines; // One set per kind of image
             std::array<std::shared_ptr<Pipeline>, 3> NumberPipelines;
+            std::array<std::shared_ptr<Pipeline>, 2> ShadowPipelines; // Solid and cut-out
+            std::shared_ptr<Framebuffer> ShadowMap, NoShadowMap;
             std::shared_ptr<Texture2D> White;
             std::shared_ptr<VertexBuffer> FullscreenTriangle;
             std::shared_ptr<FrameVertexStream> Instances;
             // One per scene drawn in the same frame.
-            std::vector<std::pair<std::shared_ptr<UniformBuffer>, std::shared_ptr<const DescriptorSet>>> Scenes;
+            struct SceneBuffers
+            {
+                std::shared_ptr<UniformBuffer> Constants, Lamps;
+                std::shared_ptr<const DescriptorSet> Set, NumberSet;
+                const Framebuffer* ShadowMap = nullptr; // The one in Set
+            };
+            std::vector<SceneBuffers> Scenes;
             uint32_t ScenesUsed = 0;
             uint64_t Frame = 0;
 
@@ -89,21 +145,47 @@ namespace Pillar {
                 uint64_t LastUsed;
             };
             std::vector<Target> Targets;
-            std::vector<std::shared_ptr<Pipeline>> CompositePipelines; // One per target format
+            std::vector<std::shared_ptr<Pipeline>> CompositePipelines[2]; // One per target format, without and with samples
 
             // The scene being collected
             bool InScene = false;
             SceneView View;
             SceneLight Light;
+            std::vector<SceneLamp> Lamps;
+            LampGrid Grid;
+            SunShadows Shadows;
             ViewVolume Volume;
             float PixelsPerUnit = 0.0f; // Of a view that is 1 pixel high, at distance 1
-            std::vector<Draw> Draws;
-            std::vector<ObjectRecord> Records;
-            std::vector<glm::vec4> Spheres; // Where each draw is and how large, for its detail level
+            std::vector<MeshList> Lists; // The first is that of DrawMesh. They are kept for the next picture.
+            size_t ListCount = 0;        // How many are in use
             std::vector<SortItem> Order, Scratch;
             std::vector<ObjectRecord> Sorted;
+            uint32_t CascadeStarts[SunShadows::MaxCascades + 1]; // In ShadowOrder
+            std::vector<SortItem> ShadowOrder;
+            std::vector<ObjectRecord> ShadowRecords;
             std::shared_ptr<Framebuffer> Image; // Of the finished scene, null if nothing was drawn
             bool ImageHasAlpha = true;
+            bool ImageIsToneMapped = false;
+
+            const Draw& GetDraw(const SortItem& item) const { return Lists[item.List].Draws[item.Index]; }
+            // Whether one draw call can show both
+            bool AreEqual(const SortItem& a, const SortItem& b) const { return a.Level == b.Level && GetDraw(a) == GetDraw(b); }
+
+            // Stitches together what one member of each list holds.
+            void Join(std::vector<SortItem>& result, std::vector<SortItem> MeshList::* part) const
+            {
+                result.clear();
+                for (size_t i = 0; i < ListCount; ++i)
+                    result.insert(result.end(), (Lists[i].*part).begin(), (Lists[i].*part).end());
+            }
+            void CopyRecords(std::vector<ObjectRecord>& result, const std::vector<SortItem>& order) const
+            {
+                result.resize(order.size());
+                ParallelForRanges(order.size(), 8 * RangeSize, [&](size_t begin, size_t end) {
+                    for (size_t i = begin; i < end; ++i)
+                        result[i] = Lists[order[i].List].Records[order[i].Index];
+                });
+            }
         };
 
         Data& Get()
@@ -112,29 +194,40 @@ namespace Pillar {
             return data;
         }
 
-        const DescriptorSetLayout SceneLayout{ { 0, DescriptorType::UniformBuffer, ShaderStage::AllGraphics } };
+        const DescriptorSetLayout SceneLayout{ { 0, DescriptorType::UniformBuffer, ShaderStage::AllGraphics },
+                                               { 1, DescriptorType::UniformBuffer, ShaderStage::Fragment },
+                                               { 2, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+        const DescriptorSetLayout NumberLayout{ { 0, DescriptorType::UniformBuffer, ShaderStage::AllGraphics } };
         const DescriptorSetLayout MaterialLayout{ { 0, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                   { 1, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                   { 2, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                   { 3, DescriptorType::SampledTexture, ShaderStage::Fragment } };
 
-        constexpr AttachmentFormats ImageFormats[2] = { { RenderFormat::RGBA16F, RenderFormat::Depth },
-                                                        { RenderFormat::R11G11B10F, RenderFormat::Depth } };
+        // What the meshes are drawn into: bit 0 is SmallTarget and bit 1 is 4 samples per pixel.
+        constexpr AttachmentFormats ImageFormats[4] = { { RenderFormat::RGBA16F, RenderFormat::Depth },
+                                                        { RenderFormat::R11G11B10F, RenderFormat::Depth },
+                                                        { RenderFormat::RGBA16F, RenderFormat::Depth, 4 },
+                                                        { RenderFormat::R11G11B10F, RenderFormat::Depth, 4 } };
         constexpr AttachmentFormats NumberFormats{ RenderFormat::R32UInt, RenderFormat::Depth };
+        constexpr AttachmentFormats ShadowFormats{ RenderFormat::None, RenderFormat::Depth };
 
-        std::shared_ptr<Pipeline> CreateMeshPipeline(const char* vertex, const char* fragment, CullMode cull, uint32_t pass,
-                                                     const AttachmentFormats& formats, const char* name)
+        BufferLayout GetObjectLayout()
+        {
+            return BufferLayout({ { ShaderDataType::Float4, "a_Row0" },
+                                  { ShaderDataType::Float4, "a_Row1" },
+                                  { ShaderDataType::Float4, "a_Row2" },
+                                  { ShaderDataType::Int, "a_Object" } }, VertexRate::PerInstance);
+        }
+
+        std::shared_ptr<Pipeline> CreateMeshPipeline(const char* vertex, const char* fragment, const DescriptorSetLayout& scene, CullMode cull,
+                                                     uint32_t pass, const AttachmentFormats& formats, const char* name)
         {
             PipelineSpecification spec;
             spec.DebugName = name;
             spec.ShaderProgram = Shader::Create(vertex, fragment);
             spec.VertexLayout = Mesh::GetPositionLayout();
-            spec.ExtraVertexLayouts = { Mesh::GetAttributeLayout(),
-                                        BufferLayout({ { ShaderDataType::Float4, "a_Row0" },
-                                                       { ShaderDataType::Float4, "a_Row1" },
-                                                       { ShaderDataType::Float4, "a_Row2" },
-                                                       { ShaderDataType::Int, "a_Object" } }, VertexRate::PerInstance) };
-            spec.Layout.Sets = { SceneLayout, MaterialLayout };
+            spec.ExtraVertexLayouts = { Mesh::GetAttributeLayout(), GetObjectLayout() };
+            spec.Layout.Sets = { scene, MaterialLayout };
             spec.Layout.PushConstants = { sizeof(MaterialConstants), ShaderStage::AllGraphics };
             spec.Cull = cull;
             spec.DepthTest = true;
@@ -144,26 +237,48 @@ namespace Pillar {
             return spec.ShaderProgram ? Pipeline::Create(spec) : nullptr;
         }
 
-        const Pipeline* GetPipeline(uint32_t index, bool smallTarget)
+        const Pipeline* GetPipeline(uint32_t index, uint32_t image)
         {
-            auto& pipeline = Get().Pipelines[smallTarget][index];
+            auto& pipeline = Get().Pipelines[image][index];
             if (!pipeline)
             {
                 constexpr const char* fragments[] = { EmbeddedShaders::MeshSolidFragment, EmbeddedShaders::MeshCutoutFragment,
                                                       EmbeddedShaders::MeshSeeThroughFragment };
                 constexpr const char* names[] = { "Solid mesh", "Cut-out mesh", "See-through mesh" };
-                pipeline = CreateMeshPipeline(EmbeddedShaders::MeshVertex, fragments[index / 3], static_cast<CullMode>(index % 3),
-                                              index / 3, ImageFormats[smallTarget], names[index / 3]);
+                pipeline = CreateMeshPipeline(EmbeddedShaders::MeshVertex, fragments[index / 3], SceneLayout, static_cast<CullMode>(index % 3),
+                                              index / 3, ImageFormats[image], names[index / 3]);
             }
             return pipeline.get();
         }
 
-        const Pipeline* GetNumberPipeline(uint32_t index, bool)
+        const Pipeline* GetNumberPipeline(uint32_t index, uint32_t)
         {
             auto& pipeline = Get().NumberPipelines[index % 3];
             if (!pipeline)
-                pipeline = CreateMeshPipeline(EmbeddedShaders::MeshNumberVertex, EmbeddedShaders::MeshNumberFragment,
+                pipeline = CreateMeshPipeline(EmbeddedShaders::MeshNumberVertex, EmbeddedShaders::MeshNumberFragment, NumberLayout,
                                               static_cast<CullMode>(index % 3), SolidPass, NumberFormats, "Mesh object number");
+            return pipeline.get();
+        }
+
+        const Pipeline* GetShadowPipeline(bool cutout)
+        {
+            auto& pipeline = Get().ShadowPipelines[cutout];
+            if (!pipeline)
+            {
+                PipelineSpecification spec;
+                spec.DebugName = cutout ? "Cut-out mesh shadow" : "Mesh shadow";
+                spec.ShaderProgram = cutout ? Shader::Create(EmbeddedShaders::MeshShadowCutoutVertex, EmbeddedShaders::MeshShadowCutoutFragment)
+                                            : Shader::Create(EmbeddedShaders::MeshShadowVertex, EmbeddedShaders::MeshShadowFragment);
+                spec.VertexLayout = Mesh::GetPositionLayout();
+                spec.ExtraVertexLayouts = { cutout ? Mesh::GetAttributeLayout() : BufferLayout(), GetObjectLayout() };
+                if (cutout)
+                    spec.Layout.Sets = { MaterialLayout };
+                spec.Layout.PushConstants = { sizeof(ShadowConstants), cutout ? ShaderStage::AllGraphics : ShaderStage::Vertex };
+                spec.DepthTest = spec.DepthWrite = true;
+                spec.DepthBiasSlope = -1.5f;
+                spec.Attachments = ShadowFormats;
+                pipeline = spec.ShaderProgram ? Pipeline::Create(spec) : nullptr;
+            }
             return pipeline.get();
         }
 
@@ -182,18 +297,26 @@ namespace Pillar {
         }
 
         // The simplest version whose surface is off by less than the allowed number of pixels.
-        uint16_t ChooseLevel(const Data& data, const Mesh& mesh, float scale, const glm::vec4& sphere, float distance, uint32_t height)
+        uint16_t ChooseLevel(const Data& data, const Mesh& mesh, float radius, float pixelsPerUnit, float pixels)
         {
             const auto& levels = mesh.GetLevels();
             if (levels.size() == 1 || !data.Options.DetailLevels)
                 return 0;
-            float pixelsPerUnit = data.PixelsPerUnit * height * scale;
-            if (data.View.IsPerspective())
-                pixelsPerUnit /= std::max(distance - sphere.w, 1e-4f); // At the object's nearest point
+            const float meshRadius = mesh.GetSphere().Radius;
+            if (meshRadius > 0.0f)
+                pixelsPerUnit *= radius / meshRadius; // How much larger the object is than its mesh
             size_t level = 0;
-            while (level + 1 < levels.size() && levels[level + 1].Error * pixelsPerUnit <= data.Options.DetailError)
+            while (level + 1 < levels.size() && levels[level + 1].Error * pixelsPerUnit <= pixels)
                 ++level;
             return static_cast<uint16_t>(level);
+        }
+
+        uint16_t ChooseLevel(const Data& data, const Mesh& mesh, const glm::vec4& sphere, float distance, uint32_t height)
+        {
+            float pixelsPerUnit = data.PixelsPerUnit * height;
+            if (data.View.IsPerspective())
+                pixelsPerUnit /= std::max(distance - sphere.w, 1e-4f); // At the object's nearest point
+            return ChooseLevel(data, mesh, sphere.w, pixelsPerUnit, data.Options.DetailError);
         }
 
         // Fills Order, and Sorted with the records in that order.
@@ -201,36 +324,36 @@ namespace Pillar {
         {
             const glm::vec3 forward = data.View.GetForward();
             const glm::vec3 position = data.View.GetPosition();
-
-            data.Order.clear();
-            for (uint32_t i = 0; i < data.Draws.size(); ++i)
-            {
-                Draw& draw = data.Draws[i];
-                const glm::vec4& sphere = data.Spheres[i];
-                const float distance = glm::dot(glm::vec3(sphere) - position, forward);
-                const float meshRadius = draw.MeshData->GetSphere().Radius;
-                draw.Level = ChooseLevel(data, *draw.MeshData, meshRadius > 0.0f ? sphere.w / meshRadius : 1.0f, sphere, distance, height);
-
-                const uint64_t pass = draw.Pipeline / 3, material = draw.Look->GetNumber() & 0xffff;
-                const uint32_t depth = ToOrderedBits(distance);
-                uint64_t key = pass << 60;
-                if (pass == SeeThroughPass) // Far to near, whatever that costs in switches
-                    key |= uint64_t(0xffffffffu - depth) << 28 | uint64_t(draw.Pipeline) << 16 | material;
-                else
+            ParallelFor(data.ListCount, [&](size_t listIndex) {
+                MeshList& list = data.Lists[listIndex];
+                list.Order.clear();
+                for (uint32_t i = 0; i < list.Draws.size(); ++i)
                 {
-                    const uint64_t mesh = (draw.MeshData->GetNumber() * 64 + draw.Level * 16 + draw.SubMesh) & 0xffff;
-                    key |= uint64_t(draw.Pipeline) << 48 | material << 32 | mesh << 16 | depth >> 16;
+                    const Draw& draw = list.Draws[i];
+                    if (!draw.Visible)
+                        continue;
+                    const float distance = glm::dot(glm::vec3(list.Spheres[i]) - position, forward);
+                    const uint16_t level = ChooseLevel(data, *draw.MeshData, list.Spheres[i], distance, height);
+                    const uint64_t pass = draw.Pipeline / 3, material = draw.Look->GetNumber() & 0xffff;
+                    const uint32_t depth = ToOrderedBits(distance);
+                    uint64_t key = pass << 60;
+                    if (pass == SeeThroughPass) // Far to near, whatever that costs in switches
+                        key |= uint64_t(0xffffffffu - depth) << 28 | uint64_t(draw.Pipeline) << 16 | material;
+                    else
+                    {
+                        const uint64_t mesh = (draw.MeshData->GetNumber() * 64 + level * 16 + draw.SubMesh) & 0xffff;
+                        key |= uint64_t(draw.Pipeline) << 48 | material << 32 | mesh << 16 | depth >> 16;
+                    }
+                    list.Order.push_back({ key, i, static_cast<uint16_t>(listIndex), level });
                 }
-                data.Order.push_back({ key, i });
-            }
+            });
+            data.Join(data.Order, &MeshList::Order);
             SortByKey(data.Order, data.Scratch);
-
-            data.Sorted.resize(data.Order.size());
-            for (size_t i = 0; i < data.Order.size(); ++i)
-                data.Sorted[i] = data.Records[data.Order[i].Index];
+            data.CopyRecords(data.Sorted, data.Order);
         }
 
-        std::shared_ptr<const DescriptorSet> UploadScene(Data& data)
+        // The size is that of the image the meshes are drawn into.
+        const Data::SceneBuffers& UploadScene(Data& data, Extent2D size, uint32_t samples)
         {
             if (data.Frame != Renderer::GetFrameIndex())
             {
@@ -239,11 +362,25 @@ namespace Pillar {
             }
             if (data.ScenesUsed == data.Scenes.size())
             {
-                auto buffer = UniformBuffer::Create(sizeof(SceneConstants));
-                auto set = DescriptorSet::Create(SceneLayout, { DescriptorWrite::Uniform(0, buffer) });
-                data.Scenes.emplace_back(std::move(buffer), std::move(set));
+                Data::SceneBuffers buffers;
+                buffers.Constants = UniformBuffer::Create(sizeof(SceneConstants));
+                buffers.Lamps = UniformBuffer::Create(sizeof(LampGrid::Constants));
+                buffers.NumberSet = DescriptorSet::Create(NumberLayout, { DescriptorWrite::Uniform(0, buffers.Constants) });
+                data.Scenes.push_back(std::move(buffers));
             }
-            const auto& [buffer, set] = data.Scenes[data.ScenesUsed++];
+            auto& buffers = data.Scenes[data.ScenesUsed++];
+            const auto& shadowMap = data.Shadows.GetCount() ? data.ShadowMap : data.NoShadowMap;
+            if (shadowMap && buffers.ShadowMap != shadowMap.get())
+            {
+                buffers.ShadowMap = shadowMap.get();
+                buffers.Set = DescriptorSet::Create(SceneLayout, { DescriptorWrite::Uniform(0, buffers.Constants), DescriptorWrite::Uniform(1, buffers.Lamps),
+                                                                   DescriptorWrite::ShadowMap(2, shadowMap) });
+            }
+
+            data.Grid.Build(data.View, data.Lamps, data.Options.Culling);
+            data.Stats.Lamps = data.Grid.GetCount();
+            if (data.Grid.GetCount())
+                buffers.Lamps->SetData(&data.Grid.GetConstants(), sizeof(LampGrid::Constants));
 
             SceneConstants scene;
             scene.ViewProjection = data.View.GetViewProjection();
@@ -252,8 +389,13 @@ namespace Pillar {
             scene.ToLight = glm::vec4(length > 0.0f ? -data.Light.Direction / length : glm::vec3(0.0f, 1.0f, 0.0f), 0.0f);
             scene.LightColor = glm::vec4(SrgbToLinear(data.Light.Color) * data.Light.Intensity, 0.0f);
             scene.AmbientColor = glm::vec4(SrgbToLinear(data.Light.AmbientColor) * data.Light.AmbientIntensity, 0.0f);
-            buffer->SetData(&scene, sizeof(scene));
-            return set;
+            const glm::vec3 forward = data.View.GetForward();
+            scene.Forward = glm::vec4(forward, -glm::dot(forward, data.View.GetPosition()));
+            scene.LampGrid = glm::vec4(float(LampGrid::Columns) / size.Width, float(LampGrid::Rows) / size.Height, data.Grid.GetCount(), samples);
+            scene.LampDepth = glm::vec4(data.Grid.GetSliceFormula(), 0.0f);
+            scene.Shadows = data.Shadows.GetConstants();
+            buffers.Constants->SetData(&scene, sizeof(scene));
+            return buffers;
         }
 
         MaterialConstants GetConstants(const Material& material, const Mesh& mesh)
@@ -269,7 +411,7 @@ namespace Pillar {
         }
 
         // Draws everything in Order. Neighbours that only differ in their record share a draw call.
-        void DrawSorted(Data& data, CommandList& commands, bool smallTarget, const Pipeline* (*getPipeline)(uint32_t, bool),
+        void DrawSorted(Data& data, CommandList& commands, uint32_t image, const Pipeline* (*getPipeline)(uint32_t, uint32_t),
                         const std::shared_ptr<const DescriptorSet>& scene,
                         const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
         {
@@ -280,15 +422,15 @@ namespace Pillar {
             bool ready = false;
             for (size_t i = 0, end; i < data.Order.size(); i = end)
             {
-                const Draw& draw = data.Draws[data.Order[i].Index];
+                const Draw& draw = data.GetDraw(data.Order[i]);
                 end = i + 1;
-                while (data.Options.Instancing && end < data.Order.size() && data.Draws[data.Order[end].Index] == draw)
+                while (data.Options.Instancing && end < data.Order.size() && data.AreEqual(data.Order[end], data.Order[i]))
                     ++end;
 
                 const bool newPipeline = !last || last->Pipeline != draw.Pipeline;
                 if (newPipeline)
                 {
-                    const Pipeline* pipeline = getPipeline(draw.Pipeline, smallTarget);
+                    const Pipeline* pipeline = getPipeline(draw.Pipeline, image);
                     ready = pipeline != nullptr;
                     if (pipeline)
                     {
@@ -309,12 +451,177 @@ namespace Pillar {
                     draw.MeshData->Bind(commands);
                 last = &draw;
 
-                draw.MeshData->Draw(commands, draw.SubMesh, draw.Level, static_cast<uint32_t>(end - i), firstRecord + static_cast<uint32_t>(i));
+                draw.MeshData->Draw(commands, draw.SubMesh, data.Order[i].Level, static_cast<uint32_t>(end - i), firstRecord + static_cast<uint32_t>(i));
                 ++data.Stats.DrawCalls;
             }
         }
 
-        std::shared_ptr<Framebuffer> GetTarget(Data& data, Extent2D size, bool smallTarget)
+        // Finds out where the shadow map has to look, and what it will see there. Fills ShadowOrder
+        // and ShadowRecords with one part after the other.
+        void PrepareShadows(Data& data, uint32_t height)
+        {
+            const glm::vec3 forward = data.View.GetForward(), position = data.View.GetPosition();
+            if (data.Shadows.GetCount() == 0 && data.Shadows.IsActive()) // No perspective: fit it to what the camera sees
+            {
+                float nearest = INFINITY, farthest = -INFINITY;
+                for (const SortItem& item : data.Order)
+                {
+                    const glm::vec4& sphere = data.Lists[item.List].Spheres[item.Index];
+                    const float distance = glm::dot(glm::vec3(sphere) - position, forward);
+                    nearest = std::min(nearest, distance - sphere.w);
+                    farthest = std::max(farthest, distance + sphere.w);
+                }
+                data.Shadows.PlaceFlat(data.View, nearest, farthest);
+            }
+
+            if (!data.Shadows.GetCount())
+                return;
+
+            ParallelFor(data.ListCount, [&](size_t listIndex) {
+                MeshList& list = data.Lists[listIndex];
+                list.ShadowOrder.clear();
+                list.Shadows = data.Shadows;
+                for (uint32_t i = 0; i < list.Draws.size(); ++i)
+                {
+                    const Draw& draw = list.Draws[i];
+                    const glm::vec4& sphere = list.Spheres[i];
+                    if (!draw.CastsShadow)
+                        continue;
+                    // Only cut-out materials matter here, for the shape that is missing.
+                    const bool cutout = draw.Pipeline / 3 == CutoutPass;
+                    const uint64_t material = cutout ? draw.Look->GetNumber() & 0xffff : 0;
+                    int visibleLevel = -1; // Not known yet
+                    for (uint32_t cascade = 0; cascade < data.Shadows.GetCount(); ++cascade)
+                    {
+                        if (!data.Shadows.Touches(cascade, glm::vec3(sphere), sphere.w))
+                            continue;
+                        list.Shadows.Include(cascade, glm::vec3(sphere), sphere.w);
+                        // The map can be coarser than the picture. Then a simpler version will do. A
+                        // finer one than the picture's would shade the surface that it sticks out of.
+                        if (visibleLevel < 0)
+                            visibleLevel = ChooseLevel(data, *draw.MeshData, sphere, glm::dot(glm::vec3(sphere) - position, forward), height);
+                        const uint16_t level = std::max(static_cast<uint16_t>(visibleLevel),
+                            ChooseLevel(data, *draw.MeshData, sphere.w, 1.0f / data.Shadows.GetPixelSize(cascade), 0.5f * data.Options.DetailError));
+                        const uint64_t mesh = (draw.MeshData->GetNumber() * 64 + level * 16 + draw.SubMesh) & 0xffffffff;
+                        list.ShadowOrder.push_back({ uint64_t(cascade) << 60 | uint64_t(cutout) << 56 | material << 32 | mesh, i,
+                                                     static_cast<uint16_t>(listIndex), level });
+                    }
+                }
+            });
+            for (size_t i = 0; i < data.ListCount; ++i)
+                data.Shadows.Include(data.Lists[i].Shadows);
+            data.Join(data.ShadowOrder, &MeshList::ShadowOrder);
+            if (data.ShadowOrder.empty())
+            {
+                data.Shadows.Clear();
+                return;
+            }
+            SortByKey(data.ShadowOrder, data.Scratch);
+            for (uint32_t cascade = 0; cascade <= data.Shadows.GetCount(); ++cascade)
+                data.CascadeStarts[cascade] = static_cast<uint32_t>(std::lower_bound(data.ShadowOrder.begin(), data.ShadowOrder.end(), cascade,
+                    [](const SortItem& item, uint32_t wanted) { return item.Key >> 60 < wanted; }) - data.ShadowOrder.begin());
+            data.CopyRecords(data.ShadowRecords, data.ShadowOrder);
+        }
+
+        std::shared_ptr<Framebuffer> CreateShadowMap(uint32_t size)
+        {
+            FramebufferSpecification spec;
+            spec.Width = spec.Height = size;
+            spec.Attachments = ShadowFormats;
+            return Framebuffer::Create(spec);
+        }
+
+        // Records the pass that draws the shadow map.
+        void DrawShadows(Data& data, CommandList& commands, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
+        {
+            RenderPassInfo pass;
+            pass.Name = "Sun shadows";
+            pass.ClearDepth = true;
+            if (!data.NoShadowMap)
+            {
+                data.NoShadowMap = CreateShadowMap(1); // Shaders must always find one.
+                pass.Target = data.NoShadowMap.get();
+                commands.BeginRenderPass(pass);
+                commands.EndRenderPass();
+            }
+            if (!data.Shadows.GetCount())
+                return;
+            pass.Target = data.ShadowMap.get();
+            commands.BeginRenderPass(pass);
+
+            const uint32_t firstRecord = data.Instances->Upload(data.ShadowRecords.data(), static_cast<uint32_t>(data.ShadowRecords.size()));
+            commands.BindVertexBuffer(data.Instances->GetBuffer(), 2);
+            for (uint32_t cascade = 0; cascade < data.Shadows.GetCount(); ++cascade)
+            {
+                const auto [x, y, size] = data.Shadows.GetTile(cascade);
+                commands.SetScissor(x, y, size, size);
+                ShadowConstants constants{ data.Shadows.GetMatrix(cascade), glm::vec4(0.0f), glm::vec4(0.0f) };
+
+                const Draw* last = nullptr;
+                bool lastCutout = false;
+                for (size_t i = data.CascadeStarts[cascade], end; i < data.CascadeStarts[cascade + 1]; i = end)
+                {
+                    const Draw& draw = data.GetDraw(data.ShadowOrder[i]);
+                    const uint32_t level = data.ShadowOrder[i].Level;
+                    const bool cutout = draw.Pipeline / 3 == CutoutPass;
+                    const auto isSame = [&](const SortItem& item) {
+                        const Draw& other = data.GetDraw(item);
+                        return other.MeshData == draw.MeshData && other.SubMesh == draw.SubMesh && item.Level == level &&
+                               (other.Pipeline / 3 == CutoutPass) == cutout && (!cutout || other.Look == draw.Look);
+                    };
+                    end = i + 1;
+                    while (data.Options.Instancing && end < data.CascadeStarts[cascade + 1] && isSame(data.ShadowOrder[end]))
+                        ++end;
+
+                    if (!last || lastCutout != cutout)
+                    {
+                        const Pipeline* pipeline = GetShadowPipeline(cutout);
+                        if (!pipeline)
+                            break;
+                        commands.BindPipeline(*pipeline);
+                        if (!cutout)
+                            commands.SetPushConstants(constants);
+                        last = nullptr;
+                    }
+                    if (cutout && (!last || last->Look != draw.Look || last->MeshData != draw.MeshData))
+                    {
+                        const MaterialConstants look = GetConstants(*draw.Look, *draw.MeshData);
+                        constants.TexCoord = look.TexCoord;
+                        constants.Cutout = { look.BaseColor.a, look.Emissive.w, 0.0f, 0.0f };
+                        commands.BindDescriptorSet(0, getTextures(*draw.Look));
+                        commands.SetPushConstants(constants);
+                    }
+                    if (!last || last->MeshData != draw.MeshData)
+                        cutout ? draw.MeshData->Bind(commands) : draw.MeshData->BindPositions(commands);
+                    last = &draw;
+                    lastCutout = cutout;
+                    draw.MeshData->Draw(commands, draw.SubMesh, level, static_cast<uint32_t>(end - i), firstRecord + static_cast<uint32_t>(i));
+                    ++data.Stats.ShadowDrawCalls;
+                }
+            }
+            commands.EndRenderPass();
+        }
+
+        void AddLists(Data& data, size_t count)
+        {
+            const size_t first = data.ListCount;
+            data.ListCount += count;
+            if (data.Lists.size() < data.ListCount)
+                data.Lists.resize(data.ListCount);
+            for (size_t i = first; i < data.ListCount; ++i)
+                data.Lists[i].Clear();
+        }
+
+        void CountMeshes(Data& data)
+        {
+            for (size_t i = 0; i < data.ListCount; ++i)
+            {
+                data.Stats.Meshes += data.Lists[i].Meshes;
+                data.Stats.Culled += data.Lists[i].Culled;
+            }
+        }
+
+        std::shared_ptr<Framebuffer> GetTarget(Data& data, Extent2D size, uint32_t image)
         {
             const uint64_t frame = Renderer::GetFrameIndex();
             // A window that is being resized leaves a trail of old sizes.
@@ -325,7 +632,7 @@ namespace Pillar {
             {
                 const auto& spec = target.Image->GetSpecification();
                 if (target.Image->GetWidth() == size.Width && target.Image->GetHeight() == size.Height &&
-                    spec.Attachments == ImageFormats[smallTarget])
+                    spec.Attachments == ImageFormats[image])
                 {
                     target.LastUsed = frame;
                     return target.Image;
@@ -334,9 +641,48 @@ namespace Pillar {
             FramebufferSpecification spec;
             spec.Width = size.Width;
             spec.Height = size.Height;
-            spec.Attachments = ImageFormats[smallTarget];
+            spec.Attachments = ImageFormats[image];
             data.Targets.push_back({ Framebuffer::Create(spec), frame });
             return data.Targets.back().Image;
+        }
+
+        // Draws the finished image into the current render pass. Light is for another shader to read.
+        bool DrawImage(Data& data, CommandList& commands, bool asLight)
+        {
+            const AttachmentFormats formats = commands.GetTargetFormats();
+            const bool samples = data.Image->GetSpecification().Attachments.Samples > 1;
+            std::shared_ptr<Pipeline> pipeline;
+            for (const auto& existing : data.CompositePipelines[samples])
+                if (existing->IsCompatibleWith(formats))
+                    pipeline = existing;
+            if (!pipeline)
+            {
+                PipelineSpecification spec;
+                spec.DebugName = "3D composite";
+                spec.ShaderProgram = Shader::Create(EmbeddedShaders::MeshCompositeVertex,
+                                                     samples ? EmbeddedShaders::MeshCompositeSamplesFragment : EmbeddedShaders::MeshCompositeFragment);
+                spec.VertexLayout = { { ShaderDataType::Float2, "a_Position" } };
+                spec.Layout.Sets = { { { 0, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                       { 1, DescriptorType::SampledTexture, ShaderStage::Fragment } } };
+                spec.Layout.PushConstants = { sizeof(glm::vec4), ShaderStage::Fragment };
+                spec.Blend = BlendMode::Premultiplied;
+                spec.DepthTest = true;
+                spec.DepthWrite = true;
+                spec.DepthCompare = CompareOp::Always;
+                spec.Attachments = formats;
+                pipeline = spec.ShaderProgram ? Pipeline::Create(spec) : nullptr;
+                if (!pipeline)
+                    return false;
+                data.CompositePipelines[samples].push_back(pipeline);
+            }
+
+            commands.BindPipeline(*pipeline);
+            commands.BindDescriptorSet(0, DescriptorSet::Create(pipeline->GetSpecification().Layout.Sets[0], {
+                DescriptorWrite::ColorAttachment(0, data.Image), DescriptorWrite::DepthAttachment(1, data.Image) }));
+            commands.SetPushConstants(glm::vec4(data.ImageHasAlpha, data.ImageIsToneMapped, asLight, 0.0f));
+            commands.BindVertexBuffer(*data.FullscreenTriangle);
+            commands.Draw(3);
+            return true;
         }
 
     }
@@ -372,16 +718,30 @@ namespace Pillar {
         data.InScene = true;
         data.View = view;
         data.Light = light;
+        data.Lamps.clear();
         data.PixelsPerUnit = std::abs(view.Projection[1][1]) * 0.5f;
         data.Stats = {};
-        data.Draws.clear();
-        data.Records.clear();
-        data.Spheres.clear();
+        data.ListCount = 0;
+        AddLists(data, 1);
         data.Image = nullptr;
         data.Volume = ViewVolume(view.GetViewProjection());
+        data.Shadows.Clear();
+        if (data.Options.Shadows && light.CastsShadows && light.Intensity > 0.0f)
+            data.Shadows.Begin(view, light.Direction, light.ShadowDistance, std::clamp(data.Options.ShadowMapSize, 256u, Framebuffer::MaxSize) & ~1u);
     }
 
-    void Renderer3D::DrawMesh(const Mesh& mesh, uint32_t subMesh, Material& material, const Transform& transform, uint32_t object)
+    void Renderer3D::AddLamp(const SceneLamp& lamp)
+    {
+        auto& data = Get();
+        if (!data.InScene)
+        {
+            PIL_CORE_ERROR("Renderer3D::AddLamp needs BeginScene");
+            return;
+        }
+        data.Lamps.push_back(lamp);
+    }
+
+    void Renderer3D::DrawMesh(const Mesh& mesh, uint32_t subMesh, Material& material, const Transform& transform, uint32_t object, bool castsShadow)
     {
         auto& data = Get();
         if (!data.InScene || subMesh >= mesh.GetLevels()[0].SubMeshes.size())
@@ -389,36 +749,76 @@ namespace Pillar {
             PIL_CORE_ERROR("Renderer3D::DrawMesh needs BeginScene and an existing part of the mesh");
             return;
         }
-        ++data.Stats.Meshes;
+        if (BeginObject(data.Lists[0], mesh, 1, transform, object, castsShadow))
+            DrawPart(data.Lists[0], subMesh, material);
+    }
 
+    void Renderer3D::DrawMeshes(size_t count, const std::function<void(MeshList&, size_t, size_t)>& collect)
+    {
+        auto& data = Get();
+        if (!data.InScene)
+        {
+            PIL_CORE_ERROR("Renderer3D::DrawMeshes needs BeginScene");
+            return;
+        }
+        const size_t first = data.ListCount;
+        const size_t ranges = (count + RangeSize - 1) / RangeSize;
+        if (ranges <= 1 || first + ranges > 0xffff)
+        {
+            collect(data.Lists[0], 0, count);
+            return;
+        }
+        AddLists(data, ranges);
+        ParallelForRanges(count, RangeSize, [&](size_t begin, size_t end) { collect(data.Lists[first + begin / RangeSize], begin, end); });
+    }
+
+    bool Renderer3D::BeginObject(MeshList& list, const Mesh& mesh, uint32_t parts, const Transform& transform, uint32_t object, bool castsShadow)
+    {
+        const auto& data = Get();
         const BoundingSphere& sphere = mesh.GetSphere();
         const glm::vec3 center = glm::vec4(sphere.Center, 1.0f) * transform;
         // The columns of the matrix are where the object's axes end up. The longest decides.
         const glm::vec3 x(transform[0].x, transform[1].x, transform[2].x), y(transform[0].y, transform[1].y, transform[2].y),
                         z(transform[0].z, transform[1].z, transform[2].z);
         const float radius = sphere.Radius * std::sqrt(std::max({ glm::dot(x, x), glm::dot(y, y), glm::dot(z, z) }));
-        if (data.Options.Culling && !data.Volume.Touches(center, radius))
+        list.Visible = !data.Options.Culling || data.Volume.Touches(center, radius);
+        list.CastsShadow = castsShadow && data.Shadows.IsActive();
+        // The shadow of something out of sight may still reach into the picture.
+        if (!list.Visible && !(list.CastsShadow && data.Shadows.TouchesAny(center, radius)))
         {
-            ++data.Stats.Culled;
-            return;
+            list.Meshes += parts;
+            list.Culled += parts;
+            return false;
         }
-
-        const MaterialData& look = material.GetData();
-        const uint32_t pass = look.Surface == MaterialSurface::Solid ? SolidPass : look.Surface == MaterialSurface::Cutout ? CutoutPass : SeeThroughPass;
+        list.MeshData = &mesh;
+        list.Sphere = glm::vec4(center, radius);
         // Mirroring an object turns its triangles around, so its back is what looks like its front.
-        const bool mirrored = glm::dot(glm::cross(x, y), z) < 0.0f;
-        const CullMode cull = look.TwoSided ? CullMode::None : mirrored ? CullMode::Front : CullMode::Back;
-        data.Draws.push_back({ &mesh, &material, static_cast<uint16_t>(subMesh), 0, pass * 3 + static_cast<uint32_t>(cull) });
-        data.Spheres.emplace_back(center, radius);
+        list.Mirrored = glm::dot(glm::cross(x, y), z) < 0.0f;
 
         // Rows times the matrix that unpacks the mesh, which only scales evenly and moves.
         const glm::mat4& unpack = mesh.GetUnpackTransform();
         const float scale = unpack[0][0];
-        ObjectRecord record;
         for (int row = 0; row < 3; ++row)
-            record.Rows[row] = glm::vec4(glm::vec3(transform[row]) * scale, glm::dot(transform[row], unpack[3]));
-        record.Object = object;
-        data.Records.push_back(record);
+            list.Record.Rows[row] = glm::vec4(glm::vec3(transform[row]) * scale, glm::dot(transform[row], unpack[3]));
+        list.Record.Object = object;
+        return true;
+    }
+
+    void Renderer3D::DrawPart(MeshList& list, uint32_t subMesh, Material& material)
+    {
+        ++list.Meshes;
+        if (!list.Visible)
+            ++list.Culled;
+        const MaterialData& look = material.GetData();
+        const uint32_t pass = look.Surface == MaterialSurface::Solid ? SolidPass : look.Surface == MaterialSurface::Cutout ? CutoutPass : SeeThroughPass;
+        const bool castsShadow = list.CastsShadow && pass != SeeThroughPass;
+        if (!list.Visible && !castsShadow)
+            return;
+        const CullMode cull = look.TwoSided ? CullMode::None : list.Mirrored ? CullMode::Front : CullMode::Back;
+        list.Draws.push_back({ list.MeshData, &material, static_cast<uint16_t>(subMesh),
+                               static_cast<uint16_t>(pass * 3 + static_cast<uint32_t>(cull)), list.Visible, castsShadow });
+        list.Spheres.push_back(list.Sphere);
+        list.Records.push_back(list.Record);
     }
 
     void Renderer3D::EndScene(CommandList& commands, Extent2D size)
@@ -430,7 +830,8 @@ namespace Pillar {
             return;
         }
         data.InScene = false;
-        if (data.Draws.empty() || size.IsEmpty())
+        CountMeshes(data);
+        if (data.Stats.Meshes == data.Stats.Culled || size.IsEmpty())
         {
             data.Finished = data.Stats;
             return;
@@ -438,15 +839,27 @@ namespace Pillar {
 
         CreateResources();
         Sort(data, size.Height);
-        const auto scene = UploadScene(data);
+        PrepareShadows(data, size.Height);
+        if (data.Shadows.GetCount())
+        {
+            const uint32_t mapSize = data.Shadows.GetMapSize();
+            if (!data.ShadowMap || data.ShadowMap->GetWidth() != mapSize)
+                data.ShadowMap = CreateShadowMap(mapSize);
+            if (!data.ShadowMap)
+                data.Shadows.Clear();
+        }
+        DrawShadows(data, commands, GetTextures);
         const bool seeThrough = data.Order.back().Key >> 60 == SeeThroughPass; // They sort last.
         const bool smallTarget = data.Options.SmallTarget && !seeThrough;
+        const uint32_t samples = data.Options.Samples > 1 ? 4 : 1;
+        const uint32_t image = (smallTarget ? 1 : 0) | (samples > 1 ? 2 : 0);
         const float resolution = std::clamp(data.Options.Resolution, 0.25f, 1.0f);
         data.Image = GetTarget(data, { std::max(1u, static_cast<uint32_t>(size.Width * resolution + 0.5f)),
-                                       std::max(1u, static_cast<uint32_t>(size.Height * resolution + 0.5f)) }, smallTarget);
+                                       std::max(1u, static_cast<uint32_t>(size.Height * resolution + 0.5f)) }, image);
         data.ImageHasAlpha = !smallTarget;
         if (!data.Image)
             return;
+        const auto& scene = UploadScene(data, { data.Image->GetWidth(), data.Image->GetHeight() }, samples);
 
         RenderPassInfo pass;
         pass.Name = "3D meshes";
@@ -455,8 +868,25 @@ namespace Pillar {
         pass.ClearColorValue = glm::vec4(0.0f);
         pass.ClearDepth = true;
         commands.BeginRenderPass(pass);
-        DrawSorted(data, commands, smallTarget, GetPipeline, scene, GetTextures);
+        DrawSorted(data, commands, image, GetPipeline, scene.Set, GetTextures);
         commands.EndRenderPass();
+        data.ImageIsToneMapped = false;
+
+        if (samples > 1 && resolution < 1.0f)
+        {
+            // Enlarging reads four pixels for each new one. With four samples each, that would cost
+            // more than the small image saves.
+            const auto smooth = GetTarget(data, { data.Image->GetWidth(), data.Image->GetHeight() }, 0);
+            if (!smooth)
+                return;
+            pass.Name = "Smooth edges";
+            pass.Target = smooth.get();
+            commands.BeginRenderPass(pass);
+            const bool drawn = DrawImage(data, commands, true);
+            commands.EndRenderPass();
+            data.Image = drawn ? smooth : nullptr;
+            data.ImageHasAlpha = data.ImageIsToneMapped = true;
+        }
         data.Finished = data.Stats;
     }
 
@@ -469,51 +899,19 @@ namespace Pillar {
             return;
         }
         data.InScene = false;
-        if (data.Draws.empty() || size.IsEmpty())
+        CountMeshes(data);
+        if (data.Stats.Meshes == data.Stats.Culled || size.IsEmpty())
             return;
         CreateResources();
+        data.Shadows.Clear();
         Sort(data, size.Height);
-        DrawSorted(data, commands, false, GetNumberPipeline, UploadScene(data), GetTextures);
+        DrawSorted(data, commands, 0, GetNumberPipeline, UploadScene(data, size, 1).NumberSet, GetTextures);
     }
 
     bool Renderer3D::Composite(CommandList& commands)
     {
         auto& data = Get();
-        if (!data.Image)
-            return false;
-
-        const AttachmentFormats formats = commands.GetTargetFormats();
-        std::shared_ptr<Pipeline> pipeline;
-        for (const auto& existing : data.CompositePipelines)
-            if (existing->IsCompatibleWith(formats))
-                pipeline = existing;
-        if (!pipeline)
-        {
-            PipelineSpecification spec;
-            spec.DebugName = "3D composite";
-            spec.ShaderProgram = Shader::Create(EmbeddedShaders::MeshCompositeVertex, EmbeddedShaders::MeshCompositeFragment);
-            spec.VertexLayout = { { ShaderDataType::Float2, "a_Position" } };
-            spec.Layout.Sets = { { { 0, DescriptorType::SampledTexture, ShaderStage::Fragment },
-                                   { 1, DescriptorType::SampledTexture, ShaderStage::Fragment } } };
-            spec.Layout.PushConstants = { sizeof(glm::vec4), ShaderStage::Fragment };
-            spec.Blend = BlendMode::Premultiplied;
-            spec.DepthTest = true;
-            spec.DepthWrite = true;
-            spec.DepthCompare = CompareOp::Always;
-            spec.Attachments = formats;
-            pipeline = spec.ShaderProgram ? Pipeline::Create(spec) : nullptr;
-            if (!pipeline)
-                return false;
-            data.CompositePipelines.push_back(pipeline);
-        }
-
-        commands.BindPipeline(*pipeline);
-        commands.BindDescriptorSet(0, DescriptorSet::Create(pipeline->GetSpecification().Layout.Sets[0], {
-            DescriptorWrite::ColorAttachment(0, data.Image), DescriptorWrite::DepthAttachment(1, data.Image) }));
-        commands.SetPushConstants(glm::vec4(data.ImageHasAlpha ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
-        commands.BindVertexBuffer(*data.FullscreenTriangle);
-        commands.Draw(3);
-        return true;
+        return data.Image && DrawImage(data, commands, false);
     }
 
     const std::shared_ptr<const DescriptorSet>& Renderer3D::GetTextures(Material& material)

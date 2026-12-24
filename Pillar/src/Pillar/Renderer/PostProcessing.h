@@ -76,6 +76,76 @@ namespace Pillar {
         std::shared_ptr<Pipeline> m_Pipeline;
     };
 
+    // The colours of GrainGradientEffect, from the darkest parts of the picture to the brightest.
+    // 0 to 1, as a colour picker gives them.
+    struct GrainGradientPalette
+    {
+        std::array<glm::vec3, 7> Stops{
+            glm::vec3(10, 6, 28) / 255.0f, glm::vec3(42, 23, 78) / 255.0f,
+            glm::vec3(13, 83, 179) / 255.0f, glm::vec3(91, 61, 138) / 255.0f,
+            glm::vec3(238, 94, 54) / 255.0f, glm::vec3(255, 164, 24) / 255.0f,
+            glm::vec3(255, 248, 192) / 255.0f
+        };
+    };
+
+    // Looks like a grainy print in a few inks: replaces each colour by one of the palette that fits
+    // its brightness. The grain is part of the paper, so it stays still when the camera moves.
+    class PIL_API GrainGradientEffect : public PostProcessEffect
+    {
+    public:
+        ~GrainGradientEffect() override;
+        void Init() override;
+        void Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input) override;
+
+        void SetGrain(float amount) { m_Grain = glm::clamp(amount, 0.0f, 1.0f); }
+        float GetGrain() const { return m_Grain; }
+        void SetGrainSize(float pixels) { m_GrainSize = glm::clamp(pixels, 1.0f, 8.0f); }
+        float GetGrainSize() const { return m_GrainSize; }
+        // Makes the picture brighter or darker before its colours are replaced.
+        void SetExposure(float scale) { m_Exposure = glm::clamp(scale, 0.0f, 4.0f); }
+        float GetExposure() const { return m_Exposure; }
+        void SetPalette(const GrainGradientPalette& palette) { m_Palette = palette; }
+        const GrainGradientPalette& GetPalette() const { return m_Palette; }
+
+    private:
+        std::shared_ptr<Pipeline> m_Pipeline;
+        float m_Grain = 0.76f;
+        float m_GrainSize = 1.0f;
+        float m_Exposure = 1.0f;
+        GrainGradientPalette m_Palette;
+    };
+
+    struct ThresholdPalette
+    {
+        glm::vec3 Shadows = glm::vec3(16, 12, 49) / 255.0f;
+        glm::vec3 Midtones = glm::vec3(13, 83, 179) / 255.0f;
+        glm::vec3 Highlights = glm::vec3(255, 181, 43) / 255.0f;
+    };
+
+    // Leaves only three colours: one for the dark, one for the middle and one for the bright parts.
+    // After a GrainGradientEffect, its grain makes the borders between them rough.
+    class PIL_API ThresholdEffect : public PostProcessEffect
+    {
+    public:
+        ~ThresholdEffect() override;
+        void Init() override;
+        void Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input) override;
+
+        // The brightness where the middle colour starts and ends. Two equal numbers leave it out.
+        void SetThresholds(float low, float high)
+        {
+            m_Cutoffs = glm::clamp(glm::vec2(glm::min(low, high), glm::max(low, high)), 0.0f, 1.0f);
+        }
+        glm::vec2 GetThresholds() const { return m_Cutoffs; }
+        void SetPalette(const ThresholdPalette& palette) { m_Palette = palette; }
+        const ThresholdPalette& GetPalette() const { return m_Palette; }
+
+    private:
+        std::shared_ptr<Pipeline> m_Pipeline;
+        glm::vec2 m_Cutoffs{ 0.18f, 0.45f };
+        ThresholdPalette m_Palette;
+    };
+
     /**
      * @brief Vignette effect (darkens edges)
      */
@@ -148,10 +218,11 @@ namespace Pillar {
      * stack.AddEffect(std::make_shared<BloomEffect>());
      * 
      * // In render loop:
-     * Renderer2D::BeginScene(camera);
-     * // ... draw scene ...
-     * Renderer2D::EndScene();
-     * 
+     * RenderPassInfo pass;
+     * pass.Target = sceneFramebuffer.get();
+     * pass.ClearColor = true;
+     * SceneRenderer::Render(scene, view, pass);
+     *
      * stack.Process(sceneFramebuffer);
      * ```
      */
@@ -188,7 +259,8 @@ namespace Pillar {
         /**
          * @brief Process a framebuffer's color attachment through all enabled effects
          *
-         * The last enabled effect renders to the frame's main target.
+         * The last enabled effect renders to the frame's main target. With every effect off, the
+         * picture gets there as it is. The input may have any size, also a new one each time.
          */
         void Process(const std::shared_ptr<Framebuffer>& input);
 
@@ -217,6 +289,7 @@ namespace Pillar {
         uint32_t m_Width = 1920;
         uint32_t m_Height = 1080;
         
+        std::shared_ptr<PostProcessEffect> m_Copy; // For when every effect is off
         std::unique_ptr<CommandList> m_Commands;
         std::shared_ptr<VertexBuffer> m_QuadVertices;
         std::shared_ptr<IndexBuffer> m_QuadIndices;

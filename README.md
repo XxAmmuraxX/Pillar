@@ -16,11 +16,11 @@
 ## Features
 
 - **Rendering System** - OpenGL and optional Vulkan 1.3 backends with batched sprites, lighting and post-processing
-- **3D** - Meshes, materials, a sun, cameras and sprites in one scene, with culling, instancing and detail levels
+- **3D** - Meshes, materials, cameras and sprites in one scene. A sun with shadows, lamps and smooth edges, with culling, instancing and detail levels
 - **Editor** - 2D and 3D scenes, undo, prefabs, and import of glTF models from Blender and other programs
 - **Audio System** - OpenAL-Soft backend with 2D/3D spatial audio, WAV loading, and volume/pitch controls
 - **Entity Component System** - EnTT-based ECS with scene management and component architecture
-- **Physics System** - Box2D integration with rigidbodies, colliders, and spatial hash grid
+- **Physics** - Box2D for 2D games and Jolt for 3D worlds, in the same scene if you like. Bodies, colliders and a spatial hash grid
 - **Event System** - Type-safe event dispatching with keyboard, mouse, window, and audio events
 - **Layer Architecture** - Stackable layers for modular game logic
 - **ImGui Integration** - Built-in Dear ImGui (docking branch) for debug UI and tools
@@ -68,6 +68,32 @@ cmake --build --preset windows-debug
 ```powershell
 ctest --preset windows-debug
 ```
+
+### The Matriarch demo
+
+A street at sunset, drawn as a grainy print in a few inks. It is an ordinary scene: two models of the
+sample project with their own sun, lamps and shadows, and screen effects over them. After building
+Sandbox, double-click [`scripts/View-Matriarch.cmd`](scripts/View-Matriarch.cmd), or:
+
+```powershell
+$env:PILLAR_DEMO = "matriarch"
+.\bin\Debug-x64\Sandbox\SandboxApp.exe
+Remove-Item Env:PILLAR_DEMO
+```
+
+**F1** opens a panel for the inks, the grain and the other effects. **G** switches the print and **T**
+the three-colour version. **H** hides the street. The arrow keys turn the view, **W/S** move nearer
+and farther, **R** resets everything and **Esc** closes.
+
+### The 3D physics demo
+
+A wall to shoot at, a pyramid, 420 dominoes, a box full of shapes, and a few machines. After building
+Sandbox, double-click [`scripts/View-Physics.cmd`](scripts/View-Physics.cmd), or set `PILLAR_DEMO` to
+`physics` as above.
+
+The left mouse button shoots. Hold the right one to look around, and fly with **W A S D Q E**. **1**
+to **5** pick the scene, **R** starts it again, **Space** drops 100 more shapes, **T** is slow motion
+and **P** pauses. **G** turns everything grey that has fallen asleep and costs nothing.
 
 ### Optional Vulkan backend
 
@@ -128,7 +154,7 @@ Pillar/
    .\scripts\build-sdk.ps1 -Config Release -CreateZip
    ```
 
-2. Use the template project in `templates/EmptyProject/` as a starting point
+2. Start from a template: `templates/GemRun/` is a small 3D game in one file, `templates/EmptyProject/` an empty 2D one. The [User's Guide](docs/USERS_GUIDE.md#make-a-game-without-the-editor) explains how
 
 ### Basic Example
 
@@ -226,7 +252,8 @@ CMake fetches the dependencies below. Vulkan builds also use a local Vulkan SDK.
 | [stb_image](https://github.com/nothings/stb) | master | Image loading |
 | [OpenAL-Soft](https://github.com/kcat/openal-soft) | 1.24.3 | Audio backend |
 | [EnTT](https://github.com/skypjack/entt) | 3.13.2 | ECS library |
-| [Box2D](https://github.com/erincatto/box2d) | 2.4.1 | Physics engine |
+| [Box2D](https://github.com/erincatto/box2d) | 2.4.2 | 2D physics |
+| [Jolt Physics](https://github.com/jrouwe/JoltPhysics) | 5.7.0 | 3D physics |
 | [cgltf](https://github.com/jkuhlmann/cgltf) | 1.15 | Reads glTF models |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.3 | Faster meshes and detail levels |
 | [Google Test](https://github.com/google/googletest) | 1.14.0 | Testing framework |

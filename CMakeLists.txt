@@ -239,6 +239,8 @@ if(PILLAR_ENABLE_VULKAN)
     target_link_libraries(imgui PRIVATE Vulkan::Vulkan)
 endif()
 
+include(cmake/Jolt.cmake)
+
 function(pillar_copy_vulkan_runtime target)
     if(PILLAR_ENABLE_VULKAN)
         add_custom_command(TARGET ${target} POST_BUILD
@@ -256,6 +258,7 @@ endif()
 add_subdirectory(Pillar)
 add_subdirectory(Sandbox)
 add_subdirectory(PillarEditor)
+add_subdirectory(templates/GemRun)
 
 # Only include tests in the build (users can disable tests for faster SDK builds)
 option(PILLAR_BUILD_TESTS "Build the test suite" ON)
@@ -303,6 +306,12 @@ if(PILLAR_ENABLE_SDK_INSTALL)
       LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}/$<CONFIG>"
       RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/$<CONFIG>"
     )
+  endif()
+
+  # So that games made with the SDK need no Vulkan SDK.
+  if(PILLAR_ENABLE_VULKAN)
+    install(FILES "${Vulkan_LIBRARY}" "${PILLAR_SHADERC}" DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+    install(FILES "${PILLAR_SHADERC_DLL}" DESTINATION "${CMAKE_INSTALL_BINDIR}")
   endif()
 
   if(TARGET PillarEditor)
@@ -427,6 +436,7 @@ if(PILLAR_ENABLE_SDK_INSTALL)
   install(FILES "${glm_SOURCE_DIR}/copying.txt" DESTINATION "licenses/third-party/glm")
   install(FILES "${imgui_SOURCE_DIR}/LICENSE.txt" DESTINATION "licenses/third-party/imgui")
   install(FILES "${IMGUIZMO_DIR}/../LICENSE" DESTINATION "licenses/third-party/imguizmo")
+  install(FILES "${jolt_SOURCE_DIR}/LICENSE" DESTINATION "licenses/third-party/jolt")
   install(FILES "${meshoptimizer_SOURCE_DIR}/LICENSE.md" DESTINATION "licenses/third-party/meshoptimizer")
   install(FILES "${nlohmann_json_SOURCE_DIR}/LICENSE.MIT" DESTINATION "licenses/third-party/nlohmann-json")
   install(FILES "${openal_SOURCE_DIR}/COPYING" "${openal_SOURCE_DIR}/LICENSE-pffft"

@@ -17,6 +17,7 @@
 #include "../Components/EnemyComponent.h"
 #include "../Components/PlayerTagComponent.h"
 #include "../Utilities/AudioManager.h"
+#include "../Utilities/GameSprites.h"
 
 namespace Game {
 
@@ -274,8 +275,7 @@ namespace Game {
             auto& sprite = bullet.GetComponent<Pillar::SpriteComponent>();
             sprite.Size = glm::vec2(0.25f, 0.12f);
             sprite.Color = glm::vec4(1.0f, 0.2f, 0.2f, 1.0f);  // Red
-            sprite.Layer = "Projectiles";
-            sprite.OrderInLayer = 5;
+            sprite.ZIndex = DrawOrder::Projectiles + 5.0f;
             sprite.Visible = true;
 
             auto& velocity = bullet.GetComponent<Pillar::VelocityComponent>();

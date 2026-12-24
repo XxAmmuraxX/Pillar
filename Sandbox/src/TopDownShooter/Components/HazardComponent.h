@@ -3,6 +3,7 @@
 #include <glm/glm.hpp>
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace Game {
 
@@ -44,6 +45,7 @@ namespace Game {
         // Visual
         glm::vec4 HazardColor = { 1.0f, 0.3f, 0.3f, 1.0f };
         float PulseTimer = 0.0f;            // For visual pulsing effect
+        std::optional<glm::vec4> SpriteColor; // The sprite's own colour, which pulses towards white
         
         // State
         bool IsActive = true;

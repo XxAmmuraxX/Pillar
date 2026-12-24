@@ -169,11 +169,10 @@ if(NOT TARGET Pillar::Pillar)
 	)
 
 	if(@PILLAR_ENABLE_VULKAN@)
-		include(CMakeFindDependencyMacro)
-		find_dependency(Vulkan)
-		find_library(_pillar_shaderc shaderc_shared HINTS "$ENV{VULKAN_SDK}/Lib" REQUIRED)
-		find_file(_pillar_shaderc_dll shaderc_shared.dll HINTS "$ENV{VULKAN_SDK}/Bin" REQUIRED)
-		set_property(TARGET Pillar::Pillar APPEND PROPERTY INTERFACE_LINK_LIBRARIES Vulkan::Vulkan "${_pillar_shaderc}")
+		# These come with the SDK, so that games need no Vulkan SDK.
+		set(_pillar_shaderc_dll "${PILLAR_SDK_ROOT}/bin/shaderc_shared.dll")
+		set_property(TARGET Pillar::Pillar APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+			"${PILLAR_SDK_ROOT}/lib/vulkan-1.lib" "${PILLAR_SDK_ROOT}/lib/shaderc_shared.lib")
 	endif()
 
 	# System + dependency link libs

@@ -43,6 +43,11 @@ namespace Pillar {
             entity.SetParent(node.Parent >= 0 ? entities[node.Parent] : whole, false);
             entities.push_back(entity);
 
+            if (node.Lamp)
+                entity.AddComponent<LampComponent>(*node.Lamp);
+            if (node.Sun)
+                entity.AddComponent<DirectionalLightComponent>(*node.Sun);
+
             const AssetID mesh = Get(meshes, node.Mesh);
             if (!mesh)
                 continue;

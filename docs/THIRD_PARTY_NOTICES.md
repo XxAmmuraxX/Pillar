@@ -14,6 +14,7 @@ respective authors. The SDK includes the upstream license texts under
 | GLFW | 3.4 | `glfw/LICENSE.md` |
 | GLM | 1.0.1 | `glm/copying.txt` |
 | ImGuizmo | pinned upstream commit | `imguizmo/LICENSE` |
+| Jolt Physics | 5.7.0 | `jolt/LICENSE` |
 | meshoptimizer | 1.3 | `meshoptimizer/LICENSE.md` |
 | nlohmann/json | 3.12.0 | `nlohmann-json/LICENSE.MIT` |
 | OpenAL-Soft | 1.24.3 | `openal-soft/COPYING`, `openal-soft/LICENSE-pffft` |
@@ -28,8 +29,10 @@ requirements. Its corresponding upstream source snapshot is included under
 `licenses/third-party/openal-soft/source/`.
 
 Vulkan-enabled builds also compile SPIRV-Reflect and use the shaderc shared
-library from the selected Vulkan SDK. These components are distributed under
-the Apache License 2.0. See the SDK for the accompanying third-party notices.
+library from the selected Vulkan SDK. A Pillar SDK built with Vulkan contains
+that library and the import library of the Vulkan loader, so that games can be
+built without a Vulkan SDK. These components are distributed under the Apache
+License 2.0. See the Vulkan SDK for the accompanying third-party notices.
 
 GoogleTest 1.18.0 is a build-time test dependency and is not included in the
 SDK. Its upstream license is included in source-built SDK packages when tests

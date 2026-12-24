@@ -75,6 +75,7 @@ namespace Pillar {
         std::shared_ptr<const Texture2D> Texture;
         std::shared_ptr<const Framebuffer> FramebufferSource;
         bool Depth = false; // Selects the framebuffer's depth instead of its colour.
+        bool Compare = false;
 
         // Size zero selects the rest of the buffer.
         static DescriptorWrite Uniform(uint32_t binding, std::shared_ptr<const UniformBuffer> buffer,
@@ -84,6 +85,9 @@ namespace Pillar {
         // The shader reads the depth from .r of an ordinary sampler2D, without filtering. The last
         // pass into the framebuffer must have kept it (see RenderPassInfo::DiscardDepth).
         static DescriptorWrite DepthAttachment(uint32_t binding, std::shared_ptr<const Framebuffer> target, uint32_t element = 0);
+        // For a sampler2DShadow. Reading it gives the part of the four nearest pixels whose depth
+        // is not nearer than the given one: 1 where nothing is in front, 0 in full shadow.
+        static DescriptorWrite ShadowMap(uint32_t binding, std::shared_ptr<const Framebuffer> target, uint32_t element = 0);
     };
 
     // Immutable snapshot. A set owns its resources, including the framebuffer

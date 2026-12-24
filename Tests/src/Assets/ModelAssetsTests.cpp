@@ -4,6 +4,8 @@
 #include "Pillar/Assets/MaterialFile.h"
 #include "Pillar/Assets/ModelAssets.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
+#include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/PrefabSerializer.h"
 
@@ -51,6 +53,36 @@ protected:
         return {};
     }
 };
+
+TEST_F(ModelAssetsTests, LightsAreInThePrefab)
+{
+    ASSERT_TRUE(AssetRegistry::Get().Open(Root));
+    ImportedModel model = MakeCar();
+    auto& headlight = model.Nodes[1].Lamp.emplace();
+    headlight.Shape = LampShape::Spot;
+    headlight.Color = { 0.25f, 0.5f, 1.0f };
+    headlight.Intensity = 3.0f;
+    headlight.Range = 12.0f;
+    headlight.InnerAngle = 0.1f;
+    headlight.OuterAngle = 0.2f;
+    model.Nodes[2].Sun.emplace().Intensity = 0.75f;
+    const WrittenModel written = WriteModel(model, File("models/car"));
+
+    Scene scene;
+    const Entity car = PrefabSerializer(&scene).DeserializeFromFile(written.PrefabFile.u8string());
+    ASSERT_TRUE(car);
+    const auto* lamp = Find(scene, car, "Left wheel").TryGetComponent<LampComponent>();
+    ASSERT_TRUE(lamp);
+    EXPECT_EQ(lamp->Shape, LampShape::Spot);
+    EXPECT_EQ(lamp->Color, headlight.Color);
+    EXPECT_FLOAT_EQ(lamp->Intensity, 3.0f);
+    EXPECT_FLOAT_EQ(lamp->Range, 12.0f);
+    EXPECT_FLOAT_EQ(lamp->InnerAngle, 0.1f);
+    EXPECT_FLOAT_EQ(lamp->OuterAngle, 0.2f);
+    const auto* sun = Find(scene, car, "Right wheel").TryGetComponent<DirectionalLightComponent>();
+    ASSERT_TRUE(sun);
+    EXPECT_FLOAT_EQ(sun->Intensity, 0.75f);
+}
 
 TEST_F(ModelAssetsTests, BecomesAPrefabWithItsAssets)
 {

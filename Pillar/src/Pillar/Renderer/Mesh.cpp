@@ -136,41 +136,88 @@ namespace Pillar {
         return Pack(vertices, std::move(indices));
     }
 
+    namespace {
+
+        // One ring of a shape that is round all the way up, such as a bottle.
+        struct Ring
+        {
+            float Radius, Height;
+            float NormalOut, NormalUp;
+        };
+
+        // Rings run from the bottom to the top. The first and last column share a place but not a
+        // texture coordinate. The middle of the texture faces +Z.
+        MeshData TurnAroundY(const std::vector<Ring>& rings, uint32_t segments)
+        {
+            segments = std::max(segments, 3u);
+            std::vector<float> along(1, 0.0f);
+            for (size_t row = 1; row < rings.size(); ++row)
+                along.push_back(along.back() + glm::length(glm::vec2(rings[row].Radius - rings[row - 1].Radius, rings[row].Height - rings[row - 1].Height)));
+
+            std::vector<MeshVertex> vertices;
+            for (size_t row = 0; row < rings.size(); ++row)
+            {
+                const Ring& ring = rings[row];
+                for (uint32_t column = 0; column <= segments; ++column)
+                {
+                    const float u = static_cast<float>(column) / segments, around = u * glm::two_pi<float>();
+                    const float x = -std::sin(around), z = -std::cos(around);
+                    vertices.push_back({ { x * ring.Radius, ring.Height, z * ring.Radius }, { x * ring.NormalOut, ring.NormalUp, z * ring.NormalOut }, { u, along[row] / along.back() } });
+                }
+            }
+
+            std::vector<uint32_t> indices;
+            constexpr float point = 1e-6f; // Where a ring has no size, one of the two triangles has no area.
+            for (uint32_t row = 0; row + 1 < rings.size(); ++row)
+            {
+                if (along[row + 1] - along[row] < point)
+                    continue; // A sharp edge: the same place twice, with different normals.
+                for (uint32_t column = 0; column < segments; ++column)
+                {
+                    const uint32_t left = row * (segments + 1) + column, right = left + 1;
+                    const uint32_t aboveLeft = left + segments + 1, aboveRight = aboveLeft + 1;
+                    if (rings[row].Radius > point)
+                        indices.insert(indices.end(), { left, right, aboveRight });
+                    if (rings[row + 1].Radius > point)
+                        indices.insert(indices.end(), { aboveRight, aboveLeft, left });
+                }
+            }
+            return MeshData::Pack(vertices, std::move(indices));
+        }
+
+    }
+
     MeshData MeshData::CreateSphere(uint32_t segments, uint32_t rings)
     {
-        segments = std::max(segments, 3u);
         rings = std::max(rings, 2u);
-
-        // Rows run from the bottom pole to the top one. The first and last column share a place
-        // but not a texture coordinate. The middle of the texture faces +Z.
-        std::vector<MeshVertex> vertices;
+        std::vector<Ring> shape;
         for (uint32_t row = 0; row <= rings; ++row)
         {
-            const float v = static_cast<float>(row) / rings;
-            for (uint32_t column = 0; column <= segments; ++column)
-            {
-                const float u = static_cast<float>(column) / segments;
-                const float around = u * glm::two_pi<float>(), up = v * glm::pi<float>();
-                const glm::vec3 normal(-std::sin(up) * std::sin(around), -std::cos(up), -std::sin(up) * std::cos(around));
-                vertices.push_back({ normal * 0.5f, normal, { u, v } });
-            }
+            const float up = static_cast<float>(row) / rings * glm::pi<float>();
+            shape.push_back({ std::sin(up) * 0.5f, -std::cos(up) * 0.5f, std::sin(up), -std::cos(up) });
         }
+        return TurnAroundY(shape, segments);
+    }
 
-        std::vector<uint32_t> indices;
-        for (uint32_t row = 0; row < rings; ++row)
+    MeshData MeshData::CreateCapsule(float radius, float height, uint32_t segments, uint32_t rings)
+    {
+        rings = std::max(rings / 2, 1u); // For each end
+        const float straight = std::max(height * 0.5f - radius, 0.0f);
+        std::vector<Ring> shape;
+        for (uint32_t row = 0; row <= rings * 2 + 1; ++row)
         {
-            for (uint32_t column = 0; column < segments; ++column)
-            {
-                const uint32_t left = row * (segments + 1) + column, right = left + 1;
-                const uint32_t aboveLeft = left + segments + 1, aboveRight = aboveLeft + 1;
-                // At the poles one of the two triangles has no area.
-                if (row > 0)
-                    indices.insert(indices.end(), { left, right, aboveRight });
-                if (row + 1 < rings)
-                    indices.insert(indices.end(), { aboveRight, aboveLeft, left });
-            }
+            const bool isTop = row > rings;
+            const float up = static_cast<float>(isTop ? row - 1 : row) / (rings * 2) * glm::pi<float>();
+            shape.push_back({ std::sin(up) * radius, -std::cos(up) * radius + (isTop ? straight : -straight), std::sin(up), -std::cos(up) });
         }
-        return Pack(vertices, std::move(indices));
+        return TurnAroundY(shape, segments);
+    }
+
+    MeshData MeshData::CreateCylinder(float radius, float height, uint32_t segments)
+    {
+        const float half = height * 0.5f;
+        return TurnAroundY({ { 0.0f, -half, 0.0f, -1.0f }, { radius, -half, 0.0f, -1.0f }, { radius, -half, 1.0f, 0.0f },
+                             { radius, half, 1.0f, 0.0f }, { radius, half, 0.0f, 1.0f }, { 0.0f, half, 0.0f, 1.0f } }, segments);
     }
 
     bool MeshData::IsValid() const
@@ -264,6 +311,12 @@ namespace Pillar {
     {
         commands.BindVertexBuffer(*m_Positions, 0);
         commands.BindVertexBuffer(*m_Attributes, 1);
+        commands.BindIndexBuffer(*m_Indices);
+    }
+
+    void Mesh::BindPositions(CommandList& commands) const
+    {
+        commands.BindVertexBuffer(*m_Positions, 0);
         commands.BindIndexBuffer(*m_Indices);
     }
 

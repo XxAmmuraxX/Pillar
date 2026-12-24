@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch.glb",
+    "part": "Suburb / ink.material.json",
+    "hash": "dc9a4278295d6e34"
+  },
+  "formatVersion": 1,
+  "id": "76ac6400613e95e3",
+  "type": "material"
+}

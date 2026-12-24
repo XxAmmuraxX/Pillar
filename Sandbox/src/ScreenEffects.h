@@ -1,0 +1,168 @@
+#pragma once
+
+#include "SunsetBackdrop.h"
+#include "Pillar/ECS/SceneRenderer.h"
+#include "Pillar/Renderer/Framebuffer.h"
+#include "Pillar/Renderer/PostProcessing.h"
+#include "Pillar/Renderer/Renderer.h"
+
+#include <imgui.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+
+// Draws a scene with the effects that are switched on, and has a panel for them.
+class ScreenEffects
+{
+public:
+    // Everything is off at first. This is the only thing to call before the first picture.
+    void Init()
+    {
+        m_Stack.Init(16, 16); // It takes the size of the picture later.
+        for (const std::shared_ptr<Pillar::PostProcessEffect>& effect :
+             std::initializer_list<std::shared_ptr<Pillar::PostProcessEffect>>{ Backdrop, Gradient, Threshold, Grayscale, Fringes, Vignette })
+        {
+            m_Stack.AddEffect(effect);
+            effect->SetEnabled(false);
+        }
+    }
+
+    void Render(Pillar::Scene& scene, const Pillar::SceneView& view, const glm::vec4& background)
+    {
+        using namespace Pillar;
+        const uint32_t width = Renderer::GetFrameWidth(), height = Renderer::GetFrameHeight();
+        if (width == 0 || height == 0)
+            return;
+
+        RenderPassInfo pass;
+        pass.Name = "Scene";
+        pass.ClearColor = pass.ClearDepth = true;
+        pass.ClearColorValue = Backdrop->IsEnabled() ? glm::vec4(0.0f) : background;
+        const auto& effects = m_Stack.GetEffects();
+        if (std::none_of(effects.begin(), effects.end(), [](const auto& effect) { return effect->IsEnabled(); }))
+        {
+            SceneRenderer::Render(scene, view, pass); // Straight to the window
+            return;
+        }
+
+        if (!m_Picture)
+            m_Picture = Framebuffer::Create({ width, height });
+        else if (m_Picture->GetWidth() != width || m_Picture->GetHeight() != height)
+            m_Picture->Resize(width, height);
+        if (!m_Picture)
+            return;
+        pass.Target = m_Picture.get();
+        SceneRenderer::Render(scene, view, pass);
+        m_Stack.Process(m_Picture);
+    }
+
+    // Inside a window of ImGui. The backdrop is up to the caller.
+    void DrawControls()
+    {
+        using namespace Pillar;
+        if (Toggle("Print in a few inks (G)", *Gradient))
+        {
+            GrainGradientPalette palette = Gradient->GetPalette();
+            bool changed = false;
+            for (size_t i = 0; i < palette.Stops.size(); ++i)
+            {
+                if (i > 0)
+                    ImGui::SameLine();
+                ImGui::PushID(static_cast<int>(i));
+                changed |= ImGui::ColorEdit3("##ink", &palette.Stops[i].x, ImGuiColorEditFlags_NoInputs);
+                ImGui::PopID();
+            }
+            ImGui::SameLine();
+            ImGui::TextUnformatted("dark to bright");
+            if (changed)
+                Gradient->SetPalette(palette);
+            float grain = Gradient->GetGrain(), size = Gradient->GetGrainSize(), exposure = Gradient->GetExposure();
+            if (ImGui::SliderFloat("Grain", &grain, 0.0f, 1.0f, "%.2f"))
+                Gradient->SetGrain(grain);
+            if (ImGui::SliderFloat("Grain size", &size, 1.0f, 5.0f, "%.1f pixels"))
+                Gradient->SetGrainSize(size);
+            if (ImGui::SliderFloat("Brightness", &exposure, 0.4f, 1.8f, "%.2f"))
+                Gradient->SetExposure(exposure);
+        }
+        if (Toggle("Three colours (T)", *Threshold))
+        {
+            ThresholdPalette colors = Threshold->GetPalette();
+            bool changed = ImGui::ColorEdit3("Dark", &colors.Shadows.x, ImGuiColorEditFlags_DisplayHex);
+            changed |= ImGui::ColorEdit3("Middle", &colors.Midtones.x, ImGuiColorEditFlags_DisplayHex);
+            changed |= ImGui::ColorEdit3("Bright", &colors.Highlights.x, ImGuiColorEditFlags_DisplayHex);
+            if (changed)
+                Threshold->SetPalette(colors);
+            // Pushing one limit past the other takes that one along. Equal ones leave the middle out.
+            glm::vec2 limits = Threshold->GetThresholds();
+            if (ImGui::SliderFloat("Middle from", &limits.x, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
+                Threshold->SetThresholds(limits.x, std::max(limits.x, limits.y));
+            if (ImGui::SliderFloat("Middle to", &limits.y, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
+                Threshold->SetThresholds(std::min(limits.x, limits.y), limits.y);
+            DrawBands(colors, Threshold->GetThresholds());
+        }
+        Toggle("Grey", *Grayscale);
+        Toggle("Colour fringes", *Fringes);
+        Toggle("Dark corners", *Vignette);
+    }
+
+    // The colours and sliders, not which effects are on.
+    void ResetLook()
+    {
+        const Pillar::GrainGradientEffect gradient;
+        Gradient->SetPalette(gradient.GetPalette());
+        Gradient->SetGrain(gradient.GetGrain());
+        Gradient->SetGrainSize(gradient.GetGrainSize());
+        Gradient->SetExposure(gradient.GetExposure());
+        const Pillar::ThresholdEffect threshold;
+        Threshold->SetPalette(threshold.GetPalette());
+        Threshold->SetThresholds(threshold.GetThresholds().x, threshold.GetThresholds().y);
+        for (const auto& effect : m_Stack.GetEffects())
+            effect->SetIntensity(1.0f);
+    }
+
+    // In the order they are applied.
+    const std::shared_ptr<SunsetBackdrop> Backdrop = std::make_shared<SunsetBackdrop>();
+    const std::shared_ptr<Pillar::GrainGradientEffect> Gradient = std::make_shared<Pillar::GrainGradientEffect>();
+    const std::shared_ptr<Pillar::ThresholdEffect> Threshold = std::make_shared<Pillar::ThresholdEffect>();
+    const std::shared_ptr<Pillar::GrayscaleEffect> Grayscale = std::make_shared<Pillar::GrayscaleEffect>();
+    const std::shared_ptr<Pillar::ChromaticAberrationEffect> Fringes = std::make_shared<Pillar::ChromaticAberrationEffect>();
+    const std::shared_ptr<Pillar::VignetteEffect> Vignette = std::make_shared<Pillar::VignetteEffect>();
+
+private:
+    // A switch, and how strong the effect is. Returns whether it is on.
+    static bool Toggle(const char* name, Pillar::PostProcessEffect& effect)
+    {
+        bool on = effect.IsEnabled();
+        if (ImGui::Checkbox(name, &on))
+            effect.SetEnabled(on);
+        if (!on)
+            return false;
+        ImGui::PushID(name);
+        float strength = effect.GetIntensity();
+        if (ImGui::SliderFloat("Strength", &strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
+            effect.SetIntensity(strength);
+        ImGui::PopID();
+        return true;
+    }
+
+    // Shows which brightness gets which colour, on the same scale as the sliders above it.
+    static void DrawBands(const Pillar::ThresholdPalette& colors, const glm::vec2& limits)
+    {
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const float width = ImGui::CalcItemWidth(), height = ImGui::GetFrameHeight();
+        const auto band = [&](float from, float to, const glm::vec3& color) {
+            ImGui::GetWindowDrawList()->AddRectFilled({ origin.x + width * from, origin.y }, { origin.x + width * to, origin.y + height },
+                                                      ImGui::GetColorU32(ImVec4(color.r, color.g, color.b, 1.0f)));
+        };
+        band(0.0f, limits.x, colors.Shadows);
+        band(limits.x, limits.y, colors.Midtones);
+        band(limits.y, 1.0f, colors.Highlights);
+        ImGui::Dummy({ width, height });
+        ImGui::SameLine();
+        ImGui::TextUnformatted("dark to bright");
+    }
+
+    Pillar::PostProcessStack m_Stack;
+    std::shared_ptr<Pillar::Framebuffer> m_Picture;
+};

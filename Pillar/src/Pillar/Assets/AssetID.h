@@ -54,6 +54,8 @@ namespace Pillar {
         inline constexpr AssetID Cube{ 0x1001 };
         inline constexpr AssetID Sphere{ 0x1002 };
         inline constexpr AssetID Plane{ 0x1003 };
+        inline constexpr AssetID Capsule{ 0x1004 }; // Twice as high as it is wide
+        inline constexpr AssetID Cylinder{ 0x1005 };
         inline constexpr AssetID DefaultMaterial{ 0x1101 };
     }
 

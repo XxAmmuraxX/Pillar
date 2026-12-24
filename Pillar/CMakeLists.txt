@@ -54,6 +54,8 @@ add_library(Pillar STATIC
     src/Pillar/Renderer/Renderer3D.cpp
     src/Pillar/Renderer/SortKeys.cpp
     src/Pillar/Renderer/ViewVolume.cpp
+    src/Pillar/Renderer/LampGrid.cpp
+    src/Pillar/Renderer/SunShadows.cpp
     src/Pillar/Renderer/Renderer3D.h
     src/Pillar/Renderer/Shader.cpp
     src/Pillar/Renderer/ShaderSource.cpp
@@ -112,6 +114,8 @@ add_library(Pillar STATIC
     src/Pillar/ECS/Components/Physics/RigidbodyComponent.h
     src/Pillar/ECS/Components/Physics/ColliderComponent.h
     src/Pillar/ECS/Components/Physics/VelocityComponent.h
+    src/Pillar/ECS/Components/Physics/Rigidbody3DComponent.h
+    src/Pillar/ECS/Components/Physics/Collider3DComponent.h
     # ECS - Gameplay Components
     src/Pillar/ECS/Components/Gameplay/BulletComponent.h
     src/Pillar/ECS/Components/Gameplay/XPGemComponent.h
@@ -184,6 +188,22 @@ target_sources(Pillar PRIVATE
     ${meshoptimizer_SOURCE_DIR}/src/vcacheoptimizer.cpp
     ${meshoptimizer_SOURCE_DIR}/src/vfetchoptimizer.cpp
 )
+
+# 3D physics. The files that use Jolt are built on their own, because Jolt wants its own compiler
+# settings. They and Jolt itself then go into the engine's library, for the same reason as above.
+add_library(PillarPhysics3D OBJECT
+    src/Pillar/ECS/Systems/Physics3DSystem.cpp
+    src/Platform/Jolt/JoltRuntime.cpp
+    src/Platform/Jolt/JoltShapes.cpp
+    src/Platform/Jolt/JoltTouches.cpp
+)
+target_include_directories(PillarPhysics3D PRIVATE src)
+target_compile_definitions(PillarPhysics3D PRIVATE PIL_STATIC_LIB GLM_ENABLE_EXPERIMENTAL GLM_FORCE_DEPTH_ZERO_TO_ONE $<$<CONFIG:Debug>:PIL_ENABLE_ASSERTS>)
+target_link_libraries(PillarPhysics3D PRIVATE Jolt spdlog::spdlog glm::glm EnTT::EnTT nlohmann_json::nlohmann_json)
+if(MSVC)
+    target_compile_options(PillarPhysics3D PRIVATE /utf-8)
+endif()
+target_sources(Pillar PRIVATE $<TARGET_OBJECTS:PillarPhysics3D> $<TARGET_OBJECTS:Jolt>)
 
 if(PILLAR_ENABLE_VULKAN)
     # Compiles the shaders of EngineShaders.h into a source file of the engine. That header is part

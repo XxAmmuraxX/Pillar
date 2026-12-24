@@ -21,6 +21,7 @@ namespace Pillar::VK {
         uint64_t Resource = 0; // Buffer::Id or Image::Id
         VkDescriptorBufferInfo Buffer{};
         VkDescriptorImageInfo Image{};
+        bool Compare = false; // Read the image through the sampler that compares depths.
     };
 
     // Hands out filled descriptor sets, the same one again when the same contents come back.

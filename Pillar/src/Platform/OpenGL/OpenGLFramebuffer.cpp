@@ -20,9 +20,16 @@ namespace Pillar {
         return GL_NONE;
     }
 
-    static GLuint CreateAttachment(RenderFormat format, uint32_t width, uint32_t height)
+    static GLuint CreateAttachment(RenderFormat format, uint32_t samples, uint32_t width, uint32_t height)
     {
         GLuint texture = 0;
+        if (samples > 1)
+        {
+            // Color and depth must both have their samples in the same, fixed places.
+            glCreateTextures(GL_TEXTURE_2D_MULTISAMPLE, 1, &texture);
+            glTextureStorage2DMultisample(texture, samples, ToGLFormat(format), width, height, GL_TRUE);
+            return texture;
+        }
         glCreateTextures(GL_TEXTURE_2D, 1, &texture);
         glTextureStorage2D(texture, 1, ToGLFormat(format), width, height);
         // Mixing two depths or two whole numbers gives a value that belongs to neither pixel.
@@ -64,7 +71,7 @@ namespace Pillar {
         const AttachmentFormats& formats = m_Specification.Attachments;
         if (formats.Color != RenderFormat::None)
         {
-            m_ColorAttachment = CreateAttachment(formats.Color, m_Specification.Width, m_Specification.Height);
+            m_ColorAttachment = CreateAttachment(formats.Color, formats.Samples, m_Specification.Width, m_Specification.Height);
             glNamedFramebufferTexture(m_RendererID, GL_COLOR_ATTACHMENT0, m_ColorAttachment, 0);
         }
         else
@@ -76,7 +83,7 @@ namespace Pillar {
         if (formats.DepthStencil != RenderFormat::None)
         {
             const bool stencil = formats.DepthStencil == RenderFormat::DepthStencil;
-            m_DepthAttachment = CreateAttachment(formats.DepthStencil, m_Specification.Width, m_Specification.Height);
+            m_DepthAttachment = CreateAttachment(formats.DepthStencil, formats.Samples, m_Specification.Width, m_Specification.Height);
             glNamedFramebufferTexture(m_RendererID, stencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT,
                 m_DepthAttachment, 0);
         }
