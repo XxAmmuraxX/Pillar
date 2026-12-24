@@ -6,6 +6,7 @@
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Physics/Box2DBodyFactory.h"
 #include "Pillar/Logger.h"
+#include <cmath>
 
 namespace Pillar {
 
@@ -18,11 +19,21 @@ namespace Pillar {
 
 	PhysicsSystem::~PhysicsSystem()
 	{
+		if (m_Scene)
+		{
+			OnDetach();
+		}
 	}
 
 	void PhysicsSystem::OnAttach(Scene* scene)
 	{
+		if (m_Scene)
+		{
+			OnDetach();
+		}
+
 		System::OnAttach(scene);
+		scene->SetPhysicsSystem(this);
 
 		// Recreate the Box2D world with a fresh state
 		m_World = std::make_unique<Box2DWorld>(m_Gravity);
@@ -39,8 +50,6 @@ namespace Pillar {
 
 	void PhysicsSystem::OnDetach()
 	{
-		System::OnDetach();
-
 		// Clean up all physics bodies
 		if (m_Scene)
 		{
@@ -54,6 +63,11 @@ namespace Pillar {
 					rigidbody.Body = nullptr;
 				}
 			}
+
+			if (m_Scene->GetPhysicsSystem() == this)
+			{
+				m_Scene->SetPhysicsSystem(nullptr);
+			}
 		}
 
 		// Reset contact listener
@@ -61,6 +75,8 @@ namespace Pillar {
 		{
 			m_World->GetWorld()->SetContactListener(nullptr);
 		}
+
+		System::OnDetach();
 	}
 
 	void PhysicsSystem::OnUpdate(float deltaTime)
@@ -88,7 +104,7 @@ namespace Pillar {
 		CreatePhysicsBodies();
 
 		// Sync kinematic body transforms from ECS
-		SyncTransformsToBox2D();
+		SyncTransformsToBox2D(fixedDeltaTime);
 
 		// Step the Box2D world
 		m_World->Step(fixedDeltaTime, 8, 3);
@@ -101,18 +117,17 @@ namespace Pillar {
 
 		for (auto entity : view)
 		{
-			auto& transform = view.get<TransformComponent>(entity);
 			auto& rigidbody = view.get<RigidbodyComponent>(entity);
 
 			// Skip if body already exists
 			if (rigidbody.Body != nullptr)
 				continue;
 
-			// Create Box2D body
+			// Create Box2D body. Box2D knows nothing about parents, so it gets world values.
 			rigidbody.Body = Box2DBodyFactory::CreateBody(
 				m_World->GetWorld(),
-				transform.Position,
-				transform.Rotation,
+				glm::vec2(m_Scene->GetWorldPosition(entity)),
+				m_Scene->GetWorldRotationZ(entity),
 				rigidbody.BodyType,
 				rigidbody.FixedRotation,
 				rigidbody.GravityScale,
@@ -139,23 +154,27 @@ namespace Pillar {
 		}
 	}
 
-	void PhysicsSystem::SyncTransformsToBox2D()
+	void PhysicsSystem::SyncTransformsToBox2D(float fixedDeltaTime)
 	{
-		// For kinematic bodies, we need to sync ECS transforms to Box2D
 		auto view = m_Scene->GetRegistry().view<TransformComponent, RigidbodyComponent>();
 
 		for (auto entity : view)
 		{
-			auto& transform = view.get<TransformComponent>(entity);
 			auto& rigidbody = view.get<RigidbodyComponent>(entity);
 
 			if (rigidbody.Body && rigidbody.BodyType == b2_kinematicBody)
 			{
-				// Write ECS transform to Box2D
-				rigidbody.Body->SetTransform(
-					b2Vec2(transform.Position.x, transform.Position.y),
-					transform.Rotation
-				);
+				const glm::vec3 position = m_Scene->GetWorldPosition(entity);
+				const b2Vec2& currentPosition = rigidbody.Body->GetPosition();
+				const float currentRotation = rigidbody.Body->GetAngle();
+				const float rotationDelta = std::remainder(
+					m_Scene->GetWorldRotationZ(entity) - currentRotation,
+					2.0f * 3.14159265358979323846f);
+
+				rigidbody.Body->SetLinearVelocity(b2Vec2(
+					(position.x - currentPosition.x) / fixedDeltaTime,
+					(position.y - currentPosition.y) / fixedDeltaTime));
+				rigidbody.Body->SetAngularVelocity(rotationDelta / fixedDeltaTime);
 			}
 		}
 	}

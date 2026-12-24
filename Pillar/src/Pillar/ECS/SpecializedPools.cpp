@@ -28,9 +28,8 @@ void BulletPool::Init(Scene* scene, uint32_t initialCapacity)
 	// Set up reset callback to reset bullet state when returned to pool
 	m_Pool.SetResetCallback([](Entity entity) {
 		auto& transform = entity.GetComponent<TransformComponent>();
-		transform.Position = glm::vec2(0.0f);
-		transform.Rotation = 0.0f;
-		transform.Dirty = true;
+		transform.Position = glm::vec3(0.0f);
+		transform.Rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
 
 		auto& velocity = entity.GetComponent<VelocityComponent>();
 		velocity.Velocity = glm::vec2(0.0f);
@@ -63,9 +62,8 @@ Entity BulletPool::SpawnBullet(
 
 	// Set transform
 	auto& transform = bullet.GetComponent<TransformComponent>();
-	transform.Position = position;
-	transform.Rotation = atan2(direction.y, direction.x); // Orient bullet
-	transform.Dirty = true;
+	transform.SetPosition(position);
+	transform.SetRotationZ(atan2(direction.y, direction.x)); // Orient bullet
 
 	// Set velocity
 	glm::vec2 normalizedDir = glm::normalize(direction);
@@ -114,10 +112,7 @@ void ParticlePool::Init(Scene* scene, uint32_t initialCapacity)
 	// Set up reset callback
 	m_Pool.SetResetCallback([](Entity entity) {
 		auto& transform = entity.GetComponent<TransformComponent>();
-		transform.Position = glm::vec2(0.0f);
-		transform.Scale = glm::vec2(1.0f);
-		transform.Rotation = 0.0f;
-		transform.Dirty = true;
+		transform.Reset();
 
 		auto& velocity = entity.GetComponent<VelocityComponent>();
 		velocity.Velocity = glm::vec2(0.0f);
@@ -167,9 +162,8 @@ Entity ParticlePool::SpawnParticle(
 
 	// Set transform
 	auto& transform = particle.GetComponent<TransformComponent>();
-	transform.Position = position;
-	transform.Scale = glm::vec2(size);
-	transform.Dirty = true;
+	transform.SetPosition(position);
+	transform.SetScale(glm::vec2(size));
 
 	// Set velocity
 	auto& vel = particle.GetComponent<VelocityComponent>();

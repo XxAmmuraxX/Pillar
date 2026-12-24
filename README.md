@@ -1,7 +1,7 @@
 # Pillar Engine
 
 <p align="center">
-  <strong>A modern C++ game engine framework with OpenGL rendering, audio, physics, and ECS</strong>
+  <strong>A modern C++ game engine framework with OpenGL and Vulkan rendering, audio, physics, and ECS</strong>
 </p>
 
 <p align="center">
@@ -15,7 +15,9 @@
 
 ## Features
 
-- **Rendering System** - OpenGL 4.6 abstraction with 2D batch renderer, texture support, and orthographic camera
+- **Rendering System** - OpenGL and optional Vulkan 1.3 backends with batched sprites, lighting and post-processing
+- **3D** - Meshes, materials, a sun, cameras and sprites in one scene, with culling, instancing and detail levels
+- **Editor** - 2D and 3D scenes, undo, prefabs, and import of glTF models from Blender and other programs
 - **Audio System** - OpenAL-Soft backend with 2D/3D spatial audio, WAV loading, and volume/pitch controls
 - **Entity Component System** - EnTT-based ECS with scene management and component architecture
 - **Physics System** - Box2D integration with rigidbodies, colliders, and spatial hash grid
@@ -23,7 +25,7 @@
 - **Layer Architecture** - Stackable layers for modular game logic
 - **ImGui Integration** - Built-in Dear ImGui (docking branch) for debug UI and tools
 - **Input System** - Polling API for keyboard and mouse input
-- **Asset Management** - Automatic path resolution for development and distribution
+- **Asset Management** - Permanent IDs that survive renaming, loading in the background, and textures converted for the GPU
 
 ## Prerequisites
 
@@ -67,6 +69,32 @@ cmake --build --preset windows-debug
 ctest --preset windows-debug
 ```
 
+### Optional Vulkan backend
+
+OpenGL remains the default. To build both backends, install the x64 Vulkan SDK with
+shaderc and SPIRV-Reflect sources. Use a developer PowerShell with `VULKAN_SDK` set
+to the SDK root, or pass its path as `-DPILLAR_VULKAN_SDK=...` when configuring.
+
+```powershell
+cmake --preset windows-debug -DPILLAR_ENABLE_VULKAN=ON
+cmake --build --preset windows-debug
+ctest --preset windows-debug -R Vulkan --output-on-failure
+
+$env:PILLAR_RENDERER = "vulkan"
+.\bin\Debug-x64\PillarEditor\PillarEditor.exe
+.\bin\Debug-x64\Sandbox\SandboxApp.exe
+Remove-Item Env:PILLAR_RENDERER
+```
+
+The launch override applies to default-constructed applications in that shell.
+Both backends use the fastest GPU. Set `$env:PILLAR_GPU = "integrated"` to use the power-saving one instead.
+See the [renderer API](docs/API_REFERENCE.md#vulkan-backend) for device requirements,
+validation, and per-window selection. The [rendering guide](Pillar/docs/Rendering_System_Guide.md#how-vulkan-frames-overlap)
+explains how Pillar uploads textures and keeps two Vulkan frames in flight.
+
+The [renderer handover](docs/RENDERER_HANDOVER.md) covers the layers below the scene renderer
+and the latest test results. The [3D roadmap](docs/3D_ROADMAP.md) records what was built, why, and what comes next.
+
 ## Project Structure
 
 ```
@@ -81,6 +109,7 @@ Pillar/
 │       │   └── Utils/       # Utilities (AssetManager, etc.)
 │       └── Platform/        # Platform-specific implementations
 │           ├── OpenGL/      # OpenGL rendering backend
+│           ├── Vulkan/      # Optional Vulkan rendering backend
 │           └── OpenAL/      # OpenAL audio backend
 ├── PillarEditor/    # Visual scene editor application
 ├── Sandbox/         # Example application
@@ -184,7 +213,7 @@ See [Tests/README.md](Tests/README.md) for detailed testing documentation.
 
 ## Dependencies
 
-All dependencies are fetched automatically via CMake FetchContent:
+CMake fetches the dependencies below. Vulkan builds also use a local Vulkan SDK.
 
 | Dependency | Version | Purpose |
 |------------|---------|---------|
@@ -192,11 +221,14 @@ All dependencies are fetched automatically via CMake FetchContent:
 | [spdlog](https://github.com/gabime/spdlog) | 1.13.0 | Logging |
 | [Dear ImGui](https://github.com/ocornut/imgui) | docking | Debug UI |
 | [GLAD2](https://github.com/Dav1dde/glad) | 2.0.8 | OpenGL loader |
+| [Vulkan Memory Allocator](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) | 3.3.0 | Buffer and image memory in Vulkan builds |
 | [GLM](https://github.com/g-truc/glm) | 1.0.1 | Math library |
 | [stb_image](https://github.com/nothings/stb) | master | Image loading |
 | [OpenAL-Soft](https://github.com/kcat/openal-soft) | 1.24.3 | Audio backend |
 | [EnTT](https://github.com/skypjack/entt) | 3.13.2 | ECS library |
 | [Box2D](https://github.com/erincatto/box2d) | 2.4.1 | Physics engine |
+| [cgltf](https://github.com/jkuhlmann/cgltf) | 1.15 | Reads glTF models |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.3 | Faster meshes and detail levels |
 | [Google Test](https://github.com/google/googletest) | 1.14.0 | Testing framework |
 
 ## Troubleshooting

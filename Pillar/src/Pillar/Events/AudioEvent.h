@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Event.h"
+#include <cstdint>
 #include <sstream>
 
 namespace Pillar {

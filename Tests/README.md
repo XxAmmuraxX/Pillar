@@ -9,6 +9,7 @@ Tests are organized into logical subdirectories:
 ```
 Tests/src/
 ├── Core/           # Core engine functionality tests
+├── Assets/         # Asset IDs, .meta files, registry and cooked cache
 ├── ECS/            # Entity Component System tests
 ├── Renderer/       # Rendering system tests
 ├── Audio/          # Audio system tests
@@ -212,7 +213,7 @@ TEST(ComponentTests, TransformComponent_DefaultValues)
     
     EXPECT_FLOAT_EQ(transform.Position.x, 0.0f);
     EXPECT_FLOAT_EQ(transform.Position.y, 0.0f);
-    EXPECT_FLOAT_EQ(transform.Rotation, 0.0f);
+    EXPECT_FLOAT_EQ(transform.GetRotationZ(), 0.0f);
 }
 ```
 

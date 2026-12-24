@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "The listening mask.mesh",
+    "hash": "306051c2db7f6aaf"
+  },
+  "formatVersion": 1,
+  "id": "3729699d0b7e2fce",
+  "type": "mesh"
+}

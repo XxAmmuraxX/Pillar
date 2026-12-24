@@ -7,7 +7,7 @@ include(FetchContent)
 FetchContent_Declare(
   googletest
   GIT_REPOSITORY https://github.com/google/googletest.git
-  GIT_TAG v1.14.0
+  GIT_TAG 063de7e9578f82b369302001269680b4b1553359 # v1.18.0
 )
 
 # For Windows: Prevent overriding the parent project's compiler/linker settings
@@ -40,12 +40,31 @@ add_executable(PillarTests
     src/Core/TimeTests.cpp
 
     # ===================
+    # Asset Tests
+    # ===================
+    src/Assets/AssetIDTests.cpp
+    src/Assets/AssetMetaTests.cpp
+    src/Assets/AssetRegistryTests.cpp
+    src/Assets/AssetLoadingTests.cpp
+    src/Assets/AssetReferenceTests.cpp
+    src/Assets/CookedCacheTests.cpp
+    src/Assets/ImportFolderTests.cpp
+    src/Assets/MeshFileTests.cpp
+    src/Assets/MeshOptimizerTests.cpp
+    src/Assets/MaterialFileTests.cpp
+    src/Assets/ModelAssetsTests.cpp
+    src/Assets/ModelImporterTests.cpp
+    src/Assets/TextureCookerTests.cpp
+
+    # ===================
     # ECS Tests
     # ===================
     src/ECS/SceneTests.cpp
     src/ECS/EntityTests.cpp
     src/ECS/ComponentTests.cpp
     src/ECS/TransformComponentExtendedTests.cpp
+    src/ECS/HierarchyTests.cpp
+    src/ECS/Transform3DTests.cpp
     src/ECS/ComponentRegistryTests.cpp
     src/ECS/SceneSerializerTests.cpp
     src/ECS/LightingComponentTests.cpp
@@ -60,6 +79,24 @@ add_executable(PillarTests
     src/Renderer/Renderer2DPerformanceTests.cpp
     src/Renderer/Lighting2DAPITests.cpp
     src/Renderer/Lighting2DGeometryTests.cpp
+    src/Renderer/RenderBackendTests.cpp
+    src/Renderer/ShaderSourceTests.cpp
+    src/Renderer/CubeSceneTests.cpp
+    src/Renderer/DepthTests.cpp
+    src/Renderer/FrameStatsTests.cpp
+    src/Renderer/VertexInputTests.cpp
+    src/Renderer/SpriteTests.cpp
+    src/Renderer/MeshTests.cpp
+    src/Renderer/TextureFilterTests.cpp
+    src/Renderer/RenderPassTests.cpp
+    src/Renderer/AttachmentTests.cpp
+    src/Renderer/Renderer3DTests.cpp
+    src/Renderer/DrawOrderTests.cpp
+    src/Renderer/SceneRendererTests.cpp
+    src/Renderer/PixelReadbackTests.cpp
+    src/Renderer/RendererOptionsTests.cpp
+    src/Renderer/PresentModeTests.cpp
+    src/Renderer/VideoMemoryTests.cpp
 
     # ===================
     # Audio Tests
@@ -99,9 +136,17 @@ add_executable(PillarTests
     src/Integration/PrefabSerializationTests.cpp
 )
 
+# CubeScene.h is the sandbox prototype scene that CubeSceneTests renders on each backend.
+target_include_directories(PillarTests PRIVATE ${PROJECT_SOURCE_DIR}/Sandbox/src)
+
 # Set output directory
 set_target_properties(PillarTests PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${BINARY_OUTPUT_DIR}/Tests
+)
+
+add_custom_command(TARGET PillarTests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:OpenAL>" "$<TARGET_FILE_DIR:PillarTests>"
+    COMMENT "Copying OpenAL runtime for tests"
 )
 
 # Link libraries
@@ -112,8 +157,21 @@ target_link_libraries(PillarTests
         GTest::gmock
 )
 
+target_compile_definitions(PillarTests PRIVATE PILLAR_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
+
 # Discover tests for CTest integration
 include(GoogleTest)
 gtest_discover_tests(PillarTests
     DISCOVERY_MODE PRE_TEST
 )
+
+if(PILLAR_ENABLE_VULKAN)
+    target_sources(PillarTests PRIVATE
+        src/Renderer/VulkanBackendTests.cpp
+        src/Renderer/VulkanCacheTests.cpp
+    )
+    target_link_libraries(PillarTests PRIVATE Vulkan::Vulkan)
+    target_compile_definitions(PillarTests PRIVATE PIL_VULKAN)
+endif()
+
+pillar_copy_vulkan_runtime(PillarTests)

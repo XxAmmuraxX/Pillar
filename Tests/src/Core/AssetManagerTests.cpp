@@ -4,8 +4,16 @@
 #include "Pillar/Utils/AssetManager.h"
 #include <filesystem>
 #include <fstream>
+#include <process.h>
+#include <string>
 
 using namespace Pillar;
+
+// Its own folder for every process, because tests can run side by side.
+static std::filesystem::path MakeTempFolder()
+{
+	return std::filesystem::temp_directory_path() / ("pillar_test_assets_" + std::to_string(_getpid()));
+}
 
 // ============================================================================
 // AssetManager Tests
@@ -140,7 +148,7 @@ TEST_F(AssetManagerTests, GetAssetsDirectory_ReturnsSetDirectory)
 TEST_F(AssetManagerTests, PathResolution_TexturesSubdirectory)
 {
 	// Create a temp directory structure
-	std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "pillar_test_assets";
+	std::filesystem::path tempDir = MakeTempFolder();
 	std::filesystem::path texturesDir = tempDir / "textures";
 	std::filesystem::create_directories(texturesDir);
 
@@ -159,10 +167,29 @@ TEST_F(AssetManagerTests, PathResolution_TexturesSubdirectory)
 	std::filesystem::remove_all(tempDir);
 }
 
+TEST_F(AssetManagerTests, PathResolution_SupportsUtf8Paths)
+{
+	std::filesystem::path tempDir = std::filesystem::temp_directory_path() / std::filesystem::u8path(u8"Pillar_assets_\u03A9");
+	std::filesystem::path texturesDir = tempDir / "textures";
+	std::filesystem::create_directories(texturesDir);
+
+	const std::string textureName = u8"image_\u96EA.png";
+	std::filesystem::path testTexture = texturesDir / std::filesystem::u8path(textureName);
+	std::ofstream file(testTexture);
+	file << "test";
+	file.close();
+
+	AssetManager::SetAssetsDirectory(tempDir.u8string());
+	std::string result = AssetManager::GetTexturePath(textureName);
+
+	EXPECT_EQ(std::filesystem::u8path(result), testTexture);
+	std::filesystem::remove_all(tempDir);
+}
+
 TEST_F(AssetManagerTests, PathResolution_AudioSubdirectory)
 {
 	// Create a temp directory structure
-	std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "pillar_test_assets";
+	std::filesystem::path tempDir = MakeTempFolder();
 	std::filesystem::path audioDir = tempDir / "audio";
 	std::filesystem::create_directories(audioDir);
 
@@ -184,7 +211,7 @@ TEST_F(AssetManagerTests, PathResolution_AudioSubdirectory)
 TEST_F(AssetManagerTests, PathResolution_SFXSubdirectory)
 {
 	// Create a temp directory structure
-	std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "pillar_test_assets";
+	std::filesystem::path tempDir = MakeTempFolder();
 	std::filesystem::path sfxDir = tempDir / "audio" / "sfx";
 	std::filesystem::create_directories(sfxDir);
 
@@ -206,7 +233,7 @@ TEST_F(AssetManagerTests, PathResolution_SFXSubdirectory)
 TEST_F(AssetManagerTests, PathResolution_MusicSubdirectory)
 {
 	// Create a temp directory structure
-	std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "pillar_test_assets";
+	std::filesystem::path tempDir = MakeTempFolder();
 	std::filesystem::path musicDir = tempDir / "audio" / "music";
 	std::filesystem::create_directories(musicDir);
 

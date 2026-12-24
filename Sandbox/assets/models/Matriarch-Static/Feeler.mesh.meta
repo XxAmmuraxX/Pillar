@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Feeler.mesh",
+    "hash": "66ec72f9e609c55e"
+  },
+  "formatVersion": 1,
+  "id": "5482f69718a1d201",
+  "type": "mesh"
+}

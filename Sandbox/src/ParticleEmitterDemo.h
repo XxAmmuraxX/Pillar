@@ -87,11 +87,8 @@ public:
 		m_VelocitySystem->OnUpdate(dt);
 
 		// Render
-		Pillar::Renderer2D::SetClearColor({ 0.05f, 0.05f, 0.1f, 1.0f });
-		Pillar::Renderer2D::Clear();
-
 		Pillar::Renderer2D::ResetStats();
-		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
+		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), { 0.05f, 0.05f, 0.1f, 1.0f });
 
 		// Render all sprites (particles)
 		m_SpriteRenderSystem->OnUpdate(dt);
@@ -202,7 +199,7 @@ private:
 	{
 		Pillar::Entity emitter = m_Scene->CreateEntity("Emitter");
 		auto& transform = emitter.GetComponent<Pillar::TransformComponent>();
-		transform.Position = position;
+		transform.SetPosition(position);
 
 		auto& emitterComp = emitter.AddComponent<Pillar::ParticleEmitterComponent>();
 

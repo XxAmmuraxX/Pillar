@@ -3,36 +3,42 @@
   "frames": [
     {
       "duration": 0.15000000223517418,
+      "texture": "a8f465ac462d5c00",
       "texturePath": "textures/Large_Behemoth/animations/walk-6-frames/south/frame_000.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.15000000223517418,
+      "texture": "a66c396976c8e236",
       "texturePath": "textures/Large_Behemoth/animations/walk-6-frames/south/frame_001.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.15000000223517418,
+      "texture": "696fe2a17c4dd80f",
       "texturePath": "textures/Large_Behemoth/animations/walk-6-frames/south/frame_002.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.15000000223517418,
+      "texture": "3642594f2e0bdf74",
       "texturePath": "textures/Large_Behemoth/animations/walk-6-frames/south/frame_003.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.15000000223517418,
+      "texture": "38a6b62d86832816",
       "texturePath": "textures/Large_Behemoth/animations/walk-6-frames/south/frame_004.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.15000000223517418,
+      "texture": "88f93f6bc6974e33",
       "texturePath": "textures/Large_Behemoth/animations/walk-6-frames/south/frame_005.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]

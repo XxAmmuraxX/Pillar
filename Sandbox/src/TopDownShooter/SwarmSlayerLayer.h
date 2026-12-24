@@ -23,6 +23,7 @@
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -78,6 +79,11 @@ namespace Game {
 
         void OnAttach() override
         {
+            // Pictures come in while the menu is showing, so no enemy holds up the game when it
+            // first appears.
+            auto& assets = Pillar::AssetRegistry::Get();
+            assets.Preload(assets.List(Pillar::AssetType::Texture));
+
             PIL_INFO("SwarmSlayerLayer::OnAttach - SWARM SLAYER");
 
             // Get window dimensions
@@ -108,8 +114,7 @@ namespace Game {
             m_CameraController->SetZoomLevel(8.0f);
             m_CameraController->SetKeyboardControlEnabled(false);
 
-            // Initialize Lighting2D
-            Pillar::Lighting2D::Init();
+            // Lighting2D is initialized by Renderer; only configure settings here
             m_LightingSettings.AmbientColor = glm::vec3(0.15f, 0.12f, 0.18f);
             m_LightingSettings.AmbientIntensity = 1.0f;
             m_LightingSettings.EnableShadows = true;
@@ -123,9 +128,6 @@ namespace Game {
 
             // Shutdown systems
             ShutdownGameSystems();
-
-            // Shutdown Lighting2D
-            Pillar::Lighting2D::Shutdown();
 
             // Shutdown audio
             AudioManager::Instance().Shutdown();
@@ -567,7 +569,7 @@ namespace Game {
                 if (m_PlayerEntity.IsValid())
                 {
                     auto& transform = m_PlayerEntity.GetComponent<Pillar::TransformComponent>();
-                    EffectFactory::SpawnPlayerDamageEffect(*m_Scene, transform.Position);
+                    EffectFactory::SpawnPlayerDamageEffect(*m_Scene, transform.GetPosition2D());
                 }
 
                 // Screen red flash on player damage
@@ -851,7 +853,7 @@ namespace Game {
             if (m_PlayerEntity.IsValid())
             {
                 auto& transform = m_PlayerEntity.GetComponent<Pillar::TransformComponent>();
-                Pillar::AudioEngine::SetListenerPosition(glm::vec3(transform.Position, 0.0f));
+                Pillar::AudioEngine::SetListenerPosition(glm::vec3(transform.GetPosition2D(), 0.0f));
             }
         }
 
@@ -913,7 +915,7 @@ namespace Game {
                     m_WindowWidth, m_WindowHeight,
                     camera
                 );
-                glm::vec2 toMouse = mouseWorld - playerTransform.Position;
+                glm::vec2 toMouse = mouseWorld - playerTransform.GetPosition2D();
                 float mouseDistance = glm::length(toMouse);
                 glm::vec2 lookahead(0.0f);
                 if (mouseDistance > 0.5f)
@@ -966,10 +968,6 @@ namespace Game {
 
         void RenderGame()
         {
-            // Clear with gritty charred black background
-            Pillar::Renderer2D::SetClearColor(glm::vec4(0.04f, 0.04f, 0.05f, 1.0f));
-            Pillar::Renderer2D::Clear();
-
             if (!m_Scene || !m_CameraController) return;
 
             auto& window = Pillar::Application::Get().GetWindow();
@@ -1012,9 +1010,8 @@ namespace Game {
             if (m_BulletTrailSystem)
                 m_BulletTrailSystem->RenderTrails();
 
-            // Flush after trails before sprites
-            Pillar::Renderer2D::EndScene();
-            Pillar::Renderer2D::BeginScene(m_CameraController->GetCamera());
+            // Flush trails before sprites while keeping the lit render pass active.
+            Pillar::Renderer2D::Flush();
 
             // Render sorted sprites with mid-scene flushes on layer changes
             std::string currentLayer = "";
@@ -1026,9 +1023,8 @@ namespace Game {
 
                 if (sprite.Layer != currentLayer && !currentLayer.empty())
                 {
-                    // Mid-scene flush: preserves draw order while staying in lit FBO
-                    Pillar::Renderer2D::EndScene();
-                    Pillar::Renderer2D::BeginScene(m_CameraController->GetCamera());
+                    // Mid-scene flush preserves draw order inside the active lit pass.
+                    Pillar::Renderer2D::Flush();
                 }
                 currentLayer = sprite.Layer;
 
@@ -1047,15 +1043,12 @@ namespace Game {
                 }
             }
 
-            // Flush final sprite batch
-            Pillar::Renderer2D::EndScene();
+            // Flush final sprite batch; Lighting2D::EndScene ends the owned pass.
+            Pillar::Renderer2D::Flush();
 
             // Submit lights and shadow casters
             if (m_Lighting2DSystem)
                 m_Lighting2DSystem->OnUpdate(0.0f);
-
-            // Begin a new scene for Lighting2D to composite correctly
-            Pillar::Renderer2D::BeginScene(m_CameraController->GetCamera());
 
             // End lit pass (composites scene * lighting to screen)
             Pillar::Lighting2D::EndScene();

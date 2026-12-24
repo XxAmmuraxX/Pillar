@@ -127,11 +127,11 @@ namespace Game {
                 m_WindowWidth, m_WindowHeight,
                 *m_Camera
             );
-            glm::vec2 toMouse = mouseWorld - transform.Position;
+            glm::vec2 toMouse = mouseWorld - transform.GetPosition2D();
             glm::vec2 direction = glm::length(toMouse) > 0.001f ? glm::normalize(toMouse) : glm::vec2(1.0f, 0.0f);
 
             // Spawn position slightly ahead of player
-            glm::vec2 spawnPos = transform.Position + direction * 0.6f;
+            glm::vec2 spawnPos = transform.GetPosition2D() + direction * 0.6f;
 
             // Apply spread for multiple bullets
             for (int i = 0; i < weapon.BulletsPerShot; ++i)
@@ -184,7 +184,7 @@ namespace Game {
                 auto& transform = bullet.GetComponent<Pillar::TransformComponent>();
                 transform.SetPosition(position);
                 float angle = std::atan2(direction.y, direction.x);
-                transform.SetRotation(angle);
+                transform.SetRotationZ(angle);
                 bullet.AddComponent<Pillar::VelocityComponent>().Velocity = direction * speed;
                 bullet.AddComponent<Pillar::BulletComponent>(owner, damage).Lifetime = 3.0f;
                 bullet.AddComponent<Pillar::SpriteComponent>();

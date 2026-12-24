@@ -1,57 +1,23 @@
 #include "ContentBrowserPanel.h"
 #include "ConsolePanel.h"
 #include <imgui.h>
+#include "Pillar/Assets/AssetFiles.h"
+#include "Pillar/Assets/AssetMeta.h"
+#include "Pillar/Assets/AssetRegistry.h"
+#include "SpriteSheetMetadata.h"
 #include <algorithm>
-#include <fstream>
 
-#ifdef _WIN32
 #define NOMINMAX  // Prevent Windows.h from defining min/max macros
 #include <windows.h>
 #include <shellapi.h>
-#endif
 
 namespace PillarEditor {
 
     ContentBrowserPanel::ContentBrowserPanel()
         : EditorPanel("Content Browser")
     {
-        // Try multiple base directories
-        std::vector<std::filesystem::path> possiblePaths = {
-            std::filesystem::current_path() / "assets",
-            std::filesystem::current_path() / "Sandbox" / "assets",
-            std::filesystem::current_path() / "PillarEditor" / "assets",
-            std::filesystem::current_path().parent_path() / "assets"
-        };
-
-        for (const auto& path : possiblePaths)
-        {
-            if (std::filesystem::exists(path))
-            {
-                m_BaseDirectory = path;
-                m_CurrentDirectory = path;
-                break;
-            }
-        }
-
-        // Create assets directory if none found
-        if (m_BaseDirectory.empty())
-        {
-            m_BaseDirectory = std::filesystem::current_path() / "assets";
-            std::filesystem::create_directories(m_BaseDirectory);
-            m_CurrentDirectory = m_BaseDirectory;
-        }
-
-        // Initialize placeholder icons (white 1x1 pixel textures)
-        // In a production editor, you'd load actual icon images here
-        m_FolderIcon = nullptr;  // Will use text icon for now
-        m_FileIcon = nullptr;
-    }
-
-    void ContentBrowserPanel::SetBaseDirectory(const std::filesystem::path& path)
-    {
-        m_BaseDirectory = path;
-        m_CurrentDirectory = path;
-        m_ThumbnailCache.clear();  // Clear cache when changing base directory
+        m_BaseDirectory = Pillar::AssetRegistry::Get().GetRoot();
+        m_CurrentDirectory = m_BaseDirectory;
     }
 
     void ContentBrowserPanel::OnImGuiRender()
@@ -120,6 +86,18 @@ namespace PillarEditor {
         // Asset grid
         DrawAssetGrid();
 
+        // Shortcuts for the selected file
+        if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) && !ImGui::GetIO().WantTextInput && !m_SelectedPath.empty())
+        {
+            if (ImGui::IsKeyPressed(ImGuiKey_F2))
+                RenameAsset(m_SelectedPath);
+            if (ImGui::IsKeyPressed(ImGuiKey_Delete))
+                DeleteAsset(m_SelectedPath);
+        }
+        DrawRenameDialog();
+        DrawDeleteDialog();
+        DrawImportSettingsDialog();
+
         // Create folder dialog
         if (m_ShowCreateFolderDialog)
         {
@@ -176,7 +154,7 @@ namespace PillarEditor {
             ImGui::TextColored(ImVec4(0.6f, 0.6f, 0.6f, 1.0f), "/");
             ImGui::SameLine();
             
-            std::string segmentName = pathSegments[i].filename().string();
+            std::string segmentName = pathSegments[i].filename().u8string();
             ImGui::PushID((int)i);
             
             if (ImGui::Button(segmentName.c_str()))
@@ -236,10 +214,10 @@ namespace PillarEditor {
         {
             for (auto& entry : std::filesystem::directory_iterator(m_CurrentDirectory))
             {
-                std::string filename = entry.path().filename().string();
+                std::string filename = entry.path().filename().u8string();
                 
-                // Skip hidden files
-                if (filename[0] == '.')
+                // Skip hidden files, and the settings file beside each asset
+                if (filename[0] == '.' || entry.path().extension() == ".meta")
                     continue;
                 
                 // Apply search filter
@@ -272,7 +250,7 @@ namespace PillarEditor {
 
     void ContentBrowserPanel::DrawAssetItem(const std::filesystem::path& path, bool isDirectory)
     {
-        std::string filenameString = path.filename().string();
+        std::string filenameString = path.filename().u8string();
         
         ImGui::PushID(filenameString.c_str());
         ImGui::BeginGroup();
@@ -293,17 +271,18 @@ namespace PillarEditor {
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(buttonColor.x + 0.15f, buttonColor.y + 0.15f, buttonColor.z + 0.15f, 1.0f));
 
         // Try to get thumbnail for images
-        std::shared_ptr<Pillar::Texture2D> thumbnail = nullptr;
-        if (!isDirectory)
+        auto& registry = Pillar::AssetRegistry::Get();
+        std::shared_ptr<Pillar::Texture2D> thumbnail;
+        if (!isDirectory && Pillar::GetAssetTypeFromName(path) == Pillar::AssetType::Texture)
         {
-            thumbnail = GetOrCreateThumbnail(path);
+            thumbnail = registry.GetTexture(registry.FindByPath(path));
         }
 
         // Draw button
         if (thumbnail)
         {
             // Draw image thumbnail (flip V coordinate for OpenGL)
-            ImGui::ImageButton(filenameString.c_str(), (ImTextureID)(uint64_t)thumbnail->GetRendererID(), 
+            ImGui::ImageButton(filenameString.c_str(), (ImTextureID)thumbnail->GetImGuiTextureID(),
                               ImVec2(m_ThumbnailSize, m_ThumbnailSize),
                               ImVec2(0, 1), ImVec2(1, 0));
         }
@@ -319,7 +298,7 @@ namespace PillarEditor {
         // Drag source for assets
         if (!isDirectory && ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
         {
-            std::string pathStr = path.string();
+            std::string pathStr = path.u8string();
             ImGui::SetDragDropPayload("CONTENT_BROWSER_ITEM", pathStr.c_str(), pathStr.size() + 1);
             ImGui::Text("%s", filenameString.c_str());
             ImGui::EndDragDropSource();
@@ -341,11 +320,8 @@ namespace PillarEditor {
             }
             else
             {
-                // TODO: Open scene files in editor
-                if (path.extension() == ".scene" || path.filename().string().find(".scene.json") != std::string::npos)
-                {
-                    ConsolePanel::Log("Double-clicked scene: " + path.filename().string(), LogLevel::Info);
-                }
+                if (m_OnOpen)
+                    m_OnOpen(path);
             }
         }
 
@@ -393,7 +369,7 @@ namespace PillarEditor {
     {
         if (ImGui::BeginPopupContextItem())
         {
-            ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "%s", path.filename().string().c_str());
+            ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "%s", path.filename().u8string().c_str());
             ImGui::Separator();
 
             if (ImGui::MenuItem("Rename", "F2"))
@@ -406,35 +382,34 @@ namespace PillarEditor {
                 DeleteAsset(path);
             }
 
+            const bool isPrefab = Pillar::GetAssetTypeFromName(path) == Pillar::AssetType::Prefab;
+            if (!isDirectory && m_OnOpen && (isPrefab || IsModel(path)) && ImGui::MenuItem(isPrefab ? "Add to Scene" : "Import Model"))
+                m_OnOpen(path);
+
+            if (!isDirectory && Pillar::GetAssetTypeFromName(path) == Pillar::AssetType::Texture &&
+                ImGui::MenuItem("Import Settings..."))
+            {
+                if (const auto meta = Pillar::LoadAssetMeta(path))
+                {
+                    m_DialogPath = path;
+                    m_ImportSettings = meta->Texture;
+                    m_ShowImportSettingsDialog = true;
+                }
+            }
+
             ImGui::Separator();
 
             if (ImGui::MenuItem("Copy Path"))
             {
-                // Copy to clipboard
-#ifdef _WIN32
-                if (OpenClipboard(nullptr))
-                {
-                    EmptyClipboard();
-                    std::string pathStr = path.string();
-                    HGLOBAL hg = GlobalAlloc(GMEM_MOVEABLE, pathStr.size() + 1);
-                    if (hg)
-                    {
-                        memcpy(GlobalLock(hg), pathStr.c_str(), pathStr.size() + 1);
-                        GlobalUnlock(hg);
-                        SetClipboardData(CF_TEXT, hg);
-                    }
-                    CloseClipboard();
-                    ConsolePanel::Log("Copied path to clipboard", LogLevel::Info);
-                }
-#endif
+                ImGui::SetClipboardText(path.u8string().c_str());
+                ConsolePanel::Log("Copied path to clipboard", LogLevel::Info);
             }
 
             if (ImGui::MenuItem("Show in Explorer"))
             {
-#ifdef _WIN32
-                std::string command = "explorer /select," + path.string();
-                system(command.c_str());
-#endif
+                auto windowsPath = path;
+                const std::wstring arguments = L"/select,\"" + windowsPath.make_preferred().native() + L"\"";
+                ShellExecuteW(nullptr, L"open", L"explorer.exe", arguments.c_str(), nullptr, SW_SHOWNORMAL);
             }
 
             ImGui::Separator();
@@ -446,66 +421,6 @@ namespace PillarEditor {
 
             ImGui::EndPopup();
         }
-    }
-
-    std::shared_ptr<Pillar::Texture2D> ContentBrowserPanel::GetOrCreateThumbnail(const std::filesystem::path& path)
-    {
-        std::string extension = path.extension().string();
-        std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
-
-        // Only generate thumbnails for images
-        if (extension != ".png" && extension != ".jpg" && extension != ".jpeg" && 
-            extension != ".bmp" && extension != ".tga")
-        {
-            return nullptr;
-        }
-
-        // Check cache
-        std::string pathStr = path.string();
-        auto it = m_ThumbnailCache.find(pathStr);
-        
-        if (it != m_ThumbnailCache.end())
-        {
-            // Check if file has been modified since caching
-            try
-            {
-                auto lastWrite = std::filesystem::last_write_time(path);
-                auto lastWriteTime = std::chrono::duration_cast<std::chrono::seconds>(
-                    lastWrite.time_since_epoch()).count();
-                
-                if (it->second.LastModified == (uint64_t)lastWriteTime)
-                {
-                    return it->second.Texture;
-                }
-            }
-            catch (...) {}
-        }
-
-        // Load texture
-        try
-        {
-            auto texture = Pillar::Texture2D::Create(pathStr);
-            if (texture)
-            {
-                // Cache it
-                auto lastWrite = std::filesystem::last_write_time(path);
-                auto lastWriteTime = std::chrono::duration_cast<std::chrono::seconds>(
-                    lastWrite.time_since_epoch()).count();
-                
-                AssetThumbnail thumbnail;
-                thumbnail.Texture = texture;
-                thumbnail.LastModified = (uint64_t)lastWriteTime;
-                m_ThumbnailCache[pathStr] = thumbnail;
-                
-                return texture;
-            }
-        }
-        catch (const std::exception& e)
-        {
-            ConsolePanel::Log("Failed to load thumbnail: " + pathStr, LogLevel::Warn);
-        }
-
-        return nullptr;
     }
 
     bool ContentBrowserPanel::MatchesSearch(const std::string& filename)
@@ -527,7 +442,7 @@ namespace PillarEditor {
         if (m_NewFolderName[0] == '\0')
             return;
 
-        std::filesystem::path newPath = m_CurrentDirectory / m_NewFolderName;
+        std::filesystem::path newPath = m_CurrentDirectory / std::filesystem::u8path(m_NewFolderName);
         
         if (std::filesystem::exists(newPath))
         {
@@ -551,78 +466,170 @@ namespace PillarEditor {
 
     void ContentBrowserPanel::RenameAsset(const std::filesystem::path& path)
     {
-        // TODO: Show rename dialog with InputText
-        // For now, just log
-        ConsolePanel::Log("Rename not yet implemented for: " + path.filename().string(), LogLevel::Info);
+        m_DialogPath = path;
+        strncpy_s(m_NewName, path.filename().u8string().c_str(), _TRUNCATE);
+        m_ShowRenameDialog = true;
     }
 
     void ContentBrowserPanel::DeleteAsset(const std::filesystem::path& path)
     {
-        // TODO: Show confirmation dialog
-        try
+        m_DialogPath = path;
+        m_ShowDeleteDialog = true;
+    }
+
+    void ContentBrowserPanel::DrawRenameDialog()
+    {
+        if (m_ShowRenameDialog)
+            ImGui::OpenPopup("Rename");
+        m_ShowRenameDialog = false;
+        if (!ImGui::BeginPopupModal("Rename", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+            return;
+
+        ImGui::TextUnformatted("New name:");
+        if (ImGui::IsWindowAppearing())
+            ImGui::SetKeyboardFocusHere();
+        ImGui::SetNextItemWidth(360.0f);
+        bool confirmed = ImGui::InputText("##Name", m_NewName, sizeof(m_NewName), ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::TextDisabled("Scenes and prefabs keep finding it under the new name.");
+        ImGui::Spacing();
+        confirmed |= ImGui::Button("Rename", ImVec2(120, 0));
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(120, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+
+        const auto newPath = m_DialogPath.parent_path() / std::filesystem::u8path(m_NewName);
+        if (confirmed && m_NewName[0] != '\0')
         {
-            if (std::filesystem::is_directory(path))
-            {
-                std::filesystem::remove_all(path);
-                ConsolePanel::Log("Deleted folder: " + path.filename().string(), LogLevel::Info);
-            }
+            ImGui::CloseCurrentPopup();
+            // A sprite sheet's grid is kept in a second file that is found by name.
+            const auto oldGrid = SpriteSheetMetadata::GetMetadataPath(m_DialogPath.u8string());
+            const auto newGrid = SpriteSheetMetadata::GetMetadataPath(newPath.u8string());
+            if (newPath == m_DialogPath)
+                ;
+            else if (!Pillar::AssetRegistry::Get().Move(m_DialogPath, newPath))
+                ConsolePanel::Log("Can't rename '" + m_DialogPath.filename().u8string() + "' to '" + m_NewName + "'. The log says why",
+                                  LogLevel::Error);
             else
             {
-                std::filesystem::remove(path);
-                ConsolePanel::Log("Deleted file: " + path.filename().string(), LogLevel::Info);
-            }
-            
-            // Clear from cache if it was there
-            m_ThumbnailCache.erase(path.string());
-            
-            if (m_SelectedPath == path)
-            {
-                m_SelectedPath.clear();
+                std::error_code error;
+                if (std::filesystem::is_regular_file(std::filesystem::u8path(oldGrid), error))
+                    Pillar::AssetRegistry::Get().Move(std::filesystem::u8path(oldGrid), std::filesystem::u8path(newGrid));
+                ConsolePanel::Log("Renamed '" + m_DialogPath.filename().u8string() + "' to '" + m_NewName + "'", LogLevel::Info);
+                m_SelectedPath = newPath;
             }
         }
-        catch (const std::exception& e)
+        ImGui::EndPopup();
+    }
+
+    void ContentBrowserPanel::DrawDeleteDialog()
+    {
+        if (m_ShowDeleteDialog)
+            ImGui::OpenPopup("Delete");
+        m_ShowDeleteDialog = false;
+        if (!ImGui::BeginPopupModal("Delete", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+            return;
+
+        const std::string name = m_DialogPath.filename().u8string();
+        std::error_code error;
+        const bool isDirectory = std::filesystem::is_directory(m_DialogPath, error);
+        ImGui::Text(isDirectory ? "Move the folder '%s' and everything in it to the recycle bin?"
+                                : "Move '%s' to the recycle bin?", name.c_str());
+        ImGui::TextDisabled("Anything that uses it will show it as missing until you restore it.");
+        ImGui::Spacing();
+        if (ImGui::Button("Delete", ImVec2(120, 0)))
         {
-            ConsolePanel::Log("Failed to delete: " + std::string(e.what()), LogLevel::Error);
+            ImGui::CloseCurrentPopup();
+            if (Pillar::AssetRegistry::Get().Recycle(m_DialogPath))
+                ConsolePanel::Log("Moved '" + name + "' to the recycle bin", LogLevel::Info);
+            else
+                ConsolePanel::Log("Can't delete '" + name + "'. It may be open in another program", LogLevel::Error);
+            m_SelectedPath.clear();
         }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(120, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+
+    void ContentBrowserPanel::DrawImportSettingsDialog()
+    {
+        if (m_ShowImportSettingsDialog)
+            ImGui::OpenPopup("Import Settings");
+        m_ShowImportSettingsDialog = false;
+        if (!ImGui::BeginPopupModal("Import Settings", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+            return;
+
+        ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "%s", m_DialogPath.filename().u8string().c_str());
+        ImGui::Spacing();
+
+        const auto choice = [](const char* label, auto& setting, auto value, const char* help) {
+            if (ImGui::RadioButton(label, setting == value))
+                setting = value;
+            ImGui::SameLine(130.0f);
+            ImGui::TextDisabled("%s", help);
+        };
+        ImGui::SeparatorText("How it is drawn");
+        choice("Pixel art", m_ImportSettings.Style, Pillar::TextureStyle::PixelArt, "Hard pixels. For pixel art and sprite sheets");
+        choice("Smooth", m_ImportSettings.Style, Pillar::TextureStyle::Smooth, "Blended pixels. For photos and 3D models");
+
+        ImGui::SeparatorText("What it holds");
+        choice("Color", m_ImportSettings.Usage, Pillar::TextureUsage::Color, "A picture you look at");
+        choice("Data", m_ImportSettings.Usage, Pillar::TextureUsage::Data, "Numbers for a material, such as roughness");
+
+        ImGui::SeparatorText("Size");
+        ImGui::Checkbox("Compress", &m_ImportSettings.Compress);
+        ImGui::SameLine(130.0f);
+        ImGui::TextDisabled("Uses a quarter of the graphics memory. Smears pixel art");
+
+        ImGui::Spacing();
+        if (ImGui::Button("Apply", ImVec2(120, 0)))
+        {
+            ImGui::CloseCurrentPopup();
+            auto meta = Pillar::LoadAssetMeta(m_DialogPath);
+            if (meta)
+                meta->Texture = m_ImportSettings;
+            if (meta && Pillar::SaveAssetMeta(m_DialogPath, *meta))
+                Pillar::AssetRegistry::Get().Reload(meta->ID);
+            else
+                ConsolePanel::Log("Can't save the import settings of '" + m_DialogPath.filename().u8string() + "'", LogLevel::Error);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(120, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
     }
 
     void ContentBrowserPanel::RefreshDirectory()
     {
-        m_ThumbnailCache.clear();
+        auto& registry = Pillar::AssetRegistry::Get();
+        registry.Scan();
+        registry.AssignMissingIDs();
         ConsolePanel::Log("Refreshed content browser", LogLevel::Info);
+    }
+
+    bool ContentBrowserPanel::IsModel(const std::filesystem::path& path)
+    {
+        const auto extension = Pillar::AssetFiles::FoldCase(path.extension().native());
+        return extension == L".GLB" || extension == L".GLTF";
     }
 
     const char* ContentBrowserPanel::GetFileIcon(const std::filesystem::path& path, bool isDirectory)
     {
         if (isDirectory)
-            return "📁";  // Folder emoji
-
-        std::string extension = path.extension().string();
-        std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
-
-        if (extension == ".png" || extension == ".jpg" || extension == ".jpeg" || 
-            extension == ".bmp" || extension == ".tga")
-            return "🖼️";  // Image emoji
-        
-        if (extension == ".json")
-            return "📄";
-        
-        if (path.filename().string().find(".scene") != std::string::npos)
-            return "🎬";  // Scene emoji
-        
-        if (extension == ".glsl" || extension == ".hlsl" || extension == ".shader")
-            return "📜";
-        
-        if (extension == ".cpp" || extension == ".h" || extension == ".hpp")
-            return "📝";
-        
-        if (extension == ".wav" || extension == ".mp3" || extension == ".ogg")
-            return "🔊";  // Audio emoji
-        
-        if (extension == ".txt" || extension == ".md")
-            return "📃";
-
-        return "📄";  // Generic file
+            return "Folder";
+        switch (Pillar::GetAssetTypeFromName(path))
+        {
+        case Pillar::AssetType::Texture:   return "Image";
+        case Pillar::AssetType::Audio:     return "Sound";
+        case Pillar::AssetType::Animation: return "Animation";
+        case Pillar::AssetType::Mesh:      return "Mesh";
+        case Pillar::AssetType::Material:  return "Material";
+        case Pillar::AssetType::Prefab:    return "Prefab";
+        default: break;
+        }
+        const std::string name = path.filename().u8string();
+        const auto contains = [&](const char* text) { return name.find(text) != std::string::npos; };
+        return contains(".scene.") ? "Scene" : IsModel(path) ? "3D model" : contains(".template.") ? "Template" : "File";
     }
 
 }

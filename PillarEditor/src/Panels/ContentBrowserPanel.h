@@ -1,27 +1,26 @@
 #pragma once
 
 #include "EditorPanel.h"
+#include "Pillar/Assets/AssetMeta.h"
 #include "Pillar/Renderer/Texture.h"
 #include <filesystem>
-#include <unordered_map>
+#include <functional>
 #include <memory>
+#include <utility>
 
 namespace PillarEditor {
-
-    struct AssetThumbnail
-    {
-        std::shared_ptr<Pillar::Texture2D> Texture;
-        uint64_t LastModified = 0;
-    };
 
     class ContentBrowserPanel : public EditorPanel
     {
     public:
+        static bool IsModel(const std::filesystem::path& path);
+
+        // Called with a file that was double-clicked, or chosen in its menu.
+        void SetOnOpen(std::function<void(const std::filesystem::path&)> onOpen) { m_OnOpen = std::move(onOpen); }
+
         ContentBrowserPanel();
 
         virtual void OnImGuiRender() override;
-
-        void SetBaseDirectory(const std::filesystem::path& path);
 
     private:
         void DrawBreadcrumbs();
@@ -31,13 +30,18 @@ namespace PillarEditor {
         void DrawContextMenu(const std::filesystem::path& path, bool isDirectory);
         
         const char* GetFileIcon(const std::filesystem::path& path, bool isDirectory);
-        std::shared_ptr<Pillar::Texture2D> GetOrCreateThumbnail(const std::filesystem::path& path);
+
+        std::function<void(const std::filesystem::path&)> m_OnOpen;
         bool MatchesSearch(const std::string& filename);
         
         void CreateFolder();
         void RenameAsset(const std::filesystem::path& path);
         void DeleteAsset(const std::filesystem::path& path);
         void RefreshDirectory();
+
+        void DrawRenameDialog();
+        void DrawDeleteDialog();
+        void DrawImportSettingsDialog();
 
     private:
         std::filesystem::path m_BaseDirectory;
@@ -47,7 +51,6 @@ namespace PillarEditor {
         char m_SearchBuffer[256] = "";
         
         // Thumbnails
-        std::unordered_map<std::string, AssetThumbnail> m_ThumbnailCache;
         std::shared_ptr<Pillar::Texture2D> m_FolderIcon;
         std::shared_ptr<Pillar::Texture2D> m_FileIcon;
         
@@ -55,6 +58,14 @@ namespace PillarEditor {
         std::filesystem::path m_SelectedPath;
         bool m_ShowCreateFolderDialog = false;
         char m_NewFolderName[128] = "New Folder";
+
+        // The file that the open dialog is about
+        std::filesystem::path m_DialogPath;
+        bool m_ShowRenameDialog = false;
+        bool m_ShowDeleteDialog = false;
+        bool m_ShowImportSettingsDialog = false;
+        char m_NewName[256] = "";
+        Pillar::TextureImportSettings m_ImportSettings;
         
         float m_ThumbnailSize = 96.0f;
     };

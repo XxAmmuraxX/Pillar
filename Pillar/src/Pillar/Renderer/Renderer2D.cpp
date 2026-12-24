@@ -1,6 +1,7 @@
 #include "Renderer2D.h"
 #include "Pillar/Renderer/BatchRenderer2D.h"
-#include "Pillar/Renderer/RenderCommand.h"
+#include "Pillar/Renderer/Renderer.h"
+#include "Pillar/Renderer/Framebuffer.h"
 #include "Pillar/Renderer/TextureAtlas.h"
 #include "Pillar/Logger.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
@@ -46,39 +47,99 @@ namespace Pillar {
         GetBatchRenderer().reset();  // Automatic cleanup
     }
 
-    void Renderer2D::SetClearColor(const glm::vec4& color)
-    {
-        RenderCommand::SetClearColor(color);
-    }
-
-    void Renderer2D::Clear()
-    {
-        RenderCommand::Clear();
-    }
-
-    void Renderer2D::SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
-    {
-        RenderCommand::SetViewport(x, y, width, height);
-    }
-
     void Renderer2D::BeginScene(const OrthographicCamera& camera)
+    {
+        BeginScene(camera, RenderPassInfo{});
+    }
+
+    void Renderer2D::BeginScene(const OrthographicCamera& camera, const RenderPassInfo& pass)
+    {
+        BeginScene(camera.GetViewProjectionMatrix(), pass);
+    }
+
+    void Renderer2D::BeginScene(const glm::mat4& viewProjection, const RenderPassInfo& pass)
     {
         if (!GetBatchRenderer())
         {
-            PIL_CORE_ERROR("Renderer2D::BeginScene() called but Renderer2D not initialized! Call Renderer2D::Init() first.");
+            PIL_CORE_ERROR("Renderer2D::BeginScene() called but Renderer2D not initialized! Call Renderer::Init(window) first.");
             return;
         }
-        GetBatchRenderer()->BeginScene(camera);
+
+        if (!Renderer::IsFrameActive())
+        {
+            PIL_CORE_ERROR("Renderer2D::BeginScene requires an active frame");
+            return;
+        }
+        GetBatchRenderer()->BeginScene(viewProjection, pass);
+    }
+
+    void Renderer2D::BeginScene(const OrthographicCamera& camera, const glm::vec4& clearColor)
+    {
+        RenderPassInfo pass;
+        pass.Name = "2D scene";
+        pass.ClearColor = true;
+        pass.ClearColorValue = clearColor;
+        BeginScene(camera, pass);
+    }
+
+    void Renderer2D::BeginScene(const OrthographicCamera& camera, Framebuffer& target,
+                                const glm::vec4* clearColor)
+    {
+        RenderPassInfo pass;
+        pass.Name = "2D scene";
+        pass.Target = &target;
+        if (clearColor)
+        {
+            pass.ClearColor = true;
+            pass.ClearColorValue = *clearColor;
+        }
+        BeginScene(camera, pass);
+    }
+
+    void Renderer2D::BeginScene(const OrthographicCamera& camera, CommandList& commandList)
+    {
+        BeginScene(camera.GetViewProjectionMatrix(), commandList);
+    }
+
+    void Renderer2D::BeginScene(const glm::mat4& viewProjection, CommandList& commandList)
+    {
+        if (!GetBatchRenderer())
+        {
+            PIL_CORE_ERROR("Renderer2D::BeginScene() called but Renderer2D not initialized! Call Renderer::Init(window) first.");
+            return;
+        }
+        GetBatchRenderer()->BeginScene(viewProjection, commandList);
+    }
+
+    void Renderer2D::Flush()
+    {
+        if (!GetBatchRenderer())
+        {
+            PIL_CORE_ERROR("Renderer2D::Flush() called but Renderer2D not initialized! Call Renderer::Init(window) first.");
+            return;
+        }
+        GetBatchRenderer()->Flush();
     }
 
     void Renderer2D::EndScene()
     {
         if (!GetBatchRenderer())
         {
-            PIL_CORE_ERROR("Renderer2D::EndScene() called but Renderer2D not initialized! Call Renderer2D::Init() first.");
+            PIL_CORE_ERROR("Renderer2D::EndScene() called but Renderer2D not initialized! Call Renderer::Init(window) first.");
             return;
         }
         GetBatchRenderer()->EndScene();
+    }
+
+    void Renderer2D::SetDepthTest(bool enabled)
+    {
+        if (GetBatchRenderer())
+            GetBatchRenderer()->SetDepthTest(enabled);
+    }
+
+    glm::mat4 Renderer2D::GetViewProjection()
+    {
+        return GetBatchRenderer() ? GetBatchRenderer()->GetViewProjection() : glm::mat4(1.0f);
     }
 
     void Renderer2D::DrawQuad(const glm::vec2& position, const glm::vec2& size, 
@@ -92,7 +153,7 @@ namespace Pillar {
                                     const glm::vec4& color, const std::shared_ptr<Texture2D>& texture)
     {
         if (GetBatchRenderer())
-            GetBatchRenderer()->DrawQuad(position, size, color, texture.get());
+            GetBatchRenderer()->DrawQuad(position, size, color, texture);
     }
 
     void Renderer2D::DrawQuad(const glm::vec3& position, const glm::vec2& size,
@@ -106,7 +167,7 @@ namespace Pillar {
                                     const std::shared_ptr<Texture2D>& texture)
     {
         if (GetBatchRenderer())
-            GetBatchRenderer()->DrawQuad(position, size, texture.get());
+            GetBatchRenderer()->DrawQuad(position, size, texture);
     }
 
     void Renderer2D::DrawQuad(const glm::vec3& position, const glm::vec2& size, 
@@ -115,7 +176,7 @@ namespace Pillar {
                                     bool flipX, bool flipY)
     {
         if (GetBatchRenderer())
-            GetBatchRenderer()->DrawQuad(position, size, color, texture.get(), texCoordMin, texCoordMax, flipX, flipY);
+            GetBatchRenderer()->DrawQuad(position, size, color, texture, texCoordMin, texCoordMax, flipX, flipY);
     }
 
     void Renderer2D::DrawRotatedQuad(const glm::vec2& position, const glm::vec2& size,
@@ -130,7 +191,7 @@ namespace Pillar {
                                            const std::shared_ptr<Texture2D>& texture)
     {
         if (GetBatchRenderer())
-            GetBatchRenderer()->DrawRotatedQuad(position, size, rotation, color, texture.get());
+            GetBatchRenderer()->DrawRotatedQuad(position, size, rotation, color, texture);
     }
 
     void Renderer2D::DrawRotatedQuad(const glm::vec3& position, const glm::vec2& size,
@@ -147,7 +208,7 @@ namespace Pillar {
                                            bool flipX, bool flipY)
     {
         if (GetBatchRenderer())
-            GetBatchRenderer()->DrawRotatedQuad(position, size, rotation, color, texture.get(), texCoordMin, texCoordMax, flipX, flipY);
+            GetBatchRenderer()->DrawRotatedQuad(position, size, rotation, color, texture, texCoordMin, texCoordMax, flipX, flipY);
     }
 
     // ========================================================================
@@ -207,7 +268,7 @@ namespace Pillar {
                              bool flipX, bool flipY)
     {
         if (GetBatchRenderer())
-            GetBatchRenderer()->DrawQuad(position, size, color, texture.get(), subTexture.UVMin, subTexture.UVMax, flipX, flipY);
+            GetBatchRenderer()->DrawQuad(position, size, color, texture, subTexture.UVMin, subTexture.UVMax, flipX, flipY);
     }
 
     void Renderer2D::DrawRotatedQuad(const glm::vec3& position, const glm::vec2& size,
@@ -217,7 +278,16 @@ namespace Pillar {
                                      bool flipX, bool flipY)
     {
         if (GetBatchRenderer())
-            GetBatchRenderer()->DrawRotatedQuad(position, size, rotation, color, texture.get(), subTexture.UVMin, subTexture.UVMax, flipX, flipY);
+            GetBatchRenderer()->DrawRotatedQuad(position, size, rotation, color, texture, subTexture.UVMin, subTexture.UVMax, flipX, flipY);
+    }
+
+    void Renderer2D::DrawQuad(const glm::mat4& transform, const glm::vec4& color,
+                             const std::shared_ptr<Texture2D>& texture,
+                             const glm::vec2& texCoordMin, const glm::vec2& texCoordMax,
+                             bool flipX, bool flipY)
+    {
+        if (GetBatchRenderer())
+            GetBatchRenderer()->DrawQuad(transform, color, texture, texCoordMin, texCoordMax, flipX, flipY);
     }
 
     // ========================================================================
@@ -286,57 +356,15 @@ namespace Pillar {
         }
     }
 
+    void Renderer2D::DrawSprite(const glm::mat4& worldTransform, const SpriteComponent& sprite)
+    {
+        DrawQuad(glm::scale(worldTransform, glm::vec3(sprite.Size, 1.0f)), sprite.Color, sprite.GetTexture(),
+                 sprite.TexCoordMin, sprite.TexCoordMax, sprite.FlipX, sprite.FlipY);
+    }
+
     void Renderer2D::DrawSprite(const TransformComponent& transform, const SpriteComponent& sprite)
     {
-        glm::vec3 position(transform.Position, sprite.ZIndex);
-        glm::vec2 size = sprite.Size * glm::vec2(transform.Scale.x, transform.Scale.y);
-        bool hasTexture = sprite.Texture != nullptr;
-        if (transform.Rotation != 0.0f)
-        {
-            if (hasTexture)
-            {
-                DrawRotatedQuad(
-                    position,
-                    size,
-                    transform.Rotation,
-                    sprite.Color,
-                    sprite.Texture,
-                    sprite.TexCoordMin,
-                    sprite.TexCoordMax,
-                    sprite.FlipX,
-                    sprite.FlipY
-                );
-            }
-            else
-            {
-                DrawRotatedQuad(
-                    position,
-                    size,
-                    transform.Rotation,
-                    sprite.Color
-                );
-            }
-        }
-        else
-        {
-            if (hasTexture)
-            {
-                DrawQuad(
-                    position,
-                    size,
-                    sprite.Color,
-                    sprite.Texture,
-                    sprite.TexCoordMin,
-                    sprite.TexCoordMax,
-                    sprite.FlipX,
-                    sprite.FlipY
-                );
-            }
-            else
-            {
-                DrawQuad(position, size, sprite.Color);
-            }
-        }
+        DrawSprite(transform.GetTransform(), sprite); // ZIndex only decides the order of draw calls.
     }
 
     uint32_t Renderer2D::GetDrawCallCount()
@@ -383,81 +411,6 @@ namespace Pillar {
     {
         if (GetBatchRenderer())
             GetBatchRenderer()->ResetStats();
-    }
-
-    Renderer2D::ScopedDepthState::ScopedDepthState(bool enableDepthTest, bool enableDepthWrite)
-    {
-        m_PreviousDepthTest = RenderCommand::GetDepthTest();
-        m_PreviousDepthWrite = RenderCommand::GetDepthWrite();
-
-        RenderCommand::SetDepthTest(enableDepthTest);
-        RenderCommand::SetDepthWrite(enableDepthWrite);
-    }
-
-    Renderer2D::ScopedDepthState Renderer2D::ScopedDepthState::DepthWriteDisabled(bool keepDepthTest)
-    {
-        return ScopedDepthState(keepDepthTest, false);
-    }
-
-    Renderer2D::ScopedDepthState::~ScopedDepthState()
-    {
-        RenderCommand::SetDepthTest(m_PreviousDepthTest);
-        RenderCommand::SetDepthWrite(m_PreviousDepthWrite);
-    }
-
-    Renderer2D::ScopedRenderState::ScopedRenderState(std::optional<bool> depthTestEnabled,
-                                                             std::optional<bool> depthWriteEnabled,
-                                                             std::optional<bool> blendingEnabled)
-    {
-        m_PreviousDepthTest = RenderCommand::GetDepthTest();
-        m_PreviousDepthWrite = RenderCommand::GetDepthWrite();
-        m_PreviousBlending = RenderCommand::GetBlending();
-
-        if (depthTestEnabled.has_value())
-        {
-            m_ChangeDepthTest = true;
-            RenderCommand::SetDepthTest(*depthTestEnabled);
-        }
-
-        if (depthWriteEnabled.has_value())
-        {
-            m_ChangeDepthWrite = true;
-            RenderCommand::SetDepthWrite(*depthWriteEnabled);
-        }
-
-        if (blendingEnabled.has_value())
-        {
-            m_ChangeBlending = true;
-            RenderCommand::SetBlending(*blendingEnabled);
-        }
-    }
-
-    Renderer2D::ScopedRenderState Renderer2D::ScopedRenderState::SpritePass(bool keepDepthTest, bool enableBlending)
-    {
-        return ScopedRenderState(keepDepthTest, false, enableBlending);
-    }
-
-    Renderer2D::ScopedRenderState Renderer2D::ScopedRenderState::DepthOnly(bool enableDepthWrite)
-    {
-        return ScopedRenderState(true, enableDepthWrite, std::nullopt);
-    }
-
-    Renderer2D::ScopedRenderState::~ScopedRenderState()
-    {
-        if (m_ChangeDepthTest)
-        {
-            RenderCommand::SetDepthTest(m_PreviousDepthTest);
-        }
-
-        if (m_ChangeDepthWrite)
-        {
-            RenderCommand::SetDepthWrite(m_PreviousDepthWrite);
-        }
-
-        if (m_ChangeBlending)
-        {
-            RenderCommand::SetBlending(m_PreviousBlending);
-        }
     }
 
 } // namespace Pillar

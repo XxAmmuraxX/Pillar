@@ -1,0 +1,6116 @@
+{
+  "entities": [
+    {
+      "tag": "Matriarch-Static",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6631856519139118069
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "9a3b45049c294f46",
+        "meshPath": "models/Matriarch-Static/Capillary.mesh",
+        "visible": true
+      },
+      "tag": "Capillary",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2619113513035397443
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "a1eeac8cc47ac545",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12353013713854961639
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "c23f9fc1d42d7cb1",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.001.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.001",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14219137938962995514
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "46a8b1cfb383bd6e",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.002.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.002",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14671323447486411070
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "8ac4832d88d26f00",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.003.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.003",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3887244316054939315
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "a98d160f58d9c73d",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.004.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.004",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4538548743093131135
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "dd0c1e8befbb1c14",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.005.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.005",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12260446181359825240
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "fea20adcc1665427",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.006.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.006",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17511113285524083588
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "a0dbd22a60d446c1",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.007.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.007",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3228999434762299038
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "0bd0b53eab755bc2",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.008.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.008",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 575112747203179350
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "3e5bb77524bf422d",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.009.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.009",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11884677013216570830
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "5d18376b7cce0309",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.010.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.010",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13066404059009044742
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "0b988f949a11f0d3",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.011.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.011",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16790875140314491888
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "20562c00389f5fd7",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.012.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.012",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17373379530843520385
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "a44662e3701efbe7",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.013.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.013",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 213871880824768997
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "c24bc8f5fc86a1a4",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.014.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.014",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3019071000675015720
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "bb37039d7a7b492b",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.015.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.015",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7250923336333277608
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "b6017469aa9a561f",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.016.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.016",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4613312302383125753
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "83ef373274fca9c8",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.017.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.017",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12786976896212006528
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "d751335472badd7d",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.018.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.018",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17022705481483542548
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "13ec45a0d23c2449",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.019.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.019",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8326300047040802975
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "935f55c951da8d02",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.020.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.020",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1380206257082006671
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "c0e8bc1c7f0acc52",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.021.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.021",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13374744334818236213
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "3eb2c55d91008197",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.022.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.022",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8819881283191229048
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "1a4e3a32429cb97b",
+        "meshPath": "models/Matriarch-Static/Capillary  •  fork.023.mesh",
+        "visible": true
+      },
+      "tag": "Capillary  •  fork.023",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18028993721246264971
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "67e0e088c0bfb4a3",
+        "meshPath": "models/Matriarch-Static/Capillary.001.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.001",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9517275449217385885
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "fc4eba72af82251d",
+        "meshPath": "models/Matriarch-Static/Capillary.002.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.002",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13388319275864261833
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "15cd797daeb9df99",
+        "meshPath": "models/Matriarch-Static/Capillary.003.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.003",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11737511987662589168
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "26f87d15173c33ea",
+        "meshPath": "models/Matriarch-Static/Capillary.004.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.004",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18173713222299978296
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "7ec4b567e2ba93c8",
+        "meshPath": "models/Matriarch-Static/Capillary.005.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.005",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2596314906834105786
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "e1c46e54e8ccfb15",
+        "meshPath": "models/Matriarch-Static/Capillary.006.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.006",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14978359325056916153
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "b38e096ade29f911",
+        "meshPath": "models/Matriarch-Static/Capillary.007.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.007",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1213617499310711505
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "97808febfcafb683",
+        "meshPath": "models/Matriarch-Static/Capillary.008.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.008",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16319505161964406851
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "ebd62ffa8f1c8a36",
+        "meshPath": "models/Matriarch-Static/Capillary.009.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.009",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17035525798379723490
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "95ea526f7c26765d",
+        "meshPath": "models/Matriarch-Static/Capillary.010.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.010",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13495888579047625800
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "8a4d3950f79550bc",
+        "meshPath": "models/Matriarch-Static/Capillary.011.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.011",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7266150944107212472
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "02212e8adefb85d2",
+        "meshPath": "models/Matriarch-Static/Capillary.012.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.012",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14838753781994654891
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "cd8a2285af70b456",
+        "meshPath": "models/Matriarch-Static/Capillary.013.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.013",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15827273598411014564
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "f1266cabad9f8775",
+        "meshPath": "models/Matriarch-Static/Capillary.014.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.014",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10155178084858267566
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "c0d169abd20ac694",
+        "meshPath": "models/Matriarch-Static/Capillary.015.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.015",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6268871394160286161
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "b7b72a753fef2eca",
+        "meshPath": "models/Matriarch-Static/Capillary.016.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.016",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9849324229057198275
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "f3298b0d66bb10c6",
+        "meshPath": "models/Matriarch-Static/Capillary.017.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.017",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13329131036673369345
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "86932b389e7972c7",
+        "meshPath": "models/Matriarch-Static/Capillary.018.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.018",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 731253886443471450
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "23bfebb8feee0d0c",
+        "meshPath": "models/Matriarch-Static/Capillary.019.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.019",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6644993931182551031
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "8234e522a52c1057",
+        "meshPath": "models/Matriarch-Static/Capillary.020.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.020",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16134943204057299103
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "fa60e300139ee925",
+        "meshPath": "models/Matriarch-Static/Capillary.021.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.021",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9977566969267577130
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "abe31ccf3bc27064",
+        "meshPath": "models/Matriarch-Static/Capillary.022.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.022",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4390280065253263098
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "65881e38a28d379b",
+            "materialPath": "models/Matriarch-Static/10  •  Capillaries.material.json"
+          }
+        ],
+        "mesh": "dc6155646d9c152f",
+        "meshPath": "models/Matriarch-Static/Capillary.023.mesh",
+        "visible": true
+      },
+      "tag": "Capillary.023",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8274057453465325581
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "124f613afa4e9930",
+            "materialPath": "models/Matriarch-Static/08  •  Thin glass.material.json"
+          }
+        ],
+        "mesh": "ee1bfaac41a88d1d",
+        "meshPath": "models/Matriarch-Static/Chamber  •  membrane.mesh",
+        "visible": true
+      },
+      "tag": "Chamber  •  membrane",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11328999350476499253
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "190cfa5ce6894a35",
+            "materialPath": "models/Matriarch-Static/07  •  Vitelline glow.material.json"
+          }
+        ],
+        "mesh": "5c6f2d525e963284",
+        "meshPath": "models/Matriarch-Static/Chamber  •  yolk.mesh",
+        "visible": true
+      },
+      "tag": "Chamber  •  yolk",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17796225718709779180
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "87946574175085fe",
+        "meshPath": "models/Matriarch-Static/Cradle.A.mesh",
+        "visible": true
+      },
+      "tag": "Cradle.A",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4026286585118313182
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "93e197348db7249a",
+        "meshPath": "models/Matriarch-Static/Cradle.A  _  1.mesh",
+        "visible": true
+      },
+      "tag": "Cradle.A  /  1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15365700358628340777
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "0ed51cab9f3de97a",
+        "meshPath": "models/Matriarch-Static/Cradle.A  _  2.mesh",
+        "visible": true
+      },
+      "tag": "Cradle.A  /  2",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8851173972516435854
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "524126f9d5b6dc4a",
+        "meshPath": "models/Matriarch-Static/Cradle.A  _  3.mesh",
+        "visible": true
+      },
+      "tag": "Cradle.A  /  3",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4142410414832443232
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "a79ee4512ae6f086",
+        "meshPath": "models/Matriarch-Static/Cradle.A  _  4.mesh",
+        "visible": true
+      },
+      "tag": "Cradle.A  /  4",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10512123797893664733
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "be474523c811b5f2",
+        "meshPath": "models/Matriarch-Static/Cradle.A  _  5.mesh",
+        "visible": true
+      },
+      "tag": "Cradle.A  /  5",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3357849661284717511
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "798c48dc7bb1f667",
+        "meshPath": "models/Matriarch-Static/Cradle.B.mesh",
+        "visible": true
+      },
+      "tag": "Cradle.B",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10967475697173350386
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "fd9085e567e5d06d",
+        "meshPath": "models/Matriarch-Static/Cradle.B  _  1.mesh",
+        "visible": true
+      },
+      "tag": "Cradle.B  /  1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15152650842604355230
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "ece547665dedbbf8",
+        "meshPath": "models/Matriarch-Static/Cradle.B  _  2.mesh",
+        "visible": true
+      },
+      "tag": "Cradle.B  /  2",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3936952593120125271
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "d9e4e9cd7287e4c9",
+        "meshPath": "models/Matriarch-Static/Cradle.B  _  3.mesh",
+        "visible": true
+      },
+      "tag": "Cradle.B  /  3",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9276157172890992599
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "11b4ddae626887b9",
+        "meshPath": "models/Matriarch-Static/Cradle.B  _  4.mesh",
+        "visible": true
+      },
+      "tag": "Cradle.B  /  4",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12765628369297639452
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "d47e767c625590a6",
+            "materialPath": "models/Matriarch-Static/04  •  Obsidian.material.json"
+          }
+        ],
+        "mesh": "5f93d3b82e3e1066",
+        "meshPath": "models/Matriarch-Static/Deep glass  •  1.mesh",
+        "visible": true
+      },
+      "tag": "Deep glass  •  1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13713973582512203230
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "d47e767c625590a6",
+            "materialPath": "models/Matriarch-Static/04  •  Obsidian.material.json"
+          }
+        ],
+        "mesh": "b8002e11ca66cb3c",
+        "meshPath": "models/Matriarch-Static/Deep glass  •  -1.mesh",
+        "visible": true
+      },
+      "tag": "Deep glass  •  -1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11343150515550438902
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "fd200324aee64f62",
+        "meshPath": "models/Matriarch-Static/Dorsal.mesh",
+        "visible": true
+      },
+      "tag": "Dorsal",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13485401880670576256
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "1d8ca2c77750515d",
+        "meshPath": "models/Matriarch-Static/Dorsal  _  1.mesh",
+        "visible": true
+      },
+      "tag": "Dorsal  /  1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7336173649741894454
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "2d17da756d2bfbfa",
+        "meshPath": "models/Matriarch-Static/Dorsal  _  2.mesh",
+        "visible": true
+      },
+      "tag": "Dorsal  /  2",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10901855784913631916
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "00fa8c3d2db33d90",
+        "meshPath": "models/Matriarch-Static/Eave.mesh",
+        "visible": true
+      },
+      "tag": "Eave",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15096605899144919910
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "5482f69718a1d201",
+        "meshPath": "models/Matriarch-Static/Feeler.mesh",
+        "visible": true
+      },
+      "tag": "Feeler",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 711473071402128663
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "6d6536d1fef21e2a",
+            "materialPath": "models/Matriarch-Static/Glint.material.json"
+          }
+        ],
+        "mesh": "9914fee3f38eeb4f",
+        "meshPath": "models/Matriarch-Static/Glint.mesh",
+        "visible": true
+      },
+      "tag": "Glint",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13389793452192036827
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "8d7e9f8833b08ceb",
+            "materialPath": "models/Matriarch-Static/Glint.001.material.json"
+          }
+        ],
+        "mesh": "014aab5c447e28e5",
+        "meshPath": "models/Matriarch-Static/Glint.001.mesh",
+        "visible": true
+      },
+      "tag": "Glint.001",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10868920683229787160
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "d47e767c625590a6",
+            "materialPath": "models/Matriarch-Static/04  •  Obsidian.material.json"
+          }
+        ],
+        "mesh": "ef264d09d9030d3d",
+        "meshPath": "models/Matriarch-Static/Hush.mesh",
+        "visible": true
+      },
+      "tag": "Hush",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15070601544324233321
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "eda573eee93b578a",
+            "materialPath": "models/Matriarch-Static/02  •  Porcelain mask.material.json"
+          }
+        ],
+        "mesh": "6ad8159ffb53d7a6",
+        "meshPath": "models/Matriarch-Static/Hush.001.mesh",
+        "visible": true
+      },
+      "tag": "Hush.001",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16891071852519644189
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "eda573eee93b578a",
+            "materialPath": "models/Matriarch-Static/02  •  Porcelain mask.material.json"
+          }
+        ],
+        "mesh": "775bc1e5317cb9fb",
+        "meshPath": "models/Matriarch-Static/Lid.mesh",
+        "visible": true
+      },
+      "tag": "Lid",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 675029695276506570
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "eda573eee93b578a",
+            "materialPath": "models/Matriarch-Static/02  •  Porcelain mask.material.json"
+          }
+        ],
+        "mesh": "a4b47a32508129bd",
+        "meshPath": "models/Matriarch-Static/Lid.001.mesh",
+        "visible": true
+      },
+      "tag": "Lid.001",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15209073450368395657
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "eda573eee93b578a",
+            "materialPath": "models/Matriarch-Static/02  •  Porcelain mask.material.json"
+          }
+        ],
+        "mesh": "85d7fa585010d5d3",
+        "meshPath": "models/Matriarch-Static/Lid.002.mesh",
+        "visible": true
+      },
+      "tag": "Lid.002",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8349903154911465603
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "eda573eee93b578a",
+            "materialPath": "models/Matriarch-Static/02  •  Porcelain mask.material.json"
+          }
+        ],
+        "mesh": "46ebde687a0a49ae",
+        "meshPath": "models/Matriarch-Static/Lid.003.mesh",
+        "visible": true
+      },
+      "tag": "Lid.003",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5428743445736452127
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "743ca9dce3559542",
+        "meshPath": "models/Matriarch-Static/Mantle  •  dorsal saddle.mesh",
+        "visible": true
+      },
+      "tag": "Mantle  •  dorsal saddle",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12093255331885214408
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "d2aa03785d009204",
+        "meshPath": "models/Matriarch-Static/Mantle  •  lower folds.mesh",
+        "visible": true
+      },
+      "tag": "Mantle  •  lower folds",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15317889786506609391
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "ee8b3326f55fcb75",
+        "meshPath": "models/Matriarch-Static/Mantle  •  the apron.mesh",
+        "visible": true
+      },
+      "tag": "Mantle  •  the apron",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16995630645105509110
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "3c8105e639bfca4a",
+            "materialPath": "models/Matriarch-Static/03  •  Crease.material.json"
+          }
+        ],
+        "mesh": "1e525e9d0c41a2d6",
+        "meshPath": "models/Matriarch-Static/Naris.mesh",
+        "visible": true
+      },
+      "tag": "Naris",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12005783793235763571
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "3c8105e639bfca4a",
+            "materialPath": "models/Matriarch-Static/03  •  Crease.material.json"
+          }
+        ],
+        "mesh": "43151db9635082d9",
+        "meshPath": "models/Matriarch-Static/Naris.001.mesh",
+        "visible": true
+      },
+      "tag": "Naris.001",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17898940395795382987
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "b3d2b7deed6674cf",
+        "meshPath": "models/Matriarch-Static/Neck  •  crook.mesh",
+        "visible": true
+      },
+      "tag": "Neck  •  crook",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13492778477156499739
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "20b55029dea653db",
+        "meshPath": "models/Matriarch-Static/Overhang  •  left.mesh",
+        "visible": true
+      },
+      "tag": "Overhang  •  left",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5326039273173919339
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "9002690054990bd1",
+        "meshPath": "models/Matriarch-Static/Pillar.L.mesh",
+        "visible": true
+      },
+      "tag": "Pillar.L",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12726274956956549515
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "ec584f50cba367d6",
+        "meshPath": "models/Matriarch-Static/Pillar.R.mesh",
+        "visible": true
+      },
+      "tag": "Pillar.R",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10381423125591693484
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "0700369340c51c37",
+        "meshPath": "models/Matriarch-Static/Shingle  _  1.mesh",
+        "visible": true
+      },
+      "tag": "Shingle  /  1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 956840719403723261
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "7ce7f7659cfbbabd",
+        "meshPath": "models/Matriarch-Static/Shingle  _  2.mesh",
+        "visible": true
+      },
+      "tag": "Shingle  /  2",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6165504736675314795
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "ea51002462ba90c2",
+        "meshPath": "models/Matriarch-Static/Shingle  _  3.mesh",
+        "visible": true
+      },
+      "tag": "Shingle  /  3",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16510655171484732099
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "36471bfdc364ebf5",
+        "meshPath": "models/Matriarch-Static/Shingle  _  4.mesh",
+        "visible": true
+      },
+      "tag": "Shingle  /  4",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17434433309979195019
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "119768d3b5f3e51e",
+        "meshPath": "models/Matriarch-Static/Shingle  _  5.mesh",
+        "visible": true
+      },
+      "tag": "Shingle  /  5",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 80156620754134321
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "71c4027827b10b92",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  head.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  head",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3349543405028999007
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "1da58d9096f7a1d0",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  head.001.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  head.001",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2393506230768101438
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "7891b8490f12294e",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  head.002.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  head.002",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4645368576484172529
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "9820bae95ab5b189",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  head.003.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  head.003",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9164774898233080920
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "892e8cfe595715aa",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  head.004.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  head.004",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10441856185630671380
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "48898e472fd3664d",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10484851713701534413
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "2ddbdd98269f5089",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.001.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.001",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12902612678294685254
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "ba332be6e28624f6",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.002.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.002",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3943340522732426015
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "2794ebd5bcd33692",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.003.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.003",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15581503440443746976
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "8327b0d47cde5ac5",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.004.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.004",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16961209605948723415
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "671c774fb32feabb",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.005.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.005",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6419606700131116395
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "b906452401241337",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.006.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.006",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17400521018621298239
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "2fc83c29444459e6",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.007.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.007",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11021099194370470313
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "633132c8472e0cdb",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.008.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.008",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9602439107327379430
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "0b446e181759c953",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.009.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.009",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12653418495946639142
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "8a78eaf1680e827d",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.010.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.010",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10314016732732620608
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "b268e306ec87973e",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.011.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.011",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8730123140152019086
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "7d32495ad9ef8e40",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.012.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.012",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13388278728210976946
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "088ff3ecc0e4107f",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.013.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.013",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8481423460028814993
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "95d1af3d912982be",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.014.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.014",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5537367096814587865
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "9a4f03985fbaddb2",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.015.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.015",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2215833364766367174
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "adf309ed05adbd9d",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.016.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.016",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17313405168356851716
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "6ed087a15df3d1dd",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.017.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.017",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8041152331985371712
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "40fdc4a77ea4ae32",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.018.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.018",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5814350938729422787
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "20990aa93ae3cce1",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.019.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.019",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 180018181726865564
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "5a5c476e6e387350",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.020.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.020",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2660731009087540899
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "3cdefc3d3c2fc0f9",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.021.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.021",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2950316658705783472
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "8191b7260b31bf4f",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.022.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.022",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1291486996014640338
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "af66b3cbb2dc1102",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.023.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.023",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18089553498312019780
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "674c5114f2262e6f",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.024.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.024",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9171806252588077964
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "5a227f3755e9fb06",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.025.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.025",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10165629004217310015
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "0028c292fd79063d",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.026.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.026",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4177179761498576402
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "8430737f01ed5682",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.027.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.027",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16251453582914173118
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "e81fda567336e22e",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.028.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.028",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1612461012772119046
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "4fed867c078a3864",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.029.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.029",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2593419767153101704
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "30998cb226664e78",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.030.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.030",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1385817108607236600
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "4f8abe17fed22837",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.031.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.031",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8368018707874897553
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "9e152dd705faf2b7",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.032.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.032",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4689680204747325311
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "b97b153866148530",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.033.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.033",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10109366545959054786
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "bfa56d5fd7d88d88",
+            "materialPath": "models/Matriarch-Static/09  •  Suspended young.material.json"
+          }
+        ],
+        "mesh": "1c20d1d089790798",
+        "meshPath": "models/Matriarch-Static/Sleeper  •  limb.034.mesh",
+        "visible": true
+      },
+      "tag": "Sleeper  •  limb.034",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8566099928139794444
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "f56324af0c72ef1a",
+        "meshPath": "models/Matriarch-Static/Stilt  _  01.mesh",
+        "visible": true
+      },
+      "tag": "Stilt  /  01",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3156282310856295092
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "db9b1d371b7f8065",
+        "meshPath": "models/Matriarch-Static/Stilt  _  02.mesh",
+        "visible": true
+      },
+      "tag": "Stilt  /  02",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4057035909737907741
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "cbdf2285a5fa876b",
+        "meshPath": "models/Matriarch-Static/Stilt  _  03.mesh",
+        "visible": true
+      },
+      "tag": "Stilt  /  03",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2176408473073996681
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "b690e49811433a1e",
+        "meshPath": "models/Matriarch-Static/Stilt  _  04.mesh",
+        "visible": true
+      },
+      "tag": "Stilt  /  04",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11909008671833313822
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "92fb2573e1070ee2",
+        "meshPath": "models/Matriarch-Static/Stilt  _  05.mesh",
+        "visible": true
+      },
+      "tag": "Stilt  /  05",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12623465070878901404
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "7bc669176579794c",
+        "meshPath": "models/Matriarch-Static/Stilt  _  06.mesh",
+        "visible": true
+      },
+      "tag": "Stilt  /  06",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5000818532574677127
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "c4b10a04bc420f86",
+        "meshPath": "models/Matriarch-Static/Tapping claw.mesh",
+        "visible": true
+      },
+      "tag": "Tapping claw",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18299110661136546976
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "7a7f202584087706",
+        "meshPath": "models/Matriarch-Static/Tapping claw.001.mesh",
+        "visible": true
+      },
+      "tag": "Tapping claw.001",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7140506148465278466
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "6fa2d065e2e15e63",
+        "meshPath": "models/Matriarch-Static/Tapping claw.002.mesh",
+        "visible": true
+      },
+      "tag": "Tapping claw.002",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1278106601467725328
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "cb37d39a95755e9d",
+        "meshPath": "models/Matriarch-Static/Tarsus  1.0.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  1.0",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9346730275074996882
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "5d441da1539107fb",
+        "meshPath": "models/Matriarch-Static/Tarsus  1.1.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  1.1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16494115964740263282
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "279a05fb7efef43c",
+        "meshPath": "models/Matriarch-Static/Tarsus  1.2.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  1.2",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8714999696540293767
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "d90719ebbeba3e7c",
+        "meshPath": "models/Matriarch-Static/Tarsus  1.3.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  1.3",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1133872655002742267
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "28e1372f38ad2c03",
+        "meshPath": "models/Matriarch-Static/Tarsus  2.0.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  2.0",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12932966062647897580
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "2db3daa21aa7fea7",
+        "meshPath": "models/Matriarch-Static/Tarsus  2.1.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  2.1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7804464453896343211
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "cdf0786747edf7d3",
+        "meshPath": "models/Matriarch-Static/Tarsus  2.2.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  2.2",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1430066081906750660
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "95abcf301f6d5a88",
+        "meshPath": "models/Matriarch-Static/Tarsus  2.3.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  2.3",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5182327549676766627
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "5ca7b1cc9c64e697",
+        "meshPath": "models/Matriarch-Static/Tarsus  3.0.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  3.0",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10985369642602364209
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "847d6b453530d840",
+        "meshPath": "models/Matriarch-Static/Tarsus  3.1.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  3.1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16977575382300519592
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "a0c1b549db662e8a",
+        "meshPath": "models/Matriarch-Static/Tarsus  3.2.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  3.2",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16819614992678807048
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "4242aed0cd3be073",
+        "meshPath": "models/Matriarch-Static/Tarsus  3.3.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  3.3",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11705279400808695108
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "ac4f2d0af55c8d57",
+        "meshPath": "models/Matriarch-Static/Tarsus  4.0.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  4.0",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3880388000123156839
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "94705becdfe0566a",
+        "meshPath": "models/Matriarch-Static/Tarsus  4.1.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  4.1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12944139055407616153
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "2fc45ada09892fa1",
+        "meshPath": "models/Matriarch-Static/Tarsus  4.2.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  4.2",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2162781415491757662
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "2acb8369fdae641f",
+        "meshPath": "models/Matriarch-Static/Tarsus  4.3.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  4.3",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3958855550613173364
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "08dd82eadb7212d8",
+        "meshPath": "models/Matriarch-Static/Tarsus  5.0.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  5.0",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16662933461525920844
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "6edf74a611e5de66",
+        "meshPath": "models/Matriarch-Static/Tarsus  5.1.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  5.1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16051993311068897917
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "e87f4707e7af5699",
+        "meshPath": "models/Matriarch-Static/Tarsus  5.2.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  5.2",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8124060654265586191
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "1376ca9536fafd6c",
+        "meshPath": "models/Matriarch-Static/Tarsus  5.3.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  5.3",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 67794095505980064
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "431984fedf9d9699",
+        "meshPath": "models/Matriarch-Static/Tarsus  6.0.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  6.0",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6257061718198240876
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "900a12a37e098165",
+        "meshPath": "models/Matriarch-Static/Tarsus  6.1.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  6.1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14334476866674498321
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "b2f4990e1da2926d",
+        "meshPath": "models/Matriarch-Static/Tarsus  6.2.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  6.2",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12748084209995015107
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "dc9465d8d3c7dfef",
+            "materialPath": "models/Matriarch-Static/05  •  Tarsus.material.json"
+          }
+        ],
+        "mesh": "5d2f9ff24f059857",
+        "meshPath": "models/Matriarch-Static/Tarsus  6.3.mesh",
+        "visible": true
+      },
+      "tag": "Tarsus  6.3",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10533418084026072449
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "eda573eee93b578a",
+            "materialPath": "models/Matriarch-Static/02  •  Porcelain mask.material.json"
+          }
+        ],
+        "mesh": "3729699d0b7e2fce",
+        "meshPath": "models/Matriarch-Static/The listening mask.mesh",
+        "visible": true
+      },
+      "tag": "The listening mask",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12010358226167937366
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "d30e61a6f014fe58",
+        "meshPath": "models/Matriarch-Static/Vestige.mesh",
+        "visible": true
+      },
+      "tag": "Vestige",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14015032178613644045
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "74859518589039e3",
+        "meshPath": "models/Matriarch-Static/Vestige  _  1.mesh",
+        "visible": true
+      },
+      "tag": "Vestige  /  1",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 704125961409082197
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "ec8d6c44a3370f5c",
+        "meshPath": "models/Matriarch-Static/Vestige  _  2.mesh",
+        "visible": true
+      },
+      "tag": "Vestige  /  2",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14641347611372055242
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "41e48729df7577c9",
+        "meshPath": "models/Matriarch-Static/Vestige  _  3.mesh",
+        "visible": true
+      },
+      "tag": "Vestige  /  3",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2150335874204713519
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 6631856519139118069
+      },
+      "meshRenderer": {
+        "materials": [
+          {
+            "material": "912c128e6077d703",
+            "materialPath": "models/Matriarch-Static/01  •  Apricot hide.material.json"
+          }
+        ],
+        "mesh": "9c061145253a4d95",
+        "meshPath": "models/Matriarch-Static/Vestige  _  4.mesh",
+        "visible": true
+      },
+      "tag": "Vestige  /  4",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2952620988750948076
+    }
+  ],
+  "prefab": {
+    "name": "Matriarch-Static",
+    "root": 6631856519139118069,
+    "schema": "prefab",
+    "version": "2.0.0"
+  }
+}

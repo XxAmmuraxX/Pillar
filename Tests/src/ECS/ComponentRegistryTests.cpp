@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <cmath>
 // ComponentRegistryTests: ensures component registration, (de)serialization
 // callbacks, copying and registry inspection for built-in and custom types.
 #include "Pillar/ECS/ComponentRegistry.h"
@@ -140,9 +141,9 @@ TEST_F(ComponentRegistryTests, Serialize_TransformComponent)
 	Scene scene;
 	Entity entity = scene.CreateEntity();
 	auto& transform = entity.GetComponent<TransformComponent>();
-	transform.Position = glm::vec2(10.0f, 20.0f);
-	transform.Rotation = 1.57f;
-	transform.Scale = glm::vec2(2.0f, 3.0f);
+	transform.SetPosition(10.0f, 20.0f);
+	transform.SetRotationZ(1.57f);
+	transform.SetScale(2.0f, 3.0f);
 
 	const ComponentRegistration* reg = ComponentRegistry::Get().GetRegistration("transform");
 	ASSERT_NE(reg, nullptr);
@@ -150,12 +151,17 @@ TEST_F(ComponentRegistryTests, Serialize_TransformComponent)
 	json serialized = reg->Serialize(entity);
 
 	EXPECT_FALSE(serialized.is_null());
-	// Position/scale are serialized as JSON arrays [x, y]
+	// Position/scale are serialized as JSON arrays [x, y, z], the rotation as a quaternion [x, y, z, w]
 	EXPECT_FLOAT_EQ(serialized["position"][0].get<float>(), 10.0f);
 	EXPECT_FLOAT_EQ(serialized["position"][1].get<float>(), 20.0f);
-	EXPECT_FLOAT_EQ(serialized["rotation"].get<float>(), 1.57f);
+	EXPECT_FLOAT_EQ(serialized["position"][2].get<float>(), 0.0f);
+	EXPECT_FLOAT_EQ(serialized["rotation"][0].get<float>(), 0.0f);
+	EXPECT_FLOAT_EQ(serialized["rotation"][1].get<float>(), 0.0f);
+	EXPECT_FLOAT_EQ(serialized["rotation"][2].get<float>(), std::sin(1.57f / 2.0f));
+	EXPECT_FLOAT_EQ(serialized["rotation"][3].get<float>(), std::cos(1.57f / 2.0f));
 	EXPECT_FLOAT_EQ(serialized["scale"][0].get<float>(), 2.0f);
 	EXPECT_FLOAT_EQ(serialized["scale"][1].get<float>(), 3.0f);
+	EXPECT_FLOAT_EQ(serialized["scale"][2].get<float>(), 1.0f);
 }
 
 TEST_F(ComponentRegistryTests, Deserialize_TransformComponent)
@@ -165,9 +171,9 @@ TEST_F(ComponentRegistryTests, Deserialize_TransformComponent)
 
 	// Remove existing transform to test deserialization
 	auto& existingTransform = entity.GetComponent<TransformComponent>();
-	existingTransform.Position = glm::vec2(0.0f);
-	existingTransform.Rotation = 0.0f;
-	existingTransform.Scale = glm::vec2(1.0f);
+	existingTransform.SetPosition(glm::vec2(0.0f));
+	existingTransform.SetRotationZ(0.0f);
+	existingTransform.SetScale(glm::vec2(1.0f));
 
 	// Position/scale are expected as JSON arrays [x, y]
 	json data = {
@@ -184,7 +190,7 @@ TEST_F(ComponentRegistryTests, Deserialize_TransformComponent)
 	auto& transform = entity.GetComponent<TransformComponent>();
 	EXPECT_FLOAT_EQ(transform.Position.x, 50.0f);
 	EXPECT_FLOAT_EQ(transform.Position.y, 100.0f);
-	EXPECT_FLOAT_EQ(transform.Rotation, 3.14f);
+	EXPECT_FLOAT_EQ(transform.GetRotationZ(), 3.14f);
 	EXPECT_FLOAT_EQ(transform.Scale.x, 0.5f);
 	EXPECT_FLOAT_EQ(transform.Scale.y, 0.5f);
 }
@@ -203,9 +209,9 @@ TEST_F(ComponentRegistryTests, CopyFunction_CopiesComponent)
 	Entity dst = scene.CreateEntity("Destination");
 
 	auto& srcTransform = src.GetComponent<TransformComponent>();
-	srcTransform.Position = glm::vec2(100.0f, 200.0f);
-	srcTransform.Rotation = 2.0f;
-	srcTransform.Scale = glm::vec2(5.0f, 5.0f);
+	srcTransform.SetPosition(100.0f, 200.0f);
+	srcTransform.SetRotationZ(2.0f);
+	srcTransform.SetScale(5.0f, 5.0f);
 
 	const ComponentRegistration* reg = ComponentRegistry::Get().GetRegistration("transform");
 	ASSERT_NE(reg, nullptr);
@@ -216,7 +222,7 @@ TEST_F(ComponentRegistryTests, CopyFunction_CopiesComponent)
 	auto& dstTransform = dst.GetComponent<TransformComponent>();
 	EXPECT_FLOAT_EQ(dstTransform.Position.x, 100.0f);
 	EXPECT_FLOAT_EQ(dstTransform.Position.y, 200.0f);
-	EXPECT_FLOAT_EQ(dstTransform.Rotation, 2.0f);
+	EXPECT_FLOAT_EQ(dstTransform.GetRotationZ(), 2.0f);
 	EXPECT_FLOAT_EQ(dstTransform.Scale.x, 5.0f);
 	EXPECT_FLOAT_EQ(dstTransform.Scale.y, 5.0f);
 }

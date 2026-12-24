@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 #include "Pillar/Application.h"
+#include "Pillar/Renderer/Renderer.h"
 #include "Pillar/Renderer/Renderer2D.h"
+#include "Pillar/Renderer/CommandList.h"
 #include "Pillar/Renderer/OrthographicCamera.h"
 #include "Pillar/Renderer/Texture.h"
 #include <chrono>
@@ -35,9 +37,15 @@ namespace Pillar {
 
         for (int iter = 0; iter < iterations; ++iter)
         {
+            if (Renderer::BeginFrame({}) != FrameResult::Success)
+            {
+                ADD_FAILURE() << "Could not begin benchmark frame " << iter;
+                break;
+            }
             Renderer2D::BeginScene(camera);
             renderFunc();
             Renderer2D::EndScene();
+            EXPECT_EQ(Renderer::EndFrame(), FrameResult::Success);
             Renderer2D::ResetStats();
         }
 
@@ -65,52 +73,29 @@ namespace Pillar {
     class Renderer2DPerformanceTest : public ::testing::Test
     {
     protected:
-        void SetUp() override
+        static void SetUpTestSuite()
         {
-            // Initialize renderer (requires OpenGL context from Application)
-            // Note: This assumes Application::Get() is valid
-            if (!Application::GetInstancePtr())
-            {
-                GTEST_SKIP() << "Renderer2D performance tests require Application instance";
-                return;
-            }
-
-            Renderer2D::Init();
-            
-            // Create test textures
-            uint32_t whitePixel = 0xffffffff;
-            m_WhiteTexture = std::shared_ptr<Texture2D>(Texture2D::Create(1, 1));
-            m_WhiteTexture->SetData(&whitePixel, sizeof(uint32_t));
-            
-            // Create camera
-            m_Camera = std::make_unique<OrthographicCamera>(-10.0f, 10.0f, -10.0f, 10.0f);
+            // Measure rendering throughput independently of monitor refresh rate.
+            s_App = std::make_unique<Application>(WindowProps("Renderer2D benchmarks", 1280, 720, false));
+            ASSERT_NE(Renderer::GetDevice(), nullptr);
         }
 
-        void TearDown() override
+        static void TearDownTestSuite()
         {
-            if (Application::GetInstancePtr())
-            {
-                Renderer2D::Shutdown();
-            }
+            s_App.reset();
         }
 
-        std::shared_ptr<Texture2D> m_WhiteTexture;
-        std::unique_ptr<OrthographicCamera> m_Camera;
+        static inline std::unique_ptr<Application> s_App;
+        OrthographicCamera m_Camera{ -10.0f, 10.0f, -10.0f, 10.0f };
     };
 
     // Benchmark: 1000 colored quads (single texture)
     TEST_F(Renderer2DPerformanceTest, Render1000ColoredQuads)
     {
-        if (!Application::GetInstancePtr())
-        {
-            GTEST_SKIP();
-            return;
-        }
-
         constexpr int QuadCount = 1000;
         constexpr int Iterations = 100;
 
-        auto result = RunRenderBenchmark(*m_Camera, Iterations, [&]() {
+        auto result = RunRenderBenchmark(m_Camera, Iterations, [&]() {
             for (int i = 0; i < QuadCount; ++i)
             {
                 float x = (i % 32) * 0.5f - 8.0f;
@@ -129,16 +114,10 @@ namespace Pillar {
     // Benchmark: 10000 colored quads (single texture)
     TEST_F(Renderer2DPerformanceTest, Render10000ColoredQuads)
     {
-        if (!Application::GetInstancePtr())
-        {
-            GTEST_SKIP();
-            return;
-        }
-
         constexpr int QuadCount = 10000;
         constexpr int Iterations = 100;
 
-        auto result = RunRenderBenchmark(*m_Camera, Iterations, [&]() {
+        auto result = RunRenderBenchmark(m_Camera, Iterations, [&]() {
             for (int i = 0; i < QuadCount; ++i)
             {
                 float x = (i % 100) * 0.2f - 10.0f;
@@ -157,12 +136,6 @@ namespace Pillar {
     // Benchmark: 1000 textured quads (10 different textures)
     TEST_F(Renderer2DPerformanceTest, Render1000TexturedQuadsMultipleTextures)
     {
-        if (!Application::GetInstancePtr())
-        {
-            GTEST_SKIP();
-            return;
-        }
-
         constexpr int QuadCount = 1000;
         constexpr int TextureCount = 10;
         constexpr int Iterations = 100;
@@ -177,7 +150,7 @@ namespace Pillar {
             textures.push_back(texture);
         }
 
-        auto result = RunRenderBenchmark(*m_Camera, Iterations, [&]() {
+        auto result = RunRenderBenchmark(m_Camera, Iterations, [&]() {
             for (int i = 0; i < QuadCount; ++i)
             {
                 float x = (i % 32) * 0.5f - 8.0f;
@@ -199,14 +172,9 @@ namespace Pillar {
     // Benchmark: Statistics tracking overhead
     TEST_F(Renderer2DPerformanceTest, DrawCallStatisticsAccuracy)
     {
-        if (!Application::GetInstancePtr())
-        {
-            GTEST_SKIP();
-            return;
-        }
-
         Renderer2D::ResetStats();
-        Renderer2D::BeginScene(*m_Camera);
+        ASSERT_EQ(Renderer::BeginFrame({}), FrameResult::Success);
+        Renderer2D::BeginScene(m_Camera);
 
         // Draw 100 colored quads (should be 1 draw call)
         for (int i = 0; i < 100; ++i)
@@ -215,6 +183,7 @@ namespace Pillar {
         }
 
         Renderer2D::EndScene();
+        ASSERT_EQ(Renderer::EndFrame(), FrameResult::Success);
 
         uint32_t drawCalls = Renderer2D::GetDrawCallCount();
         uint32_t quadCount = Renderer2D::GetQuadCount();

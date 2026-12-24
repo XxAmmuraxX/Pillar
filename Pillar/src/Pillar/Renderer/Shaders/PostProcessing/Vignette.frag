@@ -1,13 +1,17 @@
-#version 410 core
+#version 450 core
+
+layout(location = 0) in vec2 v_TexCoord;
 
 layout(location = 0) out vec4 o_Color;
 
-in vec2 v_TexCoord;
+PIL_TEXTURE(0, 0) sampler2D u_Texture;
 
-uniform sampler2D u_Texture;
-uniform float u_Intensity;
-uniform float u_Radius;
-uniform float u_Softness;
+PIL_PUSH_CONSTANTS VignetteParams
+{
+    float u_Intensity;
+    float u_Radius;
+    float u_Softness;
+};
 
 void main()
 {

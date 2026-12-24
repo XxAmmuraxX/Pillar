@@ -2,6 +2,7 @@
 
 #include "Pillar/Audio/AudioBuffer.h"
 #include <AL/al.h>
+#include <cstdint>
 
 namespace Pillar {
 
@@ -23,7 +24,7 @@ namespace Pillar {
         ~OpenALBuffer();
 
         // AudioBuffer interface
-        uint32_t GetBufferID() const override { return m_BufferID; }
+        uint32_t GetBufferID() const override;
         float GetDuration() const override { return m_Duration; }
         int GetSampleRate() const override { return m_SampleRate; }
         int GetChannels() const override { return m_Channels; }
@@ -46,6 +47,7 @@ namespace Pillar {
         ALenum GetALFormat() const;
 
         ALuint m_BufferID = 0;
+        uint64_t m_ContextGeneration = 0;
         std::string m_FilePath;
         float m_Duration = 0.0f;
         int m_SampleRate = 0;

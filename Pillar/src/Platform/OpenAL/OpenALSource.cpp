@@ -7,6 +7,8 @@ namespace Pillar {
 
     OpenALSource::OpenALSource()
     {
+        m_ContextGeneration = OpenALContext::GetGeneration();
+        OpenALContext::ClearError();
         // Generate OpenAL source
         alGenSources(1, &m_SourceID);
         if (!OpenALContext::CheckError("alGenSources"))
@@ -16,6 +18,7 @@ namespace Pillar {
             return;
         }
 
+        OpenALContext::ClearError();
         // Set default properties
         alSourcef(m_SourceID, AL_GAIN, m_Volume);
         alSourcef(m_SourceID, AL_PITCH, m_Pitch);
@@ -25,14 +28,16 @@ namespace Pillar {
         alSourcef(m_SourceID, AL_REFERENCE_DISTANCE, m_MinDistance);
         alSourcef(m_SourceID, AL_MAX_DISTANCE, m_MaxDistance);
         alSourcef(m_SourceID, AL_ROLLOFF_FACTOR, m_RolloffFactor);
+        OpenALContext::CheckError("initialize source properties");
 
         PIL_CORE_TRACE("OpenALSource: Created source ID {0}", m_SourceID);
     }
 
     OpenALSource::~OpenALSource()
     {
-        if (m_SourceID != 0)
+        if (HasValidContext())
         {
+            OpenALContext::ClearError();
             // Stop playback before deleting
             alSourceStop(m_SourceID);
             alSourcei(m_SourceID, AL_BUFFER, 0); // Detach buffer
@@ -41,68 +46,83 @@ namespace Pillar {
         }
     }
 
+    bool OpenALSource::HasValidContext() const
+    {
+        return m_SourceID != 0 && OpenALContext::IsGenerationCurrent(m_ContextGeneration);
+    }
+
     void OpenALSource::SetBuffer(const std::shared_ptr<AudioBuffer>& buffer)
     {
         m_Buffer = buffer;
         
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
         if (buffer)
         {
+            OpenALContext::ClearError();
             alSourcei(m_SourceID, AL_BUFFER, static_cast<ALint>(buffer->GetBufferID()));
             OpenALContext::CheckError("SetBuffer");
         }
         else
         {
             // Detach buffer
+            OpenALContext::ClearError();
             alSourcei(m_SourceID, AL_BUFFER, 0);
+            OpenALContext::CheckError("detach buffer");
         }
     }
 
     void OpenALSource::Play()
     {
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSourcePlay(m_SourceID);
         OpenALContext::CheckError("alSourcePlay");
     }
 
     void OpenALSource::Pause()
     {
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSourcePause(m_SourceID);
         OpenALContext::CheckError("alSourcePause");
     }
 
     void OpenALSource::Stop()
     {
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSourceStop(m_SourceID);
         OpenALContext::CheckError("alSourceStop");
     }
 
     void OpenALSource::Rewind()
     {
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSourceRewind(m_SourceID);
         OpenALContext::CheckError("alSourceRewind");
     }
 
     AudioState OpenALSource::GetState() const
     {
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return AudioState::Stopped;
 
         ALint state;
+        OpenALContext::ClearError();
         alGetSourcei(m_SourceID, AL_SOURCE_STATE, &state);
+        if (!OpenALContext::CheckError("alGetSourcei"))
+            return AudioState::Stopped;
 
         switch (state)
         {
@@ -131,9 +151,10 @@ namespace Pillar {
     {
         m_Volume = std::clamp(volume, 0.0f, 1.0f);
         
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSourcef(m_SourceID, AL_GAIN, m_Volume);
         OpenALContext::CheckError("SetVolume");
     }
@@ -142,9 +163,10 @@ namespace Pillar {
     {
         m_Pitch = std::clamp(pitch, 0.5f, 2.0f);
         
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSourcef(m_SourceID, AL_PITCH, m_Pitch);
         OpenALContext::CheckError("SetPitch");
     }
@@ -153,9 +175,10 @@ namespace Pillar {
     {
         m_Looping = loop;
         
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSourcei(m_SourceID, AL_LOOPING, loop ? AL_TRUE : AL_FALSE);
         OpenALContext::CheckError("SetLooping");
     }
@@ -164,9 +187,10 @@ namespace Pillar {
     {
         m_Position = position;
         
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSource3f(m_SourceID, AL_POSITION, position.x, position.y, position.z);
         OpenALContext::CheckError("SetPosition");
     }
@@ -175,9 +199,10 @@ namespace Pillar {
     {
         m_Velocity = velocity;
         
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSource3f(m_SourceID, AL_VELOCITY, velocity.x, velocity.y, velocity.z);
         OpenALContext::CheckError("SetVelocity");
     }
@@ -186,9 +211,10 @@ namespace Pillar {
     {
         m_Direction = direction;
         
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSource3f(m_SourceID, AL_DIRECTION, direction.x, direction.y, direction.z);
         OpenALContext::CheckError("SetDirection");
     }
@@ -197,9 +223,10 @@ namespace Pillar {
     {
         m_MinDistance = std::max(0.0f, distance);
         
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSourcef(m_SourceID, AL_REFERENCE_DISTANCE, m_MinDistance);
         OpenALContext::CheckError("SetMinDistance");
     }
@@ -208,9 +235,10 @@ namespace Pillar {
     {
         m_MaxDistance = std::max(0.0f, distance);
         
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSourcef(m_SourceID, AL_MAX_DISTANCE, m_MaxDistance);
         OpenALContext::CheckError("SetMaxDistance");
     }
@@ -219,29 +247,34 @@ namespace Pillar {
     {
         m_RolloffFactor = std::max(0.0f, factor);
         
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSourcef(m_SourceID, AL_ROLLOFF_FACTOR, m_RolloffFactor);
         OpenALContext::CheckError("SetRolloffFactor");
     }
 
     void OpenALSource::SetPlaybackPosition(float seconds)
     {
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return;
 
+        OpenALContext::ClearError();
         alSourcef(m_SourceID, AL_SEC_OFFSET, std::max(0.0f, seconds));
         OpenALContext::CheckError("SetPlaybackPosition");
     }
 
     float OpenALSource::GetPlaybackPosition() const
     {
-        if (m_SourceID == 0)
+        if (!HasValidContext())
             return 0.0f;
 
         ALfloat seconds = 0.0f;
+        OpenALContext::ClearError();
         alGetSourcef(m_SourceID, AL_SEC_OFFSET, &seconds);
+        if (!OpenALContext::CheckError("alGetSourcef"))
+            return 0.0f;
         return seconds;
     }
 

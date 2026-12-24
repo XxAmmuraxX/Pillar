@@ -1,33 +1,44 @@
 #pragma once
 
 #include "Pillar/Renderer/Shader.h"
+#include "Pillar/Renderer/DescriptorSet.h"
 #include <cstdint>
-#include <string>
-#include <string_view>
-#include <unordered_map>
 
 namespace Pillar {
 
-    class OpenGLShader : public Shader
+    class OpenGLShader final : public Shader
     {
     public:
+        // OpenGL emulates push constants with a dedicated std140 uniform block.
+        static constexpr uint32_t PushConstantBinding = 0;
+
+        struct Resource
+        {
+            uint32_t Set;
+            uint32_t Binding;
+            DescriptorType Type;
+            ShaderStage Stages;
+            uint32_t Slot;
+            uint32_t Count;
+            uint32_t BlockSize;
+        };
+
+        const std::vector<Resource>& GetResources() const { return m_Resources; }
+        bool Matches(const PipelineLayout& layout) const;
+
         OpenGLShader(const std::string& vertexSrc, const std::string& fragmentSrc);
         ~OpenGLShader() override;
 
-        void Bind() const override;
-        void Unbind() const override;
+        OpenGLShader(const OpenGLShader&) = delete;
+        OpenGLShader& operator=(const OpenGLShader&) = delete;
 
-        void SetInt(const std::string& name, int value) override;
-        void SetIntArray(const std::string& name, int* values, uint32_t count) override;
-        void SetFloat(const std::string& name, float value) override;
-        void SetFloat4(const std::string& name, const glm::vec4& value) override;
-        void SetMat4(const std::string& name, const glm::mat4& value) override;
+        uint32_t GetProgramID() const { return m_RendererID; }
 
     private:
-        int GetUniformLocation(const std::string& name) const;
-        
-        uint32_t m_RendererID;
-        mutable std::unordered_map<std::string, int> m_UniformLocationCache;
+        bool ReflectResources();
+        std::vector<Resource> m_Resources;
+        PushConstantRange m_PushConstants;
+        uint32_t m_RendererID = 0;
     };
 
 }

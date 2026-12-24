@@ -3,6 +3,7 @@
   "frames": [
     {
       "duration": 0.10000000149011612,
+      "texture": "4d9c508a13080442",
       "texturePath": "textures/hoodzy.png",
       "uvMax": [
         0.1666666716337204,
@@ -15,6 +16,7 @@
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "4d9c508a13080442",
       "texturePath": "textures/hoodzy.png",
       "uvMax": [
         0.3333333432674408,
@@ -27,6 +29,7 @@
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "4d9c508a13080442",
       "texturePath": "textures/hoodzy.png",
       "uvMax": [
         0.5,
@@ -39,6 +42,7 @@
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "4d9c508a13080442",
       "texturePath": "textures/hoodzy.png",
       "uvMax": [
         0.6666666865348816,
@@ -51,6 +55,7 @@
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "4d9c508a13080442",
       "texturePath": "textures/hoodzy.png",
       "uvMax": [
         0.8333333134651184,
@@ -63,6 +68,7 @@
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "4d9c508a13080442",
       "texturePath": "textures/hoodzy.png",
       "uvMax": [
         1.0,

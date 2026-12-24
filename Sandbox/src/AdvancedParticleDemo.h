@@ -96,11 +96,8 @@ public:
 	void OnRender() override
 	{
 		// Clear screen
-		Pillar::Renderer2D::SetClearColor({ 0.05f, 0.05f, 0.1f, 1.0f });
-		Pillar::Renderer2D::Clear();
-
 		// Render scene
-		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
+		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), { 0.05f, 0.05f, 0.1f, 1.0f });
 
 		if (m_Scene)
 		{
@@ -210,7 +207,7 @@ private:
 		// Burst emitter with bounce curve for dramatic explosion
 		auto emitter = m_Scene->CreateEntity();
 		auto& transform = emitter.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec3(position.x, position.y, 0.0f);
+		transform.SetPosition(glm::vec3(position.x, position.y, 0.0f));
 
 		auto& emitterComp = emitter.AddComponent<Pillar::ParticleEmitterComponent>();
 		emitterComp.Enabled = true;
@@ -252,7 +249,7 @@ private:
 		// Continuous sparkle effect with ease-out curve
 		auto emitter = m_Scene->CreateEntity();
 		auto& transform = emitter.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec3(position.x, position.y, 0.0f);
+		transform.SetPosition(glm::vec3(position.x, position.y, 0.0f));
 
 		auto& emitterComp = emitter.AddComponent<Pillar::ParticleEmitterComponent>();
 		emitterComp.Enabled = true;
@@ -292,7 +289,7 @@ private:
 		// Flame effect with 4-color gradient
 		auto emitter = m_Scene->CreateEntity();
 		auto& transform = emitter.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec3(position.x, position.y, 0.0f);
+		transform.SetPosition(glm::vec3(position.x, position.y, 0.0f));
 
 		auto& emitterComp = emitter.AddComponent<Pillar::ParticleEmitterComponent>();
 		emitterComp.Enabled = true;

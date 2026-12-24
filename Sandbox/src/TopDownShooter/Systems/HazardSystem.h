@@ -153,7 +153,7 @@ namespace Game {
             for (auto entity : playerView)
             {
                 auto& playerTransform = playerView.get<Pillar::TransformComponent>(entity);
-                float dist = glm::distance(playerTransform.Position, transform.Position);
+                float dist = glm::distance(playerTransform.GetPosition2D(), transform.GetPosition2D());
                 
                 if (dist <= hazard.DamageRadius)
                 {
@@ -176,7 +176,7 @@ namespace Game {
             for (auto entity : enemyView)
             {
                 auto& enemyTransform = enemyView.get<Pillar::TransformComponent>(entity);
-                float dist = glm::distance(enemyTransform.Position, transform.Position);
+                float dist = glm::distance(enemyTransform.GetPosition2D(), transform.GetPosition2D());
                 
                 if (dist <= hazard.DamageRadius)
                 {
@@ -201,7 +201,7 @@ namespace Game {
             for (auto entity : playerView)
             {
                 auto& playerTransform = playerView.get<Pillar::TransformComponent>(entity);
-                float dist = glm::distance(playerTransform.Position, transform.Position);
+                float dist = glm::distance(playerTransform.GetPosition2D(), transform.GetPosition2D());
                 
                 if (dist <= hazard.DamageRadius)
                 {
@@ -216,7 +216,7 @@ namespace Game {
             for (auto entity : enemyView)
             {
                 auto& enemyTransform = enemyView.get<Pillar::TransformComponent>(entity);
-                float dist = glm::distance(enemyTransform.Position, transform.Position);
+                float dist = glm::distance(enemyTransform.GetPosition2D(), transform.GetPosition2D());
                 
                 if (dist <= hazard.DamageRadius)
                 {
@@ -257,18 +257,18 @@ namespace Game {
             hazard.IsActive = false;
 
             // Spawn elaborate multi-stage barrel explosion
-            EffectFactory::SpawnBarrelExplosion(*m_Scene, transform.Position, hazard.ExplosionRadius);
+            EffectFactory::SpawnBarrelExplosion(*m_Scene, transform.GetPosition2D(), hazard.ExplosionRadius);
 
             // Play explosion sound (using death sound with lower pitch for boom effect)
-            AudioManager::Instance().PlaySound("death", transform.Position, 1.2f, 0.6f);
+            AudioManager::Instance().PlaySound("death", transform.GetPosition2D(), 1.2f, 0.6f);
 
             // Damage all entities in radius
-            DealAreaDamage(transform.Position, hazard.ExplosionRadius, hazard.ExplosionDamage);
+            DealAreaDamage(transform.GetPosition2D(), hazard.ExplosionRadius, hazard.ExplosionDamage);
 
             // Callback for additional effects (screen shake, etc.)
             if (m_OnExplosion)
             {
-                m_OnExplosion(transform.Position, hazard.ExplosionRadius, hazard.ExplosionDamage);
+                m_OnExplosion(transform.GetPosition2D(), hazard.ExplosionRadius, hazard.ExplosionDamage);
             }
 
             // Mark for destruction
@@ -285,7 +285,7 @@ namespace Game {
             for (auto entity : playerView)
             {
                 auto& transform = playerView.get<Pillar::TransformComponent>(entity);
-                float dist = glm::distance(transform.Position, center);
+                float dist = glm::distance(transform.GetPosition2D(), center);
                 
                 if (dist <= radius)
                 {
@@ -301,7 +301,7 @@ namespace Game {
             for (auto entity : enemyView)
             {
                 auto& transform = enemyView.get<Pillar::TransformComponent>(entity);
-                float dist = glm::distance(transform.Position, center);
+                float dist = glm::distance(transform.GetPosition2D(), center);
                 
                 if (dist <= radius)
                 {
@@ -322,7 +322,7 @@ namespace Game {
                 
                 if (hazard.Type == HazardType::ExplosiveBarrel && !hazard.HasExploded)
                 {
-                    float dist = glm::distance(transform.Position, center);
+                    float dist = glm::distance(transform.GetPosition2D(), center);
                     if (dist <= radius && dist > 0.1f)  // Don't chain to self
                     {
                         chainingBarrels.push_back(entity);

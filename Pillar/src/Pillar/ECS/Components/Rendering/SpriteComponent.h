@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Pillar/Assets/AssetID.h"
 #include "Pillar/Renderer/Texture.h"
 #include <glm/glm.hpp>
 #include <memory>
@@ -17,7 +18,7 @@ namespace Pillar {
 	 * @brief Component for rendering 2D sprites with batch support
 	 * 
 	 * Contains all data needed for efficient sprite rendering:
-	 * - Texture reference (for texture batching)
+	 * - Texture (an image file, or a texture made in code)
 	 * - Color tint/fill
 	 * - Size/scale
 	 * - Texture coordinates (for sprite sheets)
@@ -25,15 +26,17 @@ namespace Pillar {
 	 */
 	struct SpriteComponent
 	{
-		/// Texture to render. When nullptr, a solid color quad is drawn using Color.
+		/// Image file to draw. Saved with the scene; AssetRegistry::Resolve finds the ID of a file.
+		AssetID TextureID;
+
+		/// Drawn instead of TextureID while it is set, and never saved. For textures made in code
+		/// and the current frame of an animation. Without either one, the sprite is a plain
+		/// rectangle filled with Color.
 		std::shared_ptr<Texture2D> Texture;
 		
-		/// Texture path for serialization and editor (set automatically when loading)
-		std::string TexturePath;
-		
-		/// Color multiplier (RGBA). Behavior depends on whether Texture is set:
-		/// - With Texture: Acts as a tint/modulate. White (1,1,1,1) = no tint.
-		/// - Without Texture: Acts as solid fill color for the quad.
+		/// Color multiplier (RGBA). Behavior depends on whether there is a texture:
+		/// - With a texture: Acts as a tint/modulate. White (1,1,1,1) = no tint.
+		/// - Without one: Acts as solid fill color for the quad.
 		/// Alpha component controls transparency (0 = invisible, 1 = opaque).
 		glm::vec4 Color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		
@@ -47,7 +50,7 @@ namespace Pillar {
 		/// When true, AnimationSystem will not overwrite UVs
 		bool LockUV = false;
 		
-		/// Depth for sorting (higher = rendered later/on top)
+		/// Draw order among sprites (higher = drawn later, on top). Real depth is the transform's Position.z.
 		float ZIndex = 0.0f;
 		
 		/// Flip sprite horizontally (mirrors texture UVs)
@@ -79,6 +82,9 @@ namespace Pillar {
 		// Constructor with texture and color tint
 		SpriteComponent(std::shared_ptr<Texture2D> texture, const glm::vec4& color)
 			: Texture(texture), Color(color) {}
+
+		/// The texture to draw, loading TextureID if needed. Null for a plain rectangle.
+		const std::shared_ptr<Texture2D>& GetTexture() const;
 
 		void SetUVRect(const glm::vec2& pxMin, const glm::vec2& pxMax, float sheetWidth, float sheetHeight)
 		{
@@ -147,10 +153,10 @@ namespace Pillar {
 		 */
 		void MatchTextureSize(float pixelsPerUnit = 100.0f)
 		{
-			if (Texture)
+			if (const auto& texture = GetTexture())
 			{
-				SetSizeInPixels(static_cast<float>(Texture->GetWidth()),
-								static_cast<float>(Texture->GetHeight()),
+				SetSizeInPixels(static_cast<float>(texture->GetWidth()),
+								static_cast<float>(texture->GetHeight()),
 								pixelsPerUnit);
 			}
 		}

@@ -21,7 +21,7 @@ namespace PillarEditor {
             j["spacing"] = { Spacing.x, Spacing.y };
             j["textureSize"] = { TextureSize.x, TextureSize.y };
 
-            std::ofstream file(filePath);
+            std::ofstream file(std::filesystem::u8path(filePath));
             if (!file.is_open())
             {
                 ConsolePanel::Log("Failed to open file for writing: " + filePath, LogLevel::Error);
@@ -45,7 +45,7 @@ namespace PillarEditor {
     {
         try
         {
-            std::ifstream file(filePath);
+            std::ifstream file(std::filesystem::u8path(filePath));
             if (!file.is_open())
             {
                 // Not an error - file might not exist yet
@@ -119,9 +119,8 @@ namespace PillarEditor {
 
     std::string SpriteSheetMetadata::GetMetadataPath(const std::string& texturePath)
     {
-        std::filesystem::path path(texturePath);
-        std::string metadataPath = path.parent_path().string() + "/" + path.stem().string() + ".spritesheet.json";
-        return metadataPath;
+        const auto path = std::filesystem::u8path(texturePath);
+        return path.parent_path().u8string() + "/" + path.stem().u8string() + ".spritesheet.json";
     }
 
 }

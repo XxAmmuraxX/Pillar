@@ -1,8 +1,10 @@
 #include "AnimationLoader.h"
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/Logger.h"
 #include "Pillar/Utils/AssetManager.h"
 
 #include <nlohmann/json.hpp>
+#include <filesystem>
 #include <fstream>
 
 using json = nlohmann::json;
@@ -19,7 +21,7 @@ namespace Pillar {
 			std::string resolvedPath = AssetManager::GetAssetPath(filePath);
 			
 			// Open and parse JSON file
-			std::ifstream file(resolvedPath);
+			std::ifstream file(std::filesystem::u8path(resolvedPath));
 			if (!file.is_open())
 			{
 				PIL_CORE_ERROR("Failed to open animation file: {0}", resolvedPath);
@@ -46,8 +48,9 @@ namespace Pillar {
 				{
 					AnimationFrame frame;
 
-					if (frameJson.contains("texturePath"))
-						frame.TexturePath = frameJson["texturePath"].get<std::string>();
+					// Files written before assets had IDs only hold the path.
+					frame.TextureID = AssetRegistry::Get().Resolve(frameJson.value("texture", AssetID()),
+						frameJson.value("texturePath", std::string()));
 
 					if (frameJson.contains("duration"))
 						frame.Duration = frameJson["duration"].get<float>();
@@ -116,7 +119,8 @@ namespace Pillar {
 			for (const auto& frame : clip.Frames)
 			{
 				json frameJson;
-				frameJson["texturePath"] = frame.TexturePath;
+				frameJson["texture"] = frame.TextureID;
+				frameJson["texturePath"] = AssetRegistry::Get().GetPath(frame.TextureID);
 				frameJson["duration"] = frame.Duration;
 				frameJson["uvMin"] = { frame.UVMin.x, frame.UVMin.y };
 				frameJson["uvMax"] = { frame.UVMax.x, frame.UVMax.y };

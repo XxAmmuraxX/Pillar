@@ -123,6 +123,7 @@
 #define PIL_KEY_RIGHT_ALT          346
 #define PIL_KEY_RIGHT_SUPER        347
 #define PIL_KEY_MENU               348
+#define PIL_KEY_LAST               PIL_KEY_MENU
 
 // Mouse buttons
 #define PIL_MOUSE_BUTTON_1         0
@@ -133,6 +134,7 @@
 #define PIL_MOUSE_BUTTON_6         5
 #define PIL_MOUSE_BUTTON_7         6
 #define PIL_MOUSE_BUTTON_8         7
+#define PIL_MOUSE_BUTTON_LAST      PIL_MOUSE_BUTTON_8
 #define PIL_MOUSE_BUTTON_LEFT      PIL_MOUSE_BUTTON_1
 #define PIL_MOUSE_BUTTON_RIGHT     PIL_MOUSE_BUTTON_2
 #define PIL_MOUSE_BUTTON_MIDDLE    PIL_MOUSE_BUTTON_3

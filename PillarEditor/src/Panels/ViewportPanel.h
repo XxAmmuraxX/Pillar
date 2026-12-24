@@ -2,11 +2,17 @@
 
 #include "EditorPanel.h"
 #include "../EditorCamera.h"
+#include "../EditorGrid.h"
+#include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/Renderer/Framebuffer.h"
 #include "Pillar/Renderer/Lighting2D.h"
+#include "Pillar/Renderer/PixelReadback.h"
+#include "Pillar/Renderer/Renderer3D.h"
 #include "Pillar/Application.h"
 #include <glm/glm.hpp>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 struct ImVec2;  // Forward declaration
@@ -34,6 +40,8 @@ namespace PillarEditor {
 
         void RenderScene();  // Called before OnImGuiRender to render to framebuffer
         void ResetCamera();  // Reset camera to origin
+        void Set3D(bool enabled);
+        void FocusOn(Pillar::Entity entity);
 
         EditorCamera& GetCamera() { return m_EditorCamera; }
         const EditorCamera& GetCamera() const { return m_EditorCamera; }
@@ -44,7 +52,7 @@ namespace PillarEditor {
         glm::vec2 GetViewportSize() const { return m_ViewportSize; }
         const glm::vec2* GetViewportBounds() const { return m_ViewportBounds; }
 
-        uint32_t GetFramebufferTextureID() const { return m_Framebuffer ? m_Framebuffer->GetColorAttachmentRendererID() : 0; }
+        std::uintptr_t GetFramebufferImGuiTextureID() const { return m_Framebuffer ? m_Framebuffer->GetColorAttachmentImGuiTextureID() : 0; }
 
         void SetLitPreviewEnabled(bool enabled) { m_EnableLitPreview = enabled; }
         bool IsLitPreviewEnabled() const { return m_EnableLitPreview; }
@@ -54,28 +62,42 @@ namespace PillarEditor {
         GizmoMode GetGizmoMode() const { return m_GizmoMode; }
 
     private:
-        void RenderSceneLit(Pillar::OrthographicCamera& activeCamera);
-        void RenderSceneUnlit(Pillar::OrthographicCamera& activeCamera);
+        void RenderSceneLit();
+        void RenderSceneUnlit();
+        void RenderFlatOverlays();
 
         void DrawGrid();
+        void DrawPlaceholders();
+        bool HasPicture(entt::entity entity) const;
         void DrawSelectionOutlines();
         void DrawGizmos();
+        void ManipulateIn2D(Pillar::Entity entity, Pillar::TransformComponent& transform);
+        void ManipulateIn3D(Pillar::Entity entity, Pillar::TransformComponent& transform);
+        void DrawInfo();
+
+        // Boxes, cameras and suns, drawn as thin lines over the picture
+        void DrawOverlay3D();
+        void DrawWorldLine(const glm::vec3& from, const glm::vec3& to, uint32_t color, float thickness = 1.5f);
+        void DrawBoxOutline(const glm::mat4& world, const glm::vec3& min, const glm::vec3& max, uint32_t color);
+        void DrawCameraShape(entt::entity entity, uint32_t color);
         void DrawGizmoToolbar();
         void DrawEntityLabels();
-        void DrawEntityNameLabel(const glm::vec2& worldPos, const std::string& name);
+        void DrawEntityNameLabel(entt::entity entity, const std::string& name);
         void DrawColliderGizmos();
         void DrawRigidbodyGizmos();
 
         void DrawLightingSettingsPanel();
 
-        void DrawLightGizmos(Pillar::OrthographicCamera& activeCamera);
+        void DrawLightGizmos();
         void DrawShadowCasterGizmos();
         void DrawArc(const glm::vec3& center, float radius, float startAngleRadians, float endAngleRadians, const glm::vec4& color, int segments, float thickness);
 
         void DrawWireBox(const glm::vec2& position, const glm::vec2& size, float rotation, const glm::vec4& color);
-        ImVec2 WorldToScreenImGui(const glm::vec2& worldPos);
+        bool WorldToScreenImGui(const glm::vec3& worldPos, ImVec2& screenPos) const;
         glm::vec4 GetEntityColor(const std::string& tag);
         glm::vec2 GetEntitySize(const std::string& tag, const glm::vec2& scale);
+        glm::vec2 GetDrawnSize(entt::entity entity);
+        glm::mat4 GetUnscaledWorldTransform(entt::entity entity);
         
         void ApplyNudge(const glm::vec2& nudge);
         
@@ -83,11 +105,17 @@ namespace PillarEditor {
         bool OnMouseButtonPressed(Pillar::MouseButtonPressedEvent& e);
         glm::vec2 ScreenToWorld(const glm::vec2& screenPos);
         Pillar::Entity GetEntityAtWorldPosition(const glm::vec2& worldPos);
+        void SelectClicked(Pillar::Entity entity, bool addOrRemove);
+        void PickAt(const glm::vec2& position, bool addOrRemove);
+        void RenderPick();
+        void FinishPick();
 
     private:
         std::shared_ptr<Pillar::Framebuffer> m_Framebuffer;
         EditorCamera m_EditorCamera;
-        Pillar::OrthographicCamera m_GameCamera{ -10.0f, 10.0f, -10.0f, 10.0f };  // Camera for play mode
+        Pillar::SceneView m_View;  // What the picture on screen was drawn with
+        bool m_ShowsGame = false;  // True if that is the game's own camera
+        EditorGrid m_Grid;
 
         glm::vec2 m_ViewportSize = { 1280.0f, 720.0f };
         glm::vec2 m_ViewportBounds[2] = {};
@@ -99,6 +127,20 @@ namespace PillarEditor {
         bool m_ShowEntityLabels = true;
         bool m_ShowColliderGizmos = true;
         bool m_ShowRigidbodyGizmos = true;
+        bool m_ShowStats = true;
+
+        // A click that waits for the GPU to say which object is under it
+        struct Pick
+        {
+            glm::vec2 Position{ 0.0f };
+            bool AddOrRemove = false;
+            entt::entity Sprite = entt::null; // In 2D, what is there if no mesh covers it
+            std::weak_ptr<Pillar::Scene> Scene;
+            std::shared_ptr<const Pillar::PixelReadback> Answer;
+        };
+        std::optional<Pick> m_Pick;
+        std::shared_ptr<Pillar::Framebuffer> m_PickTarget;
+        std::shared_ptr<Pillar::Material> m_SpritePickMaterial;
 
         // Lighting preview options
         bool m_EnableLitPreview = false;
@@ -109,9 +151,8 @@ namespace PillarEditor {
         // Gizmo state
         GizmoMode m_GizmoMode = GizmoMode::Translate;
         bool m_GizmoInUse = false;
-        glm::vec2 m_GizmoStartPosition;
-        float m_GizmoStartRotation;
-        glm::vec2 m_GizmoStartScale;
+        bool m_GizmoWorldAxes = true;
+        Pillar::TransformComponent m_GizmoStartTransform;
         
         EditorLayer* m_EditorLayer = nullptr;
     };

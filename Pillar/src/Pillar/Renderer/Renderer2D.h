@@ -2,17 +2,16 @@
 
 #include "Pillar/Core.h"
 #include "Pillar/Renderer/OrthographicCamera.h"
+#include "Pillar/Renderer/CommandList.h"
 #include "Pillar/Renderer/Texture.h"
 #include <glm/glm.hpp>
-#include <optional>
+#include <cstdint>
 #include <memory>
-
-// Forward declaration of GL state guard for depth control
-// to keep header free of GL includes.
 
 namespace Pillar {
 
     class TextureAtlas;
+    class Framebuffer;
     struct SubTexture;
     struct TransformComponent;
     struct SpriteComponent;
@@ -23,8 +22,7 @@ namespace Pillar {
      * Provides a static API for 2D rendering using batched draw calls.
      * Accumulates quads into texture-based batches for optimal GPU performance.
      * 
-     * Usage:
-     *   Renderer2D::Init();
+     * Usage (Renderer::Init(window), called by Application, initializes this):
      *   Renderer2D::BeginScene(camera);
      *   Renderer2D::DrawQuad(...);
      *   Renderer2D::EndScene();
@@ -32,17 +30,31 @@ namespace Pillar {
     class PIL_API Renderer2D
     {
     public:
+        // Lifetime is owned by Renderer::Init(window)/Shutdown(); don't call these from game code.
         static void Init();
         static void Shutdown();
 
-        // Rendering setup (convenience methods to reduce need for RenderCommand)
-        static void SetClearColor(const glm::vec4& color);
-        static void Clear();
-        static void SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
-
         // Scene management
+        // The one-argument overload draws to the active frame's main target.
         static void BeginScene(const OrthographicCamera& camera);
+        // Explicit target and optional clear color for an owned render pass.
+        static void BeginScene(const OrthographicCamera& camera, const RenderPassInfo& pass);
+        static void BeginScene(const OrthographicCamera& camera, const glm::vec4& clearColor);
+        static void BeginScene(const OrthographicCamera& camera, Framebuffer& target,
+                               const glm::vec4* clearColor = nullptr);
+        // Records into a caller-owned CommandList that is already inside a render pass.
+        static void BeginScene(const OrthographicCamera& camera, CommandList& commandList);
+        // Any other camera, such as PerspectiveCamera::GetViewProjectionMatrix(). Quads lie in the
+        // XY plane and cover each other in the order they are drawn, whatever their distance.
+        static void BeginScene(const glm::mat4& viewProjection, const RenderPassInfo& pass = {});
+        static void BeginScene(const glm::mat4& viewProjection, CommandList& commandList);
+        static void Flush();
         static void EndScene();
+        // Hides the following quads where something closer is already drawn, such as the meshes of
+        // Renderer3D. The render pass needs a target with depth. EndScene turns it off again.
+        static void SetDepthTest(bool enabled);
+        // The camera of the current scene.
+        static glm::mat4 GetViewProjection();
 
         // Draw commands
         static void DrawQuad(const glm::vec2& position, const glm::vec2& size, 
@@ -79,6 +91,14 @@ namespace Pillar {
                                   const glm::vec2& texCoordMin = glm::vec2(0.0f), 
                                   const glm::vec2& texCoordMax = glm::vec2(1.0f),
                                   bool flipX = false, bool flipY = false);
+
+        // A 1x1 square around the origin, placed by the whole matrix: tilted and slanted ones too.
+        // Without a texture it is a plain color.
+        static void DrawQuad(const glm::mat4& transform, const glm::vec4& color,
+                            const std::shared_ptr<Texture2D>& texture = nullptr,
+                            const glm::vec2& texCoordMin = glm::vec2(0.0f),
+                            const glm::vec2& texCoordMax = glm::vec2(1.0f),
+                            bool flipX = false, bool flipY = false);
 
         // Texture Atlas methods
         static void DrawQuad(const glm::vec2& position, const glm::vec2& size,
@@ -124,50 +144,8 @@ namespace Pillar {
 
         // ECS convenience
         static void DrawSprite(const TransformComponent& transform, const SpriteComponent& sprite);
-
-        // Scoped depth helper to quickly disable depth writes/tests for 2D overlays.
-        class ScopedDepthState
-        {
-        public:
-            ScopedDepthState(bool enableDepthTest, bool enableDepthWrite);
-            ScopedDepthState(const ScopedDepthState&) = delete;
-            ScopedDepthState& operator=(const ScopedDepthState&) = delete;
-            ScopedDepthState(ScopedDepthState&&) = delete;
-            ScopedDepthState& operator=(ScopedDepthState&&) = delete;
-            ~ScopedDepthState();
-
-            static ScopedDepthState DepthWriteDisabled(bool keepDepthTest = true);
-
-        private:
-            bool m_PreviousDepthTest;
-            bool m_PreviousDepthWrite;
-        };
-
-        // General render state guard for depth test/write and blending
-        class ScopedRenderState
-        {
-        public:
-            ScopedRenderState(std::optional<bool> depthTestEnabled,
-                              std::optional<bool> depthWriteEnabled,
-                              std::optional<bool> blendingEnabled);
-            ScopedRenderState(const ScopedRenderState&) = delete;
-            ScopedRenderState& operator=(const ScopedRenderState&) = delete;
-            ScopedRenderState(ScopedRenderState&&) = delete;
-            ScopedRenderState& operator=(ScopedRenderState&&) = delete;
-            ~ScopedRenderState();
-
-            static ScopedRenderState SpritePass(bool keepDepthTest = false, bool enableBlending = true);
-            static ScopedRenderState DepthOnly(bool enableDepthWrite = true);
-
-        private:
-            bool m_PreviousDepthTest = false;
-            bool m_PreviousDepthWrite = true;
-            bool m_PreviousBlending = false;
-
-            bool m_ChangeDepthTest = false;
-            bool m_ChangeDepthWrite = false;
-            bool m_ChangeBlending = false;
-        };
+        // For a sprite with a parent: pass Scene::ComputeWorldTransform.
+        static void DrawSprite(const glm::mat4& worldTransform, const SpriteComponent& sprite);
 
         // Statistics
         struct Renderer2DStats

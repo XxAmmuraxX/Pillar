@@ -1,4 +1,6 @@
 #include "SceneHierarchyPanel.h"
+#include "../Commands/EntityCommands.h"
+#include "../EditorLayer.h"
 #include "../SelectionContext.h"
 #include "../TemplateManager.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
@@ -10,11 +12,14 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
+#include <memory>
+#include <utility>
 
 namespace PillarEditor {
 
-    SceneHierarchyPanel::SceneHierarchyPanel()
+    SceneHierarchyPanel::SceneHierarchyPanel(EditorLayer* editorLayer)
         : EditorPanel("Scene Hierarchy")
+        , m_EditorLayer(editorLayer)
     {
     }
 
@@ -85,15 +90,30 @@ namespace PillarEditor {
             ImGui::TextDisabled("%zu entities", entityCount);
             ImGui::Spacing();
 
-            // Entity list
+            // Entity list. Children are drawn by their parent, except in search results.
             auto entities = m_Scene->GetAllEntities();
             for (auto& entity : entities)
             {
-                if (entity)
+                if (m_IsSearching || !entity.GetParent())
                 {
                     DrawEntityNode(entity);
                 }
             }
+
+            // Dropping an entity on the empty space below the list detaches it
+            const ImVec2 space = ImGui::GetContentRegionAvail();
+            ImGui::Dummy(ImVec2(std::max(space.x, 1.0f), std::max(space.y, ImGui::GetTextLineHeight() * 2.0f)));
+            if (ImGui::BeginDragDropTarget())
+            {
+                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_PAYLOAD"))
+                {
+                    m_EntityToMove = m_Scene->FindEntityByUUID(*static_cast<const uint64_t*>(payload->Data));
+                    m_NewParentID = 0;
+                }
+                ImGui::EndDragDropTarget();
+            }
+
+            ApplyPendingChanges();
 
             // Deselect when clicking on empty space
             if (ImGui::IsMouseDown(0) && ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered())
@@ -118,6 +138,29 @@ namespace PillarEditor {
         
         // Draw template save dialog (needs to be outside main window)
         DrawSaveTemplateDialog();
+    }
+
+    void SceneHierarchyPanel::ApplyPendingChanges()
+    {
+        if (Pillar::Entity entity = std::exchange(m_EntityToMove, {}); entity && m_EditorLayer)
+        {
+            const Pillar::Entity parent = m_NewParentID != 0 ? m_Scene->FindEntityByUUID(m_NewParentID) : Pillar::Entity();
+            const auto family = m_Scene->GetEntityAndDescendants(entity);
+            if (parent && std::find(family.begin(), family.end(), parent) != family.end())
+            {
+                if (parent != entity)
+                    ConsolePanel::Log("An entity can't be moved inside its own children", LogLevel::Warn);
+            }
+            else if (entity.GetParent().GetUUID() != m_NewParentID && entity.HasComponent<Pillar::TransformComponent>())
+            {
+                m_EditorLayer->GetCommandHistory().ExecuteCommand(
+                    std::make_unique<ReparentCommand>(m_EditorLayer, entity, m_NewParentID));
+                m_NodeToOpen = m_NewParentID;
+            }
+        }
+
+        if (Pillar::Entity entity = std::exchange(m_EntityToDelete, {}); entity && m_EditorLayer)
+            m_EditorLayer->DeleteEntity(entity);
     }
 
     void SceneHierarchyPanel::DrawEntityNode(Pillar::Entity entity)
@@ -145,8 +188,10 @@ namespace PillarEditor {
         }
 
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | 
-                                   ImGuiTreeNodeFlags_SpanAvailWidth |
-                                   ImGuiTreeNodeFlags_Leaf;  // No children for now
+                                   ImGuiTreeNodeFlags_SpanAvailWidth;
+        const auto children = m_IsSearching ? std::vector<Pillar::Entity>() : entity.GetChildren();
+        if (children.empty())
+            flags |= ImGuiTreeNodeFlags_Leaf;
         
         // Highlight selected entities
         if (m_SelectionContext && m_SelectionContext->IsSelected(entity))
@@ -169,6 +214,11 @@ namespace PillarEditor {
         const char* icon = GetEntityIcon(tag.Tag);
         std::string displayName = std::string(icon) + " " + tag.Tag;
         
+        if (uuid == m_NodeToOpen)
+        {
+            ImGui::SetNextItemOpen(true); // Show where the dropped entity went
+            m_NodeToOpen = 0;
+        }
         bool opened = ImGui::TreeNodeEx((void*)uuid, flags, "%s", displayName.c_str());
 
         // Handle selection
@@ -194,7 +244,7 @@ namespace PillarEditor {
         // Context menu for individual entity
         DrawEntityContextMenu(entity);
 
-        // Drag source for potential drag-drop reordering (future feature)
+        // Drag onto another entity to make it the parent
         if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
         {
             ImGui::SetDragDropPayload("ENTITY_PAYLOAD", &uuid, sizeof(uint64_t));
@@ -202,9 +252,15 @@ namespace PillarEditor {
             ImGui::EndDragDropSource();
         }
 
-        // Drag-drop target for animation files
+        // Drag-drop target for entities and animation files
         if (ImGui::BeginDragDropTarget())
         {
+            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_PAYLOAD"))
+            {
+                m_EntityToMove = m_Scene->FindEntityByUUID(*static_cast<const uint64_t*>(payload->Data));
+                m_NewParentID = entity.GetUUID();
+            }
+
             if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
             {
                 std::string droppedPath = static_cast<const char*>(payload->Data);
@@ -252,7 +308,8 @@ namespace PillarEditor {
 
         if (opened)
         {
-            // Future: Draw child entities here for hierarchy support
+            for (const Pillar::Entity& child : children)
+                DrawEntityNode(child);
             ImGui::TreePop();
         }
     }
@@ -276,15 +333,13 @@ namespace PillarEditor {
 
             if (ImGui::MenuItem("Delete", "Delete"))
             {
-                if (m_SelectionContext && m_SelectionContext->IsSelected(entity))
-                {
-                    m_SelectionContext->RemoveFromSelection(entity);
-                }
-                m_Scene->DestroyEntity(entity);
-                
-                // Validate selection to ensure no dead entities remain
-                if (m_SelectionContext)
-                    m_SelectionContext->ValidateSelection();
+                m_EntityToDelete = entity;
+            }
+
+            if (ImGui::MenuItem("Detach from Parent", nullptr, false, entity.GetParent().IsValid()))
+            {
+                m_EntityToMove = entity;
+                m_NewParentID = 0;
             }
 
             ImGui::Separator();
@@ -384,7 +439,7 @@ namespace PillarEditor {
             {
                 auto entity = m_Scene->CreateEntity("Enemy");
                 auto& transform = entity.GetComponent<Pillar::TransformComponent>();
-                transform.Scale = { 0.8f, 0.8f };
+                transform.SetScale(0.8f, 0.8f);
                 if (m_SelectionContext)
                     m_SelectionContext->Select(entity);
             }
@@ -394,7 +449,7 @@ namespace PillarEditor {
                 auto entity = m_Scene->CreateEntity("Ground");
                 auto& transform = entity.GetComponent<Pillar::TransformComponent>();
                 transform.Position.y = -3.0f;
-                transform.Scale = { 10.0f, 1.0f };
+                transform.SetScale(10.0f, 1.0f);
                 if (m_SelectionContext)
                     m_SelectionContext->Select(entity);
             }
@@ -403,7 +458,7 @@ namespace PillarEditor {
             {
                 auto entity = m_Scene->CreateEntity("Wall");
                 auto& transform = entity.GetComponent<Pillar::TransformComponent>();
-                transform.Scale = { 1.0f, 5.0f };
+                transform.SetScale(1.0f, 5.0f);
                 if (m_SelectionContext)
                     m_SelectionContext->Select(entity);
             }

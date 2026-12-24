@@ -121,15 +121,15 @@ TEST(EntityTests, ModifyTransform_Persists)
 	Entity entity = scene.CreateEntity();
 
 	auto& transform = entity.GetComponent<TransformComponent>();
-	transform.Position = glm::vec2(100.0f, 200.0f);
-	transform.Rotation = 1.5f;
-	transform.Scale = glm::vec2(2.0f, 3.0f);
+	transform.SetPosition(100.0f, 200.0f);
+	transform.SetRotationZ(1.5f);
+	transform.SetScale(2.0f, 3.0f);
 
 	// Retrieve again and verify
 	auto& transform2 = entity.GetComponent<TransformComponent>();
 	EXPECT_EQ(transform2.Position.x, 100.0f);
 	EXPECT_EQ(transform2.Position.y, 200.0f);
-	EXPECT_EQ(transform2.Rotation, 1.5f);
+	EXPECT_EQ(transform2.GetRotationZ(), 1.5f);
 	EXPECT_EQ(transform2.Scale.x, 2.0f);
 	EXPECT_EQ(transform2.Scale.y, 3.0f);
 }

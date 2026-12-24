@@ -92,6 +92,9 @@ namespace Pillar {
          */
         static void InitializeMissingTexture();
 
+        // Renderer releases the cached GPU resource before destroying its device.
+        static void ReleaseMissingTexture();
+
     private:
         static std::filesystem::path s_AssetsDirectory;
         static std::shared_ptr<Texture2D> s_MissingTexture;

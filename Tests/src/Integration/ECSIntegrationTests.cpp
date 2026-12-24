@@ -14,6 +14,7 @@
 #include "Pillar/ECS/Components/Physics/VelocityComponent.h"
 #include "Pillar/ECS/Components/Gameplay/BulletComponent.h"
 #include "Pillar/ECS/Systems/VelocityIntegrationSystem.h"
+#include <process.h> // _getpid, so that several test runs can go on at the same time
 #include <filesystem>
 
 using namespace Pillar;
@@ -77,8 +78,8 @@ TEST_F(ECSIntegrationTests, MultipleEntities_IndependentComponents)
 	auto& playerTransform = player.GetComponent<TransformComponent>();
 	auto& enemyTransform = enemy.GetComponent<TransformComponent>();
 
-	playerTransform.Position = glm::vec2(100.0f, 50.0f);
-	enemyTransform.Position = glm::vec2(-50.0f, 30.0f);
+	playerTransform.SetPosition(100.0f, 50.0f);
+	enemyTransform.SetPosition(-50.0f, 30.0f);
 
 	// Verify components are independent
 	EXPECT_FLOAT_EQ(player.GetComponent<TransformComponent>().Position.x, 100.0f);
@@ -114,7 +115,7 @@ TEST_F(ECSIntegrationTests, MultipleSystems_WorkTogether)
 
 	// Create a bullet at non-zero position
 	Entity bullet = m_Scene->CreateEntity("Bullet");
-	bullet.GetComponent<TransformComponent>().Position = glm::vec2(100.0f, 100.0f);
+	bullet.GetComponent<TransformComponent>().SetPosition(100.0f, 100.0f);
 	auto& velocity = bullet.AddComponent<VelocityComponent>(glm::vec2(500.0f, 0.0f));
 	auto& bulletComp = bullet.AddComponent<BulletComponent>();
 	bulletComp.Lifetime = 2.0f;
@@ -140,7 +141,7 @@ TEST_F(ECSIntegrationTests, MultipleSystems_WorkTogether)
 
 TEST_F(ECSIntegrationTests, SceneRoundTrip_PreservesAllData)
 {
-	std::filesystem::path testFile = std::filesystem::temp_directory_path() / "ecs_integration_test.json";
+	std::filesystem::path testFile = std::filesystem::temp_directory_path() / (std::to_string(_getpid()) + "_ecs_integration_test.json");
 
 	// Create scene with various components
 	Entity player = m_Scene->CreateEntity("Player");
@@ -150,8 +151,8 @@ TEST_F(ECSIntegrationTests, SceneRoundTrip_PreservesAllData)
 
 	Entity enemy = m_Scene->CreateEntity("Enemy");
 	auto& enemyTransform = enemy.GetComponent<TransformComponent>();
-	enemyTransform.Position = glm::vec2(50.0f, 50.0f);
-	enemyTransform.Rotation = 1.57f;
+	enemyTransform.SetPosition(50.0f, 50.0f);
+	enemyTransform.SetRotationZ(1.57f);
 
 	uint64_t playerUUID = player.GetComponent<UUIDComponent>().UUID;
 	uint64_t enemyUUID = enemy.GetComponent<UUIDComponent>().UUID;
@@ -258,11 +259,11 @@ TEST_F(SceneManagerIntegrationTests, SceneTransition_PreservesGameState)
 
 	// Set up scene 1 - create entity before setting active
 	Entity player1 = scene1->CreateEntity("Player");
-	player1.GetComponent<TransformComponent>().Position = glm::vec2(100.0f, 100.0f);
+	player1.GetComponent<TransformComponent>().SetPosition(100.0f, 100.0f);
 
 	// Set up scene 2
 	Entity player2 = scene2->CreateEntity("Player");
-	player2.GetComponent<TransformComponent>().Position = glm::vec2(0.0f, 0.0f);
+	player2.GetComponent<TransformComponent>().SetPosition(0.0f, 0.0f);
 
 	// Set active and transition
 	SceneManager::Get().SetActiveScene("Level1");
@@ -297,14 +298,14 @@ TEST_F(SceneManagerIntegrationTests, MultipleScenes_IndependentEntities)
 
 TEST_F(SceneManagerIntegrationTests, SceneLoadSave_Integration)
 {
-	std::filesystem::path testFile = std::filesystem::temp_directory_path() / "scene_manager_test.json";
+	std::filesystem::path testFile = std::filesystem::temp_directory_path() / (std::to_string(_getpid()) + "_scene_manager_test.json");
 
 	// Create and populate scene via manager
 	auto scene = SceneManager::Get().CreateScene("SaveTest");
 	ASSERT_NE(scene, nullptr);
 
 	Entity entity = scene->CreateEntity("TestEntity");
-	entity.GetComponent<TransformComponent>().Position = glm::vec2(42.0f, 24.0f);
+	entity.GetComponent<TransformComponent>().SetPosition(42.0f, 24.0f);
 	entity.AddComponent<VelocityComponent>(glm::vec2(5.0f, 5.0f));
 
 	// Set as active before saving

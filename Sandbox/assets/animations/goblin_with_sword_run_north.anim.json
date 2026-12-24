@@ -3,36 +3,42 @@
   "frames": [
     {
       "duration": 0.10000000149011612,
+      "texture": "7c1799562f100772",
       "texturePath": "textures/goblin_with_a_sword/animations/running-6-frames/north/frame_000.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "958a458b74a9fa6e",
       "texturePath": "textures/goblin_with_a_sword/animations/running-6-frames/north/frame_001.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "b7b0f267153e1a59",
       "texturePath": "textures/goblin_with_a_sword/animations/running-6-frames/north/frame_002.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "51c395ba717c677b",
       "texturePath": "textures/goblin_with_a_sword/animations/running-6-frames/north/frame_003.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "1965a9b79a343ec3",
       "texturePath": "textures/goblin_with_a_sword/animations/running-6-frames/north/frame_004.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "988db8c3a19165c4",
       "texturePath": "textures/goblin_with_a_sword/animations/running-6-frames/north/frame_005.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]

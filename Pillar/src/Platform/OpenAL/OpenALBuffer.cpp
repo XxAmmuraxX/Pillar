@@ -9,6 +9,8 @@ namespace Pillar {
     OpenALBuffer::OpenALBuffer(const std::string& filepath)
         : m_FilePath(filepath)
     {
+        m_ContextGeneration = OpenALContext::GetGeneration();
+        OpenALContext::ClearError();
         // Generate OpenAL buffer
         alGenBuffers(1, &m_BufferID);
         if (!OpenALContext::CheckError("alGenBuffers"))
@@ -27,11 +29,17 @@ namespace Pillar {
 
     OpenALBuffer::~OpenALBuffer()
     {
-        if (m_BufferID != 0)
+        if (m_BufferID != 0 && OpenALContext::IsGenerationCurrent(m_ContextGeneration))
         {
+            OpenALContext::ClearError();
             alDeleteBuffers(1, &m_BufferID);
             OpenALContext::CheckError("alDeleteBuffers");
         }
+    }
+
+    uint32_t OpenALBuffer::GetBufferID() const
+    {
+        return OpenALContext::IsGenerationCurrent(m_ContextGeneration) ? m_BufferID : 0;
     }
 
     bool OpenALBuffer::LoadWAV(const std::string& filepath)
@@ -62,6 +70,7 @@ namespace Pillar {
         }
 
         // Upload data to OpenAL buffer
+        OpenALContext::ClearError();
         alBufferData(m_BufferID, format, wavData.Data.data(), 
                      static_cast<ALsizei>(wavData.Data.size()), 
                      static_cast<ALsizei>(m_SampleRate));

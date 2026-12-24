@@ -1,6 +1,6 @@
 #include "Pillar/Input.h"
-#include "Pillar/Application.h"
-#include <GLFW/glfw3.h>
+#include "Pillar/KeyCodes.h"
+#include "Platform/PlatformInput.h"
 #include <array>
 #include <unordered_map>
 #include <vector>
@@ -9,8 +9,8 @@ namespace Pillar {
 
 namespace
 {
-    constexpr int MaxKeys = GLFW_KEY_LAST + 1;
-    constexpr int MaxMouseButtons = GLFW_MOUSE_BUTTON_LAST + 1;
+    constexpr int MaxKeys = PIL_KEY_LAST + 1;
+    constexpr int MaxMouseButtons = PIL_MOUSE_BUTTON_LAST + 1;
 
     struct ActionBinding
     {
@@ -27,16 +27,10 @@ namespace
     std::pair<float, float> s_LastMousePosition{ 0.0f, 0.0f };
     std::pair<float, float> s_MouseDelta{ 0.0f, 0.0f };
     std::pair<float, float> s_ScrollDelta{ 0.0f, 0.0f };
-    std::pair<float, float> s_PendingScrollDelta{ 0.0f, 0.0f };
     bool s_MouseInitialized = false;
 
     CursorMode s_CursorMode = CursorMode::Normal;
     std::unordered_map<std::string, ActionBinding> s_ActionBindings;
-
-    GLFWwindow* GetGLFWWindow()
-    {
-        return static_cast<GLFWwindow*>(Application::Get().GetWindow().GetNativeWindow());
-    }
 
     bool IsValidKey(int keycode)
     {
@@ -49,29 +43,35 @@ namespace
     }
 }
 
+void Input::ResetWindowState()
+{
+    // Input snapshots belong to one window. Preserve the user's action bindings.
+    s_KeyCurrent = {};
+    s_KeyPrevious = {};
+    s_MouseCurrent = {};
+    s_MousePrevious = {};
+    s_MousePosition = {};
+    s_LastMousePosition = {};
+    s_MouseDelta = {};
+    s_ScrollDelta = {};
+    s_MouseInitialized = false;
+    s_CursorMode = CursorMode::Normal;
+    PlatformInput::ConsumeScrollDelta();
+}
+
 void Input::OnUpdate()
 {
-    GLFWwindow* window = GetGLFWWindow();
-
     s_KeyPrevious = s_KeyCurrent;
     s_MousePrevious = s_MouseCurrent;
 
     s_KeyCurrent.fill(false);
-    for (int key = GLFW_KEY_SPACE; key <= GLFW_KEY_LAST; ++key)
-    {
-        int state = glfwGetKey(window, key);
-        s_KeyCurrent[key] = state == GLFW_PRESS || state == GLFW_REPEAT;
-    }
+    for (int key = PIL_KEY_SPACE; key <= PIL_KEY_LAST; ++key)
+        s_KeyCurrent[key] = PlatformInput::IsKeyDown(key);
 
-    for (int button = 0; button <= GLFW_MOUSE_BUTTON_LAST; ++button)
-    {
-        int state = glfwGetMouseButton(window, button);
-        s_MouseCurrent[button] = state == GLFW_PRESS;
-    }
+    for (int button = 0; button <= PIL_MOUSE_BUTTON_LAST; ++button)
+        s_MouseCurrent[button] = PlatformInput::IsMouseButtonDown(button);
 
-    double x = 0.0, y = 0.0;
-    glfwGetCursorPos(window, &x, &y);
-    std::pair<float, float> currentPos{ static_cast<float>(x), static_cast<float>(y) };
+    std::pair<float, float> currentPos = PlatformInput::GetMousePosition();
     if (!s_MouseInitialized)
     {
         s_MouseInitialized = true;
@@ -81,8 +81,7 @@ void Input::OnUpdate()
     s_LastMousePosition = currentPos;
     s_MousePosition = currentPos;
 
-    s_ScrollDelta = s_PendingScrollDelta;
-    s_PendingScrollDelta = { 0.0f, 0.0f };
+    s_ScrollDelta = PlatformInput::ConsumeScrollDelta();
 }
 
 bool Input::IsKeyDown(int keycode)
@@ -152,21 +151,7 @@ float Input::GetMouseY()
 
 void Input::SetCursorMode(CursorMode mode)
 {
-    GLFWwindow* window = GetGLFWWindow();
-    int glfwMode = GLFW_CURSOR_NORMAL;
-    switch (mode)
-    {
-    case CursorMode::Hidden:
-        glfwMode = GLFW_CURSOR_HIDDEN;
-        break;
-    case CursorMode::Locked:
-        glfwMode = GLFW_CURSOR_DISABLED;
-        break;
-    default:
-        glfwMode = GLFW_CURSOR_NORMAL;
-        break;
-    }
-    glfwSetInputMode(window, GLFW_CURSOR, glfwMode);
+    PlatformInput::SetCursorMode(mode);
     s_CursorMode = mode;
 }
 
@@ -177,8 +162,7 @@ CursorMode Input::GetCursorMode()
 
 void Input::SetMousePosition(float x, float y)
 {
-    GLFWwindow* window = GetGLFWWindow();
-    glfwSetCursorPos(window, x, y);
+    PlatformInput::SetMousePosition(x, y);
     s_MousePosition = { x, y };
     s_LastMousePosition = s_MousePosition;
     s_MouseDelta = { 0.0f, 0.0f };
@@ -250,12 +234,6 @@ bool Input::IsActionReleased(const std::string& actionName)
             return true;
     }
     return false;
-}
-
-void Input::OnScroll(float xOffset, float yOffset)
-{
-    s_PendingScrollDelta.first += xOffset;
-    s_PendingScrollDelta.second += yOffset;
 }
 
 }

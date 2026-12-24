@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Matriarch-Static.glb",
+    "part": "Lid.001.mesh",
+    "hash": "2e7059a4ff72a769"
+  },
+  "formatVersion": 1,
+  "id": "a4b47a32508129bd",
+  "type": "mesh"
+}

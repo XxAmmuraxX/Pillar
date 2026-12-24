@@ -2,6 +2,7 @@
 
 #include "Pillar/Core.h"
 #include "Pillar/Renderer/Shader.h"
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <memory>

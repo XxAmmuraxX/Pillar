@@ -51,7 +51,7 @@ protected:
 	Entity CreatePlayer(glm::vec2 position)
 	{
 		Entity player = m_Scene->CreateEntity("Player");
-		player.GetComponent<TransformComponent>().Position = position;
+		player.GetComponent<TransformComponent>().SetPosition(position);
 		return player;
 	}
 
@@ -59,7 +59,7 @@ protected:
 	Entity CreateEnemy(glm::vec2 position, glm::vec2 velocity = glm::vec2(0.0f))
 	{
 		Entity enemy = m_Scene->CreateEntity("Enemy");
-		enemy.GetComponent<TransformComponent>().Position = position;
+		enemy.GetComponent<TransformComponent>().SetPosition(position);
 		if (velocity != glm::vec2(0.0f))
 		{
 			enemy.AddComponent<VelocityComponent>(velocity);
@@ -72,7 +72,7 @@ protected:
 	{
 		Entity bullet = m_Scene->CreateEntity("Bullet");
 		auto& transform = bullet.GetComponent<TransformComponent>();
-		transform.Position = position;
+		transform.SetPosition(position);
 
 		glm::vec2 velocity = glm::normalize(direction) * speed;
 		bullet.AddComponent<VelocityComponent>(velocity);
@@ -132,8 +132,8 @@ TEST_F(GameplayScenarioTests, Bullet_TravelsTowardsEnemy)
 	Entity player = CreatePlayer(glm::vec2(0.0f, 0.0f));
 	Entity enemy = CreateEnemy(glm::vec2(500.0f, 0.0f));
 
-	glm::vec2 playerPos = player.GetComponent<TransformComponent>().Position;
-	glm::vec2 enemyPos = enemy.GetComponent<TransformComponent>().Position;
+	glm::vec2 playerPos = player.GetComponent<TransformComponent>().GetPosition2D();
+	glm::vec2 enemyPos = enemy.GetComponent<TransformComponent>().GetPosition2D();
 	glm::vec2 direction = glm::normalize(enemyPos - playerPos);
 
 	Entity bullet = CreateBullet(playerPos, direction, 200.0f, 10.0f);
@@ -197,8 +197,8 @@ TEST_F(GameplayScenarioTests, Enemy_ChasePlayer)
 	for (int frame = 0; frame < 60; frame++)
 	{
 		// Update enemy velocity to chase player
-		glm::vec2 playerPos = player.GetComponent<TransformComponent>().Position;
-		glm::vec2 enemyPos = enemy.GetComponent<TransformComponent>().Position;
+		glm::vec2 playerPos = player.GetComponent<TransformComponent>().GetPosition2D();
+		glm::vec2 enemyPos = enemy.GetComponent<TransformComponent>().GetPosition2D();
 		glm::vec2 direction = glm::normalize(playerPos - enemyPos);
 
 		if (!enemy.HasComponent<VelocityComponent>())
@@ -215,7 +215,7 @@ TEST_F(GameplayScenarioTests, Enemy_ChasePlayer)
 
 	// Enemy should have moved closer to player
 	auto& enemyTransform = enemy.GetComponent<TransformComponent>();
-	float distanceToPlayer = glm::length(enemyTransform.Position);
+	float distanceToPlayer = glm::length(enemyTransform.GetPosition2D());
 	EXPECT_LT(distanceToPlayer, 100.0f); // Closer than initial 100 units
 }
 
@@ -250,7 +250,7 @@ TEST_F(GameplayScenarioTests, XPGem_SpawnAfterEnemyDeath)
 	glm::vec2 deathPosition(50.0f, 50.0f);
 
 	Entity gem = m_Scene->CreateEntity("XPGem");
-	gem.GetComponent<TransformComponent>().Position = deathPosition;
+	gem.GetComponent<TransformComponent>().SetPosition(deathPosition);
 	auto& xpComp = gem.AddComponent<XPGemComponent>();
 	xpComp.XPValue = 10;
 
@@ -263,7 +263,7 @@ TEST_F(GameplayScenarioTests, XPGem_MagnetTowardsPlayer)
 	Entity player = CreatePlayer(glm::vec2(0.0f, 0.0f));
 
 	Entity gem = m_Scene->CreateEntity("XPGem");
-	gem.GetComponent<TransformComponent>().Position = glm::vec2(50.0f, 0.0f);
+	gem.GetComponent<TransformComponent>().SetPosition(50.0f, 0.0f);
 	gem.AddComponent<XPGemComponent>().XPValue = 5;
 
 	// Simulate magnet effect
@@ -327,7 +327,7 @@ TEST_F(GameplayScenarioTests, Wave_ClearAllEnemies)
 TEST_F(GameplayScenarioTests, Entity_ZeroVelocity_NoMovement)
 {
 	Entity entity = m_Scene->CreateEntity("Static");
-	entity.GetComponent<TransformComponent>().Position = glm::vec2(100.0f, 100.0f);
+	entity.GetComponent<TransformComponent>().SetPosition(100.0f, 100.0f);
 	entity.AddComponent<VelocityComponent>(glm::vec2(0.0f, 0.0f));
 
 	for (int i = 0; i < 60; i++)
@@ -343,7 +343,7 @@ TEST_F(GameplayScenarioTests, Entity_ZeroVelocity_NoMovement)
 TEST_F(GameplayScenarioTests, Entity_LargeTimestep_StillAccurate)
 {
 	Entity entity = m_Scene->CreateEntity("Moving");
-	entity.GetComponent<TransformComponent>().Position = glm::vec2(0.0f, 0.0f);
+	entity.GetComponent<TransformComponent>().SetPosition(0.0f, 0.0f);
 	entity.AddComponent<VelocityComponent>(glm::vec2(100.0f, 0.0f));
 
 	// Single large timestep
@@ -359,7 +359,7 @@ TEST_F(GameplayScenarioTests, ManyEntities_SimultaneousUpdate)
 	for (int i = 0; i < 100; i++)
 	{
 		Entity entity = m_Scene->CreateEntity("Entity" + std::to_string(i));
-		entity.GetComponent<TransformComponent>().Position = glm::vec2(0.0f, 0.0f);
+		entity.GetComponent<TransformComponent>().SetPosition(0.0f, 0.0f);
 		
 		float angle = (float)i * (360.0f / 100.0f) * 3.14159f / 180.0f;
 		entity.AddComponent<VelocityComponent>(glm::vec2(cos(angle) * 50.0f, sin(angle) * 50.0f));
@@ -447,7 +447,7 @@ TEST_F(GameplayScenarioTests, CollisionDetection_BulletInRange)
 	
 	// Basic collision check (distance-based)
 	auto& enemyTransform = enemy.GetComponent<TransformComponent>();
-	float distance = glm::length(bulletTransform.Position - enemyTransform.Position);
+	float distance = glm::length(bulletTransform.GetPosition2D() - enemyTransform.GetPosition2D());
 	EXPECT_LT(distance, 20.0f);  // Within collision range
 }
 
@@ -467,8 +467,8 @@ TEST_F(GameplayScenarioTests, CollisionEvent_TriggerCallback)
 	{
 		SimulateFrame(1.0f / 60.0f);
 		
-		auto& bulletPos = bullet.GetComponent<TransformComponent>().Position;
-		auto& enemyPos = enemy.GetComponent<TransformComponent>().Position;
+		const glm::vec2 bulletPos = bullet.GetComponent<TransformComponent>().GetPosition2D();
+		const glm::vec2 enemyPos = enemy.GetComponent<TransformComponent>().GetPosition2D();
 		
 		float distance = glm::length(bulletPos - enemyPos);
 		if (distance < collisionRadius && !collisionOccurred)
@@ -505,13 +505,13 @@ TEST_F(GameplayScenarioTests, MultipleCollisions_QueuedEvents)
 	{
 		SimulateFrame(1.0f / 60.0f);
 		
-		auto& bulletPos = bullet.GetComponent<TransformComponent>().Position;
+		const glm::vec2 bulletPos = bullet.GetComponent<TransformComponent>().GetPosition2D();
 		
 		for (size_t i = 0; i < enemies.size(); i++)
 		{
 			if (hitEnemies.find(i) != hitEnemies.end()) continue;
 			
-			auto& enemyPos = enemies[i].GetComponent<TransformComponent>().Position;
+			const glm::vec2 enemyPos = enemies[i].GetComponent<TransformComponent>().GetPosition2D();
 			float distance = glm::length(bulletPos - enemyPos);
 			
 			if (distance < collisionRadius)
@@ -547,7 +547,7 @@ TEST_F(GameplayScenarioTests, AreaOfEffect_MultipleTargets)
 	// Check which enemies are in blast radius
 	for (const auto& enemy : enemies)
 	{
-		auto& pos = enemy.GetComponent<TransformComponent>().Position;
+		const glm::vec2 pos = enemy.GetComponent<TransformComponent>().GetPosition2D();
 		float dist = glm::length(pos - explosionCenter);
 		inBlast.push_back(dist <= explosionRadius);
 	}
@@ -606,14 +606,14 @@ TEST_F(GameplayScenarioTests, CollisionPriority_ClosestFirst)
 	{
 		SimulateFrame(1.0f / 60.0f);
 		
-		auto& bulletPos = bullet.GetComponent<TransformComponent>().Position;
+		const glm::vec2 bulletPos = bullet.GetComponent<TransformComponent>().GetPosition2D();
 		
 		// Check each enemy
 		std::vector<std::pair<float, std::string>> candidates;
 		
 		auto checkEnemy = [&](Entity enemy, const std::string& name) {
 			if (alreadyHit.find(name) != alreadyHit.end()) return;
-			auto& pos = enemy.GetComponent<TransformComponent>().Position;
+			const glm::vec2 pos = enemy.GetComponent<TransformComponent>().GetPosition2D();
 			float dist = glm::length(bulletPos - pos);
 			if (dist < collisionRadius)
 			{

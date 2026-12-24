@@ -12,8 +12,12 @@
 #include "Pillar/ECS/Components/Physics/VelocityComponent.h"
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/Utils/AssetManager.h"
+#include <process.h> // _getpid, so that several test runs can go on at the same time
+#include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <cmath>
+#include <glm/gtc/constants.hpp>
 #include <nlohmann/json.hpp>
 
 using namespace Pillar;
@@ -32,7 +36,7 @@ protected:
         m_Scene = std::make_unique<Scene>("AssetPipelineTestScene");
         
         // Create temp directory for test files
-        m_TempDir = std::filesystem::temp_directory_path() / "pillar_asset_tests";
+        m_TempDir = std::filesystem::temp_directory_path() / (std::to_string(_getpid()) + "_pillar_asset_tests");
         std::filesystem::create_directories(m_TempDir);
     }
 
@@ -72,7 +76,6 @@ TEST_F(AssetPipelineE2ETests, CreateEntityWithSprite_SerializeDeserialize)
     sprite.FlipX = true;
     sprite.FlipY = false;
     // Use empty texture path to avoid AssetManager lookup in CI environment
-    sprite.TexturePath = "";
     
     uint64_t originalUUID = entity.GetComponent<UUIDComponent>().UUID;
     
@@ -102,7 +105,7 @@ TEST_F(AssetPipelineE2ETests, CreateEntityWithSprite_SerializeDeserialize)
     EXPECT_NEAR(loadedSprite.ZIndex, 5.0f, 0.001f);
     EXPECT_TRUE(loadedSprite.FlipX);
     EXPECT_FALSE(loadedSprite.FlipY);
-    EXPECT_TRUE(loadedSprite.TexturePath.empty());
+    EXPECT_FALSE(loadedSprite.TextureID);
 }
 
 TEST_F(AssetPipelineE2ETests, CreateEntityWithAnimation_SerializeDeserialize)
@@ -223,9 +226,9 @@ TEST_F(AssetPipelineE2ETests, CreateComplexEntity_MultipleComponents)
     
     // Set transform
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(100.0f, 200.0f);
-    transform.Scale = glm::vec2(2.0f, 2.0f);
-    transform.Rotation = 45.0f;
+    transform.SetPosition(100.0f, 200.0f);
+    transform.SetScale(2.0f, 2.0f);
+    transform.SetRotationZ(45.0f);
     
     // Add sprite
     auto& sprite = entity.AddComponent<SpriteComponent>();
@@ -263,7 +266,7 @@ TEST_F(AssetPipelineE2ETests, CreateComplexEntity_MultipleComponents)
     EXPECT_NEAR(loadedTransform.Position.x, 100.0f, 0.001f);
     EXPECT_NEAR(loadedTransform.Position.y, 200.0f, 0.001f);
     EXPECT_NEAR(loadedTransform.Scale.x, 2.0f, 0.001f);
-    EXPECT_NEAR(loadedTransform.Rotation, 45.0f, 0.001f);
+    EXPECT_NEAR(std::remainder(loadedTransform.GetRotationZ() - (45.0f), glm::two_pi<float>()), 0.0f, 0.001f); // Radians: the same direction
     
     // Check sprite
     ASSERT_TRUE(loadedEntity.HasComponent<SpriteComponent>());
@@ -295,7 +298,7 @@ TEST_F(AssetPipelineE2ETests, CreateMultipleEntities_SerializeDeserialize)
     {
         Entity entity = m_Scene->CreateEntity("Entity_" + std::to_string(i));
         auto& transform = entity.GetComponent<TransformComponent>();
-        transform.Position = glm::vec2(i * 10.0f, i * 20.0f);
+        transform.SetPosition(i * 10.0f, i * 20.0f);
         
         auto& velocity = entity.AddComponent<VelocityComponent>();
         velocity.Velocity = glm::vec2(i * 5.0f, -i * 2.5f);
@@ -348,7 +351,7 @@ TEST_F(AssetPipelineE2ETests, DeserializeFromAbsolutePath)
 {
     // First create and serialize a scene
     Entity entity = m_Scene->CreateEntity("TestEntity");
-    entity.GetComponent<TransformComponent>().Position = glm::vec2(42.0f, 84.0f);
+    entity.GetComponent<TransformComponent>().SetPosition(42.0f, 84.0f);
     uint64_t uuid = entity.GetComponent<UUIDComponent>().UUID;
     
     std::string absolutePath = GetTestFilePath("deserialize_absolute.json");
@@ -374,9 +377,9 @@ TEST_F(AssetPipelineE2ETests, RoundTrip_PreservesData)
     // Step 1: Create initial scene with data
     Entity entity = m_Scene->CreateEntity("RoundTripEntity");
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(123.456f, 789.012f);
-    transform.Scale = glm::vec2(1.5f, 2.5f);
-    transform.Rotation = 30.0f;
+    transform.SetPosition(123.456f, 789.012f);
+    transform.SetScale(1.5f, 2.5f);
+    transform.SetRotationZ(30.0f);
     
     auto& sprite = entity.AddComponent<SpriteComponent>();
     sprite.Color = glm::vec4(0.1f, 0.2f, 0.3f, 0.4f);
@@ -466,7 +469,7 @@ TEST_F(AssetPipelineE2ETests, SerializeManyEntities_Performance)
     for (int i = 0; i < 100; i++)
     {
         Entity entity = m_Scene->CreateEntity("Entity_" + std::to_string(i));
-        entity.GetComponent<TransformComponent>().Position = glm::vec2(i * 1.0f, i * 2.0f);
+        entity.GetComponent<TransformComponent>().SetPosition(i * 1.0f, i * 2.0f);
         entity.AddComponent<VelocityComponent>(glm::vec2(i * 0.5f, i * 0.25f));
         
         auto& sprite = entity.AddComponent<SpriteComponent>();
@@ -493,7 +496,7 @@ TEST_F(AssetPipelineE2ETests, DeserializeManyEntities_Performance)
     for (int i = 0; i < 100; i++)
     {
         Entity entity = m_Scene->CreateEntity("Entity_" + std::to_string(i));
-        entity.GetComponent<TransformComponent>().Position = glm::vec2(i * 1.0f, i * 2.0f);
+        entity.GetComponent<TransformComponent>().SetPosition(i * 1.0f, i * 2.0f);
         entity.AddComponent<VelocityComponent>(glm::vec2(i * 0.5f, i * 0.25f));
     }
     

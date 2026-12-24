@@ -36,7 +36,7 @@ namespace Pillar {
 
 		void FixedUpdate(float fixedDeltaTime);
 		void CreatePhysicsBodies();  // For new entities with Rigidbody
-		void SyncTransformsToBox2D(); // Write ECS transforms to Box2D (for kinematic bodies)
+		void SyncTransformsToBox2D(float fixedDeltaTime); // Write ECS transforms to Box2D (for kinematic bodies)
 	};
 
 } // namespace Pillar

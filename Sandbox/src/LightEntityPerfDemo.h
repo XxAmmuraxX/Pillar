@@ -70,12 +70,9 @@ public:
 		m_SystemTime = std::chrono::duration<float, std::milli>(sysEnd - sysStart).count();
 
 		// Render
-		Pillar::Renderer2D::SetClearColor({ 0.05f, 0.05f, 0.08f, 1.0f });
-		Pillar::Renderer2D::Clear();
-
 		auto renderStart = std::chrono::high_resolution_clock::now();
 		Pillar::Renderer2D::ResetStats();
-		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
+		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), { 0.05f, 0.05f, 0.08f, 1.0f });
 		DrawEntities();
 		Pillar::Renderer2D::EndScene();
 		auto renderEnd = std::chrono::high_resolution_clock::now();
@@ -134,7 +131,7 @@ private:
 	{
 		m_Player = m_Scene->CreateEntity("Player");
 		auto& transform = m_Player.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec2(0.0f, 0.0f);
+		transform.SetPosition(0.0f, 0.0f);
 	}
 
 	void SpawnLightEntities(int count)
@@ -151,7 +148,7 @@ private:
 		{
 			auto entity = m_Scene->CreateEntity("Particle");
 			auto& transform = entity.GetComponent<Pillar::TransformComponent>();
-			transform.Position = glm::vec2(posX(gen), posY(gen));
+			transform.SetPosition(posX(gen), posY(gen));
 
 			auto& velocity = entity.AddComponent<Pillar::VelocityComponent>();
 			velocity.Velocity = glm::vec2(vel(gen), vel(gen));
@@ -170,10 +167,10 @@ private:
 		if (m_Player)
 		{
 			auto& transform = m_Player.GetComponent<Pillar::TransformComponent>();
-			if (transform.Rotation != 0.0f)
-				Pillar::Renderer2D::DrawRotatedQuad(transform.Position, { 1.0f, 1.0f }, transform.Rotation, { 0.2f, 0.8f, 0.3f, 1.0f });
+			if (transform.GetRotationZ() != 0.0f)
+				Pillar::Renderer2D::DrawRotatedQuad(transform.GetPosition2D(), { 1.0f, 1.0f }, transform.GetRotationZ(), { 0.2f, 0.8f, 0.3f, 1.0f });
 			else
-				Pillar::Renderer2D::DrawQuad(transform.Position, { 1.0f, 1.0f }, { 0.2f, 0.8f, 0.3f, 1.0f });
+				Pillar::Renderer2D::DrawQuad(transform.GetPosition2D(), { 1.0f, 1.0f }, { 0.2f, 0.8f, 0.3f, 1.0f });
 		}
 
 		// Draw particles/gems
@@ -191,10 +188,10 @@ private:
 				t
 			);
 
-			if (transform.Rotation != 0.0f)
-				Pillar::Renderer2D::DrawRotatedQuad(transform.Position, { 0.15f, 0.15f }, transform.Rotation, color);
+			if (transform.GetRotationZ() != 0.0f)
+				Pillar::Renderer2D::DrawRotatedQuad(transform.GetPosition2D(), { 0.15f, 0.15f }, transform.GetRotationZ(), color);
 			else
-				Pillar::Renderer2D::DrawQuad(transform.Position, { 0.15f, 0.15f }, color);
+				Pillar::Renderer2D::DrawQuad(transform.GetPosition2D(), { 0.15f, 0.15f }, color);
 		}
 	}
 

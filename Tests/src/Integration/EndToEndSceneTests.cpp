@@ -13,6 +13,9 @@
 #include "Pillar/ECS/Components/Gameplay/BulletComponent.h"
 #include "Pillar/ECS/ComponentRegistry.h"
 #include <fstream>
+#include <cmath>
+#include <glm/gtc/constants.hpp>
+#include <process.h> // _getpid, so that several test runs can go on at the same time
 #include <filesystem>
 
 using namespace Pillar;
@@ -29,7 +32,7 @@ protected:
 	{
 		m_Scene = std::make_unique<Scene>("E2ETestScene");
 		// Use temp directory for test files
-		m_TestFilePath = (std::filesystem::temp_directory_path() / "test_e2e_scene.pillar").string();
+		m_TestFilePath = (std::filesystem::temp_directory_path() / (std::to_string(_getpid()) + "_test_e2e_scene.pillar")).string();
 	}
 
 	void TearDown() override
@@ -54,16 +57,16 @@ TEST_F(EndToEndSceneTests, CreatePopulateSaveLoad_FullCycle)
 {
 	// Step 1: Create a scene with various entities
 	Entity player = m_Scene->CreateEntity("Player");
-	player.GetComponent<TransformComponent>().Position = glm::vec2(100.0f, 200.0f);
-	player.GetComponent<TransformComponent>().Rotation = 45.0f;
-	player.GetComponent<TransformComponent>().Scale = glm::vec2(2.0f, 2.0f);
+	player.GetComponent<TransformComponent>().SetPosition(100.0f, 200.0f);
+	player.GetComponent<TransformComponent>().SetRotationZ(45.0f);
+	player.GetComponent<TransformComponent>().SetScale(2.0f, 2.0f);
 	player.AddComponent<VelocityComponent>(glm::vec2(10.0f, 5.0f));
 
 	Entity enemy = m_Scene->CreateEntity("Enemy");
-	enemy.GetComponent<TransformComponent>().Position = glm::vec2(500.0f, 300.0f);
+	enemy.GetComponent<TransformComponent>().SetPosition(500.0f, 300.0f);
 
 	Entity bullet = m_Scene->CreateEntity("Bullet");
-	bullet.GetComponent<TransformComponent>().Position = glm::vec2(150.0f, 200.0f);
+	bullet.GetComponent<TransformComponent>().SetPosition(150.0f, 200.0f);
 	auto& bulletComp = bullet.AddComponent<BulletComponent>();
 	bulletComp.Damage = 25.0f;
 	bullet.AddComponent<VelocityComponent>(glm::vec2(300.0f, 0.0f));
@@ -91,7 +94,7 @@ TEST_F(EndToEndSceneTests, CreatePopulateSaveLoad_FullCycle)
 	EXPECT_EQ(loadedPlayer.GetComponent<TagComponent>().Tag, "Player");
 	EXPECT_NEAR(loadedPlayer.GetComponent<TransformComponent>().Position.x, 100.0f, 0.01f);
 	EXPECT_NEAR(loadedPlayer.GetComponent<TransformComponent>().Position.y, 200.0f, 0.01f);
-	EXPECT_NEAR(loadedPlayer.GetComponent<TransformComponent>().Rotation, 45.0f, 0.01f);
+	EXPECT_NEAR(std::remainder(loadedPlayer.GetComponent<TransformComponent>().GetRotationZ() - (45.0f), glm::two_pi<float>()), 0.0f, 0.01f); // Radians: the same direction
 	EXPECT_TRUE(loadedPlayer.HasComponent<VelocityComponent>());
 	EXPECT_NEAR(loadedPlayer.GetComponent<VelocityComponent>().Velocity.x, 10.0f, 0.01f);
 
@@ -106,7 +109,7 @@ TEST_F(EndToEndSceneTests, ParentChildHierarchy_PreservedAcrossSaveLoad)
 {
 	// Create parent-child hierarchy
 	Entity parent = m_Scene->CreateEntity("Parent");
-	parent.GetComponent<TransformComponent>().Position = glm::vec2(100.0f, 100.0f);
+	parent.GetComponent<TransformComponent>().SetPosition(100.0f, 100.0f);
 
 	Entity child1 = m_Scene->CreateEntity("Child1");
 	Entity child2 = m_Scene->CreateEntity("Child2");
@@ -223,7 +226,7 @@ TEST_F(EndToEndSceneTests, ComponentRegistry_RegisterSerializeDeserialize)
 {
 	// Create entity with registered components
 	Entity entity = m_Scene->CreateEntity("TestEntity");
-	entity.GetComponent<TransformComponent>().Position = glm::vec2(42.0f, 84.0f);
+	entity.GetComponent<TransformComponent>().SetPosition(42.0f, 84.0f);
 	entity.AddComponent<VelocityComponent>(glm::vec2(1.0f, 2.0f));
 
 	uint64_t uuid = entity.GetComponent<UUIDComponent>().UUID;
@@ -288,7 +291,7 @@ TEST_F(EndToEndSceneTests, LargeScene_SerializeDeserialize)
 	for (int i = 0; i < 100; i++)
 	{
 		Entity entity = m_Scene->CreateEntity("Entity" + std::to_string(i));
-		entity.GetComponent<TransformComponent>().Position = glm::vec2((float)i, (float)i * 2);
+		entity.GetComponent<TransformComponent>().SetPosition((float)i, (float)i * 2);
 		entity.AddComponent<VelocityComponent>(glm::vec2((float)i * 0.1f, (float)i * 0.2f));
 		uuids.push_back(entity.GetComponent<UUIDComponent>().UUID);
 	}
@@ -320,7 +323,7 @@ TEST_F(EndToEndSceneTests, LargeScene_SerializeDeserialize)
 TEST_F(EndToEndSceneTests, MultipleSaveLoadCycles_DataIntegrity)
 {
 	Entity entity = m_Scene->CreateEntity("PersistentEntity");
-	entity.GetComponent<TransformComponent>().Position = glm::vec2(1.0f, 1.0f);
+	entity.GetComponent<TransformComponent>().SetPosition(1.0f, 1.0f);
 	uint64_t uuid = entity.GetComponent<UUIDComponent>().UUID;
 
 	// First save/load cycle
@@ -333,7 +336,7 @@ TEST_F(EndToEndSceneTests, MultipleSaveLoadCycles_DataIntegrity)
 
 	// Modify and save again
 	Entity loaded = scene2->FindEntityByUUID(uuid);
-	loaded.GetComponent<TransformComponent>().Position = glm::vec2(2.0f, 2.0f);
+	loaded.GetComponent<TransformComponent>().SetPosition(2.0f, 2.0f);
 
 	SceneSerializer serializer2(scene2.get());
 	serializer2.Serialize(m_TestFilePath);

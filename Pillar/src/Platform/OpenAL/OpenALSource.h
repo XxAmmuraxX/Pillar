@@ -2,6 +2,7 @@
 
 #include "Pillar/Audio/AudioSource.h"
 #include <AL/al.h>
+#include <cstdint>
 
 namespace Pillar {
 
@@ -61,10 +62,13 @@ namespace Pillar {
         float GetPlaybackPosition() const override;
 
         // Internal
-        uint32_t GetSourceID() const override { return m_SourceID; }
+        uint32_t GetSourceID() const override { return HasValidContext() ? m_SourceID : 0; }
 
     private:
+        bool HasValidContext() const;
+
         ALuint m_SourceID = 0;
+        uint64_t m_ContextGeneration = 0;
         std::shared_ptr<AudioBuffer> m_Buffer;
         
         // Cached properties

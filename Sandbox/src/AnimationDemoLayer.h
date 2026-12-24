@@ -11,6 +11,7 @@
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include <imgui.h>
 #include <glm/gtc/matrix_transform.hpp>
+#include <cstdint>
 #include <memory>
 #include <vector>
 #include <string>
@@ -74,11 +75,8 @@ public:
 		}
 
 		// Clear screen
-		Pillar::Renderer2D::SetClearColor({ 0.15f, 0.15f, 0.2f, 1.0f });
-		Pillar::Renderer2D::Clear();
-
 		// Begin scene
-		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
+		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), { 0.15f, 0.15f, 0.2f, 1.0f });
 
 		// Render all animated entities
 		auto& registry = m_Scene->GetRegistry();
@@ -90,14 +88,14 @@ public:
 			auto& sprite = view.get<Pillar::SpriteComponent>(entity);
 			
 			// Only render if has valid texture
-			if (sprite.Texture)
+			if (sprite.GetTexture())
 			{
 			// Draw textured quad with UV coordinates from sprite
 			Pillar::Renderer2D::DrawQuad(
-				glm::vec3(transform.Position, 0.0f),  // Convert vec2 to vec3
-				transform.Scale,
+				transform.Position,
+				transform.GetScale2D(),
 				sprite.Color,
-				sprite.Texture,
+				sprite.GetTexture(),
 				sprite.TexCoordMin,  // Pass UV min
 				sprite.TexCoordMax,  // Pass UV max
 				sprite.FlipX,        // Horizontal flip
@@ -315,7 +313,7 @@ public:
 					float pos[2] = { transform.Position.x, transform.Position.y };
 					if (ImGui::DragFloat2("Position", pos, 0.1f))
 					{
-						transform.Position = glm::vec2(pos[0], pos[1]);
+						transform.SetPosition(pos[0], pos[1]);
 					}
 				}
 			}
@@ -339,7 +337,7 @@ private:
 			
 			// Use first frame of walk cycle for idle
 			Pillar::AnimationFrame frame;
-			frame.TexturePath = "character_walk_cycle.png";
+			frame.TextureID = Pillar::AssetRegistry::Get().Resolve("character_walk_cycle.png");
 			frame.Duration = 1.0f;
 			// First frame (leftmost): 0.0 to 1/6 = 0.1667
 			frame.UVMin = { 0.0f, 0.0f };
@@ -367,7 +365,7 @@ private:
 			for (int i = 0; i < 6; i++)
 			{
 				Pillar::AnimationFrame frame;
-				frame.TexturePath = "character_walk_cycle.png";
+				frame.TextureID = Pillar::AssetRegistry::Get().Resolve("character_walk_cycle.png");
 				frame.Duration = 0.1f;  // 100ms per frame = 10 FPS
 				
 				// Calculate UV coordinates for this frame
@@ -403,7 +401,7 @@ private:
 			
 			// Frame 1: windup (use frame 1 of walk cycle)
 			Pillar::AnimationFrame frame1;
-			frame1.TexturePath = "character_walk_cycle.png";
+			frame1.TextureID = Pillar::AssetRegistry::Get().Resolve("character_walk_cycle.png");
 			frame1.Duration = 0.1f;
 			frame1.UVMin = { 1 * frameWidth, 0.0f };
 			frame1.UVMax = { 2 * frameWidth, 1.0f };
@@ -411,7 +409,7 @@ private:
 			
 			// Frame 2: jump (use frame 3 of walk cycle)
 			Pillar::AnimationFrame frame2;
-			frame2.TexturePath = "character_walk_cycle.png";
+			frame2.TextureID = Pillar::AssetRegistry::Get().Resolve("character_walk_cycle.png");
 			frame2.Duration = 0.2f;
 			frame2.UVMin = { 3 * frameWidth, 0.0f };
 			frame2.UVMax = { 4 * frameWidth, 1.0f };
@@ -419,7 +417,7 @@ private:
 			
 			// Frame 3: land (use frame 5 of walk cycle)
 			Pillar::AnimationFrame frame3;
-			frame3.TexturePath = "character_walk_cycle.png";
+			frame3.TextureID = Pillar::AssetRegistry::Get().Resolve("character_walk_cycle.png");
 			frame3.Duration = 0.1f;
 			frame3.UVMin = { 5 * frameWidth, 0.0f };
 			frame3.UVMax = { 6 * frameWidth, 1.0f };
@@ -451,8 +449,8 @@ private:
 		float x = ((rand() % 200) - 100) / 50.0f;  // -2 to +2
 		float y = ((rand() % 200) - 100) / 50.0f;  // -2 to +2
 		auto& transform = entity.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec2(x, y);
-		transform.Scale = glm::vec2(0.5f, 0.5f);
+		transform.SetPosition(x, y);
+		transform.SetScale(0.5f, 0.5f);
 		
 		// Add sprite component (texture and UVs will be set by AnimationSystem)
 		auto& sprite = entity.AddComponent<Pillar::SpriteComponent>();

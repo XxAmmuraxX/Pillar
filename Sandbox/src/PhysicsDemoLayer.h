@@ -88,11 +88,8 @@ public:
 		m_XPCollectionSystem->OnUpdate(dt);
 
 		// Render
-		Pillar::Renderer2D::SetClearColor({ 0.1f, 0.1f, 0.15f, 1.0f });
-		Pillar::Renderer2D::Clear();
-
 		Pillar::Renderer2D::ResetStats();
-		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
+		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), { 0.1f, 0.1f, 0.15f, 1.0f });
 
 		// Draw all entities
 		DrawEntities();
@@ -126,28 +123,28 @@ private:
 		// Bottom wall
 		auto wall = m_Scene->CreateEntity("Wall");
 		auto& transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec2(0.0f, -8.0f);
+		transform.SetPosition(0.0f, -8.0f);
 		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
 		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(15.0f, 0.5f)));
 
 		// Top wall
 		wall = m_Scene->CreateEntity("Wall");
 		transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec2(0.0f, 8.0f);
+		transform.SetPosition(0.0f, 8.0f);
 		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
 		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(15.0f, 0.5f)));
 
 		// Left wall
 		wall = m_Scene->CreateEntity("Wall");
 		transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec2(-15.0f, 0.0f);
+		transform.SetPosition(-15.0f, 0.0f);
 		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
 		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(0.5f, 8.0f)));
 
 		// Right wall
 		wall = m_Scene->CreateEntity("Wall");
 		transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec2(15.0f, 0.0f);
+		transform.SetPosition(15.0f, 0.0f);
 		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
 		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(0.5f, 8.0f)));
 	}
@@ -156,7 +153,7 @@ private:
 	{
 		m_Player = m_Scene->CreateEntity("Player");
 		auto& transform = m_Player.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec2(0.0f, 0.0f);
+		transform.SetPosition(0.0f, 0.0f);
 
 		m_Player.AddComponent<Pillar::RigidbodyComponent>(b2_dynamicBody);
 		auto& rb = m_Player.GetComponent<Pillar::RigidbodyComponent>();
@@ -175,7 +172,7 @@ private:
 
 			auto enemy = m_Scene->CreateEntity("Enemy");
 			auto& transform = enemy.GetComponent<Pillar::TransformComponent>();
-			transform.Position = pos;
+			transform.SetPosition(pos);
 
 			enemy.AddComponent<Pillar::RigidbodyComponent>(b2_dynamicBody);
 			enemy.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Circle(0.4f));
@@ -191,7 +188,7 @@ private:
 
 			auto gem = m_Scene->CreateEntity("XPGem");
 			auto& transform = gem.GetComponent<Pillar::TransformComponent>();
-			transform.Position = glm::vec2(x, y);
+			transform.SetPosition(x, y);
 
 			gem.AddComponent<Pillar::VelocityComponent>();
 			gem.AddComponent<Pillar::XPGemComponent>(1);
@@ -248,7 +245,7 @@ private:
 		// Create bullet
 		auto bullet = m_Scene->CreateEntity("Bullet");
 		auto& transform = bullet.GetComponent<Pillar::TransformComponent>();
-		transform.Position = playerTransform.Position + direction * 0.6f; // Offset from player
+		transform.SetPosition(playerTransform.GetPosition2D() + direction * 0.6f); // Offset from player
 
 		bullet.AddComponent<Pillar::VelocityComponent>(direction * m_BulletSpeed);
 		bullet.AddComponent<Pillar::BulletComponent>(m_Player, 10.0f);
@@ -272,20 +269,20 @@ private:
 			glm::vec2 size = collider.Type == Pillar::ColliderType::Box ?
 				collider.HalfExtents * 2.0f : glm::vec2(collider.Radius * 2.0f);
 
-			if (transform.Rotation != 0.0f)
-				Pillar::Renderer2D::DrawRotatedQuad(transform.Position, size, transform.Rotation, { 0.3f, 0.3f, 0.3f, 1.0f });
+			if (transform.GetRotationZ() != 0.0f)
+				Pillar::Renderer2D::DrawRotatedQuad(transform.GetPosition2D(), size, transform.GetRotationZ(), { 0.3f, 0.3f, 0.3f, 1.0f });
 			else
-				Pillar::Renderer2D::DrawQuad(transform.Position, size, { 0.3f, 0.3f, 0.3f, 1.0f });
+				Pillar::Renderer2D::DrawQuad(transform.GetPosition2D(), size, { 0.3f, 0.3f, 0.3f, 1.0f });
 		}
 
 		// Draw player
 		if (m_Player)
 		{
 			auto& transform = m_Player.GetComponent<Pillar::TransformComponent>();
-			if (transform.Rotation != 0.0f)
-				Pillar::Renderer2D::DrawRotatedQuad(transform.Position, { 1.0f, 1.0f }, transform.Rotation, { 0.2f, 0.8f, 0.3f, 1.0f });
+			if (transform.GetRotationZ() != 0.0f)
+				Pillar::Renderer2D::DrawRotatedQuad(transform.GetPosition2D(), { 1.0f, 1.0f }, transform.GetRotationZ(), { 0.2f, 0.8f, 0.3f, 1.0f });
 			else
-				Pillar::Renderer2D::DrawQuad(transform.Position, { 1.0f, 1.0f }, { 0.2f, 0.8f, 0.3f, 1.0f });
+				Pillar::Renderer2D::DrawQuad(transform.GetPosition2D(), { 1.0f, 1.0f }, { 0.2f, 0.8f, 0.3f, 1.0f });
 		}
 
 		// Draw enemies
@@ -297,10 +294,10 @@ private:
 				continue;
 
 			auto& transform = enemyView.get<Pillar::TransformComponent>(entity);
-			if (transform.Rotation != 0.0f)
-				Pillar::Renderer2D::DrawRotatedQuad(transform.Position, { 0.8f, 0.8f }, transform.Rotation, { 0.9f, 0.2f, 0.2f, 1.0f });
+			if (transform.GetRotationZ() != 0.0f)
+				Pillar::Renderer2D::DrawRotatedQuad(transform.GetPosition2D(), { 0.8f, 0.8f }, transform.GetRotationZ(), { 0.9f, 0.2f, 0.2f, 1.0f });
 			else
-				Pillar::Renderer2D::DrawQuad(transform.Position, { 0.8f, 0.8f }, { 0.9f, 0.2f, 0.2f, 1.0f });
+				Pillar::Renderer2D::DrawQuad(transform.GetPosition2D(), { 0.8f, 0.8f }, { 0.9f, 0.2f, 0.2f, 1.0f });
 		}
 
 		// Draw XP gems
@@ -314,10 +311,10 @@ private:
 				glm::vec4(1.0f, 1.0f, 0.2f, 1.0f) :  // Yellow when attracted
 				glm::vec4(0.8f, 0.8f, 0.2f, 1.0f);   // Dim yellow otherwise
 
-			if (transform.Rotation != 0.0f)
-				Pillar::Renderer2D::DrawRotatedQuad(transform.Position, { 0.3f, 0.3f }, transform.Rotation, color);
+			if (transform.GetRotationZ() != 0.0f)
+				Pillar::Renderer2D::DrawRotatedQuad(transform.GetPosition2D(), { 0.3f, 0.3f }, transform.GetRotationZ(), color);
 			else
-				Pillar::Renderer2D::DrawQuad(transform.Position, { 0.3f, 0.3f }, color);
+				Pillar::Renderer2D::DrawQuad(transform.GetPosition2D(), { 0.3f, 0.3f }, color);
 		}
 
 		// Draw bullets
@@ -325,10 +322,10 @@ private:
 		for (auto entity : bulletView)
 		{
 			auto& transform = bulletView.get<Pillar::TransformComponent>(entity);
-			if (transform.Rotation != 0.0f)
-				Pillar::Renderer2D::DrawRotatedQuad(transform.Position, { 0.2f, 0.2f }, transform.Rotation, { 1.0f, 0.5f, 0.0f, 1.0f });
+			if (transform.GetRotationZ() != 0.0f)
+				Pillar::Renderer2D::DrawRotatedQuad(transform.GetPosition2D(), { 0.2f, 0.2f }, transform.GetRotationZ(), { 1.0f, 0.5f, 0.0f, 1.0f });
 			else
-				Pillar::Renderer2D::DrawQuad(transform.Position, { 0.2f, 0.2f }, { 1.0f, 0.5f, 0.0f, 1.0f });
+				Pillar::Renderer2D::DrawQuad(transform.GetPosition2D(), { 0.2f, 0.2f }, { 1.0f, 0.5f, 0.0f, 1.0f });
 		}
 	}
 

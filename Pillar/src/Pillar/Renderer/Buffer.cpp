@@ -1,54 +1,30 @@
 #include "Pillar/Renderer/Buffer.h"
-#include "Platform/OpenGL/OpenGLBuffer.h"
-#include "Pillar/Renderer/RenderAPI.h"
-#include "Pillar/Logger.h"
-
+#include "Pillar/Renderer/Renderer.h"
 
 namespace Pillar {
 
-    std::shared_ptr<VertexBuffer> VertexBuffer::Create(float* vertices, uint32_t size)
+    std::shared_ptr<VertexBuffer> VertexBuffer::Create(const void* vertices, uint32_t size)
     {
-        switch (RenderAPI::GetAPI())
-        {
-            case RendererAPI::OpenGL:
-                return std::make_shared<OpenGLVertexBuffer>(vertices, size);
-            case RendererAPI::None:
-                PIL_CORE_ASSERT(false, "RendererAPI::None is not supported!");
-                return nullptr;
-        }
-
-        PIL_CORE_ASSERT(false, "Unknown RendererAPI!");
-        return nullptr;
+        auto* device = Renderer::GetDevice();
+        return device ? device->CreateVertexBuffer(vertices, size) : nullptr;
     }
 
     std::shared_ptr<VertexBuffer> VertexBuffer::Create(uint32_t size)
     {
-        switch (RenderAPI::GetAPI())
-        {
-            case RendererAPI::OpenGL:
-                return std::make_shared<OpenGLVertexBuffer>(size);
-            case RendererAPI::None:
-                PIL_CORE_ASSERT(false, "RendererAPI::None is not supported!");
-                return nullptr;
-        }
-
-        PIL_CORE_ASSERT(false, "Unknown RendererAPI!");
-        return nullptr;
+        auto* device = Renderer::GetDevice();
+        return device ? device->CreateVertexBuffer(size) : nullptr;
     }
 
-    std::shared_ptr<IndexBuffer> IndexBuffer::Create(uint32_t* indices, uint32_t count)
+    std::shared_ptr<IndexBuffer> IndexBuffer::Create(const uint32_t* indices, uint32_t count)
     {
-        switch (RenderAPI::GetAPI())
-        {
-            case RendererAPI::OpenGL:
-                return std::make_shared<OpenGLIndexBuffer>(indices, count);
-            case RendererAPI::None:
-                PIL_CORE_ASSERT(false, "RendererAPI::None is not supported!");
-                return nullptr;
-        }
+        auto* device = Renderer::GetDevice();
+        return device ? device->CreateIndexBuffer(indices, count) : nullptr;
+    }
 
-        PIL_CORE_ASSERT(false, "Unknown RendererAPI!");
-        return nullptr;
+    std::shared_ptr<IndexBuffer> IndexBuffer::Create(const uint16_t* indices, uint32_t count)
+    {
+        auto* device = Renderer::GetDevice();
+        return device ? device->CreateIndexBuffer(indices, count) : nullptr;
     }
 
 }

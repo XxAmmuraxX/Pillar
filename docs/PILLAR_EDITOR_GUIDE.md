@@ -30,11 +30,12 @@ A comprehensive guide to using the PillarEditor for 2D game development with the
 
 ## Introduction
 
-PillarEditor is a professional 2D game editor built on top of the Pillar Engine. It provides a visual interface for creating and editing game scenes, managing entities, configuring components, and testing your game in real-time.
+PillarEditor is a 2D and 3D game editor built on top of the Pillar Engine. It provides a visual interface for creating and editing game scenes, managing entities, configuring components, and testing your game in real-time.
 
 ### Key Features
 
 - **Visual Scene Editor** - Drag-and-drop entity creation and manipulation
+- **3D View** - Fly through the scene, click objects to select them, and import models from Blender
 - **Component-Based Architecture** - Add/remove components with live editing
 - **Play Mode Testing** - Test your game instantly without leaving the editor
 - **Transform Gizmos** - Visual translate, rotate, and scale tools
@@ -119,10 +120,12 @@ If you've rearranged panels and want to restore the default:
 
 #### File Menu
 - **New Scene** (Ctrl+N) - Create a blank scene
+- **New 3D Scene** - A scene with a floor, a cube, a sun and a 3D camera
 - **Open Scene** (Ctrl+O) - Load an existing scene
 - **Save Scene** (Ctrl+S) - Save current scene
 - **Save Scene As** (Ctrl+Shift+S) - Save scene with new name
-- **Recent Files** - Quick access to recently opened scenes
+- **Import 3D Model** - Add a `.glb` or `.gltf` file to the project and the scene, see [Importing 3D Models](#importing-3d-models)
+- **Add File IDs to Old Scenes** - Convert scenes that still store file paths, so that assets can be renamed safely
 - **Exit** - Close the editor
 
 #### Edit Menu
@@ -132,10 +135,15 @@ If you've rearranged panels and want to restore the default:
 
 #### View Menu
 - Toggle visibility of each panel
+- **3D View** (3) - Switch the viewport between 2D and 3D
+- **Reset Camera** (H)
 - Reset Layout - Restore default panel arrangement
 
 #### Entity Menu
 - **Create Entity** - Create a new empty entity
+- **Cube**, **Sphere**, **Plane** - Create a 3D shape
+- **Sun** - Light from one direction. A scene uses the first one it finds
+- **3D Camera** - What the player sees in a 3D game
 - **Create Template** - Create entity from template library
 
 ---
@@ -190,9 +198,9 @@ Each component has a collapsible header showing:
 
 **Non-removable.** Defines the entity's position, rotation, and scale.
 
-- **Position** (X, Y) - World space coordinates
-- **Rotation** (degrees) - Rotation angle in degrees
-- **Scale** (X, Y) - Size multiplier
+- **Position** (X, Y, Z) - Place in the scene. An entity with a parent counts from its parent
+- **Rotation** (X, Y, Z) - Turn around each axis in degrees. 2D games only use Z
+- **Scale** (X, Y, Z) - Size multiplier
 
 **Features:**
 - Drag values to adjust incrementally
@@ -271,11 +279,26 @@ Physics collision shape.
 ![Box Collider component with visualization in viewport](screenshots/box-collider-component.png)
 
 
+### Mesh (3D) Component
+
+Draws a 3D mesh.
+
+- **Mesh** - Pick one of the built-in shapes, or drag a `.mesh` file from the Content Browser
+- **Materials** - One for each part of the mesh. **New material** makes a file in `assets/materials`
+
+The material's own settings are below it: colour, textures, roughness, metal, glow and see-through. Changing a material changes every object that uses it.
+
+### Sun (3D) Component
+
+Light for 3D meshes. Turn the entity to change where the light comes from; its position means nothing. Sky light also reaches the sides that face away from the sun.
+
 ### Camera Component
 
 Makes entity act as a rendering camera.
 
-- **Orthographic Size** - Half-height of visible area in world units
+- **Projection** - 2D (orthographic) or 3D (perspective)
+- **Field of View**, **Near** - Perspective only: how wide the camera sees, and how close things may come
+- **Orthographic Size** - Height of the visible area in world units
 - **Primary** - Mark as the active rendering camera
 - **Fixed Aspect Ratio** - Maintain aspect ratio on window resize
 
@@ -305,6 +328,8 @@ Plays sprite animations using animation clips.
 Click **"Add Component"** button at bottom of Inspector to open component menu.
 
 **Available Components:**
+- Mesh (3D)
+- Sun (3D)
 - Velocity
 - Rigidbody
 - Box Collider
@@ -337,6 +362,19 @@ The Viewport displays your scene with real-time rendering. It supports camera na
 - **Mouse Wheel** - Zoom in/out
 - **F Key** - Focus on selected entity
 - **Alt+Mouse Wheel** - Fine zoom control
+
+#### 3D View
+
+Press **3** or **3D view** in the toolbar. Opening a scene picks 2D or 3D by its camera.
+
+- **Right Mouse Button (Hold)** - Look around. While holding it, **W A S D** fly, **Q** and **E** go down and up, **Shift** is faster and the **Mouse Wheel** changes the speed
+- **Middle Mouse Button (Hold)** - Slide sideways, up and down
+- **Alt+Left Mouse Button** - Circle around what you look at
+- **Mouse Wheel** - Move closer or away
+- **F Key** - Focus on the selected entity and its children
+- **H Key** - Back to the start
+
+The red, green and blue lines are the X, Y and Z axes. The numbers in the corner show how long the CPU and the GPU take per frame and how many draw calls and triangles there are; **Stats** in the toolbar hides them. **World axes** switches the move and rotate handles between the world's directions and the object's own.
 
 #### Entity Selection
 
@@ -382,7 +420,10 @@ The Content Browser provides a file explorer for your project assets. It display
 
 ### Asset Types
 
+Every file gets a small `.meta` file beside it with its permanent ID and import settings. **Keep and commit these files.** Rename and delete assets here and not in Explorer, so that the `.meta` file goes along.
+
 #### Textures (PNG, JPG, TGA)
+- **Right-Click > Import Settings** - Pixel art or smooth, colour or data, and compression. Keep pixel art for sprites and sprite sheets; use smooth and compression for textures on 3D models
 - **Thumbnail Preview** - Visual preview of image
 - **Drag to Inspector** - Add to Sprite component texture slot
 - **Double-Click** - Open in external image editor (if configured)
@@ -394,11 +435,25 @@ The Content Browser provides a file explorer for your project assets. It display
 #### Scene Files (.scene.json)
 - **Double-Click** - Open scene in editor
 
+#### 3D Models (.glb, .gltf) and Prefabs (.prefab.json)
+- **Double-Click** - Import the model, or add the prefab to the scene
+
 #### Animation Files (.anim.json)
 - **Drag to Entity in hierarchy** - Add to Animation component
 
 ![Content Browser showing asset folders](screenshots/content-browser-panel.png)
 
+
+### Importing 3D Models
+
+1. In Blender, use **File > Export > glTF 2.0** and keep the default settings. The format **glTF Binary (.glb)** puts everything in one file. Turn **Compression** off.
+2. In the editor, use **File > Import 3D Model** and choose the file.
+
+The model appears in the scene, selected. Its meshes, pictures, materials and a prefab are in `assets/models/<name>`. Double-click the prefab to add the model again.
+
+After changing the model in Blender, export and import it again. The files are updated in place and everything that uses them keeps working. Files that you changed yourself are left alone, and the Console says so.
+
+The Console also lists what the engine can't use yet and leaves out, such as lights, cameras, skeletons, animations and shape keys. Light the model with a **Sun** in the editor instead.
 
 ### Asset Operations
 

@@ -18,8 +18,8 @@
 #endif
 
 #ifdef PIL_ENABLE_ASSERTS
-	#define PIL_ASSERT(x, ...) { if(!(x)) { PIL_ERROR("Assertion Failed: {0}", __VA_ARGS__); __debugbreak(); } }
-	#define PIL_CORE_ASSERT(x, ...) { if(!(x)) { PIL_CORE_ERROR("Assertion Failed: {0}", __VA_ARGS__); __debugbreak(); } }
+	#define PIL_ASSERT(x, ...) do { if(!(x)) { PIL_ERROR("Assertion Failed: {0}", __VA_ARGS__); __debugbreak(); } } while(false)
+	#define PIL_CORE_ASSERT(x, ...) do { if(!(x)) { PIL_CORE_ERROR("Assertion Failed: {0}", __VA_ARGS__); __debugbreak(); } } while(false)
 #else
 	#define PIL_ASSERT(x, ...)
 	#define PIL_CORE_ASSERT(x, ...)

@@ -27,6 +27,7 @@
 #include "Panels/LayerEditorPanel.h"
 #include "TemplateManager.h"
 #include "Utils/AnimationLibraryManager.h"
+#include "Utils/ModelImport.h"
 #include <memory>
 #include <string>
 
@@ -80,12 +81,23 @@ namespace PillarEditor {
         void SetupDockspace();
         void ResetDockspaceLayout();
         void CreateDefaultEntities();
+        void CreateDefault3DEntities();
+        // Selects a new entity and makes adding it something that can be undone.
+        void FinishAdding(Pillar::Entity entity);
+        void PlacePrefab(const std::filesystem::path& prefab);
+        void ImportModel();
+        void OpenAsset(const std::filesystem::path& file);
+        Pillar::Entity CreateMeshEntity(const std::string& name, Pillar::AssetID mesh);
+        Pillar::Entity CreateSunEntity();
+        Pillar::Entity Create3DCameraEntity();
 
         bool OnKeyPressed(Pillar::KeyPressedEvent& e);
+        void AddFileIDs();
 
     public:
         // Command system access for panels
         CommandHistory& GetCommandHistory() { return m_CommandHistory; }
+        void DeleteEntity(Pillar::Entity entity); // Can be undone. Its children go with it.
         std::shared_ptr<Pillar::Scene> GetActiveScene() { return m_ActiveScene; }
         EditorState GetEditorState() const { return m_EditorState; }
         TemplateManager& GetTemplateManager() { return m_TemplateManager; }
@@ -119,6 +131,7 @@ namespace PillarEditor {
         std::unique_ptr<InspectorPanel> m_InspectorPanel;
         std::unique_ptr<ViewportPanel> m_ViewportPanel;
         std::unique_ptr<ContentBrowserPanel> m_ContentBrowserPanel;
+        ModelImport m_ModelImport;
         std::unique_ptr<ConsolePanel> m_ConsolePanel;
         std::unique_ptr<TemplateLibraryPanel> m_TemplateLibraryPanel;
         std::unique_ptr<AnimationEditorPanel> m_AnimationEditorPanel;

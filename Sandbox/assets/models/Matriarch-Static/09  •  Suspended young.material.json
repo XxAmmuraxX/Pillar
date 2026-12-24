@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "shading": "lit",
+  "surface": "solid",
+  "twoSided": true,
+  "baseColor": [
+    0.511667788028717,
+    0.25524210929870605,
+    0.15170371532440186,
+    1.0
+  ],
+  "baseColorTexture": "0000000000000000",
+  "baseColorTexturePath": "",
+  "metallic": 0.0,
+  "roughness": 0.6700000166893005,
+  "metallicRoughnessTexture": "0000000000000000",
+  "metallicRoughnessTexturePath": "",
+  "normalTexture": "0000000000000000",
+  "normalTexturePath": "",
+  "normalStrength": 1.0,
+  "emissive": [
+    0.627020001411438,
+    0.2098889946937561,
+    0.09164662659168243
+  ],
+  "emissiveStrength": 1.0,
+  "emissiveTexture": "0000000000000000",
+  "emissiveTexturePath": "",
+  "alphaCutoff": 0.5,
+  "texCoordScale": [
+    1.0,
+    1.0
+  ],
+  "texCoordOffset": [
+    0.0,
+    0.0
+  ]
+}

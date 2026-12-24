@@ -25,7 +25,7 @@ namespace {
 TEST(SceneTests, Constructor_CreatesEmptyScene)
 {
 	Scene scene;
-	EXPECT_EQ(scene.GetRegistry().size(), 0);
+	EXPECT_EQ(scene.GetEntityCount(), 0);
 }
 
 TEST(SceneTests, CreateEntity_ReturnsValidEntity)
@@ -61,7 +61,7 @@ TEST(SceneTests, CreateMultipleEntities_AllValid)
 	EXPECT_TRUE(entity3);
 	EXPECT_NE(entity1, entity2);
 	EXPECT_NE(entity2, entity3);
-	EXPECT_EQ(scene.GetRegistry().size(), 3);
+	EXPECT_EQ(scene.GetEntityCount(), 3);
 }
 
 TEST(SceneTests, DestroyEntity_RemovesEntity)
@@ -70,14 +70,12 @@ TEST(SceneTests, DestroyEntity_RemovesEntity)
 	Entity entity = scene.CreateEntity("TestEntity");
 	entt::entity handle = entity;
 	EXPECT_TRUE(entity);
-	EXPECT_EQ(scene.GetRegistry().size(), 1);
+	EXPECT_EQ(scene.GetEntityCount(), 1);
 
 	scene.DestroyEntity(entity);
 	// After destroying, the registry should not have the entity anymore
 	EXPECT_FALSE(scene.GetRegistry().valid(handle));
-	// Registry might still have size > 0 due to internal storage, 
-	// so we check entity count using alive() instead
-	EXPECT_EQ(scene.GetRegistry().alive(), 0);
+	EXPECT_EQ(scene.GetEntityCount(), 0);
 }
 
 TEST(SceneTests, DestroyEntity_InvalidatesHandle)
@@ -112,7 +110,7 @@ TEST(SceneTests, TransformComponent_DefaultValues)
 	auto& transform = entity.GetComponent<TransformComponent>();
 	EXPECT_EQ(transform.Position.x, 0.0f);
 	EXPECT_EQ(transform.Position.y, 0.0f);
-	EXPECT_EQ(transform.Rotation, 0.0f);
+	EXPECT_EQ(transform.GetRotationZ(), 0.0f);
 	EXPECT_EQ(transform.Scale.x, 1.0f);
 	EXPECT_EQ(transform.Scale.y, 1.0f);
 }
@@ -123,9 +121,9 @@ TEST(SceneTests, TransformComponent_GetTransform)
 	Entity entity = scene.CreateEntity();
 
 	auto& transform = entity.GetComponent<TransformComponent>();
-	transform.Position = glm::vec2(10.0f, 20.0f);
-	transform.Rotation = glm::radians(45.0f);
-	transform.Scale = glm::vec2(2.0f, 2.0f);
+	transform.SetPosition(10.0f, 20.0f);
+	transform.SetRotationZ(glm::radians(45.0f));
+	transform.SetScale(2.0f, 2.0f);
 
 	glm::mat4 mat = transform.GetTransform();
 

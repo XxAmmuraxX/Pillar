@@ -1,4 +1,5 @@
 #include "AnimationSystem.h"
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Scene.h"
 #include "Pillar/ECS/Components/Rendering/AnimationComponent.h"
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
@@ -192,24 +193,12 @@ namespace Pillar {
 		auto& registry = m_Scene->GetRegistry();
 		auto& sprite = registry.get<SpriteComponent>(entity);
 
-		// Update texture if needed
-		if (!frame.TexturePath.empty())
+		// The sprite's own TextureID stays, because it is what the scene saves.
+		if (frame.TextureID)
 		{
-			// Cache textures to avoid reloading every frame
-			static std::unordered_map<std::string, std::shared_ptr<Texture2D>> s_TextureCache;
-
-			auto it = s_TextureCache.find(frame.TexturePath);
-			if (it == s_TextureCache.end())
-			{
-				// Load and cache new texture
-				auto texture = Texture2D::Create(frame.TexturePath);
-				s_TextureCache[frame.TexturePath] = texture;
+			const auto& texture = AssetRegistry::Get().GetTexture(frame.TextureID);
+			if (sprite.Texture != texture)
 				sprite.Texture = texture;
-			}
-			else
-			{
-				sprite.Texture = it->second;
-			}
 		}
 
 		// Update UV coordinates unless locked by editor

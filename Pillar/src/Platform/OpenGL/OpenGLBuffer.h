@@ -1,43 +1,49 @@
 #pragma once
 
 #include "Pillar/Renderer/Buffer.h"
+#include "Platform/OpenGL/OpenGLDynamicBuffer.h"
 #include <cstdint>
+#include <memory>
 
 namespace Pillar {
 
     class OpenGLVertexBuffer : public VertexBuffer
     {
     public:
-        OpenGLVertexBuffer(float* vertices, uint32_t size);
-        OpenGLVertexBuffer(uint32_t size);
+        OpenGLVertexBuffer(const void* vertices, uint32_t size);
+        OpenGLVertexBuffer(OpenGLGraphicsDevice& device, uint32_t size);
         virtual ~OpenGLVertexBuffer();
 
-        virtual void Bind() const override;
-        virtual void Unbind() const override;
+        virtual void SetData(const void* data, uint32_t size, uint32_t offset = 0) override;
 
-        virtual const BufferLayout& GetLayout() const override { return m_Layout; }
-        virtual void SetLayout(const BufferLayout& layout) override { m_Layout = layout; }
+        virtual uint32_t GetSize() const override { return m_Size; }
+        virtual bool IsDynamic() const override { return m_Dynamic != nullptr; }
 
-        virtual void SetData(const void* data, uint32_t size) override;
+        uint32_t GetRendererID() const { return m_Dynamic ? m_Dynamic->GetID() : m_RendererID; }
+        // Where the vertices start for the current frame.
+        uint32_t GetOffset() const { return m_Dynamic ? m_Dynamic->GetOffset() : 0; }
 
     private:
-        uint32_t m_RendererID;
-        BufferLayout m_Layout;
+        uint32_t m_RendererID = 0; // Vertices that never change.
+        uint32_t m_Size = 0;
+        std::unique_ptr<OpenGLDynamicBuffer> m_Dynamic;
     };
 
     class OpenGLIndexBuffer : public IndexBuffer
     {
     public:
-        OpenGLIndexBuffer(uint32_t* indices, uint32_t count);
+        OpenGLIndexBuffer(const void* indices, uint32_t count, uint32_t indexSize);
         virtual ~OpenGLIndexBuffer();
 
-        virtual void Bind() const override;
-        virtual void Unbind() const override;
         virtual uint32_t GetCount() const override { return m_Count; }
+        virtual uint32_t GetIndexSize() const override { return m_IndexSize; }
+
+        uint32_t GetRendererID() const { return m_RendererID; }
 
     private:
         uint32_t m_RendererID;
         uint32_t m_Count;
+        uint32_t m_IndexSize;
     };
 
 }

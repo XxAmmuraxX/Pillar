@@ -3,7 +3,10 @@
 #include "InspectorPanel.h"
 #include "../SelectionContext.h"
 #include "../Utils/FileDialog.h"
+#include "Pillar/Assets/AssetRegistry.h"
+#include "Pillar/ECS/Components/Rendering/AnimationClip.h"
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
+#include "Pillar/Utils/AnimationLoader.h"
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 #include <algorithm>
@@ -26,7 +29,7 @@ namespace PillarEditor {
         // Toolbar
         if (ImGui::Button("Load Texture..."))
         {
-            auto filePath = FileDialog::OpenFile("Image Files (*.png;*.jpg;*.jpeg;*.bmp;*.tga)\0*.png;*.jpg;*.jpeg;*.bmp;*.tga\0All Files (*.*)\0*.*\0");
+            auto filePath = FileDialog::OpenFile(L"Image Files (*.png;*.jpg;*.jpeg;*.bmp;*.tga)\0*.png;*.jpg;*.jpeg;*.bmp;*.tga\0All Files (*.*)\0*.*\0");
             if (filePath.has_value())
             {
                 LoadTexture(filePath.value());
@@ -145,11 +148,10 @@ namespace PillarEditor {
                         sprite.TexCoordMin = m_SelectedCellMin;
                         sprite.TexCoordMax = m_SelectedCellMax;
                         
-                        // Also set the texture if loaded
                         if (m_Texture)
                         {
-                            sprite.Texture = m_Texture;
-                            sprite.TexturePath = m_TexturePath;
+                            sprite.TextureID = Pillar::AssetRegistry::Get().Resolve(m_TexturePath);
+                            sprite.Texture = m_TexturePath.empty() ? m_Texture : nullptr;
                         }
                         
                         ConsolePanel::Log("✅ Applied frame [" + std::to_string(m_SelectedCol) + ", " + std::to_string(m_SelectedRow) + "] to sprite", LogLevel::Info);
@@ -342,7 +344,7 @@ namespace PillarEditor {
         // Draw texture
         ImDrawList* drawList = ImGui::GetWindowDrawList();
         drawList->AddImage(
-            (void*)(intptr_t)m_Texture->GetRendererID(),
+            (ImTextureID)m_Texture->GetImGuiTextureID(),
             imagePos,
             ImVec2(imagePos.x + displaySize.x, imagePos.y + displaySize.y),
             ImVec2(0, 1), ImVec2(1, 0)
@@ -828,7 +830,7 @@ namespace PillarEditor {
                 
                 if (ImGui::ImageButton(
                     ("frame_" + std::to_string(i)).c_str(),
-                    (ImTextureID)(intptr_t)m_Texture->GetRendererID(),
+                    (ImTextureID)m_Texture->GetImGuiTextureID(),
                     ImVec2(thumbnailSize, thumbnailSize),
                     uvMin, uvMax,
                     ImVec4(0, 0, 0, 1), tintColor))
@@ -946,68 +948,26 @@ namespace PillarEditor {
             return;
         }
         
-        // Create animation clip JSON in AnimationLoader format
+        Pillar::AnimationClip clip;
+        const std::string baseName = std::filesystem::u8path(m_TexturePath).stem().u8string() + "_animation";
+        const Pillar::AssetID texture = Pillar::AssetRegistry::Get().Resolve(m_TexturePath);
+        for (const auto& frame : m_FrameLibrary)
+            clip.Frames.emplace_back(texture, 0.1f, frame.UVMin, frame.UVMax);
+
         try
         {
-            nlohmann::json animJson;
-            
-            // Extract filename from path for animation name
-            std::filesystem::path texPath(m_TexturePath);
-            std::string animName = texPath.stem().string() + "_animation";
-            
-            // Animation metadata (matches AnimationLoader format)
-            animJson["name"] = animName;
-            animJson["loop"] = true;
-            animJson["playbackSpeed"] = 1.0f;
-            
-            // Frames array (per-frame format with texturePath and duration)
-            nlohmann::json framesArray = nlohmann::json::array();
-            for (const auto& frame : m_FrameLibrary)
-            {
-                nlohmann::json frameJson;
-                frameJson["texturePath"] = m_TexturePath;  // Required by AnimationLoader
-                frameJson["duration"] = 0.1f;              // Per-frame duration (100ms default)
-                frameJson["uvMin"] = { frame.UVMin.x, frame.UVMin.y };
-                frameJson["uvMax"] = { frame.UVMax.x, frame.UVMax.y };
-                framesArray.push_back(frameJson);
-            }
-            animJson["frames"] = framesArray;
-            
-            // Events array (empty by default, can be edited later)
-            animJson["events"] = nlohmann::json::array();
-            
-            // Save to assets/animations/ directory (auto-create if needed)
-            std::filesystem::path animDir = "assets/animations";
-            if (!std::filesystem::exists(animDir))
-            {
-                std::filesystem::create_directories(animDir);
-                PIL_INFO("Created animations directory: {}", animDir.string());
-            }
-            
-            // Generate unique filename in animations folder
-            std::string animPath = (animDir / (animName + ".anim.json")).string();
-            
-            // Add number suffix if file already exists
-            int counter = 1;
-            while (std::filesystem::exists(animPath))
-            {
-                animPath = (animDir / (animName + "_" + std::to_string(counter) + ".anim.json")).string();
-                counter++;
-            }
-            
-            std::ofstream file(animPath);
-            if (!file.is_open())
-            {
-                ConsolePanel::Log("Failed to create animation file: " + animPath, LogLevel::Error);
-                return;
-            }
-            
-            file << animJson.dump(2);  // 2-space indent for consistency with AnimationLoader
-            file.close();
-            
-            ConsolePanel::Log("Exported animation clip '" + animName + "' with " + 
-                            std::to_string(m_FrameLibrary.size()) + " frames to: " + animPath, LogLevel::Info);
-            ConsolePanel::Log("Animation format is compatible with AnimationSystem", LogLevel::Info);
+            const auto folder = Pillar::AssetRegistry::Get().GetRoot() / "animations";
+            std::filesystem::create_directories(folder);
+            clip.Name = baseName;
+            for (int i = 1; std::filesystem::exists(folder / (clip.Name + ".anim.json")); i++)
+                clip.Name = baseName + "_" + std::to_string(i);
+
+            const auto file = folder / (clip.Name + ".anim.json");
+            if (Pillar::AnimationLoader::SaveToJSON(clip, file.u8string()))
+                ConsolePanel::Log("Exported animation clip '" + clip.Name + "' with " + std::to_string(clip.Frames.size()) +
+                                  " frames to: " + file.u8string(), LogLevel::Info);
+            else
+                ConsolePanel::Log("Failed to write " + file.u8string(), LogLevel::Error);
         }
         catch (const std::exception& e)
         {

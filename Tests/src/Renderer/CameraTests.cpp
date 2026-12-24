@@ -2,6 +2,9 @@
 // Tests for OrthographicCamera and OrthographicCameraController: verifies
 // construction, transform updates, zoom/rotation behavior, and event handling.
 #include "Pillar/Renderer/OrthographicCamera.h"
+#include "Pillar/Renderer/PerspectiveCamera.h"
+#include <cmath>
+#include <limits>
 #include "Pillar/Renderer/OrthographicCameraController.h"
 #include "Pillar/Events/MouseEvent.h"
 #include "Pillar/Events/ApplicationEvent.h"
@@ -22,6 +25,15 @@ TEST(OrthographicCameraTests, Constructor_SetsProjectionMatrix) {
     
     // Projection matrix should not be identity
     EXPECT_NE(projection, glm::mat4(1.0f));
+}
+
+TEST(OrthographicCameraTests, ReversesDepthSoHigherZIsNearer) {
+    OrthographicCamera camera(-1.0f, 1.0f, -1.0f, 1.0f);
+    auto depth = [&](float z) { return (camera.GetViewProjectionMatrix() * glm::vec4(0.0f, 0.0f, z, 1.0f)).z; };
+
+    EXPECT_NEAR(depth(200.0f), 1.0f, 1e-5f);
+    EXPECT_NEAR(depth(0.0f), 0.5f, 1e-5f);
+    EXPECT_NEAR(depth(-200.0f), 0.0f, 1e-5f);
 }
 
 TEST(OrthographicCameraTests, Constructor_InitializesDefaultPosition) {
@@ -392,4 +404,46 @@ TEST(CameraControllerTests, VeryLargeDeltaTime_DoesNotBreakCamera) {
     // Zoom level should be valid
     EXPECT_FALSE(std::isnan(controller.GetZoomLevel()));
     EXPECT_FALSE(std::isinf(controller.GetZoomLevel()));
+}
+
+// ==============================
+// PerspectiveCamera Tests
+// ==============================
+
+TEST(PerspectiveCameraTests, ReversesDepthAndScalesByAspectRatio) {
+    PerspectiveCamera camera(glm::radians(90.0f), 2.0f, 1.0f);
+    auto project = [&](const glm::vec3& point) {
+        const glm::vec4 clip = camera.GetViewProjectionMatrix() * glm::vec4(point, 1.0f);
+        return glm::vec3(clip) / clip.w;
+    };
+
+    // Depth is the near distance divided by the distance: 1 at the near plane, towards 0 far away.
+    EXPECT_NEAR(project({ 0.0f, 0.0f, -1.0f }).z, 1.0f, 1e-5f);
+    EXPECT_NEAR(project({ 0.0f, 0.0f, -10.0f }).z, 0.1f, 1e-5f);
+    EXPECT_GT(project({ 0.0f, 0.0f, -1e6f }).z, 0.0f);
+    EXPECT_NEAR(project({ 0.0f, 0.0f, -1e6f }).z, 0.0f, 1e-5f);
+    EXPECT_NEAR(project({ 2.0f, 1.0f, -2.0f }).x, 0.5f, 1e-5f);
+    EXPECT_NEAR(project({ 2.0f, 1.0f, -2.0f }).y, 0.5f, 1e-5f);
+}
+
+TEST(PerspectiveCameraTests, IgnoresDegenerateAspectRatios) {
+    PerspectiveCamera camera(glm::radians(60.0f), 1.5f);
+    const glm::mat4 projection = camera.GetProjectionMatrix();
+
+    camera.SetAspectRatio(0.0f);
+    camera.SetAspectRatio(-1.0f);
+    camera.SetAspectRatio(std::numeric_limits<float>::infinity());
+
+    EXPECT_EQ(camera.GetAspectRatio(), 1.5f);
+    EXPECT_EQ(camera.GetProjectionMatrix(), projection);
+}
+
+TEST(PerspectiveCameraTests, LookAtPlacesTargetAtScreenCentre) {
+    PerspectiveCamera camera(glm::radians(60.0f), 1.0f);
+    camera.LookAt({ 3.0f, 2.0f, 5.0f }, { 1.0f, 0.0f, 0.0f });
+
+    const glm::vec4 clip = camera.GetViewProjectionMatrix() * glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
+    EXPECT_NEAR(clip.x / clip.w, 0.0f, 1e-5f);
+    EXPECT_NEAR(clip.y / clip.w, 0.0f, 1e-5f);
+    EXPECT_EQ(camera.GetPosition(), glm::vec3(3.0f, 2.0f, 5.0f));
 }

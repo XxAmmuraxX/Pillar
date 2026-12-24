@@ -62,6 +62,7 @@ namespace Pillar {
         }
 
         // Set initial listener properties
+        OpenALContext::ClearError();
         alListenerf(AL_GAIN, s_MasterVolume);
         alListener3f(AL_POSITION, s_ListenerPosition.x, s_ListenerPosition.y, s_ListenerPosition.z);
         alListener3f(AL_VELOCITY, s_ListenerVelocity.x, s_ListenerVelocity.y, s_ListenerVelocity.z);
@@ -70,6 +71,7 @@ namespace Pillar {
             s_ListenerUp.x, s_ListenerUp.y, s_ListenerUp.z
         };
         alListenerfv(AL_ORIENTATION, orientation);
+        OpenALContext::CheckError("initialize listener properties");
 
         PIL_CORE_INFO("AudioEngine: Initialized successfully");
     }
@@ -144,6 +146,7 @@ namespace Pillar {
         
         if (OpenALContext::IsInitialized())
         {
+            OpenALContext::ClearError();
             alListenerf(AL_GAIN, s_MasterVolume);
             OpenALContext::CheckError("SetMasterVolume");
         }
@@ -257,6 +260,7 @@ namespace Pillar {
         
         if (OpenALContext::IsInitialized())
         {
+            OpenALContext::ClearError();
             alListener3f(AL_POSITION, position.x, position.y, position.z);
             OpenALContext::CheckError("SetListenerPosition");
         }
@@ -273,6 +277,7 @@ namespace Pillar {
         
         if (OpenALContext::IsInitialized())
         {
+            OpenALContext::ClearError();
             alListener3f(AL_VELOCITY, velocity.x, velocity.y, velocity.z);
             OpenALContext::CheckError("SetListenerVelocity");
         }
@@ -285,6 +290,7 @@ namespace Pillar {
         
         if (OpenALContext::IsInitialized())
         {
+            OpenALContext::ClearError();
             ALfloat orientation[] = { 
                 forward.x, forward.y, forward.z,
                 up.x, up.y, up.z 
@@ -438,7 +444,7 @@ namespace Pillar {
         if (!source)
             return;
 
-        float gain = tracked.UserVolume * s_MasterVolume * GetEffectiveBusVolume(tracked.Bus);
+        float gain = tracked.UserVolume * GetEffectiveBusVolume(tracked.Bus);
         source->SetVolume(std::clamp(gain, 0.0f, 1.0f));
     }
 

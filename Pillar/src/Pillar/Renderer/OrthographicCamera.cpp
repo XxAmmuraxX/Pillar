@@ -1,17 +1,22 @@
 #include "Pillar/Renderer/OrthographicCamera.h"
-#include <glm/gtc/matrix_transform.hpp>
+#include "Pillar/Renderer/Projection.h"
 
 namespace Pillar {
 
+    static glm::mat4 Projection(float left, float right, float bottom, float top)
+    {
+        return OrthographicProjection(left, right, bottom, top, -200.0f, 200.0f);
+    }
+
     OrthographicCamera::OrthographicCamera(float left, float right, float bottom, float top)
-        : m_ProjectionMatrix(glm::ortho(left, right, bottom, top, -200.0f, 200.0f)), m_ViewMatrix(1.0f)
+        : m_ProjectionMatrix(Projection(left, right, bottom, top)), m_ViewMatrix(1.0f)
     {
         m_ViewProjectionMatrix = m_ProjectionMatrix * m_ViewMatrix;
     }
 
     void OrthographicCamera::SetProjection(float left, float right, float bottom, float top)
     {
-        m_ProjectionMatrix = glm::ortho(left, right, bottom, top, -200.0f, 200.0f);
+        m_ProjectionMatrix = Projection(left, right, bottom, top);
         m_ViewProjectionMatrix = m_ProjectionMatrix * m_ViewMatrix;
     }
 

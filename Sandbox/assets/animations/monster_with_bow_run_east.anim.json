@@ -3,36 +3,42 @@
   "frames": [
     {
       "duration": 0.10000000149011612,
+      "texture": "1b4a1d4362c34776",
       "texturePath": "textures/monster_with_a_bow/animations/running-6-frames/east/frame_000.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "bc6b64c1c2acfce4",
       "texturePath": "textures/monster_with_a_bow/animations/running-6-frames/east/frame_001.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "d9d35a2b8c3878f5",
       "texturePath": "textures/monster_with_a_bow/animations/running-6-frames/east/frame_002.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "0ae5b44d60c90f5a",
       "texturePath": "textures/monster_with_a_bow/animations/running-6-frames/east/frame_003.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "22d461037c513cc2",
       "texturePath": "textures/monster_with_a_bow/animations/running-6-frames/east/frame_004.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "d47d6549015d92ae",
       "texturePath": "textures/monster_with_a_bow/animations/running-6-frames/east/frame_005.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]

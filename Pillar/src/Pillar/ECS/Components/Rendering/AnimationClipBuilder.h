@@ -2,6 +2,8 @@
 
 #include "AnimationClip.h"
 #include "AnimationFrame.h"
+#include "Pillar/Assets/AssetRegistry.h"
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -66,7 +68,7 @@ namespace Pillar {
 		 */
 		AnimationClipBuilder& AddFrame(const std::string& texturePath, float duration = 0.1f)
 		{
-			m_Clip.Frames.emplace_back(texturePath, duration);
+			m_Clip.Frames.emplace_back(AssetRegistry::Get().Resolve(texturePath), duration);
 			return *this;
 		}
 
@@ -80,7 +82,7 @@ namespace Pillar {
 		AnimationClipBuilder& AddFrame(const std::string& texturePath, float duration,
 			const glm::vec2& uvMin, const glm::vec2& uvMax)
 		{
-			m_Clip.Frames.emplace_back(texturePath, duration, uvMin, uvMax);
+			m_Clip.Frames.emplace_back(AssetRegistry::Get().Resolve(texturePath), duration, uvMin, uvMax);
 			return *this;
 		}
 
@@ -117,6 +119,7 @@ namespace Pillar {
 			int totalFrames = columns * rows;
 			int count = (frameCount < 0) ? totalFrames : std::min(frameCount, totalFrames - startFrame);
 
+			const AssetID texture = AssetRegistry::Get().Resolve(std::string(texturePath));
 			float cellWidth = 1.0f / static_cast<float>(columns);
 			float cellHeight = 1.0f / static_cast<float>(rows);
 
@@ -135,7 +138,7 @@ namespace Pillar {
 				float uvMaxY = 1.0f - row * cellHeight;
 
 				AnimationFrame frame;
-				frame.TexturePath = texturePath;
+				frame.TextureID = texture;
 				frame.Duration = m_DefaultFrameDuration;
 				frame.UVMin = { uvMinX, uvMinY };
 				frame.UVMax = { uvMaxX, uvMaxY };

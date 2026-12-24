@@ -78,12 +78,12 @@ namespace Game {
 
                 // Check collection (circle overlap)
                 float pickupRadius = 0.8f;
-                float distance = glm::distance(transform.Position, playerPos);
+                float distance = glm::distance(transform.GetPosition2D(), playerPos);
 
                 // Magnet attraction - pull power-ups toward player
                 if (magnetRange > 0.0f && distance < magnetRange && distance > pickupRadius)
                 {
-                    glm::vec2 toPlayer = playerPos - transform.Position;
+                    glm::vec2 toPlayer = playerPos - transform.GetPosition2D();
                     glm::vec2 direction = glm::normalize(toPlayer);
                     float attractSpeed = 8.0f * dt;
                     
@@ -102,7 +102,7 @@ namespace Game {
 
                     // Spawn power-up collect effect with matching color
                     glm::vec4 color = PowerUpComponent::GetColorForType(powerUp.Type);
-                    EffectFactory::SpawnPowerUpCollectEffect(*m_Scene, transform.Position, color);
+                    EffectFactory::SpawnPowerUpCollectEffect(*m_Scene, transform.GetPosition2D(), color);
 
                     // Play pickup sound (non-positional, UI sound)
                     AudioManager::Instance().PlaySound("pickup", 0.7f);
@@ -130,12 +130,12 @@ namespace Game {
                     auto& transform = xpView.get<Pillar::TransformComponent>(entity);
                     auto& xpOrb = xpView.get<XPOrbComponent>(entity);
 
-                    float distance = glm::distance(transform.Position, playerPos);
+                    float distance = glm::distance(transform.GetPosition2D(), playerPos);
 
                     // Override the orb's default magnet radius with our buff's range
                     if (distance < magnetRange && distance > xpOrb.PickupRadius)
                     {
-                        glm::vec2 toPlayer = playerPos - transform.Position;
+                        glm::vec2 toPlayer = playerPos - transform.GetPosition2D();
                         glm::vec2 direction = glm::normalize(toPlayer);
                         float attractSpeed = xpOrb.MoveSpeed * dt;
 

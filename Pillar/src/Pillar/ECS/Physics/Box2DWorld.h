@@ -3,6 +3,7 @@
 #include "Pillar/Core.h"
 #include <box2d/box2d.h>
 #include <glm/glm.hpp>
+#include <cstdint>
 #include <memory>
 
 namespace Pillar {

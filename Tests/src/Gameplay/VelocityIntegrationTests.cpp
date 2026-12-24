@@ -87,22 +87,23 @@ TEST(VelocityIntegrationTests, MaxSpeed_ClampsVelocity)
 	EXPECT_NEAR(speed, 10.0f, 0.001f);
 }
 
-TEST(VelocityIntegrationTests, TransformDirty_SetAfterUpdate)
+TEST(VelocityIntegrationTests, LeavesDepthAndTiltAlone)
 {
 	Scene scene;
 	VelocityIntegrationSystem system;
 	system.OnAttach(&scene);
 
 	Entity entity = scene.CreateEntity();
-	// TransformComponent already added by CreateEntity
 	auto& transform = entity.GetComponent<TransformComponent>();
+	transform.Position = { 1.0f, 2.0f, 7.0f };
+	transform.Rotation = glm::angleAxis(0.5f, glm::vec3(1.0f, 0.0f, 0.0f));
+	const glm::quat tilt = transform.Rotation;
 	entity.AddComponent<VelocityComponent>(glm::vec2(10, 0));
-
-	transform.Dirty = false; // Clear dirty flag
 
 	system.OnUpdate(0.1f);
 
-	EXPECT_TRUE(transform.Dirty); // Should be marked dirty after update
+	EXPECT_EQ(transform.Position, glm::vec3(2.0f, 2.0f, 7.0f));
+	EXPECT_EQ(transform.Rotation, tilt);
 }
 
 TEST(VelocityIntegrationTests, MultipleEntities_AllUpdated)

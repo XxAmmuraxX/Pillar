@@ -2,6 +2,7 @@
 
 #include <AL/al.h>
 #include <AL/alc.h>
+#include <cstdint>
 
 namespace Pillar {
 
@@ -30,6 +31,8 @@ namespace Pillar {
          * @return true if initialized, false otherwise.
          */
         static bool IsInitialized() { return s_Initialized; }
+        static uint64_t GetGeneration() { return s_Generation; }
+        static bool IsGenerationCurrent(uint64_t generation) { return s_Initialized && generation == s_Generation; }
 
         /**
          * @brief Get the OpenAL device.
@@ -49,11 +52,13 @@ namespace Pillar {
          * @return true if no error, false if error occurred.
          */
         static bool CheckError(const char* operation);
+        static void ClearError();
 
     private:
         static ALCdevice* s_Device;
         static ALCcontext* s_Context;
         static bool s_Initialized;
+        static uint64_t s_Generation;
     };
 
 }

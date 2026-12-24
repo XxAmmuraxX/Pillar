@@ -4,6 +4,7 @@
 #include "Pillar/ECS/Scene.h"
 #include "Pillar/ECS/Entity.h"
 #include "Pillar/ECS/Systems/PhysicsSystem.h"
+#include "Pillar/ECS/Systems/PhysicsSyncSystem.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
@@ -30,6 +31,12 @@ protected:
 
 TEST_F(PhysicsSystemTests, SystemAttach_CreatesWorld) {
     EXPECT_NE(m_PhysicsSystem->GetWorld(), nullptr);
+    EXPECT_EQ(m_Scene->GetPhysicsSystem(), m_PhysicsSystem.get());
+}
+
+TEST_F(PhysicsSystemTests, Detach_ClearsScenePhysicsSystem) {
+    m_PhysicsSystem->OnDetach();
+    EXPECT_EQ(m_Scene->GetPhysicsSystem(), nullptr);
 }
 
 TEST_F(PhysicsSystemTests, Update_WithNoEntities_DoesNotCrash) {
@@ -50,7 +57,7 @@ TEST_F(PhysicsSystemTests, Update_CreatesBodyForRigidbodyEntity) {
 TEST_F(PhysicsSystemTests, Gravity_AffectsDynamicBodies) {
     auto entity = m_Scene->CreateEntity("FallingEntity");
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(0.0f, 10.0f);
+    transform.SetPosition(0.0f, 10.0f);
     
     auto& rb = entity.AddComponent<RigidbodyComponent>();
     rb.BodyType = b2_dynamicBody;
@@ -73,7 +80,7 @@ TEST_F(PhysicsSystemTests, Gravity_AffectsDynamicBodies) {
 TEST_F(PhysicsSystemTests, StaticBody_DoesNotMove) {
     auto entity = m_Scene->CreateEntity("StaticEntity");
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(0.0f, 5.0f);
+    transform.SetPosition(0.0f, 5.0f);
     
     auto& rb = entity.AddComponent<RigidbodyComponent>();
     rb.BodyType = b2_staticBody;
@@ -105,7 +112,7 @@ TEST_F(PhysicsSystemTests, FixedRotation_PreventsBodyRotation) {
 TEST_F(PhysicsSystemTests, GravityScale_ZeroDisablesGravity) {
     auto entity = m_Scene->CreateEntity("NoGravityEntity");
     auto& transform = entity.GetComponent<TransformComponent>();
-    transform.Position = glm::vec2(0.0f, 10.0f);
+    transform.SetPosition(0.0f, 10.0f);
     
     auto& rb = entity.AddComponent<RigidbodyComponent>();
     rb.BodyType = b2_dynamicBody;
@@ -122,4 +129,27 @@ TEST_F(PhysicsSystemTests, GravityScale_ZeroDisablesGravity) {
 
     // Should not have fallen (no gravity)
     EXPECT_FLOAT_EQ(rb.Body->GetPosition().y, initialY);
+}
+
+TEST_F(PhysicsSystemTests, KinematicBody_UsesVelocityToReachEcsTransform) {
+    auto entity = m_Scene->CreateEntity("KinematicEntity");
+    auto& transform = entity.GetComponent<TransformComponent>();
+    auto& rb = entity.AddComponent<RigidbodyComponent>();
+    rb.BodyType = b2_kinematicBody;
+
+    m_PhysicsSystem->OnUpdate(0.017f);
+    ASSERT_NE(rb.Body, nullptr);
+
+    PhysicsSyncSystem syncSystem;
+    syncSystem.OnAttach(m_Scene.get());
+
+    transform.SetPosition(1.0f, 0.0f);
+    m_PhysicsSystem->OnUpdate(0.008f);
+    syncSystem.OnUpdate(0.008f);
+    EXPECT_FLOAT_EQ(transform.Position.x, 1.0f);
+    m_PhysicsSystem->OnUpdate(0.009f);
+    syncSystem.OnUpdate(0.009f);
+
+    EXPECT_NEAR(rb.Body->GetPosition().x, 1.0f, 1e-3f);
+    EXPECT_NEAR(rb.Body->GetLinearVelocity().x, 60.0f, 1e-2f);
 }

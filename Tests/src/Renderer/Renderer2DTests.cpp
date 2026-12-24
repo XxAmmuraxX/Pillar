@@ -1,6 +1,4 @@
 #include <gtest/gtest.h>
-#include <type_traits>
-
 #include "Pillar/Renderer/Renderer2D.h"
 
 // These tests are compile-time signature checks to ensure the new overloads
@@ -27,13 +25,6 @@ TEST(Renderer2DOverloads, SupportsVec3RotatedQuadWithUVAndFlip)
 {
     using Fn = void(*)(const glm::vec3&, const glm::vec2&, float, const glm::vec4&, const std::shared_ptr<Texture2D>&, const glm::vec2&, const glm::vec2&, bool, bool);
     (void)static_cast<Fn>(&Renderer2D::DrawRotatedQuad);
-    SUCCEED();
-}
-
-TEST(Renderer2DScopedDepthState, ReturnsScopedType)
-{
-    using Scoped = Renderer2D::ScopedDepthState;
-    static_assert(std::is_same_v<Scoped, decltype(Scoped::DepthWriteDisabled())>, "DepthWriteDisabled should return ScopedDepthState");
     SUCCEED();
 }
 

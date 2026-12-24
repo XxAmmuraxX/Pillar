@@ -3,14 +3,12 @@
 
 namespace Pillar {
 
-	void Box2DContactListener::BeginContact(b2Contact* contact)
+	void Box2DContactListener::BeginContact(b2Contact*)
 	{
-		PIL_CORE_TRACE("Collision Begin");
 	}
 
-	void Box2DContactListener::EndContact(b2Contact* contact)
+	void Box2DContactListener::EndContact(b2Contact*)
 	{
-		PIL_CORE_TRACE("Collision End");
 	}
 
 	void Box2DContactListener::PreSolve(b2Contact* contact, const b2Manifold* oldManifold)

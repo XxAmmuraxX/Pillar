@@ -41,12 +41,7 @@ void GameLayer::OnUpdate(float deltaTime)
     // Update camera based on input
     m_CameraController.OnUpdate(deltaTime);
     
-    // Clear screen
-    Pillar::Renderer2D::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
-    Pillar::Renderer2D::Clear();
-    
-    // Begin rendering
-    Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
+    Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), glm::vec4(0.1f, 0.1f, 0.1f, 1.0f));
     
     // Example: Draw colored square at origin
     Pillar::Renderer2D::DrawQuad({ 0.0f, 0.0f }, { 1.0f, 1.0f }, m_SquareColor);

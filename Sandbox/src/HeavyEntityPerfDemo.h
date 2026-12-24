@@ -72,12 +72,9 @@ public:
 		m_SystemTime = std::chrono::duration<float, std::milli>(sysEnd - sysStart).count();
 
 		// Render
-		Pillar::Renderer2D::SetClearColor({ 0.05f, 0.05f, 0.08f, 1.0f });
-		Pillar::Renderer2D::Clear();
-
 		auto renderStart = std::chrono::high_resolution_clock::now();
 		Pillar::Renderer2D::ResetStats();
-		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
+		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), { 0.05f, 0.05f, 0.08f, 1.0f });
 		DrawEntities();
 		Pillar::Renderer2D::EndScene();
 		auto renderEnd = std::chrono::high_resolution_clock::now();
@@ -145,21 +142,21 @@ private:
 		// Bottom
 		auto wall = m_Scene->CreateEntity("Ground");
 		auto& transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec2(0.0f, -10.0f);
+		transform.SetPosition(0.0f, -10.0f);
 		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
 		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(25.0f, 1.0f)));
 
 		// Left wall
 		wall = m_Scene->CreateEntity("Wall");
 		transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec2(-25.0f, 0.0f);
+		transform.SetPosition(-25.0f, 0.0f);
 		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
 		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(1.0f, 15.0f)));
 
 		// Right wall
 		wall = m_Scene->CreateEntity("Wall");
 		transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.Position = glm::vec2(25.0f, 0.0f);
+		transform.SetPosition(25.0f, 0.0f);
 		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
 		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(1.0f, 15.0f)));
 	}
@@ -181,7 +178,7 @@ private:
 		{
 			auto entity = m_Scene->CreateEntity("PhysicsBody");
 			auto& transform = entity.GetComponent<Pillar::TransformComponent>();
-			transform.Position = glm::vec2(posX(gen), posY(gen));
+			transform.SetPosition(posX(gen), posY(gen));
 
 			entity.AddComponent<Pillar::RigidbodyComponent>(bodyType);
 
@@ -231,10 +228,10 @@ private:
 			else
 				size = collider.HalfExtents * 2.0f;
 
-			if (transform.Rotation != 0.0f)
-				Pillar::Renderer2D::DrawRotatedQuad(transform.Position, size, transform.Rotation, color);
+			if (transform.GetRotationZ() != 0.0f)
+				Pillar::Renderer2D::DrawRotatedQuad(transform.GetPosition2D(), size, transform.GetRotationZ(), color);
 			else
-				Pillar::Renderer2D::DrawQuad(transform.Position, size, color);
+				Pillar::Renderer2D::DrawQuad(transform.GetPosition2D(), size, color);
 		}
 	}
 

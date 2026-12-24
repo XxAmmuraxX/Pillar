@@ -88,6 +88,37 @@ TEST_F(ApplicationTest, Application_Singleton_GetInstance) {
     EXPECT_EQ(&instance, m_App);
 }
 
+TEST_F(ApplicationTest, RunSubmitsSceneAndImGuiBeforeClosingFrame)
+{
+    struct FrameLayer final : Layer
+    {
+        int Updates = 0, UIFrames = 0;
+
+        void OnUpdate(float) override
+        {
+            EXPECT_TRUE(Renderer::IsFrameActive());
+            if (++Updates == 2)
+                Application::Get().Close();
+        }
+
+        void OnImGuiRender() override
+        {
+            EXPECT_TRUE(Renderer::IsFrameActive());
+            ++UIFrames;
+        }
+    };
+    auto* layer = new FrameLayer();
+    m_App->PushLayer(layer);
+    m_App->GetWindow().SetVSync(false);
+    m_App->GetImGuiLayer()->SetViewportsEnabled(true);
+    const auto index = Renderer::GetFrameIndex();
+    m_App->Run();
+    EXPECT_EQ(layer->Updates, 2);
+    EXPECT_EQ(layer->UIFrames, 2);
+    EXPECT_EQ(Renderer::GetFrameIndex(), index + 2);
+    EXPECT_FALSE(Renderer::IsFrameActive());
+}
+
 TEST_F(ApplicationTest, Application_HasWindow) {
     Window& window = m_App->GetWindow();
     
@@ -285,10 +316,7 @@ TEST_F(ApplicationTest, Application_OnEvent_ReverseLayerOrder) {
 // ==============================
 
 TEST_F(ApplicationTest, Application_Constructor_InitializesRenderer) {
-    // If renderer is initialized, we can call renderer functions without crashing
-    EXPECT_NO_THROW({
-        Renderer::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
-    });
+    EXPECT_TRUE(Renderer::IsInitialized());
 }
 
 TEST_F(ApplicationTest, Application_Destructor_ShutsDownRenderer) {
@@ -298,6 +326,7 @@ TEST_F(ApplicationTest, Application_Destructor_ShutsDownRenderer) {
         delete m_App;
         m_App = nullptr; // Prevent double-delete in TearDown
     });
+    EXPECT_FALSE(Renderer::IsInitialized());
 }
 
 TEST_F(ApplicationTest, Application_GetLayerStack_ReturnsStack) {

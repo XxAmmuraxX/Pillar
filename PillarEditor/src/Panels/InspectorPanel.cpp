@@ -5,12 +5,16 @@
 #include "../EditorConstants.h"
 #include "../EditorSettings.h"
 #include "ConsolePanel.h"
+#include "../Utils/AssetField.h"
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Core/UUIDComponent.h"
 #include "Pillar/ECS/Components/Core/HierarchyComponent.h"
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
+#include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/AnimationComponent.h"
 #include "Pillar/ECS/Components/Rendering/Light2DComponent.h"
 #include "Pillar/ECS/Components/Rendering/ShadowCaster2DComponent.h"
@@ -20,6 +24,7 @@
 #include "Pillar/ECS/Components/Gameplay/BulletComponent.h"
 #include "Pillar/ECS/Components/Gameplay/XPGemComponent.h"
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtc/constants.hpp>
 #include <cstring>
@@ -31,63 +36,56 @@ namespace PillarEditor {
 
     using namespace Constants;
 
-    // Helper for drawing vec2 with colored labels
-    static bool DrawVec2Control(const char* label, glm::vec2& values, float resetValue = Inspector::RESET_VALUE_ZERO, float columnWidth = Inspector::COLUMN_WIDTH_LABEL)
+    // One number per axis, each behind a coloured button that resets it
+    static bool DrawAxes(const char* label, float* values, int count, float resetValue, float speed = Inspector::DRAG_SPEED_DEFAULT,
+                         const char* format = "%.2f", float columnWidth = Inspector::COLUMN_WIDTH_LABEL)
     {
+        static constexpr const char* names[] = { "X", "Y", "Z" };
+        static const ImVec4 colors[][3] = {
+            { Inspector::Colors::BUTTON_X_NORMAL, Inspector::Colors::BUTTON_X_HOVERED, Inspector::Colors::BUTTON_X_ACTIVE },
+            { Inspector::Colors::BUTTON_Y_NORMAL, Inspector::Colors::BUTTON_Y_HOVERED, Inspector::Colors::BUTTON_Y_ACTIVE },
+            { ImVec4(0.15f, 0.25f, 0.8f, 1.0f), ImVec4(0.25f, 0.35f, 0.9f, 1.0f), ImVec4(0.15f, 0.25f, 0.8f, 1.0f) }
+        };
         bool modified = false;
-        
-        ImGui::PushID(label);
 
+        ImGui::PushID(label);
         ImGui::Columns(2);
         ImGui::SetColumnWidth(0, columnWidth);
-        ImGui::Text("%s", label);
+        ImGui::TextUnformatted(label, ImGui::FindRenderedTextEnd(label));
         ImGui::NextColumn();
-
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
 
-        float lineHeight = ImGui::GetFrameHeight();
-        ImVec2 buttonSize = { lineHeight + 3.0f, lineHeight };
-        float inputWidth = (ImGui::GetContentRegionAvail().x - buttonSize.x * 2) / 2.0f;
-
-        // X
-        ImGui::PushStyleColor(ImGuiCol_Button, Inspector::Colors::BUTTON_X_NORMAL);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Inspector::Colors::BUTTON_X_HOVERED);
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, Inspector::Colors::BUTTON_X_ACTIVE);
-        if (ImGui::Button("X", buttonSize))
+        const ImVec2 buttonSize(ImGui::GetFrameHeight() - (count > 2 ? 4.0f : -3.0f), ImGui::GetFrameHeight());
+        const float inputWidth = std::max((ImGui::GetContentRegionAvail().x - buttonSize.x * count) / count, 10.0f);
+        for (int i = 0; i < count; ++i)
         {
-            values.x = resetValue;
-            modified = true;
+            ImGui::PushID(i);
+            if (i > 0)
+                ImGui::SameLine();
+            ImGui::PushStyleColor(ImGuiCol_Button, colors[i][0]);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, colors[i][1]);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, colors[i][2]);
+            if (ImGui::Button(names[i], buttonSize))
+            {
+                values[i] = resetValue;
+                modified = true;
+            }
+            ImGui::PopStyleColor(3);
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(inputWidth);
+            modified |= ImGui::DragFloat("##Value", &values[i], speed, 0.0f, 0.0f, format);
+            ImGui::PopID();
         }
-        ImGui::PopStyleColor(3);
-
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(inputWidth);
-        if (ImGui::DragFloat("##X", &values.x, Inspector::DRAG_SPEED_DEFAULT, 0.0f, 0.0f, "%.2f"))
-            modified = true;
-        ImGui::SameLine();
-
-        // Y
-        ImGui::PushStyleColor(ImGuiCol_Button, Inspector::Colors::BUTTON_Y_NORMAL);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Inspector::Colors::BUTTON_Y_HOVERED);
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, Inspector::Colors::BUTTON_Y_ACTIVE);
-        if (ImGui::Button("Y", buttonSize))
-        {
-            values.y = resetValue;
-            modified = true;
-        }
-        ImGui::PopStyleColor(3);
-
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(inputWidth);
-        if (ImGui::DragFloat("##Y", &values.y, Inspector::DRAG_SPEED_DEFAULT, 0.0f, 0.0f, "%.2f"))
-            modified = true;
 
         ImGui::PopStyleVar();
         ImGui::Columns(1);
-
         ImGui::PopID();
-        
         return modified;
+    }
+
+    static bool DrawVec2Control(const char* label, glm::vec2& values, float resetValue = Inspector::RESET_VALUE_ZERO, float columnWidth = Inspector::COLUMN_WIDTH_LABEL)
+    {
+        return DrawAxes(label, &values.x, 2, resetValue, Inspector::DRAG_SPEED_DEFAULT, "%.2f", columnWidth);
     }
 
     InspectorPanel::InspectorPanel(EditorLayer* editorLayer)
@@ -99,9 +97,16 @@ namespace PillarEditor {
     {
         ImGui::Begin("Inspector");
 
+        Pillar::Entity selectedEntity;
+        if (m_SelectionContext && m_SelectionContext->HasSelection())
+            selectedEntity = m_SelectionContext->GetPrimarySelection();
+
+        // Clicking another object can end an edit before its control is seen as released.
+        if (m_EditedEntity != entt::null && m_EditedEntity != static_cast<entt::entity>(selectedEntity))
+            FinishTransformEdit();
+
         if (m_SelectionContext && m_SelectionContext->HasSelection())
         {
-            Pillar::Entity selectedEntity = m_SelectionContext->GetPrimarySelection();
             if (selectedEntity)
             {
                 DrawComponents(selectedEntity);
@@ -118,7 +123,32 @@ namespace PillarEditor {
             ImGui::TextWrapped("Select an entity from the Scene Hierarchy to view and edit its components.");
         }
 
+        if (m_EditedEntity != entt::null && !ImGui::IsAnyItemActive())
+            FinishTransformEdit();
+
         ImGui::End();
+    }
+
+    // One undo step covers a whole drag or typed value, from its first change until the
+    // control is released.
+    void InspectorPanel::FinishTransformEdit()
+    {
+        const entt::entity entity = std::exchange(m_EditedEntity, entt::entity{ entt::null });
+        const auto scene = m_EditedScene.lock();
+        if (!scene || !m_EditorLayer || m_EditorLayer->GetActiveScene() != scene || !scene->GetRegistry().valid(entity))
+            return;
+
+        const auto* transform = scene->GetRegistry().try_get<Pillar::TransformComponent>(entity);
+        if (!transform || *transform == m_TransformBeforeEdit)
+            return;
+
+        using State = TransformCommand::TransformState;
+        const uint64_t id = Pillar::Entity(entity, scene.get()).GetUUID();
+        m_EditorLayer->GetCommandHistory().ExecuteCommand(std::make_unique<TransformCommand>(
+            m_EditorLayer,
+            std::vector<State>{ { id, m_TransformBeforeEdit } },
+            std::vector<State>{ { id, *transform } },
+            "Change Transform"));
     }
 
     void InspectorPanel::DrawComponents(Pillar::Entity entity)
@@ -152,6 +182,18 @@ namespace PillarEditor {
         if (entity.HasComponent<Pillar::SpriteComponent>())
         {
             DrawSpriteComponent(entity);
+        }
+
+        // Mesh Renderer Component
+        if (entity.HasComponent<Pillar::MeshRendererComponent>())
+        {
+            DrawMeshRendererComponent(entity);
+        }
+
+        // Directional Light Component
+        if (entity.HasComponent<Pillar::DirectionalLightComponent>())
+        {
+            DrawDirectionalLightComponent(entity);
         }
 
         // Camera Component
@@ -260,250 +302,84 @@ namespace PillarEditor {
         {
             auto& transform = entity.GetComponent<Pillar::TransformComponent>();
 
+            const Pillar::TransformComponent before = transform;
+
+            if (const Pillar::Entity parent = entity.GetParent())
+                ImGui::TextDisabled("Relative to %s", parent.HasComponent<Pillar::TagComponent>() ? parent.Name().c_str() : "its parent");
+
             // === POSITION ===
-            glm::vec2 position = transform.Position;
-            
-            // Capture old position before any editing
-            if (!m_EditingPosition && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
-            {
-                m_OldPosition = transform.Position;
-            }
-            
-            if (DrawVec2Control("Position", position))
-            {
-                m_EditingPosition = true;
-                transform.Position = position;
-                transform.Dirty = true;
-            }
-            
-            // Quick position presets
+            DrawAxes("Position", &transform.Position.x, 3, 0.0f);
+
             ImGui::Indent();
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2, 2));
             if (ImGui::SmallButton("Origin"))
-            {
-                transform.Position = glm::vec2(0.0f);
-                transform.Dirty = true;
-            }
+                transform.Position = glm::vec3(0.0f);
             if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Move to (0, 0)");
+                ImGui::SetTooltip("Move to (0, 0, 0)");
             ImGui::PopStyleVar();
             ImGui::Unindent();
-            
-            // Check if any position widget was just deactivated after edit
-            if (m_EditingPosition)
-            {
-                // Check if we're no longer editing (mouse released)
-                if (!ImGui::IsAnyItemActive() && !ImGui::IsMouseDown(ImGuiMouseButton_Left))
-                {
-                    m_EditingPosition = false;
-                    
-                    // Only create command if value actually changed
-                    if (m_OldPosition != transform.Position && m_EditorLayer)
-                    {
-                        std::vector<TransformCommand::TransformState> oldStates;
-                        std::vector<TransformCommand::TransformState> newStates;
-                        
-                        oldStates.push_back({
-                            static_cast<entt::entity>(entity),
-                            m_OldPosition,
-                            transform.Rotation,
-                            transform.Scale
-                        });
-                        
-                        newStates.push_back({
-                            static_cast<entt::entity>(entity),
-                            transform.Position,
-                            transform.Rotation,
-                            transform.Scale
-                        });
-                        
-                        auto command = std::make_unique<TransformCommand>(
-                            m_EditorLayer->GetActiveScene().get(),
-                            oldStates,
-                            newStates,
-                            "Change Position"
-                        );
-                        m_EditorLayer->GetCommandHistory().ExecuteCommand(std::move(command));
-                    }
-                }
-            }
 
             ImGui::Spacing();
 
             // === ROTATION ===
-            float rotationDegrees = glm::degrees(transform.Rotation);
-            
-            ImGui::Columns(2);
-            ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL);
-            ImGui::Text("Rotation");
-            ImGui::NextColumn();
-            
-            ImGui::PushItemWidth(-1);
-            
-            // Capture old rotation before editing
-            if (ImGui::IsItemActive() && !m_EditingRotation)
+            // Several sets of angles can mean the same rotation. Keep showing the ones that were
+            // typed, or they would jump while dragging.
+            if (transform.Rotation != m_AnglesRotation)
             {
-                m_EditingRotation = true;
-                m_OldRotation = transform.Rotation;
+                m_AnglesRotation = transform.Rotation;
+                m_Angles = glm::degrees(glm::eulerAngles(transform.Rotation));
             }
-            
-            if (ImGui::DragFloat("##Rotation", &rotationDegrees, Inspector::DRAG_SPEED_FAST, -180.0f, 180.0f, "%.1f°"))
+            if (DrawAxes("Rotation", &m_Angles.x, 3, 0.0f, Inspector::DRAG_SPEED_FAST, "%.1f"))
             {
-                // Clamp rotation to -360 to 360 range
-                if (rotationDegrees > 360.0f)
-                    rotationDegrees = std::fmod(rotationDegrees, 360.0f);
-                else if (rotationDegrees < -360.0f)
-                    rotationDegrees = std::fmod(rotationDegrees, -360.0f);
-                    
-                transform.Rotation = glm::radians(rotationDegrees);
-                transform.Dirty = true;
+                transform.Rotation = glm::quat(glm::radians(m_Angles));
+                m_AnglesRotation = transform.Rotation;
             }
             if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Rotation in degrees (Z-axis)");
-            
-            // Check if rotation editing ended
-            if (ImGui::IsItemDeactivatedAfterEdit() && m_EditingRotation)
-            {
-                m_EditingRotation = false;
-                
-                // Only create command if value actually changed
-                if (m_OldRotation != transform.Rotation && m_EditorLayer)
-                {
-                    std::vector<TransformCommand::TransformState> oldStates;
-                    std::vector<TransformCommand::TransformState> newStates;
-                    
-                    oldStates.push_back({
-                        static_cast<entt::entity>(entity),
-                        transform.Position,
-                        m_OldRotation,
-                        transform.Scale
-                    });
-                    
-                    newStates.push_back({
-                        static_cast<entt::entity>(entity),
-                        transform.Position,
-                        transform.Rotation,
-                        transform.Scale
-                    });
-                    
-                    auto command = std::make_unique<TransformCommand>(
-                        m_EditorLayer->GetActiveScene().get(),
-                        oldStates,
-                        newStates,
-                        "Change Rotation"
-                    );
-                    m_EditorLayer->GetCommandHistory().ExecuteCommand(std::move(command));
-                }
-            }
-            
-            ImGui::PopItemWidth();
-            ImGui::Columns(1);
+                ImGui::SetTooltip("Degrees around each axis. 2D objects only turn around Z.");
 
-            // Quick rotation presets
             ImGui::Indent();
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2, 2));
-            if (ImGui::SmallButton("0°")) { transform.Rotation = 0.0f; transform.Dirty = true; }
+            if (ImGui::SmallButton("0°")) transform.SetRotationZ(0.0f);
             ImGui::SameLine();
-            if (ImGui::SmallButton("90°")) { transform.Rotation = glm::radians(90.0f); transform.Dirty = true; }
+            if (ImGui::SmallButton("90°")) transform.SetRotationZDegrees(90.0f);
             ImGui::SameLine();
-            if (ImGui::SmallButton("180°")) { transform.Rotation = glm::radians(180.0f); transform.Dirty = true; }
+            if (ImGui::SmallButton("180°")) transform.SetRotationZDegrees(180.0f);
             ImGui::SameLine();
-            if (ImGui::SmallButton("270°")) { transform.Rotation = glm::radians(270.0f); transform.Dirty = true; }
+            if (ImGui::SmallButton("270°")) transform.SetRotationZDegrees(270.0f);
             ImGui::PopStyleVar();
             ImGui::Unindent();
 
             ImGui::Spacing();
 
             // === SCALE ===
-            glm::vec2 scale = transform.Scale;
-            
-            // Capture old scale before any editing
-            if (!m_EditingScale && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
-            {
-                m_OldScale = transform.Scale;
-            }
-            
-            if (DrawVec2Control("Scale", scale, 1.0f))
-            {
-                m_EditingScale = true;
-                transform.Scale = scale;
-                transform.Dirty = true;
-            }
+            DrawAxes("Scale", &transform.Scale.x, 3, 1.0f);
 
-            // Uniform scale toggle
             ImGui::Indent();
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2, 2));
             if (ImGui::SmallButton("Uniform 1"))
-            {
-                transform.Scale = glm::vec2(1.0f);
-                transform.Dirty = true;
-            }
+                transform.Scale = glm::vec3(1.0f);
             if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Reset to uniform scale (1, 1)");
+                ImGui::SetTooltip("Reset to uniform scale (1, 1, 1)");
             ImGui::SameLine();
             if (ImGui::SmallButton("2x"))
-            {
                 transform.Scale *= 2.0f;
-                transform.Dirty = true;
-            }
             ImGui::SameLine();
             if (ImGui::SmallButton("0.5x"))
-            {
                 transform.Scale *= 0.5f;
-                transform.Dirty = true;
-            }
             ImGui::SameLine();
             if (ImGui::SmallButton("Flip X"))
-            {
                 transform.Scale.x *= -1.0f;
-                transform.Dirty = true;
-            }
             ImGui::SameLine();
             if (ImGui::SmallButton("Flip Y"))
-            {
                 transform.Scale.y *= -1.0f;
-                transform.Dirty = true;
-            }
             ImGui::PopStyleVar();
             ImGui::Unindent();
-            
-            // Check if any scale widget was just deactivated after edit
-            if (m_EditingScale)
+
+            if (transform != before && m_EditedEntity == entt::null && m_EditorLayer)
             {
-                // Check if we're no longer editing (mouse released)
-                if (!ImGui::IsAnyItemActive() && !ImGui::IsMouseDown(ImGuiMouseButton_Left))
-                {
-                    m_EditingScale = false;
-                    
-                    // Only create command if value actually changed
-                    if (m_OldScale != transform.Scale && m_EditorLayer)
-                    {
-                        std::vector<TransformCommand::TransformState> oldStates;
-                        std::vector<TransformCommand::TransformState> newStates;
-                        
-                        oldStates.push_back({
-                            static_cast<entt::entity>(entity),
-                            transform.Position,
-                            transform.Rotation,
-                            m_OldScale
-                        });
-                        
-                        newStates.push_back({
-                            static_cast<entt::entity>(entity),
-                            transform.Position,
-                            transform.Rotation,
-                            transform.Scale
-                        });
-                        
-                        auto command = std::make_unique<TransformCommand>(
-                            m_EditorLayer->GetActiveScene().get(),
-                            oldStates,
-                            newStates,
-                            "Change Scale"
-                        );
-                        m_EditorLayer->GetCommandHistory().ExecuteCommand(std::move(command));
-                    }
-                }
+                m_EditedEntity = static_cast<entt::entity>(entity);
+                m_EditedScene = m_EditorLayer->GetActiveScene();
+                m_TransformBeforeEdit = before;
             }
 
             ImGui::TreePop();
@@ -532,306 +408,27 @@ namespace PillarEditor {
             ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL);
             ImGui::Text("Texture");
             ImGui::NextColumn();
-            
-            ImGui::PushItemWidth(-150);
-            char buffer[256];
-            strncpy_s(buffer, sizeof(buffer), sprite.TexturePath.c_str(), sizeof(buffer) - 1);
-            
-            if (ImGui::InputText("##TexturePath", buffer, sizeof(buffer)))
-            {
-                sprite.TexturePath = buffer;
-            }
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Enter texture filename or drag from Content Browser");
-            
-            // Drag-and-drop target for textures
-            if (ImGui::BeginDragDropTarget())
-            {
-                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
-                {
-                    const char* droppedPath = (const char*)payload->Data;
-                    std::string pathStr(droppedPath);
-                    
-                    // Check if it's an image file
-                    std::filesystem::path path(pathStr);
-                    std::string ext = path.extension().string();
-                    std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-                    
-                    if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".tga")
-                    {
-                        // Use just the filename
-                        sprite.TexturePath = path.filename().string();
-                        
-                        // Auto-load the texture
-                        try
-                        {
-                            sprite.Texture = Pillar::Texture2D::Create(sprite.TexturePath);
-                            ConsolePanel::Log("Loaded texture: " + sprite.TexturePath, LogLevel::Info);
-                            
-                            // Auto-size if enabled
-                            if (EditorSettings::Get().AutoSizeSpritesOnLoad && sprite.Texture)
-                            {
-                                float ppu = EditorSettings::Get().PixelsPerUnit;
-                                sprite.MatchTextureSize(ppu);
-                                ConsolePanel::Log("Auto-sized sprite to match texture", LogLevel::Info);
-                            }
-                        }
-                        catch (const std::exception& e)
-                        {
-                            ConsolePanel::Log("Failed to load texture: " + sprite.TexturePath + " - " + e.what(), 
-                                            LogLevel::Error);
-                            sprite.Texture = nullptr;
-                        }
-                    }
-                    else
-                    {
-                        ConsolePanel::Log("Not a supported image format: " + ext, LogLevel::Warn);
-                    }
-                }
-                ImGui::EndDragDropTarget();
-            }
-            
-            ImGui::PopItemWidth();
-            
-            // Button row
-            ImGui::NextColumn();
-            ImGui::NextColumn();
-            
-            if (ImGui::Button("Load##Texture", ImVec2(70, 0)))
-            {
-                if (!sprite.TexturePath.empty())
-                {
-                    try
-                    {
-                        sprite.Texture = Pillar::Texture2D::Create(sprite.TexturePath);
-                        ConsolePanel::Log("Loaded texture: " + sprite.TexturePath, LogLevel::Info);
-                    }
-                    catch (const std::exception& e)
-                    {
-                        ConsolePanel::Log("Failed to load texture: " + sprite.TexturePath + " - " + e.what(), 
-                                        LogLevel::Error);
-                        sprite.Texture = nullptr;
-                    }
-                }
-            }
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Load texture from file");
-            
-            ImGui::SameLine();
-            if (ImGui::Button("Clear##Texture", ImVec2(70, 0)))
+            if (AssetField("Texture", Pillar::AssetType::Texture, sprite.TextureID))
             {
                 sprite.Texture = nullptr;
-                sprite.TexturePath.clear();
+                if (EditorSettings::Get().AutoSizeSpritesOnLoad)
+                    sprite.MatchTextureSize(EditorSettings::Get().PixelsPerUnit);
             }
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Clear texture");
-            
-            // Texture browser button
-            ImGui::SameLine();
-            if (ImGui::Button("Browse...##Texture", ImVec2(80, 0)))
-            {
-                ImGui::OpenPopup("Texture Browser");
-            }
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Browse textures in assets folder");
-            
             ImGui::Columns(1);
-            
-            // Texture browser popup modal
-            ImVec2 center = ImGui::GetMainViewport()->GetCenter();
-            ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-            ImGui::SetNextWindowSize(ImVec2(600, 500), ImGuiCond_Appearing);
-            
-            static char textureSearchBuffer[256] = "";
-            if (ImGui::BeginPopupModal("Texture Browser", nullptr, ImGuiWindowFlags_NoScrollbar))
+
+            if (const auto texture = sprite.GetTexture())
             {
-                // Search bar
-                ImGui::Text("Search:");
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(-1);
-                ImGui::InputText("##TextureSearch", textureSearchBuffer, sizeof(textureSearchBuffer));
-                
-                ImGui::Separator();
-                
-                // Scrollable area for texture grid
-                ImGui::BeginChild("TextureGrid", ImVec2(0, -30), true);
-                
-                // Scan textures directory
-                std::vector<std::filesystem::path> texturePaths;
-                std::vector<std::string> searchLocations = {
-                    "Sandbox/assets/textures",
-                    "assets/textures",
-                    "PillarEditor/assets/textures"
-                };
-                
-                for (const auto& searchPath : searchLocations)
-                {
-                    if (std::filesystem::exists(searchPath))
-                    {
-                        for (const auto& entry : std::filesystem::directory_iterator(searchPath))
-                        {
-                            if (entry.is_regular_file())
-                            {
-                                std::string ext = entry.path().extension().string();
-                                std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-                                if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".tga")
-                                {
-                                    // Filter by search
-                                    std::string filename = entry.path().filename().string();
-                                    std::string search = textureSearchBuffer;
-                                    std::transform(filename.begin(), filename.end(), filename.begin(), ::tolower);
-                                    std::transform(search.begin(), search.end(), search.begin(), ::tolower);
-                                    
-                                    if (search.empty() || filename.find(search) != std::string::npos)
-                                    {
-                                        texturePaths.push_back(entry.path());
-                                    }
-                                }
-                            }
-                        }
-                        break; // Use first valid directory
-                    }
-                }
-                
-                // Display textures in grid
-                const float thumbnailSize = 80.0f;
-                const float padding = 10.0f;
-                float windowWidth = ImGui::GetContentRegionAvail().x;
-                int columns = std::max(1, (int)((windowWidth + padding) / (thumbnailSize + padding)));
-                
-                int column = 0;
-                for (const auto& texPath : texturePaths)
-                {
-                    std::string filename = texPath.filename().string();
-                    
-                    ImGui::BeginGroup();
-                    ImGui::PushID(filename.c_str());
-                    
-                    // Try to load and display thumbnail
-                    static std::unordered_map<std::string, std::shared_ptr<Pillar::Texture2D>> thumbnailCache;
-                    if (thumbnailCache.find(filename) == thumbnailCache.end())
-                    {
-                        try
-                        {
-                            thumbnailCache[filename] = Pillar::Texture2D::Create(filename);
-                        }
-                        catch (...)
-                        {
-                            thumbnailCache[filename] = nullptr;
-                        }
-                    }
-                    
-                    auto thumbnail = thumbnailCache[filename];
-                    if (thumbnail)
-                    {
-                        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.2f, 0.2f, 1.0f));
-                        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.5f, 0.7f, 1.0f));
-                        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.4f, 0.6f, 0.8f, 1.0f));
-                        
-                        if (ImGui::ImageButton(("##" + filename).c_str(), 
-                                             (void*)(intptr_t)thumbnail->GetRendererID(),
-                                             ImVec2(thumbnailSize, thumbnailSize),
-                                             ImVec2(0, 1), ImVec2(1, 0)))
-                        {
-                            // Apply texture
-                            sprite.TexturePath = filename;
-                            sprite.Texture = thumbnail;
-                            ConsolePanel::Log("Selected texture: " + filename, LogLevel::Info);
-                            
-                            // Auto-size if enabled
-                            if (EditorSettings::Get().AutoSizeSpritesOnLoad)
-                            {
-                                float ppu = EditorSettings::Get().PixelsPerUnit;
-                                sprite.MatchTextureSize(ppu);
-                            }
-                            
-                            ImGui::CloseCurrentPopup();
-                        }
-                        
-                        ImGui::PopStyleColor(3);
-                        
-                        // Show info on hover
-                        if (ImGui::IsItemHovered())
-                        {
-                            ImGui::BeginTooltip();
-                            ImGui::Image((void*)(intptr_t)thumbnail->GetRendererID(),
-                                       ImVec2(256, 256), ImVec2(0, 1), ImVec2(1, 0));
-                            ImGui::Text("%s", filename.c_str());
-                            ImGui::Text("%dx%d", thumbnail->GetWidth(), thumbnail->GetHeight());
-                            ImGui::EndTooltip();
-                        }
-                    }
-                    else
-                    {
-                        // Placeholder for failed texture
-                        ImGui::Button("?", ImVec2(thumbnailSize, thumbnailSize));
-                    }
-                    
-                    // Filename below thumbnail (truncated)
-                    std::string displayName = filename;
-                    if (displayName.length() > 12)
-                    {
-                        displayName = displayName.substr(0, 9) + "...";
-                    }
-                    ImGui::Text("%s", displayName.c_str());
-                    
-                    ImGui::PopID();
-                    ImGui::EndGroup();
-                    
-                    column++;
-                    if (column < columns)
-                    {
-                        ImGui::SameLine();
-                    }
-                    else
-                    {
-                        column = 0;
-                    }
-                }
-                
-                if (texturePaths.empty())
-                {
-                    ImGui::TextDisabled("No textures found in assets/textures/");
-                }
-                
-                ImGui::EndChild();
-                
-                ImGui::Separator();
-                if (ImGui::Button("Close", ImVec2(120, 0)))
-                {
-                    ImGui::CloseCurrentPopup();
-                }
-                
-                ImGui::EndPopup();
-            }
-            
-            // Texture preview and info
-            if (sprite.Texture)
-            {
+                const auto image = (ImTextureID)texture->GetImGuiTextureID();
                 ImGui::Indent();
-                ImGui::TextDisabled("📐 Size: %dx%d", sprite.Texture->GetWidth(), sprite.Texture->GetHeight());
-                
-                // Show texture preview (small thumbnail)
-                ImGui::Text("Preview:");
-                ImGui::SameLine();
-                ImVec2 thumbnailSize(64, 64);
-                ImGui::Image((void*)(intptr_t)sprite.Texture->GetRendererID(), thumbnailSize, 
-                           ImVec2(0, 1), ImVec2(1, 0));
+                ImGui::Image(image, ImVec2(64, 64), ImVec2(0, 1), ImVec2(1, 0));
                 if (ImGui::IsItemHovered())
                 {
-                    // Show larger preview on hover
                     ImGui::BeginTooltip();
-                    ImVec2 largeSize(256, 256);
-                    ImGui::Image((void*)(intptr_t)sprite.Texture->GetRendererID(), largeSize,
-                               ImVec2(0, 1), ImVec2(1, 0));
+                    ImGui::Image(image, ImVec2(256, 256), ImVec2(0, 1), ImVec2(1, 0));
                     ImGui::EndTooltip();
                 }
-                ImGui::Unindent();
-            }
-            else
-            {
-                ImGui::Indent();
-                ImGui::TextDisabled("⚠ No texture loaded");
+                ImGui::SameLine();
+                ImGui::TextDisabled("%u x %u pixels", texture->GetWidth(), texture->GetHeight());
                 ImGui::Unindent();
             }
 
@@ -954,7 +551,7 @@ namespace PillarEditor {
             ImGui::SameLine();
             if (ImGui::SmallButton("Match Texture"))
             {
-                if (sprite.Texture)
+                if (sprite.GetTexture())
                 {
                     sprite.MatchTextureSize(ppu);
                     if (aspectLocked)
@@ -965,10 +562,10 @@ namespace PillarEditor {
             }
             if (ImGui::IsItemHovered())
             {
-                if (sprite.Texture)
+                if (sprite.GetTexture())
                 {
                     ImGui::SetTooltip("Set size to match texture: %dx%d pixels", 
-                                    sprite.Texture->GetWidth(), sprite.Texture->GetHeight());
+                                    sprite.GetTexture()->GetWidth(), sprite.GetTexture()->GetHeight());
                 }
                 else
                 {
@@ -1031,7 +628,7 @@ namespace PillarEditor {
                 ImGui::SameLine();
                 if (ImGui::SmallButton("Fix##ZeroSize"))
                 {
-                    if (sprite.Texture)
+                    if (sprite.GetTexture())
                     {
                         sprite.MatchTextureSize(ppu);
                         ConsolePanel::Log("Auto-sized sprite to match texture", LogLevel::Info);
@@ -1048,7 +645,7 @@ namespace PillarEditor {
                 }
                 if (ImGui::IsItemHovered())
                 {
-                    if (sprite.Texture)
+                    if (sprite.GetTexture())
                         ImGui::SetTooltip("Set size to match texture dimensions");
                     else
                         ImGui::SetTooltip("Reset to 1x1 world units");
@@ -1067,7 +664,7 @@ namespace PillarEditor {
                 ImGui::SameLine();
                 if (ImGui::SmallButton("Fix##LargeSize"))
                 {
-                    if (sprite.Texture)
+                    if (sprite.GetTexture())
                     {
                         sprite.MatchTextureSize(ppu);
                         ConsolePanel::Log("Auto-sized sprite to match texture", LogLevel::Info);
@@ -1084,7 +681,7 @@ namespace PillarEditor {
                 }
                 if (ImGui::IsItemHovered())
                 {
-                    if (sprite.Texture)
+                    if (sprite.GetTexture())
                         ImGui::SetTooltip("Set size to match texture dimensions");
                     else
                         ImGui::SetTooltip("Reset to 1x1 world units");
@@ -1092,10 +689,10 @@ namespace PillarEditor {
             }
             
             // Check for texture loaded but size is still default 1x1 (forgot to match?)
-            if (sprite.Texture && 
+            if (sprite.GetTexture() && 
                 std::abs(sprite.Size.x - 1.0f) < 0.01f && 
                 std::abs(sprite.Size.y - 1.0f) < 0.01f &&
-                (sprite.Texture->GetWidth() != 100 || sprite.Texture->GetHeight() != 100)) // Not 100x100 at 100 PPU
+                (sprite.GetTexture()->GetWidth() != 100 || sprite.GetTexture()->GetHeight() != 100)) // Not 100x100 at 100 PPU
             {
                 hasWarnings = true;
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.4f, 0.7f, 1.0f, 1.0f)); // Blue
@@ -1113,7 +710,7 @@ namespace PillarEditor {
                     }
                 }
                 if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Set size to %dx%d pixels", sprite.Texture->GetWidth(), sprite.Texture->GetHeight());
+                    ImGui::SetTooltip("Set size to %dx%d pixels", sprite.GetTexture()->GetWidth(), sprite.GetTexture()->GetHeight());
             }
             
             // Check for extreme aspect ratio (very stretched)
@@ -1129,7 +726,7 @@ namespace PillarEditor {
                 ImGui::SameLine();
                 if (ImGui::SmallButton("Fix##Stretched"))
                 {
-                    if (sprite.Texture)
+                    if (sprite.GetTexture())
                     {
                         sprite.MatchTextureSize(ppu);
                         ConsolePanel::Log("Auto-sized sprite to match texture aspect ratio", LogLevel::Info);
@@ -1148,7 +745,7 @@ namespace PillarEditor {
                 }
                 if (ImGui::IsItemHovered())
                 {
-                    if (sprite.Texture)
+                    if (sprite.GetTexture())
                         ImGui::SetTooltip("Restore texture's original aspect ratio");
                     else
                         ImGui::SetTooltip("Make sprite square (1:1 aspect ratio)");
@@ -1334,7 +931,7 @@ namespace PillarEditor {
             ImGui::Spacing();
 
             // Frame Preview (shows current UV region)
-            if (sprite.Texture)
+            if (sprite.GetTexture())
             {
                 ImGui::Text("Frame Preview:");
                 ImGui::SameLine();
@@ -1342,8 +939,8 @@ namespace PillarEditor {
                 
                 // Calculate preview size
                 ImVec2 previewSize(128, 128);
-                float texWidth = (float)sprite.Texture->GetWidth();
-                float texHeight = (float)sprite.Texture->GetHeight();
+                float texWidth = (float)sprite.GetTexture()->GetWidth();
+                float texHeight = (float)sprite.GetTexture()->GetHeight();
                 float texAspect = texWidth / texHeight;
                 
                 if (texAspect > 1.0f)
@@ -1356,7 +953,7 @@ namespace PillarEditor {
                 }
                 
                 // Draw preview with current UV coordinates
-                ImGui::Image((void*)(intptr_t)sprite.Texture->GetRendererID(), 
+                ImGui::Image((ImTextureID)sprite.GetTexture()->GetImGuiTextureID(),
                            previewSize,
                            ImVec2(sprite.TexCoordMin.x, 1.0f - sprite.TexCoordMin.y),  // Flip Y for OpenGL
                            ImVec2(sprite.TexCoordMax.x, 1.0f - sprite.TexCoordMax.y));
@@ -1376,7 +973,7 @@ namespace PillarEditor {
                     else
                         largePreviewSize.x = largePreviewSize.y * texAspect;
                     
-                    ImGui::Image((void*)(intptr_t)sprite.Texture->GetRendererID(), 
+                    ImGui::Image((ImTextureID)sprite.GetTexture()->GetImGuiTextureID(),
                                largePreviewSize,
                                ImVec2(sprite.TexCoordMin.x, 1.0f - sprite.TexCoordMin.y),
                                ImVec2(sprite.TexCoordMax.x, 1.0f - sprite.TexCoordMax.y));
@@ -1496,13 +1093,13 @@ namespace PillarEditor {
             ImGui::Spacing();
 
             // Pixel coordinates (derived from UV + texture size)
-            if (sprite.Texture)
+            if (sprite.GetTexture())
             {
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.6f, 0.6f, 0.6f, 1.0f));
                 ImGui::Text("📐 Pixel Coordinates:");
                 
-                float texWidth = (float)sprite.Texture->GetWidth();
-                float texHeight = (float)sprite.Texture->GetHeight();
+                float texWidth = (float)sprite.GetTexture()->GetWidth();
+                float texHeight = (float)sprite.GetTexture()->GetHeight();
                 
                 glm::vec2 pixelMin = sprite.TexCoordMin * glm::vec2(texWidth, texHeight);
                 glm::vec2 pixelMax = sprite.TexCoordMax * glm::vec2(texWidth, texHeight);
@@ -1525,125 +1122,6 @@ namespace PillarEditor {
             ImGui::BulletText("AnimationSystem updates UVs automatically for animated sprites");
             ImGui::BulletText("Lock UV to prevent animation updates (for debugging)");
             ImGui::BulletText("Use Frame Preview to see current UV region visually");
-            ImGui::EndChild();
-            ImGui::PopStyleColor();
-
-            ImGui::TreePop();
-        }
-
-        ImGui::PopID();
-    }
-
-    void InspectorPanel::DrawCameraComponent(Pillar::Entity entity)
-    {
-        if (!entity.HasComponent<Pillar::CameraComponent>())
-            return;
-
-        ImGui::PushID("CameraComponent");
-
-        bool open = DrawComponentHeader<Pillar::CameraComponent>("Camera", entity);
-        if (!open && !entity.HasComponent<Pillar::CameraComponent>())
-            return; // Component was removed
-
-        if (open)
-        {
-            auto& camera = entity.GetComponent<Pillar::CameraComponent>();
-
-            // === PRIMARY CAMERA ===
-            ImGui::Columns(2);
-            ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL);
-            ImGui::Text("Primary");
-            ImGui::NextColumn();
-            
-            ImGui::Checkbox("##Primary", &camera.Primary);
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("🎥 This camera will be used during play mode");
-            ImGui::Columns(1);
-
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Text("📷 Orthographic Settings");
-            ImGui::Separator();
-            ImGui::Spacing();
-
-            // === ORTHOGRAPHIC SIZE ===
-            ImGui::Columns(2);
-            ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL);
-            ImGui::Text("Size");
-            ImGui::NextColumn();
-            
-            ImGui::PushItemWidth(-1);
-            ImGui::DragFloat("##OrthoSize", &camera.OrthographicSize, Inspector::DRAG_SPEED_DEFAULT, 0.1f, 100.0f, "%.1f");
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Height of the camera view in world units\n(larger = more visible area)");
-            ImGui::PopItemWidth();
-            ImGui::Columns(1);
-
-            // Size presets
-            ImGui::Indent();
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2, 2));
-            ImGui::Text("Presets:");
-            ImGui::SameLine();
-            if (ImGui::SmallButton("5")) { camera.OrthographicSize = 5.0f; }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("10")) { camera.OrthographicSize = 10.0f; }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("20")) { camera.OrthographicSize = 20.0f; }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("50")) { camera.OrthographicSize = 50.0f; }
-            ImGui::PopStyleVar();
-            ImGui::Unindent();
-
-            ImGui::Spacing();
-
-            // === CLIP PLANES ===
-            ImGui::Columns(2);
-            ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL);
-            ImGui::Text("Near Clip");
-            ImGui::NextColumn();
-            
-            ImGui::PushItemWidth(-1);
-            ImGui::DragFloat("##NearClip", &camera.NearClip, Inspector::DRAG_SPEED_DEFAULT, -10.0f, camera.FarClip - 0.1f, "%.1f");
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Objects closer than this won't be rendered");
-            ImGui::PopItemWidth();
-            ImGui::NextColumn();
-
-            ImGui::Text("Far Clip");
-            ImGui::NextColumn();
-            
-            ImGui::PushItemWidth(-1);
-            ImGui::DragFloat("##FarClip", &camera.FarClip, Inspector::DRAG_SPEED_DEFAULT, camera.NearClip + 0.1f, 10.0f, "%.1f");
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Objects farther than this won't be rendered");
-            ImGui::PopItemWidth();
-            ImGui::Columns(1);
-
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-
-            // === ASPECT RATIO ===
-            ImGui::Columns(2);
-            ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL);
-            ImGui::Text("Fixed Aspect");
-            ImGui::NextColumn();
-            
-            ImGui::Checkbox("##FixedAspect", &camera.FixedAspectRatio);
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("🔒 Maintain aspect ratio for pixel-perfect rendering\nUseful for retro-style games");
-            ImGui::Columns(1);
-
-            // Info box
-            ImGui::Spacing();
-            ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.1f, 0.1f, 0.15f, 0.8f));
-            if (ImGui::BeginChild("CameraInfo", ImVec2(0, 60), true))
-            {
-                ImGui::TextDisabled("💡 Camera Tips:");
-                ImGui::BulletText("Only one Primary camera should be active");
-                ImGui::BulletText("Use arrow keys / WASD to move camera in editor");
-                ImGui::BulletText("Mouse wheel to zoom in/out");
-            }
             ImGui::EndChild();
             ImGui::PopStyleColor();
 
@@ -1790,7 +1268,7 @@ namespace PillarEditor {
             // Refresh button to manually reload clips
             if (ImGui::Button("🔄 Refresh Clips", ImVec2(-1, 0)))
             {
-                animLibManager.ScanForClips("assets/animations/");
+                animLibManager.ScanForClips(Pillar::AssetRegistry::Get().GetRoot() / "animations");
                 size_t loadedCount = animLibManager.LoadAllClips();
                 ConsolePanel::Log("Reloaded " + std::to_string(loadedCount) + " animation clips", LogLevel::Info);
             }
@@ -3085,7 +2563,7 @@ namespace PillarEditor {
                 if (entity.HasComponent<Pillar::TransformComponent>())
                 {
                     auto& transform = entity.GetComponent<Pillar::TransformComponent>();
-                    boundsSize *= transform.Scale;
+                    boundsSize *= transform.GetScale2D();
                 }
                 
                 // Apply to collider based on type
@@ -3419,6 +2897,15 @@ namespace PillarEditor {
                 }
             }
 
+            if (!entity.HasComponent<Pillar::MeshRendererComponent>())
+            {
+                if (ImGui::Selectable("Mesh (3D)"))
+                {
+                    entity.AddComponent<Pillar::MeshRendererComponent>(Pillar::BuiltinAssets::Cube);
+                    ImGui::CloseCurrentPopup();
+                }
+            }
+
             if (!entity.HasComponent<Pillar::CameraComponent>())
             {
                 if (ImGui::Selectable("Camera"))
@@ -3498,6 +2985,15 @@ namespace PillarEditor {
 
             ImGui::Separator();
             ImGui::TextDisabled("Lighting:");
+
+            if (!entity.HasComponent<Pillar::DirectionalLightComponent>())
+            {
+                if (ImGui::Selectable("Sun (3D)"))
+                {
+                    entity.AddComponent<Pillar::DirectionalLightComponent>();
+                    ImGui::CloseCurrentPopup();
+                }
+            }
 
             if (!entity.HasComponent<Pillar::Light2DComponent>())
             {
@@ -4196,15 +3692,19 @@ namespace PillarEditor {
             ImGui::Columns(2);
             ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL_WIDE);
 
-            ImGui::Text("Parent UUID");
+            ImGui::Text("Parent");
             if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Unique identifier of the parent entity");
+                ImGui::SetTooltip("Drag an entity onto another in the Scene Hierarchy to change it");
             ImGui::NextColumn();
             ImGui::PushItemWidth(-1);
             if (hierarchy.ParentUUID != 0)
             {
+                const Pillar::Entity parent = entity.GetParent();
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.2f, 1.0f, 0.2f, 1.0f));
-                ImGui::Text("%llu", hierarchy.ParentUUID);
+                if (parent.HasComponent<Pillar::TagComponent>())
+                    ImGui::TextUnformatted(parent.Name().c_str());
+                else
+                    ImGui::Text("%llu", hierarchy.ParentUUID);
                 ImGui::PopStyleColor();
             }
             else
@@ -4293,6 +3793,8 @@ namespace PillarEditor {
     // Explicit template instantiations
     template bool InspectorPanel::DrawComponentHeader<Pillar::TransformComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::SpriteComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::MeshRendererComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::DirectionalLightComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::CameraComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::AnimationComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::VelocityComponent>(const char*, Pillar::Entity, bool);

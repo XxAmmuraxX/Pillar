@@ -639,7 +639,7 @@ namespace Game {
             // Render the background texture if available
             if (m_MainMenuBackground)
             {
-                ImTextureID texId = (ImTextureID)(size_t)m_MainMenuBackground->GetRendererID();
+                ImTextureID texId = (ImTextureID)m_MainMenuBackground->GetImGuiTextureID();
                 ImGui::Image(texId, displaySize, ImVec2(0, 1), ImVec2(1, 0));  // Flip UV for OpenGL
             }
             ImGui::End();

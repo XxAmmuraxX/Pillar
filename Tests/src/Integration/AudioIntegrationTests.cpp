@@ -151,7 +151,7 @@ TEST_F(AudioIntegrationTests, AudioListenerComponent_CameraIntegration)
 	camera.AddComponent<AudioListenerComponent>();
 
 	auto& transform = camera.GetComponent<TransformComponent>();
-	transform.Position = glm::vec2(100.0f, 50.0f);
+	transform.SetPosition(100.0f, 50.0f);
 
 	EXPECT_TRUE(camera.HasComponent<AudioListenerComponent>());
 }
@@ -164,13 +164,13 @@ TEST_F(AudioIntegrationTests, AudioSystem_UpdatesSourcePositions)
 	// Create camera with listener
 	Entity camera = m_Scene->CreateEntity("Camera");
 	camera.AddComponent<AudioListenerComponent>();
-	camera.GetComponent<TransformComponent>().Position = glm::vec2(0.0f, 0.0f);
+	camera.GetComponent<TransformComponent>().SetPosition(0.0f, 0.0f);
 
 	// Create sound emitter
 	Entity emitter = m_Scene->CreateEntity("Emitter");
 	auto& audioComp = emitter.AddComponent<AudioSourceComponent>();
 	audioComp.Is3D = true;
-	emitter.GetComponent<TransformComponent>().Position = glm::vec2(10.0f, 0.0f);
+	emitter.GetComponent<TransformComponent>().SetPosition(10.0f, 0.0f);
 
 	// Update should not crash
 	audioSystem.OnUpdate(0.016f);

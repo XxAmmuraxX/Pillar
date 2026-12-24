@@ -26,27 +26,26 @@ TEST(TransformComponentTests, DefaultConstruction)
 {
 	TransformComponent transform;
 
-	EXPECT_EQ(transform.Position, glm::vec2(0.0f, 0.0f));
-	EXPECT_FLOAT_EQ(transform.Rotation, 0.0f);
-	EXPECT_EQ(transform.Scale, glm::vec2(1.0f, 1.0f));
-	EXPECT_TRUE(transform.Dirty);
+	EXPECT_EQ(transform.GetPosition2D(), glm::vec2(0.0f, 0.0f));
+	EXPECT_FLOAT_EQ(transform.GetRotationZ(), 0.0f);
+	EXPECT_EQ(transform.GetScale2D(), glm::vec2(1.0f, 1.0f));
 }
 
 TEST(TransformComponentTests, PositionConstruction)
 {
 	TransformComponent transform(glm::vec2(10.0f, 20.0f));
 
-	EXPECT_EQ(transform.Position, glm::vec2(10.0f, 20.0f));
-	EXPECT_FLOAT_EQ(transform.Rotation, 0.0f);
-	EXPECT_EQ(transform.Scale, glm::vec2(1.0f, 1.0f));
+	EXPECT_EQ(transform.GetPosition2D(), glm::vec2(10.0f, 20.0f));
+	EXPECT_FLOAT_EQ(transform.GetRotationZ(), 0.0f);
+	EXPECT_EQ(transform.GetScale2D(), glm::vec2(1.0f, 1.0f));
 }
 
 TEST(TransformComponentTests, GetTransform_ReturnsMatrix)
 {
 	TransformComponent transform;
-	transform.Position = glm::vec2(5.0f, 10.0f);
-	transform.Rotation = 0.0f;
-	transform.Scale = glm::vec2(2.0f, 2.0f);
+	transform.SetPosition(5.0f, 10.0f);
+	transform.SetRotationZ(0.0f);
+	transform.SetScale(2.0f, 2.0f);
 
 	glm::mat4 matrix = transform.GetTransform();
 
@@ -60,45 +59,23 @@ TEST(TransformComponentTests, GetTransform_ReturnsMatrix)
 	EXPECT_FLOAT_EQ(matrix[1][1], 2.0f);
 }
 
-TEST(TransformComponentTests, GetTransform_CachesResult)
+TEST(TransformComponentTests, GetTransform_FollowsDirectFieldWrites)
 {
 	TransformComponent transform;
-	transform.Position = glm::vec2(1.0f, 2.0f);
-	transform.Dirty = true;
+	EXPECT_EQ(transform.GetTransform(), glm::mat4(1.0f));
 
-	glm::mat4 first = transform.GetTransform();
-	EXPECT_FALSE(transform.Dirty);
-
-	glm::mat4 second = transform.GetTransform();
-	EXPECT_EQ(first, second);
-}
-
-TEST(TransformComponentTests, DirtyFlag_SetOnChange)
-{
-	TransformComponent transform;
-	transform.GetTransform(); // Clear dirty flag
-	EXPECT_FALSE(transform.Dirty);
-
-	transform.SetPosition(glm::vec2(5.0f, 5.0f));
-	EXPECT_TRUE(transform.Dirty);
-	transform.GetTransform();
-	EXPECT_FALSE(transform.Dirty);
-
-	transform.SetRotation(glm::radians(45.0f));
-	EXPECT_TRUE(transform.Dirty);
-	transform.GetTransform();
-	EXPECT_FALSE(transform.Dirty);
-
-	transform.SetScale(glm::vec2(2.0f, 2.0f));
-	EXPECT_TRUE(transform.Dirty);
+	transform.Position.x = 5.0f;
+	transform.Scale.y = 3.0f;
+	EXPECT_FLOAT_EQ(transform.GetTransform()[3][0], 5.0f);
+	EXPECT_FLOAT_EQ(transform.GetTransform()[1][1], 3.0f);
 }
 
 TEST(TransformComponentTests, GetTransform_WithRotation)
 {
 	TransformComponent transform;
-	transform.Position = glm::vec2(0.0f, 0.0f);
-	transform.Rotation = glm::radians(90.0f); // 90 degrees
-	transform.Scale = glm::vec2(1.0f, 1.0f);
+	transform.SetPosition(0.0f, 0.0f);
+	transform.SetRotationZ(glm::radians(90.0f)); // 90 degrees
+	transform.SetScale(1.0f, 1.0f);
 
 	glm::mat4 matrix = transform.GetTransform();
 
@@ -107,15 +84,6 @@ TEST(TransformComponentTests, GetTransform_WithRotation)
 	EXPECT_NEAR(matrix[0][1], 1.0f, 0.001f);
 	EXPECT_NEAR(matrix[1][0], -1.0f, 0.001f);
 	EXPECT_NEAR(matrix[1][1], 0.0f, 0.001f);
-}
-
-TEST(TransformComponentTests, MarkDirty_Helper)
-{
-	TransformComponent transform;
-	transform.Dirty = false;
-
-	transform.MarkDirty();
-	EXPECT_TRUE(transform.Dirty);
 }
 
 TEST(TransformComponentTests, ForwardRightRotateAndLookAtHelpers)
@@ -361,8 +329,8 @@ TEST(CameraComponentTests, DefaultConstruction)
 	CameraComponent camera;
 
 	EXPECT_FLOAT_EQ(camera.OrthographicSize, 10.0f);
-	EXPECT_FLOAT_EQ(camera.NearClip, -1.0f);
-	EXPECT_FLOAT_EQ(camera.FarClip, 1.0f);
+	EXPECT_FLOAT_EQ(camera.NearClip, -200.0f);
+	EXPECT_FLOAT_EQ(camera.FarClip, 200.0f);
 	EXPECT_TRUE(camera.Primary);
 	EXPECT_FALSE(camera.FixedAspectRatio);
 }
@@ -392,6 +360,9 @@ TEST(CameraComponentTests, GetProjectionMatrix)
 	EXPECT_NEAR(projection[0][0], 2.0f / (2.0f * expectedHalfWidth), 0.001f);
 	// [1][1] = 2 / (top - bottom)
 	EXPECT_NEAR(projection[1][1], 2.0f / (2.0f * expectedHalfHeight), 0.001f);
+	// Reversed depth: the near plane (view Z = 200) maps to 1 and the far plane to 0.
+	EXPECT_NEAR((projection * glm::vec4(0.0f, 0.0f, -camera.NearClip, 1.0f)).z, 1.0f, 0.001f);
+	EXPECT_NEAR((projection * glm::vec4(0.0f, 0.0f, -camera.FarClip, 1.0f)).z, 0.0f, 0.001f);
 }
 
 TEST(CameraComponentTests, GetViewMatrix)

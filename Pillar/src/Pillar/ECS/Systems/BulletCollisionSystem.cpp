@@ -12,6 +12,7 @@
 #include "Pillar/Logger.h"
 #include <box2d/box2d.h>
 #include <vector>
+#include <glm/gtx/norm.hpp>
 
 namespace Pillar {
 
@@ -19,10 +20,15 @@ namespace Pillar {
 	class BulletRaycastCallback : public b2RayCastCallback
 	{
 	public:
-		BulletRaycastCallback() : m_Hit(false), m_Fraction(1.0f) {}
+		explicit BulletRaycastCallback(uintptr_t ignoredEntity)
+			: m_Hit(false), m_Fraction(1.0f), m_IgnoredEntity(ignoredEntity) {}
 
 		float ReportFixture(b2Fixture* fixture, const b2Vec2& point, const b2Vec2& normal, float fraction) override
 		{
+			b2Body* body = fixture->GetBody();
+			if (fixture->IsSensor() || body->GetUserData().pointer == m_IgnoredEntity)
+				return -1.0f;
+
 			// Store the closest hit
 			if (fraction < m_Fraction)
 			{
@@ -39,6 +45,7 @@ namespace Pillar {
 
 		bool m_Hit;
 		float m_Fraction;
+		uintptr_t m_IgnoredEntity;
 		b2Vec2 m_Point;
 		b2Vec2 m_Normal;
 		b2Fixture* m_Fixture = nullptr;
@@ -67,8 +74,7 @@ namespace Pillar {
 		auto view = m_Scene->GetRegistry().view<TransformComponent, HealthComponent>(entt::exclude<RigidbodyComponent>);
 		for (auto entity : view)
 		{
-			auto& transform = view.get<TransformComponent>(entity);
-			m_LightEntityGrid.Insert(static_cast<uint32_t>(entity), transform.Position);
+			m_LightEntityGrid.Insert(static_cast<uint32_t>(entity), glm::vec2(m_Scene->GetWorldPosition(entity)));
 		}
 	}
 
@@ -78,15 +84,14 @@ namespace Pillar {
 
 		for (auto entity : view)
 		{
-			auto& transform = view.get<TransformComponent>(entity);
 			auto& velocity = view.get<VelocityComponent>(entity);
 			auto& bullet = view.get<BulletComponent>(entity);
 
 			Entity bulletEntity(entity, m_Scene);
 
 			// Calculate raycast start and end points
-			glm::vec2 start = transform.Position;
-			glm::vec2 end = transform.Position + velocity.Velocity * deltaTime;
+			glm::vec2 start(m_Scene->GetWorldPosition(entity));
+			glm::vec2 end = start + velocity.Velocity * deltaTime;
 
 			// Try raycast first (for heavy entities with Box2D bodies)
 			Entity hitEntity;
@@ -137,6 +142,9 @@ namespace Pillar {
 
 	bool BulletCollisionSystem::RaycastBullet(Entity bulletEntity, const glm::vec2& start, const glm::vec2& end, Entity& hitEntity, glm::vec2& hitPoint)
 	{
+		if (!m_PhysicsSystem || !m_PhysicsSystem->GetWorld())
+			return false;
+
 		// Box2D asserts that raycast length > 0, so skip zero-length rays
 		glm::vec2 ray = end - start;
 		if (glm::dot(ray, ray) < 1e-8f)
@@ -144,7 +152,8 @@ namespace Pillar {
 			return false;
 		}
 
-		BulletRaycastCallback callback;
+		const auto& bullet = bulletEntity.GetComponent<BulletComponent>();
+		BulletRaycastCallback callback(static_cast<uint32_t>(bullet.Owner));
 
 		b2Vec2 p1(start.x, start.y);
 		b2Vec2 p2(end.x, end.y);
@@ -180,14 +189,14 @@ namespace Pillar {
 
 	bool BulletCollisionSystem::CheckCircleCollision(Entity bulletEntity, Entity& targetEntity, glm::vec2& hitPoint)
 	{
-		auto& bulletTransform = bulletEntity.GetComponent<TransformComponent>();
+		const glm::vec2 bulletPosition(m_Scene->GetWorldPosition(bulletEntity));
 		auto& bulletComp = bulletEntity.GetComponent<BulletComponent>();
 
 		const float bulletRadius = 0.25f;  // Larger collision radius to match visual size
 		const float queryRadius = 1.5f;    // Max expected target radius + bullet radius
 
 		// Use spatial hash for O(1) lookup instead of O(n) iteration
-		auto nearbyEntities = m_LightEntityGrid.Query(bulletTransform.Position, queryRadius);
+		auto nearbyEntities = m_LightEntityGrid.Query(bulletPosition, queryRadius);
 
 		for (uint32_t entityId : nearbyEntities)
 		{
@@ -203,10 +212,10 @@ namespace Pillar {
 			if (target == bulletComp.Owner)
 				continue;
 
-			// Get transform (must exist since we queried from grid)
-			auto* targetTransform = target.TryGetComponent<TransformComponent>();
-			if (!targetTransform)
+			// Must exist since we queried from grid
+			if (!target.HasComponent<TransformComponent>())
 				continue;
+			const glm::vec2 targetPosition(m_Scene->GetWorldPosition(target));
 
 			// Determine target radius
 			float targetRadius = 0.5f; // Default
@@ -216,14 +225,14 @@ namespace Pillar {
 			}
 
 			// Circle-circle collision
-			float distanceSquared = glm::distance2(bulletTransform.Position, targetTransform->Position);
+			float distanceSquared = glm::distance2(bulletPosition, targetPosition);
 			float radiusSum = bulletRadius + targetRadius;
 
 			if (distanceSquared < radiusSum * radiusSum)
 			{
 				// Hit detected!
 				targetEntity = target;
-				hitPoint = targetTransform->Position;
+				hitPoint = targetPosition;
 				return true;
 			}
 		}

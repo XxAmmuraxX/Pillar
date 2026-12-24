@@ -37,11 +37,8 @@ public:
 		m_Time += dt;
 		
 		// Clear screen
-		Pillar::Renderer2D::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
-		Pillar::Renderer2D::Clear();
-
 		// Begin Renderer2D scene with camera from controller
-		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
+		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), { 0.1f, 0.1f, 0.1f, 1.0f });
 
 		// Test 1: Draw colored quads
 		Pillar::Renderer2D::DrawQuad({ -0.75f, 0.5f }, { 0.5f, 0.5f }, { 1.0f, 0.0f, 0.0f, 1.0f });

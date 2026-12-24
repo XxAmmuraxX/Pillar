@@ -204,11 +204,8 @@ public:
 	void Render()
 	{
 		// Clear screen
-		Pillar::Renderer2D::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
-		Pillar::Renderer2D::Clear();
-
 		// Begin scene
-		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
+		Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), { 0.1f, 0.1f, 0.1f, 1.0f });
 
 		// Draw crosshair at center
 		Pillar::Renderer2D::DrawQuad({ 0.0f, 0.0f }, { 0.1f, 0.1f }, { 1.0f, 0.0f, 0.0f, 1.0f });

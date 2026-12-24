@@ -78,6 +78,25 @@ TEST_F(PrefabSerializationTests, PreserveUUIDsOptionKeepsIdentity)
 	EXPECT_EQ(loadedChild.GetComponent<HierarchyComponent>().ParentUUID, parentUUID);
 }
 
+TEST_F(PrefabSerializationTests, InvalidPrefabDoesNotLeavePartialEntities)
+{
+    Entity existing = m_Scene->CreateEntity("Existing");
+    PrefabSerializer loader(m_Scene.get());
+
+    const std::string invalidData = R"({
+        "prefab": { "root": 1 },
+        "entities": [
+            { "tag": "Valid staged entity" },
+            { "tag": 42 }
+        ]
+    })";
+
+    EXPECT_FALSE(loader.DeserializeFromString(invalidData));
+    EXPECT_EQ(m_Scene->GetEntityCount(), 1);
+    EXPECT_TRUE(existing);
+    EXPECT_TRUE(m_Scene->FindEntityByName("Existing"));
+}
+
 TEST(SceneSerializerMigrationTests, MigrationCallbackAppliedDuringStringLoad)
 {
 	Scene scene("OldScene");

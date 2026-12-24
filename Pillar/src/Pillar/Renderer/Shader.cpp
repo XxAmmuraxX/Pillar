@@ -1,11 +1,8 @@
 #include "Pillar/Renderer/Shader.h"
-#include "Platform/OpenGL/OpenGLShader.h"
-#include "Pillar/Renderer/RenderAPI.h"
+#include "Pillar/Renderer/Renderer.h"
 #include "Pillar/Logger.h"
 #include "Pillar/Utils/AssetManager.h"
 #include <fstream>
-#include <sstream>
-
 
 namespace Pillar {
 
@@ -37,21 +34,15 @@ namespace Pillar {
 
     std::shared_ptr<Shader> Shader::Create(const std::string& vertexSrc, const std::string& fragmentSrc)
     {
-        switch (RenderAPI::GetAPI())
-        {
-            case RendererAPI::OpenGL:
-                return std::make_shared<OpenGLShader>(vertexSrc, fragmentSrc);
-            case RendererAPI::None:
-                PIL_CORE_ASSERT(false, "RendererAPI::None is not supported!");
-                return nullptr;
-        }
-
-        PIL_CORE_ASSERT(false, "Unknown RendererAPI!");
-        return nullptr;
+        auto* device = Renderer::GetDevice();
+        return device ? device->CreateShader(vertexSrc, fragmentSrc) : nullptr;
     }
 
     std::shared_ptr<Shader> Shader::CreateFromFile(const std::string& vertexPath, const std::string& fragmentPath)
     {
+        if (!Renderer::IsInitialized())
+            return nullptr;
+
         // Resolve paths using AssetManager's shader-specific path resolution
         std::string vertexFullPath = AssetManager::GetShaderPath(vertexPath);
         std::string fragmentFullPath = AssetManager::GetShaderPath(fragmentPath);

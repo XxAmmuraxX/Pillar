@@ -9,11 +9,11 @@
 
 **Tech Stack:**
 - Language: C++17
-- Build System: CMake 3.5+ (using Ninja generator)
-- Dependencies: GLFW 3.4, spdlog 1.13.0, Dear ImGui (docking branch), GLAD2 v2.0.8 (OpenGL 4.6), GLM 1.0.1, stb_image (master), OpenAL-Soft 1.24.3, EnTT 3.13.2, Box2D 2.4.1
-- Testing: Google Test 1.14.0
+- Build System: CMake 3.21+ (using Ninja generator)
+- Dependencies: GLFW 3.4, spdlog 1.15.3, Dear ImGui docking (pinned commit), GLAD2 v2.0.8 (OpenGL 4.6 loader; OpenGL 4.5 runtime minimum), GLM 1.0.1, stb_image (pinned commit), OpenAL-Soft 1.24.3 (shared runtime DLL), EnTT 3.13.2, Box2D 2.4.2, nlohmann/json 3.12.0, ImGuizmo (pinned commit)
+- Testing: Google Test 1.18.0
 - Platform: Windows (with cross-platform foundation via GLFW)
-- Graphics API: OpenGL 4.6 (via GLAD2)
+- Graphics APIs include OpenGL (default) and optional Vulkan 1.3 (PILLAR_ENABLE_VULKAN=ON)
 - Audio API: OpenAL-Soft 1.24.3
 - Size: ~60+ source files in Pillar excluding vendored dependencies, plus 13 test files
 
@@ -199,7 +199,7 @@ See `Tests/README.md` for detailed testing information.
 - Subsequent builds use cached dependencies from `build/windows-debug/_deps/`
 
 **Issue 6: OpenGL shader version**
-- Shaders use `#version 410 core` (OpenGL 4.1) for compatibility
+- Shaders use `#version 450 core` with portable resource declarations
 - GLAD2 is configured for OpenGL 4.6 but actual version depends on system
 
 **Issue 7: Texture loading fails**
@@ -245,24 +245,32 @@ PILLAR_/
 │   │   │   └── Renderer/            # Rendering abstraction
 │   │   │       ├── Renderer.h/cpp   # High-level renderer API
 │   │   │       ├── Renderer2D.h/cpp # 2D batch renderer with quad drawing
-│   │   │       ├── RenderCommand.h/cpp # Immediate rendering commands
-│   │   │       ├── RenderAPI.h/cpp  # Rendering API abstraction (enum + base class)
-│   │   │       ├── GraphicsContext.h # Graphics context interface
+│   │   │       ├── CommandList.h/cpp # Draw commands and render passes
+│   │   │       ├── GraphicsDevice.h # Device contract and RendererAPI enum
+│   │   │       ├── Swapchain.h      # Acquisition and presentation
 │   │   │       ├── Shader.h/cpp     # Shader abstraction with factory
 │   │   │       ├── Buffer.h/cpp     # Vertex/Index buffer abstractions with layout system
-│   │   │       ├── VertexArray.h/cpp # Vertex Array Object abstraction
+│   │   │       ├── Pipeline.h/cpp   # Shader, vertex layout and fixed-function state
+│   │   │       ├── Mesh.h/cpp       # Packed mesh data, its GPU buffers and built-in shapes
 │   │   │       ├── Texture.h/cpp    # Texture abstraction (2D textures)
 │   │   │       ├── OrthographicCamera.h/cpp # 2D camera with view-projection matrix
 │   │   │       └── OrthographicCameraController.h/cpp # Camera controller with input
 │   │   ├── Platform/
-│   │   │   ├── WindowsWindow.h/cpp  # GLFW-based Window implementation
-│   │   │   ├── OpenGL/              # OpenGL-specific implementations
-│   │   │   │   ├── OpenGLContext.h/cpp      # OpenGL initialization
-│   │   │   │   ├── OpenGLRenderAPI.h/cpp    # OpenGL rendering commands
+│   │   │   ├── GraphicsDevice.cpp    # Window, device and ImGui backend selection
+│   │   │   ├── PlatformInput.h      # Internal input contract each platform backend implements
+│   │   │   ├── ImGuiBackend.h/cpp   # ImGui integration for the selected window backend
+│   │   │   ├── Windows/             # Windows backend (only supported platform)
+│   │   │   │   ├── WindowsWindow.h/cpp  # GLFW-based Window implementation
+│   │   │   │   └── WindowsInput.h/cpp   # GLFW-based raw input polling
+│   │   │   ├── Vulkan/              # Optional Vulkan device, resources, swapchain, commands and ImGui
+│   │   │   ├── OpenGL/              # OpenGL-specific implementations (the only place glad/gl* calls live)
+│   │   │   │   ├── OpenGLSwapchain.h/cpp    # Context, VSync and presentation
+│   │   │   │   ├── OpenGLGraphicsDevice.h/cpp # OpenGL resource creation
 │   │   │   │   ├── OpenGLShader.h/cpp       # OpenGL shader compilation/linking
 │   │   │   │   ├── OpenGLBuffer.h/cpp       # OpenGL VBO/IBO
-│   │   │   │   ├── OpenGLVertexArray.h/cpp  # OpenGL VAO with flexible layout
-│   │   │   │   └── OpenGLTexture.h/cpp      # OpenGL 2D texture loading (stb_image)
+│   │   │   │   ├── OpenGLPipeline/CommandList/UniformBuffer.h/cpp # Backends for Pipeline/CommandList/UniformBuffer
+│   │   │   │   ├── OpenGLImGuiRenderer.h/cpp # ImGui OpenGL3 backend
+│   │   │   │   └── OpenGLTexture.h/cpp      # OpenGL 2D texture storage and upload
 │   │   │   └── OpenAL/              # OpenAL-specific implementations
 │   │   │       ├── OpenALContext.h/cpp      # OpenAL device/context initialization
 │   │   │       ├── OpenALBuffer.h/cpp       # OpenAL audio buffer (loads WAV files)
@@ -331,32 +339,40 @@ PILLAR_/
 **3. Rendering Architecture:**
 - **Abstraction Pattern:** Platform-agnostic interfaces with factory methods
 - **Renderer API:** Currently supports OpenGL (future: DirectX, Vulkan)
-- **RenderAPI enum:** `None`, `OpenGL` - determines which implementation to use
-- **Factory Pattern:** 
-  - `Shader::Create()` → creates platform-specific shader
-  - `VertexBuffer::Create()` → creates platform-specific VBO with layout
-  - `IndexBuffer::Create()` → creates platform-specific IBO
-  - `VertexArray::Create()` → creates platform-specific VAO
-  - `Texture2D::Create()` → creates platform-specific texture
-- **Renderer class:** Static API for high-level renderer operations
-  - `Init()`, `Shutdown()`, `BeginScene()`, `EndScene()`
-- **RenderCommand class:** Immediate rendering commands
-  - `SetClearColor()`, `Clear()`, `SetViewport()`
-  - `DrawIndexed()` - draws indexed geometry
+- `Renderer::Init(window)` creates one `GraphicsDevice` before starting `Renderer2D` and `Lighting2D`. `Renderer::Shutdown()` releases the frontends and cached resources before the device.
+- `WindowProps::API` selects window hints, device and ImGui together. `RendererAPI::None` is for native windows without graphics.
+- `Renderer::BeginFrame(mainPass)` acquires the drawable unless an offscreen target was supplied. Only `FrameResult::Success` opens a frame. Retry `Skipped` after polling events.
+- Call `Renderer::Submit(*commands)` once per ended command list, in recording order. `Renderer::EndFrame()` finishes submission and presents window frames.
+- `Renderer::GetDevice()` borrows the current device. It returns null outside the renderer lifetime. `Renderer::GetAPI()` reports the active API or the configured default.
+- All static GPU resource factories route through the device. Only `Platform/GraphicsDevice.cpp` selects the device implementation. Keep backend headers and resource constructors in `Platform/`.
 - **Renderer2D class:** High-level 2D rendering API (new!)
-  - `Init()`, `Shutdown()`, `BeginScene(camera)`, `EndScene()`
+  - `Init()`, `Shutdown()`, `BeginScene(camera)`, `BeginScene(camera, CommandList&)`, `EndScene()`
   - `DrawQuad()` - multiple overloads for colored and textured quads
   - Supports position (2D/3D), size, color, texture, and tint color
+  - Backed by the backend-neutral `BatchRenderer2D` (fixed pipeline: alpha blend, no depth; quads keep submission order; one 60-byte instance per quad, one upload and one draw per flush, mixing up to 32 texture slots)
+- **Pipeline / CommandList / UniformBuffer (Vulkan-shaped API):** `Pipeline.h`, `CommandList.h`, `UniformBuffer.h`
+  - `Pipeline` bakes shader, vertex layout, blend, depth, stencil, and cull state; `CommandList` records draws in explicit render passes with push constants (<=128 bytes)
+  - Declare set layouts, binding types, array counts, stage visibility and push ranges in `PipelineSpecification::Layout`. Each pipeline bind requires rebinding its nonempty sets and push constants. Use `DescriptorSet::Create` for immutable resource snapshots. Both set and binding numbers matter.
+  - Shaders use backend-neutral GLSL 450 macros from `ShaderSource.h` (`PIL_PUSH_CONSTANTS`, `PIL_UNIFORM_BUFFER(set, binding)`, `PIL_TEXTURE(set, binding)`, `PIL_NONUNIFORM`, `PIL_VERTEX_INDEX`) plus explicit `layout(location)` on all stage inputs/outputs; engine shaders live in `EmbeddedShaders.h`
+  - `FramebufferSpecification` and `PipelineSpecification` both carry `AttachmentFormats Attachments` (`RenderFormat.h`, default RGBA8 + DepthStencil = `WindowAttachmentFormats`); `BindPipeline` rejects pipelines whose formats differ from the pass target
+  - Depth is reversed on both backends (near 1, far 0): clear to 0, compare with `Greater` (the defaults), and build projections with `Projection.h`, never `glm::perspective`/`glm::ortho` directly
+  - `Renderer::GetStats()` returns `FrameStats` (CPU/wait/GPU ms, GPU ms per named pass, draw, triangle, bind and upload counts) for a frame a few frames ago; set `RenderPassInfo::Name` on new passes
+  - Dynamic buffers follow an append-only per-frame upload contract (`Buffer.h`): never rewrite a range already written in the current `Renderer` frame; use `FrameVertexStream` for vertices and aligned `DescriptorWrite::Uniform(binding, buffer, offset, size)` ranges for uniforms. Buffers created with data are immutable
+  - OpenGL implementations live in `Platform/OpenGL/`; `OpenGLShader` injects the macro preamble and maps logical descriptors to native slots after linking; `OpenGLCommandList::Begin()/End()` snapshot and restore GL state so it coexists with ImGui
+  - `Renderer2D`, `Lighting2D` and `PostProcessStack` use this API and contain no direct `gl*` calls; keep new GL calls inside `Platform/OpenGL/`
+  - `PostProcessEffect::Apply(cmd, input)` binds its pipeline and input descriptor set 0, pushes parameters and calls `DrawFullscreen(cmd)`
 - **Buffer Layout System:** Flexible vertex attribute definition
   - `BufferLayout` - defines structure of vertex data
   - `BufferElement` - single attribute (position, color, texcoord, etc.)
-  - `ShaderDataType` enum - Float, Float2, Float3, Float4, Mat3, Mat4, Int, etc.
-  - OpenGL implementation automatically configures `glVertexAttribPointer` from layout
+  - `ShaderDataType` enum - Float, Float2, Float3, Float4, Mat3, Mat4, Int, and packed types such as UByte4, Short4, Half2 and Packed10_10_10_2
+  - `PipelineSpecification::ExtraVertexLayouts` adds vertex buffer slots 1 to 3; `VertexRate::PerInstance` makes a slot advance per instance of `DrawIndexed`
+  - `OpenGLPipeline` owns the VAO and configures attributes from the pipeline layout
 - **Texture System:**
   - `Texture2D` interface with factory method
-  - OpenGL implementation uses stb_image for loading (PNG, JPG, etc.)
-  - Supports binding to texture slots (0-31)
-  - Provides width, height, and renderer ID
+  - Shared `Texture.cpp` uses stb_image for loading (PNG, JPG, etc.)
+  - `TextureSettings` chooses magnification, mipmaps and anisotropy per texture. Keep mipmaps off for sprite sheets and atlases
+  - Each 2D batch binds an array of 32 sampled texture descriptors at set 0, binding 0
+  - Provides dimensions and an opaque ImGui handle
 
 **4. Camera System (NEW):**
 - **OrthographicCamera:** 2D camera with view and projection matrices
@@ -427,7 +443,7 @@ PILLAR_/
 - `PIL_API` macro: Empty for static library (no import/export needed)
 - `PIL_STATIC_LIB` define set by CMake
 - All linking is PUBLIC in Pillar, transitively available to client apps
-- No DLL copying steps needed
+- The Sandbox and Editor copy `OpenAL32.dll` beside their executables after build; SDK game targets use `pillar_copy_runtime_dependencies()`
 
 **9. Entry Point Pattern:**
 - Sandbox defines `Pillar::CreateApplication()` returning a new `Application*`
@@ -462,7 +478,7 @@ PILLAR_/
 - Custom ImGui library target (static) with GLFW and OpenGL3 backends
 - GLAD2 configured using `glad_add_library()` with reproducible build
 - GLM configured with tests disabled
-- OpenAL-Soft configured with utils, examples, install disabled
+- OpenAL-Soft configured as a shared library with utils, examples, and upstream install rules disabled; the SDK installs its runtime DLL and license notices explicitly
 - GoogleTest configured with `gtest_force_shared_crt` for Windows compatibility
 - Python check at configure time (required for GLAD2 code generation)
 - SDK install support with `PILLAR_ENABLE_SDK_INSTALL` option
@@ -476,8 +492,8 @@ PILLAR_/
   - Events: ApplicationEvent (cpp), AudioEvent.h, Event.h, KeyEvent.h, MouseEvent.h
   - Utils: AssetManager
   - Audio: AudioEngine, AudioBuffer, AudioSource, AudioClip, AudioListener, WavLoader
-  - Renderer: RenderAPI, Renderer, Renderer2D, RenderCommand, Shader, Buffer, VertexArray, Texture, OrthographicCamera, OrthographicCameraController
-  - Platform: WindowsWindow, OpenGLContext, OpenGLRenderAPI, OpenGLShader, OpenGLBuffer, OpenGLVertexArray, OpenGLTexture, OpenALContext, OpenALBuffer, OpenALSource
+  - Renderer: GraphicsDevice, Renderer, Renderer2D, CommandList, Shader, Buffer, Pipeline, Texture, OrthographicCamera, OrthographicCameraController
+  - Platform: WindowsWindow, OpenGLSwapchain, OpenGLGraphicsDevice, OpenGLShader, OpenGLBuffer, OpenGLPipeline, OpenGLTexture, OpenALContext, OpenALBuffer, OpenALSource
   - ECS: Scene, ObjectPool, Components (Core, Physics, Gameplay, Audio), Systems (Physics, Audio, etc.)
 - Links PUBLIC: spdlog, glfw, glad_gl_core_46, glm, imgui, EnTT, box2d, OpenAL::OpenAL
 - Includes PUBLIC: Pillar/src, ImGui headers, stb headers
@@ -599,11 +615,8 @@ This documentation will be reviewed later to decide whether to implement the mis
    ```cpp
    m_CameraController.OnUpdate(dt);
    
-   Pillar::Renderer::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
-   Pillar::Renderer::Clear();
-   
-   Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera());
-   Pillar::Renderer2D::DrawQuad({ 0.0f, 0.0f }, { 1.0f, 1.0f }, m_Texture);
+   Pillar::Renderer2D::BeginScene(m_CameraController.GetCamera(), glm::vec4(0.1f, 0.1f, 0.1f, 1.0f));
+   Pillar::Renderer2D::DrawQuad(glm::vec3(0.0f), glm::vec2(1.0f), m_Texture);
    Pillar::Renderer2D::EndScene();
    ```
 
@@ -612,35 +625,11 @@ This documentation will be reviewed later to decide whether to implement the mis
    m_CameraController.OnEvent(event);
    ```
 
-### Creating Rendering Code with Low-Level API (Advanced)
-1. **Initialize in OnAttach():**
-   - Create `VertexArray` using `VertexArray::Create()`
-   - Create `VertexBuffer` with vertex data and layout:
-     ```cpp
-     float vertices[] = { /* vertex data */ };
-     m_VertexBuffer = VertexBuffer::Create(vertices, sizeof(vertices));
-     m_VertexBuffer->SetLayout({
-         { ShaderDataType::Float3, "a_Position" },
-         { ShaderDataType::Float2, "a_TexCoord" }
-     });
-     ```
-   - Create `IndexBuffer` with indices
-   - Add buffers to vertex array: `m_VertexArray->AddVertexBuffer(m_VertexBuffer)`
-   - Set index buffer: `m_VertexArray->SetIndexBuffer(m_IndexBuffer)`
-   - Create `Shader` using `Shader::Create(vertexSrc, fragmentSrc)`
-   - Load textures: `m_Texture = Texture2D::Create("path/to/texture.png")`
-
-2. **Render in OnUpdate():**
-   - Call `RenderCommand::SetClearColor()` and `RenderCommand::Clear()`
-   - Call `Renderer::BeginScene(camera)`
-   - Bind shader: `m_Shader->Bind()`
-   - Set shader uniforms: `m_Shader->SetMat4("u_ViewProjection", camera.GetViewProjectionMatrix())`
-   - Bind textures: `m_Texture->Bind(slot)`
-   - Submit geometry: `RenderCommand::DrawIndexed(m_VertexArray)`
-   - Call `Renderer::EndScene()`
-
-3. **Clean up in OnDetach():**
-   - Delete shader, textures, buffers, and vertex array (smart pointers handle this automatically)
+### Creating Rendering Code with the Low-Level API
+1. Create buffers, a shader and textures in `OnAttach()`. Set `PipelineSpecification::ShaderProgram`, `VertexLayout` and attachment formats, then call `Pipeline::Create(spec)`.
+2. Inside a frame, begin a command list and a render pass. Bind the pipeline, vertex and index buffers, then textures and uniform ranges with the command list.
+3. Call `cmd.SetPushConstants(params)` and `cmd.DrawIndexed(count)`. End the pass and command list unless the caller owns them.
+4. Release resources in `OnDetach()` before the renderer shuts down.
 
 ### Loading Textures
 1. Place texture files in `Sandbox/assets/textures/` during development
@@ -732,21 +721,19 @@ m_AudioSystem.OnUpdate(dt, m_Scene.GetRegistry());
 
 ### Modifying the Window System
 - Interface: `Pillar/Window.h`
-- Implementation: `Platform/WindowsWindow.h/cpp`
+- Backend selection: `Window::Create()` in `Pillar/Window.cpp` (chooses by platform macro, e.g. `PIL_WINDOWS`)
+- Implementation: `Platform/Windows/WindowsWindow.h/cpp`
+- Raw input polling: `Platform/Windows/WindowsInput.cpp` implements `Platform/PlatformInput.h`; `Pillar/Input.cpp` stays platform-neutral
+- The selected ImGui backend owns the platform binding, draw submission into a command list and extra viewport rendering. Keep GLFW, glad and ImGui backend headers out of `Pillar/ImGuiLayer.cpp`.
+- Platform sources are added per OS in `Pillar/CMakeLists.txt`; non-Windows configures fail with a clear message
 - GLFW callbacks set in `WindowsWindow::Init()`
 - Always update callback when adding new event types
 
-### Adding a New Rendering API (e.g., DirectX)
-1. Add new enum value to `RendererAPI` in `RenderAPI.h`
-2. Create platform-specific implementations:
-   - `Platform/DirectX/DirectXContext.h/cpp`
-   - `Platform/DirectX/DirectXRenderAPI.h/cpp`
-   - `Platform/DirectX/DirectXShader.h/cpp`
-   - `Platform/DirectX/DirectXBuffer.h/cpp`
-   - `Platform/DirectX/DirectXVertexArray.h/cpp`
-   - `Platform/DirectX/DirectXTexture.h/cpp`
-3. Update factory methods in `Shader::Create()`, `Buffer::Create()`, `Texture2D::Create()`, etc.
-4. Set API in `RenderAPI::SetAPI()` based on platform/configuration
+### Adding a New Rendering API
+1. Add a `RendererAPI` value in `GraphicsDevice.h`.
+2. Implement `GraphicsDevice` and its resources under `Platform/`. Register the device in `Platform/GraphicsDevice.cpp`.
+3. Supply matching window, presentation and ImGui implementations and update the build and SDK dependencies.
+4. Exercise the same static factories and renderer tests on the new device.
 
 ### Writing Unit Tests
 1. Create test file in `Tests/src/` (e.g., `MyComponentTests.cpp`)
@@ -797,8 +784,7 @@ Enable by defining `PIL_ENABLE_ASSERTS` (currently not defined)
 
 **5. Shader Uniform Naming:**
 - Use consistent naming convention: `u_Transform`, `u_Color`, `u_ViewProjection`, `u_Texture`
-- Set uniforms after binding shader
-- Common types: `SetMat4()`, `SetFloat4()`, `SetFloat3()`, `SetInt()`
+- Use uniform blocks for shared data and push constants for small per-draw parameters.
 
 **6. GLM Usage:**
 - GLM is used for all math operations (vectors, matrices, transforms)
@@ -806,28 +792,28 @@ Enable by defining `PIL_ENABLE_ASSERTS` (currently not defined)
 - Functions: `glm::translate()`, `glm::rotate()`, `glm::scale()`, `glm::radians()`
 
 **7. OpenGL Context:**
-- Initialized in `WindowsWindow` via `OpenGLContext`
-- Context is created and bound during window initialization
-- GLAD2 loader must be called after context creation
+- `OpenGLSwapchain::ConfigureWindow()` supplies the graphics hints before native window creation.
+- The device activates the window context and loads GLAD2 when the renderer initializes.
+- The swapchain acquires the drawable in pixels, applies VSync and presents the main window.
 
-**8. Vertex Array Layout System:**
+**8. Pipeline Vertex Layout:**
 - Use `BufferLayout` with `BufferElement` to define vertex structure
 - Example:
   ```cpp
-  vertexBuffer->SetLayout({
+  spec.VertexLayout = {
       { ShaderDataType::Float3, "a_Position" },
       { ShaderDataType::Float4, "a_Color" },
       { ShaderDataType::Float2, "a_TexCoord" }
-  });
+  };
   ```
-- OpenGL implementation automatically configures `glVertexAttribPointer` from layout
+- `OpenGLPipeline` owns the VAO and configures attributes from the pipeline layout
 - Supports all common types: Float, Float2, Float3, Float4, Int, etc.
 
 **9. Texture Loading:**
 - Textures loaded via stb_image (single-header library)
-- Automatically flipped vertically for OpenGL coordinate system
+- Images use the engine’s bottom-left origin
 - Asset paths resolved via `AssetManager` - searches development and distribution paths
-- Texture slot binding: `texture->Bind(slot)` where slot is 0-31
+- Create a sampled descriptor with `DescriptorWrite::Sampled(binding, texture, element)` and bind the complete set with `cmd.BindDescriptorSet(set, descriptors)`.
 
 **10. Camera Matrices:**
 - OrthographicCamera maintains separate view and projection matrices
@@ -871,7 +857,7 @@ Enable by defining `PIL_ENABLE_ASSERTS` (currently not defined)
 - ✅ OpenGL rendering abstraction
 - ✅ Shader system with uniform support
 - ✅ Vertex/Index buffer abstractions
-- ✅ Vertex Array Objects (VAO) with buffer management
+- ✅ Pipeline-owned vertex input state
 - ✅ Flexible vertex layout system (BufferLayout with ShaderDataType)
 - ✅ 2D texture loading and binding (PNG, JPG, BMP, TGA via stb_image)
 - ✅ Asset management system (AssetManager for path resolution)
@@ -901,7 +887,7 @@ Enable by defining `PIL_ENABLE_ASSERTS` (currently not defined)
   - ✅ Contact listeners
 - ✅ Unit testing framework (Google Test)
 - ✅ CI/CD pipeline with automated tests
-- ✅ Static library architecture (no DLL complications)
+- ✅ Static Pillar library with OpenAL-Soft shared runtime packaging
 
 
 

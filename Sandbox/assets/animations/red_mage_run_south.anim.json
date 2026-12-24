@@ -3,36 +3,42 @@
   "frames": [
     {
       "duration": 0.10000000149011612,
+      "texture": "c44b63cbab958153",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/running-6-frames/south/frame_000.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "0362a290386f1108",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/running-6-frames/south/frame_001.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "fd99533fb1b6c193",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/running-6-frames/south/frame_002.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "8dbb52a35dc22e70",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/running-6-frames/south/frame_003.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "488757d9329c8354",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/running-6-frames/south/frame_004.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
     },
     {
       "duration": 0.10000000149011612,
+      "texture": "a65e52da179c98f2",
       "texturePath": "textures/red_mage_wearing_a_hood/animations/running-6-frames/south/frame_005.png",
       "uvMax": [1.0, 1.0],
       "uvMin": [0.0, 0.0]
