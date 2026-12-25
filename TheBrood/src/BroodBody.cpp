@@ -75,6 +75,20 @@ bool BroodBody::LoadModel(Scene& scene, const std::string& name, const glm::vec3
 	return true;
 }
 
+void BroodBody::Show(bool visible) const
+{
+	for (Entity part : Root.GetScene()->GetEntityAndDescendants(Root))
+		if (part.HasComponent<MeshRendererComponent>())
+			part.GetComponent<MeshRendererComponent>().Visible = visible;
+}
+
+void BroodBody::PutAt(const glm::vec3& place, float yaw) const
+{
+	auto& transform = Entity(Root).GetComponent<TransformComponent>();
+	transform.Position = place;
+	transform.Rotation = glm::angleAxis(yaw, glm::vec3(0.0f, 1.0f, 0.0f));
+}
+
 Entity BroodBody::Bone(const std::string& name) const
 {
 	const auto found = m_Bones.find(name);

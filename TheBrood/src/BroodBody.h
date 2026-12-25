@@ -19,6 +19,9 @@ class BroodBody
 {
 public:
 	explicit operator bool() const { return static_cast<bool>(Root); }
+	void Show(bool visible) const;
+	// Moves all of it to a place on the ground, as long as it isn't awake.
+	void PutAt(const glm::vec3& place, float yaw) const;
 	// One of the bones, such as "Head" or "Cradle.A.Hand". Logs an error if there is none with this name.
 	Pillar::Entity Bone(const std::string& name) const;
 

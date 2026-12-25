@@ -65,6 +65,8 @@ public:
 
 	float SpeedShare = 1.0f; // Slows her down, or lets her hurry
 	bool HoldsBelly = true;
+	// While she gives birth: how hard she presses, and how far she has come down to what lies below her. Both 0 to 1
+	float Strains = 0.0f, Lowers = 0.0f;
 	float TurnsAfter = 5.0f; // Seconds of looking at something close until she turns her head
 
 private:

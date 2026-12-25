@@ -158,6 +158,30 @@ void MotherBody::HoldBelly(bool holds) const
 	}
 }
 
+void MotherBody::CarryYoung(size_t number, const glm::vec3& place, const glm::quat& turn, float share, float size) const
+{
+	if (number >= m_Young.size())
+		return;
+	const Rest& rest = m_Young[number].Body;
+	Entity body = rest.Entity;
+	Scene& scene = *body.GetScene();
+	const glm::mat4 fromWorld = glm::inverse(scene.ComputeWorldTransform(body.GetParent()));
+	auto& transform = body.GetComponent<TransformComponent>();
+	transform.Position = glm::mix(rest.Position, glm::vec3(fromWorld * glm::vec4(place, 1.0f)), share);
+	transform.Rotation = glm::slerp(transform.Rotation, glm::quat_cast(glm::mat3(fromWorld)) * turn * glm::angleAxis(glm::pi<float>(), glm::vec3(1.0f, 0.0f, 0.0f)), share);
+	transform.Scale = glm::vec3(glm::mix(1.0f, size, share));
+}
+
+void MotherBody::HideYoung(size_t number)
+{
+	if (number >= m_Young.size())
+		return;
+	m_Young[number].IsGone = true;
+	Entity body = m_Young[number].Body.Entity;
+	body.GetComponent<TransformComponent>().Position = m_Young[number].Body.Position;
+	body.GetComponent<TransformComponent>().Scale = glm::vec3(1e-3f);
+}
+
 void MotherBody::Update(float dt)
 {
 	if (!Body)
@@ -173,6 +197,8 @@ void MotherBody::Update(float dt)
 	// The young float, and twitch now and then.
 	for (Young& young : m_Young)
 	{
+		if (young.IsGone)
+			continue;
 		young.NextTwitch -= dt * YoungRestless;
 		if (young.NextTwitch < 0.0f)
 		{

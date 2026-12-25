@@ -3,6 +3,7 @@
 #include "Pillar/EntryPoint.h"
 #include "Platform/Environment.h"
 
+#include "ChapterBirth.h"
 #include "ChapterChild.h"
 #include "ChapterGame.h"
 #include "ChapterHunt.h"
@@ -228,6 +229,7 @@ private:
 		case 3: m_Chapter = std::make_unique<ChapterHunt>(); break;
 		case 4: m_Chapter = std::make_unique<ChapterChild>(); break;
 		case 5: m_Chapter = std::make_unique<ChapterGame>(); break;
+		case 6: m_Chapter = std::make_unique<ChapterBirth>(); break;
 		default: m_Chapter = std::make_unique<ChapterWalk>(); break;
 		}
 		ShowAsDrawing(true);

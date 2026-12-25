@@ -25,6 +25,9 @@ public:
 	static constexpr float BuiltHeight = 12.4f; // Of her middle, when CreatureComponent::Height is 1
 
 	float YoungRestless = 1.0f;  // How much the young move
+	// Takes one of the unborn out of her belly: to a place in the world, as far as share says (0 leaves it where it was)
+	void CarryYoung(size_t number, const glm::vec3& place, const glm::quat& turn, float share, float size) const;
+	void HideYoung(size_t number);
 
 private:
 	Rest m_Belly;
@@ -33,6 +36,7 @@ private:
 		Rest Body, Head;
 		std::vector<Rest> Limbs;
 		float Twitch = 0.0f, NextTwitch = 1.0f, Phase = 0.0f;
+		bool IsGone = false;
 	};
 	std::vector<Young> m_Young;
 	std::vector<Rest> m_Pushes;

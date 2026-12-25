@@ -138,6 +138,8 @@ void MotherMind::UpdateGait(float dt)
 
 	auto& walk = m_Body->Walk();
 	float height = m_Now.Height;
+	if (m_Mode == MotherMode::Birth)
+		height = glm::mix(0.66f, 0.47f, Lowers) - 0.05f * Strains;
 	if (m_Close) // Low enough for her neck to get there. Its root is 14 metres up when she stands.
 		height = std::clamp((m_Close->At.Place.y + 5.6f) / 14.0f, 0.5f, height);
 	// She keeps her belly out of roofs by herself. Only when she rests does she lay it down on one.

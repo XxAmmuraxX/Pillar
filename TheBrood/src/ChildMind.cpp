@@ -214,7 +214,10 @@ void ChildMind::TryToStand(float dt)
 		lower(1.06f, 4.0f);
 		m_Upright = std::min(m_Upright + dt / 0.9f, 1.0f);
 		// Its own breath and its heart are enough to push it a little.
-		m_Balance.Update(m_Standing, glm::vec2(Pick(-1.0f, 1.0f), Pick(-1.0f, 1.0f)) * 0.012f, dt);
+		glm::vec2 push = glm::vec2(Pick(-1.0f, 1.0f), Pick(-1.0f, 1.0f)) * 0.012f;
+		if (IsHeld) // The hand pulls it back, the more it leans.
+			push -= (m_Standing.Lean * 14.0f + m_Standing.LeanSpeed * 2.5f) * dt;
+		m_Balance.Update(m_Standing, push, dt);
 		m_Tries.Now += dt;
 		m_Tries.Longest = std::max(m_Tries.Longest, m_Tries.Now);
 		if (m_Part == Part::Rises && m_Upright >= 1.0f)

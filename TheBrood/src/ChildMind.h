@@ -62,6 +62,7 @@ public:
 	const Tries& GetTries() const { return m_Tries; }
 	StandingSchool& GetSchool() { return *m_School; }
 	bool IsUpright() const { return m_Part == Part::Balances; }
+	bool IsHeld = false; // Somebody holds its hand. That really holds it up.
 
 private:
 	float Pick(float low, float high) { return std::uniform_real_distribution<float>(low, high)(m_Luck); }
