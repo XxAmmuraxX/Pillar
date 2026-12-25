@@ -229,6 +229,198 @@ namespace {
 		EXPECT_GE(same, 2);
 	}
 
+	// How far the parts of its legs have come apart, and the lowest of them. One leg is left out: its hip hangs
+	// so far below the body that it is in the ground when the body lies there.
+	static std::pair<float, float> Gaps(const BigBody& big, const std::vector<std::vector<glm::vec3>>& built)
+	{
+		float gap = 0.0f, lowest = 100.0f;
+		for (size_t leg = 0; leg < big.Feet.size(); ++leg)
+		{
+			if (leg == 4)
+				continue;
+			size_t i = 0;
+			for (Entity part = big.Feet[leg]; i < built[leg].size(); part = part.GetParent(), ++i)
+			{
+				gap = std::max(gap, glm::distance(part.GetComponent<TransformComponent>().Position, built[leg][i]));
+				lowest = std::min(lowest, glm::vec3(part.GetScene()->ComputeWorldTransform(part)[3]).y);
+			}
+		}
+		return { gap, lowest };
+	}
+	static std::vector<std::vector<glm::vec3>> PlacesOf(const BigBody& big)
+	{
+		std::vector<std::vector<glm::vec3>> built(big.Feet.size());
+		for (size_t leg = 0; leg < big.Feet.size(); ++leg)
+		{
+			Entity part = big.Feet[leg];
+			for (uint32_t i = 0; i <= big.Feet[leg].GetComponent<LegComponent>().Parts; ++i, part = part.GetParent())
+				built[leg].push_back(part.GetComponent<TransformComponent>().Position);
+		}
+		return built;
+	}
+
+	TEST_F(BodyLegTests, AGiantFallsAndGetsUpAgain)
+	{
+		MakeFloor();
+		BigBody big = BigBody::Make(*Level, glm::vec3(0.0f));
+		const auto built = PlacesOf(big);
+		Play(1.0f);
+		auto& settings = big.Body.GetComponent<CreatureComponent>();
+		settings.IsLimp = true;
+		float gap = 0.0f, lowest = 100.0f, fastest = 0.0f;
+		for (int i = 0; i < 300; ++i)
+		{
+			Advance();
+			const auto [apart, low] = Gaps(big, built);
+			gap = std::max(gap, apart);
+			lowest = std::min(lowest, low);
+			fastest = std::max(fastest, glm::length(Physics.GetLinearVelocity(big.Body)));
+		}
+		std::printf("limp giant: at %.1f m, its joints were up to %.3f m apart, its lowest one at %.2f m, fastest %.1f m/s\n", Place(big.Body).y, gap, lowest, fastest);
+		EXPECT_TRUE(Creatures.GetState(big.Body).IsLimp);
+		EXPECT_LT(Place(big.Body).y, 7.0f);
+		EXPECT_LT(gap, 0.45f); // 20 tons have just hit the ground.
+		EXPECT_GT(lowest, -0.3f);
+		EXPECT_LT(fastest, 18.0f);
+		EXPECT_LT(Gaps(big, built).first, 0.08f); // Now that it lies there, everything is where it belongs.
+		settings.IsLimp = false;
+		Play(9.0f);
+		EXPECT_FALSE(Creatures.GetState(big.Body).IsLimp);
+		EXPECT_EQ(Creatures.GetState(big.Body).Planted, 8u);
+		EXPECT_NEAR(Place(big.Body).y, 12.0f, 0.3f);
+		EXPECT_GT((Transform(big.Body).Rotation * glm::vec3(0.0f, 1.0f, 0.0f)).y, 0.98f);
+		EXPECT_LT(Gaps(big, built).first, 1e-5f);
+		for (Entity foot : big.Feet)
+			EXPECT_FALSE(foot.GetParent().HasComponent<Rigidbody3DComponent>());
+	}
+
+	TEST_F(BodyLegTests, AGiantLosesALeg)
+	{
+		MakeFloor();
+		BigBody big = BigBody::Make(*Level, glm::vec3(0.0f));
+		Play(1.0f);
+		big.Body.GetComponent<CreatureComponent>().Move = { 0.0f, 0.0f, -1.0f };
+		Play(1.0f);
+		const Entity thigh = big.Feet[3].GetParent().GetParent().GetParent().GetParent().GetParent();
+		const entt::entity loose = Creatures.TearOff(big.Feet[3]);
+		ASSERT_TRUE(loose == thigh); // Only the leg, not the back that it hung from
+		EXPECT_FALSE(Entity(loose, Level.get()).GetParent());
+		EXPECT_EQ(big.Back[1].GetParent(), big.Back[0]);
+		const float start = Place(big.Body).z;
+		Play(8.0f);
+		EXPECT_EQ(Creatures.GetState(big.Body).Legs, 7u);
+		EXPECT_NEAR(start - Place(big.Body).z, 7.5f, 1.2f);
+		EXPECT_GT(Place(big.Body).y, 11.4f);
+		EXPECT_LT(Seen(thigh).Position.y, 1.0f);
+	}
+
+	// The same small creature twice, each in a world of its own. The legs of one hang from the body, and those of
+	// the other from crooked bones in between. Nothing else about them is different, so they have to do the same.
+	class BackTests : public ::testing::Test
+	{
+	protected:
+		struct World : CreatureWorld
+		{
+			Walker Spider;
+			std::vector<Entity> Bones;
+			glm::vec3 Seen(Entity entity) { return Level->ComputeWorldTransform(entity)[3]; }
+			CreatureState State() { return Creatures.GetState(Spider.Body); }
+		};
+
+		void SetUp() override
+		{
+			for (World* world : { &Plain, &Backed })
+			{
+				world->MakeFloor();
+				world->Spider = world->MakeSpider({ 0.0f, 0.6f, 0.0f });
+			}
+			Entity above = Backed.Hang(Backed.Spider.Body, { 0.05f, 0.02f, 0.1f });
+			above.GetComponent<TransformComponent>().Rotation = glm::quat(glm::vec3(0.4f, -0.3f, 0.2f));
+			Entity below = Backed.Hang(above, { -0.1f, 0.06f, -0.2f });
+			below.GetComponent<TransformComponent>().Rotation = glm::quat(glm::vec3(-0.9f, 0.5f, 1.1f));
+			Backed.Bones = { above, below };
+			for (size_t leg = 0; leg < 6; ++leg)
+			{
+				Backed.Spider.Feet[leg].GetComponent<LegComponent>().Parts = 2;
+				Backed.Level->SetParent(Backed.Spider.Hips[leg], leg < 3 ? below : above, true); // It stays where it is.
+			}
+		}
+		void Play(float seconds)
+		{
+			for (World* world : { &Plain, &Backed })
+				world->Play(seconds);
+		}
+		void ExpectTheSame(float most, float mostOfFeet)
+		{
+			EXPECT_LT(glm::distance(CreatureWorld::Place(Plain.Spider.Body), CreatureWorld::Place(Backed.Spider.Body)), most);
+			for (size_t leg = 0; leg < 6; ++leg)
+				EXPECT_LT(glm::distance(Plain.Seen(Plain.Spider.Feet[leg]), Backed.Seen(Backed.Spider.Feet[leg])), mostOfFeet) << leg;
+		}
+
+		World Plain, Backed;
+	};
+
+	TEST_F(BackTests, WalksTheSame)
+	{
+		for (World* world : { &Plain, &Backed })
+			world->Spider.Settings().Move = { 0.3f, 0.0f, -1.0f };
+		Play(4.0f);
+		EXPECT_EQ(Backed.State().Legs, 6u);
+		EXPECT_LT(CreatureWorld::Place(Backed.Spider.Body).z, -3.0f);
+		ExpectTheSame(0.01f, 0.03f);
+	}
+
+	TEST_F(BackTests, FallsAndGetsUpTheSame)
+	{
+		Play(1.0f);
+		for (World* world : { &Plain, &Backed })
+			world->Spider.Settings().IsLimp = true;
+		Play(0.4f); // Later on, the smallest difference may let it roll to another side.
+		ExpectTheSame(0.01f, 0.03f);
+		Play(2.0f);
+		EXPECT_LT(CreatureWorld::Place(Backed.Spider.Body).y, 0.35f);
+		for (World* world : { &Plain, &Backed })
+			world->Spider.Settings().IsLimp = false;
+		Play(3.0f);
+		EXPECT_EQ(Backed.State().Planted, 6u);
+		EXPECT_NEAR(CreatureWorld::Place(Backed.Spider.Body).y, CreatureWorld::Place(Plain.Spider.Body).y, 0.01f);
+		for (size_t leg = 0; leg < 6; ++leg) // Its parts are back where they were built.
+			EXPECT_LT(glm::distance(CreatureWorld::Place(Backed.Spider.Feet[leg].GetParent()), CreatureWorld::Place(Plain.Spider.Feet[leg].GetParent())), 1e-5f);
+	}
+
+	TEST_F(BackTests, UsesItsMusclesTheSame)
+	{
+		for (World* world : { &Plain, &Backed })
+		{
+			world->Spider.Body.AddComponent<MuscleComponent>();
+			world->Spider.Settings().Move = { 0.0f, 0.0f, -1.0f };
+		}
+		Play(0.5f); // Later, the smallest difference decides which foot touches the ground first.
+		EXPECT_TRUE(Backed.State().HasMuscles);
+		ExpectTheSame(0.01f, 0.05f);
+		Play(4.0f);
+		EXPECT_NEAR(CreatureWorld::Place(Backed.Spider.Body).z, CreatureWorld::Place(Plain.Spider.Body).z, 0.3f);
+		EXPECT_LT(CreatureWorld::Place(Backed.Spider.Body).z, -3.0f);
+		// And without them again
+		Backed.Spider.Body.RemoveComponent<MuscleComponent>();
+		Play(2.0f);
+		EXPECT_FALSE(Backed.State().HasMuscles);
+		EXPECT_FALSE(Backed.Spider.Hips[0].HasComponent<Rigidbody3DComponent>());
+		EXPECT_GT(CreatureWorld::Place(Backed.Spider.Body).y, 0.4f);
+	}
+
+	TEST_F(BackTests, LosesALeg)
+	{
+		Play(1.0f);
+		for (World* world : { &Plain, &Backed })
+			ASSERT_TRUE(world->Creatures.TearOff(world->Spider.Feet[2]) == world->Spider.Hips[2]);
+		EXPECT_EQ(Backed.Bones[1].GetParent(), Backed.Bones[0]); // Its back stays where it is.
+		Play(2.0f);
+		EXPECT_EQ(Backed.State().Legs, 5u);
+		EXPECT_LT(Backed.Seen(Backed.Spider.Hips[2]).y, 0.2f);
+		EXPECT_NEAR(CreatureWorld::Place(Backed.Spider.Body).y, CreatureWorld::Place(Plain.Spider.Body).y, 0.01f);
+	}
+
 	TEST_F(BodyLegTests, AreTheSameInFiles)
 	{
 		BigBody big = BigBody::Make(*Level, glm::vec3(0.0f));

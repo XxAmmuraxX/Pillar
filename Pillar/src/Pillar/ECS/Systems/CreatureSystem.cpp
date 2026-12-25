@@ -255,6 +255,7 @@ namespace Pillar {
 			Creatures[slot] = Creature();
 			Creatures[slot].Entity = entity;
 			Creatures[slot].Clock = Fraction(slot * 0.618f); // So that they don't all step at the same moment.
+			Creatures[slot].NextCheck = slot;
 			changed.push_back(slot);
 		}
 
@@ -756,7 +757,9 @@ namespace Pillar {
 			return;
 		const entt::registry& registry = Level.GetRegistry();
 		const CreatureComponent& settings = registry.get<CreatureComponent>(creature.Entity);
-		ReadLeg(creature, creature.NextCheck++ % creature.Legs.size()); // One leg in each step is enough.
+		if (creature.NextCheck++ % 16 == 0) // Now and then is enough, and not for all creatures in the same step.
+			for (size_t i = 0; i < creature.Legs.size(); ++i)
+				ReadLeg(creature, i);
 		if (settings.Height != creature.BuiltHeight || settings.MaxSpeed != creature.BuiltMaxSpeed || settings.StepTime != creature.BuiltStepTime)
 		{
 			creature.BuiltHeight = settings.Height;
