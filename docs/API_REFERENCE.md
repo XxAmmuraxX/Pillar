@@ -1399,6 +1399,9 @@ of the object. Its body then follows a calm line instead, and doesn't jump when 
 | `Share` | 0 | How much of the weight it carries. 2 is twice as much as the others. 0: as much as them |
 | `LeastSpread` | 0 | `Spread` doesn't pull this foot in any further. For one that would end up inside of a low belly |
 | `IsFree` | false | This limb has something else to do. See [Limbs that are both](#limbs-that-are-both) |
+| `Holds` | false | Its foot goes to `HoldPlace` and holds on there. See [Holding on](#holding-on) |
+| `HoldPlace` | (0, 0, 0) | In the world |
+| `HoldNormal` | (0, 0, 0) | The way the surface faces there, such as up for a roof. (0, 0, 0): Pillar looks |
 
 **Models.** The bones of a skinned model are objects too, so it can walk on them. Its legs often begin at a bone
 of the back, and its ankles are above the soles. Say so with `Parts` and `FootParts`, and add an empty object on the
@@ -1433,6 +1436,33 @@ walk.Height = std::max(walk.Height - 0.12f * deltaTime, 0.4f); // The body follo
 - A leg folds from the moment on in which `Height` or `Spread` isn't 1. As long as both are, it bends as always. Only legs
   with `FootParts` always fold.
 - Muscles have learned their own way to stand and ignore `Spread`.
+
+#### Holding on
+
+The game can say where a foot goes, and it holds on there: on a wall, on the edge of a roof, on a tree, also high above
+the body.
+
+```cpp
+auto& leg = foot.GetComponent<Pillar::LegComponent>();
+leg.HoldPlace = { -9.0f, 6.0f, -8.0f }; // Six metres up a house
+leg.HoldNormal = { 1.0f, 0.0f, 0.0f };  // The way its wall faces
+leg.Holds = true;
+
+if (creatures.IsHolding(foot)) // It has got there.
+    leg.Holds = false;         // It walks back.
+```
+
+- The foot goes there in one step: off the ground, up and over, and then straight onto the place. If something is in between,
+  it goes higher. A long way takes up to 2.2 times as long as a usual step. Several feet go one after the other.
+- It stays exactly there and carries like the others, whatever the body does. If the thing moves, it goes along. With
+  `LiesFlat` it turns towards the surface, and its toes bend to it.
+- A foot high up or on a wall doesn't lift or tilt the body the way a step up does. `Height` still counts from the street,
+  also when all feet stand on roofs. So lower it to let the body down between two houses.
+- If the body moves too far away, the foot lets go and stretches towards the place, as long as enough others carry the body.
+  It takes hold again once it can. If the place is much too far away, the leg walks like the others until it is closer.
+- The game may move `HoldPlace` slowly, and the foot slides along. If it jumps by more than 2 % of the leg's length, the
+  foot takes another step.
+- Whoever is limp lets go, and `IsFree` counts more than `Holds`. Muscles have learned to walk and ignore it.
 
 #### MuscleComponent
 
@@ -1805,6 +1835,7 @@ creatures.OnUpdate(deltaTime);
 |---|---|
 | `GetState(creature)` | How many legs it has and how many of them carry it, whether it is limp or asleep, whether it walks with muscles and a brain, and its top speed |
 | `GetFootPosition(foot)`, `IsPlanted(foot)` | About one foot. Takes the object with the `LegComponent` |
+| `IsHolding(foot)` | Whether it is at the place that it should [hold on](#holding-on) to |
 | `TearOff(foot)` | Tears a leg off. It falls down as a limp chain, and the creature goes on without it |
 | `GetStats` | How many there are, how many stand still, and how long it all took |
 
@@ -2456,7 +2487,7 @@ Common 2D math utilities (distance, angle, lerp, etc.).
 | | `NeckComponent` | Looks, LookAt, Reach, Roll |
 | | `ArmComponent` | Mode (also Off), Target, TargetUUID |
 | | `SoftComponent` | Firmness, Bounce, Limit |
-| | `LegComponent` | Rhythm, LiesFlat, Thickness, IsFree |
+| | `LegComponent` | Rhythm, LiesFlat, Thickness, IsFree, Holds |
 | | `MuscleComponent` | BrainID, Strength |
 | **Gameplay** | `ParticleEmitterComponent` | EmissionRate, Shape, Speed, Lifetime |
 | | `BulletComponent` | Damage, Speed, Lifetime |

@@ -150,6 +150,7 @@ add_library(Pillar STATIC
     src/Pillar/Creatures/Fingers.cpp
     src/Pillar/Creatures/Fingers.h
     src/Pillar/Creatures/Glide.h
+    src/Pillar/Creatures/Grip.h
     src/Pillar/Creatures/Handover.h
     src/Pillar/Creatures/LegSolver.cpp
     src/Pillar/Creatures/LegSolver.h

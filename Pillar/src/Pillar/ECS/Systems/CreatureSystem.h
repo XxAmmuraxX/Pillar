@@ -53,6 +53,8 @@ namespace Pillar {
 		// Where the foot is in the world, also while it is in the air. Takes the object with the LegComponent.
 		glm::vec3 GetFootPosition(entt::entity foot) const;
 		bool IsPlanted(entt::entity foot) const;
+		// Whether it is at the place that it should hold on to. See LegComponent::Holds.
+		bool IsHolding(entt::entity foot) const;
 
 		// Tears a leg off. It falls down as a limp chain of its own, and the creature goes on without it. Takes
 		// the object with the LegComponent. Gives back the top part of the loose leg, or null.

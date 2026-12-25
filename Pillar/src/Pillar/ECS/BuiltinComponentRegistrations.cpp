@@ -668,7 +668,8 @@ namespace Pillar {
 					{ "rhythm", c.Rhythm }, { "liesFlat", c.LiesFlat }, { "thickness", c.Thickness },
 					{ "parts", c.Parts }, { "footParts", c.FootParts },
 					{ "stepTime", c.StepTime }, { "stepHeight", c.StepHeight }, { "share", c.Share },
-					{ "leastSpread", c.LeastSpread }, { "isFree", c.IsFree }
+					{ "leastSpread", c.LeastSpread }, { "isFree", c.IsFree },
+					{ "holds", c.Holds }, { "holdPlace", JsonHelpers::SerializeVec3(c.HoldPlace) }, { "holdNormal", JsonHelpers::SerializeVec3(c.HoldNormal) }
 				};
 			},
 			[](Entity e, const json& j) {
@@ -683,6 +684,11 @@ namespace Pillar {
 				c.Share = j.value("share", c.Share);
 				c.LeastSpread = j.value("leastSpread", c.LeastSpread);
 				c.IsFree = j.value("isFree", c.IsFree);
+				c.Holds = j.value("holds", c.Holds);
+				if (j.contains("holdPlace"))
+					c.HoldPlace = JsonHelpers::DeserializeVec3(j["holdPlace"]);
+				if (j.contains("holdNormal"))
+					c.HoldNormal = JsonHelpers::DeserializeVec3(j["holdNormal"]);
 				e.AddComponent<LegComponent>(c);
 			},
 			[](Entity src, Entity dst) {

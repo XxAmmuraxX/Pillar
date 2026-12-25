@@ -99,6 +99,14 @@ namespace Pillar {
 		// nothing and isn't counted. Nobody bends its bones but whoever took it, such as an ArmComponent on the same limb.
 		// When this is false again, the foot comes down in one step from wherever it is, and carries once it stands.
 		bool IsFree = false;
+
+		// Its foot takes one step to this place and holds on there: a wall, the edge of a roof, a tree. It carries like the others
+		// and stays, whatever the body does, until this is false. Then it walks back. If the place is a little too far away, the foot
+		// lets go and reaches for it, until it is close enough. As long as it is much too far away, the leg walks like the others.
+		// CreatureSystem::IsHolding says whether it has got there.
+		bool Holds = false;
+		glm::vec3 HoldPlace{ 0.0f };  // In the world
+		glm::vec3 HoldNormal{ 0.0f }; // Away from the surface, such as up for a roof. 0: Pillar looks which way it faces.
 	};
 
 	// Makes a creature walk with real muscles: each part of its legs becomes a body with a motor in the
