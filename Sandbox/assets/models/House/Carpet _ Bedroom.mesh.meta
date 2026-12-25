@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Carpet | Bedroom.mesh",
+    "hash": "6999e8673f5ea09e"
+  },
+  "formatVersion": 1,
+  "id": "a3c0089e17a8f3b4",
+  "type": "mesh"
+}

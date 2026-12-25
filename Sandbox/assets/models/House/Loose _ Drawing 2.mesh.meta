@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Loose | Drawing 2.mesh",
+    "hash": "fce89ae969b7fa9e"
+  },
+  "formatVersion": 1,
+  "id": "06a9723fe2e6e28e",
+  "type": "mesh"
+}

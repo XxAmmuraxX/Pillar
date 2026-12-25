@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Brown cloth.material.json",
+    "hash": "5ca2feb17d4b8184"
+  },
+  "formatVersion": 1,
+  "id": "53d342e21ae305db",
+  "type": "material"
+}

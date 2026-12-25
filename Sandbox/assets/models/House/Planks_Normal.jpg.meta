@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Planks_Normal.jpg (normal map)",
+    "hash": "9437b24513d98263"
+  },
+  "formatVersion": 1,
+  "id": "bb356f0b9bea08ea",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

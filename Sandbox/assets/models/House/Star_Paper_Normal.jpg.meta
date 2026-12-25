@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Star_Paper_Normal.jpg (normal map)",
+    "hash": "a6de7deb97091427"
+  },
+  "formatVersion": 1,
+  "id": "c9021e749931a3e9",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

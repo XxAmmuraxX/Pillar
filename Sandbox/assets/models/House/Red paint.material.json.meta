@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Red paint.material.json",
+    "hash": "6faf1f47ed9e93dd"
+  },
+  "formatVersion": 1,
+  "id": "22c68680ef7c8a65",
+  "type": "material"
+}

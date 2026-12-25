@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Clothes in the wardrobe.mesh",
+    "hash": "b74214ad69c2dd27"
+  },
+  "formatVersion": 1,
+  "id": "82092d671ab1d931",
+  "type": "mesh"
+}

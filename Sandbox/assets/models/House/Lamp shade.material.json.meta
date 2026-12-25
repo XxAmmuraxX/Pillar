@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Lamp shade.material.json",
+    "hash": "5afda1d5d96cf8c6"
+  },
+  "formatVersion": 1,
+  "id": "586e9cdb491e721a",
+  "type": "material"
+}

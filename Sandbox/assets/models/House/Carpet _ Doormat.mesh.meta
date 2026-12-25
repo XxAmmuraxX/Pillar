@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Carpet | Doormat.mesh",
+    "hash": "e29923fded2784e1"
+  },
+  "formatVersion": 1,
+  "id": "521d958c6c4d4773",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Siding.material.json",
+    "hash": "6e4818a5ceae5238"
+  },
+  "formatVersion": 1,
+  "id": "9485277fe6515ede",
+  "type": "material"
+}

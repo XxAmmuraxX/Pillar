@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "House.prefab.json",
+    "hash": "87f983ebfb2f322a"
+  },
+  "formatVersion": 1,
+  "id": "2b09f005424d0cf4",
+  "type": "prefab"
+}

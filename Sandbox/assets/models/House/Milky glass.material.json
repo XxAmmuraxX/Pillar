@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "shading": "lit",
+  "surface": "seeThrough",
+  "twoSided": true,
+  "baseColor": [
+    0.85999995470047,
+    0.8199999928474426,
+    0.7800000309944153,
+    1.0
+  ],
+  "baseColorTexture": "0e7501ec7cb680fe",
+  "baseColorTexturePath": "models/House/Window_Dirt.png",
+  "metallic": 0.0,
+  "roughness": 0.5,
+  "metallicRoughnessTexture": "0000000000000000",
+  "metallicRoughnessTexturePath": "",
+  "occlusionStrength": 0.0,
+  "normalTexture": "0000000000000000",
+  "normalTexturePath": "",
+  "normalStrength": 1.0,
+  "detailNormalTexture": "0000000000000000",
+  "detailNormalTexturePath": "",
+  "detailScale": 16.0,
+  "detailStrength": 1.0,
+  "emissive": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "emissiveStrength": 1.0,
+  "emissiveTexture": "0000000000000000",
+  "emissiveTexturePath": "",
+  "translucency": 1.0,
+  "translucencyColor": [
+    1.0,
+    0.8600000143051147,
+    0.699999988079071
+  ],
+  "translucencyDepth": 0.009999999776482582,
+  "thinness": 0.8999999761581421,
+  "alphaCutoff": 0.5,
+  "glassy": 0.0,
+  "texCoordScale": [
+    1.0,
+    1.0
+  ],
+  "texCoordOffset": [
+    0.0,
+    0.0
+  ]
+}

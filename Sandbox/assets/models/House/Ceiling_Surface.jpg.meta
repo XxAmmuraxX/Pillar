@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Ceiling_Surface.jpg (data)",
+    "hash": "a7fcd350de63641b"
+  },
+  "formatVersion": 1,
+  "id": "d4240270a999d57e",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

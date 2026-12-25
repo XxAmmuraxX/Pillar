@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Bathtub.mesh",
+    "hash": "76d253d768029484"
+  },
+  "formatVersion": 1,
+  "id": "7ae62bd099eddb3a",
+  "type": "mesh"
+}

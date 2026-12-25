@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Roof.material.json",
+    "hash": "a207e936b08b1c1b"
+  },
+  "formatVersion": 1,
+  "id": "be63b6599d1fa681",
+  "type": "material"
+}

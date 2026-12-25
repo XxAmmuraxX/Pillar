@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Frame | Doors below.mesh",
+    "hash": "4f5b6fa624e167a9"
+  },
+  "formatVersion": 1,
+  "id": "7c50580e43d11da4",
+  "type": "mesh"
+}

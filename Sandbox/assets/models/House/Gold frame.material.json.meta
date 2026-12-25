@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Gold frame.material.json",
+    "hash": "20353842b4f10584"
+  },
+  "formatVersion": 1,
+  "id": "4f2854dc7638d436",
+  "type": "material"
+}

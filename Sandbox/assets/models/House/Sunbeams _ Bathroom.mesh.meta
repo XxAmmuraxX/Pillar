@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Sunbeams | Bathroom.mesh",
+    "hash": "0ef7e03313263c3b"
+  },
+  "formatVersion": 1,
+  "id": "3e50c8b7859f58a5",
+  "type": "mesh"
+}

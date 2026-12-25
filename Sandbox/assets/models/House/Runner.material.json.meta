@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Runner.material.json",
+    "hash": "7936c84dca7da9a5"
+  },
+  "formatVersion": 1,
+  "id": "99cf169ba6f4d17b",
+  "type": "material"
+}

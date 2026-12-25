@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Painted_Wood_Surface.jpg (data)",
+    "hash": "bcaca37655dcc775"
+  },
+  "formatVersion": 1,
+  "id": "1aeb69e2caf971a3",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

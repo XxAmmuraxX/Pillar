@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shell | Landing.mesh",
+    "hash": "24a7518fe65d5663"
+  },
+  "formatVersion": 1,
+  "id": "b8f9ea2690df614d",
+  "type": "mesh"
+}

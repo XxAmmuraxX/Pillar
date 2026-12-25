@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Front door right 1.20.mesh",
+    "hash": "45903e76d5598e8b"
+  },
+  "formatVersion": 1,
+  "id": "2237e87710045fe1",
+  "type": "mesh"
+}

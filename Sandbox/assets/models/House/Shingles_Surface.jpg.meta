@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shingles_Surface.jpg (data)",
+    "hash": "a728121296b7a69f"
+  },
+  "formatVersion": 1,
+  "id": "37267b2d595b62a6",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

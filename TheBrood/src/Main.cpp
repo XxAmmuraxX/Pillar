@@ -4,6 +4,7 @@
 #include "Platform/Environment.h"
 
 #include "DemoCamera.h"
+#include "HouseRoom.h"
 #include "MatriarchStreet.h"
 #include "MotherBody.h"
 #include "ScreenEffects.h"
@@ -97,7 +98,14 @@ private:
 class TheBrood : public Pillar::Application
 {
 public:
-	TheBrood() { PushLayer(new ModelRoom()); }
+	TheBrood()
+	{
+		const std::vector<std::string>& words = GetArguments();
+		if (std::find(words.begin(), words.end(), "--house") != words.end())
+			PushLayer(new HouseRoom());
+		else
+			PushLayer(new ModelRoom());
+	}
 };
 
 Pillar::Application* Pillar::CreateApplication()

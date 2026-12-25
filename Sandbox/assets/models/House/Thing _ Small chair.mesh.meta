@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Small chair.mesh",
+    "hash": "e4d63d0dbfc2105d"
+  },
+  "formatVersion": 1,
+  "id": "2f65f1b9ca24c422",
+  "type": "mesh"
+}

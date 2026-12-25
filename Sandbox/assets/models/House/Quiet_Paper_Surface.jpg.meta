@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Quiet_Paper_Surface.jpg (data)",
+    "hash": "cfc5d3fe024c3ad5"
+  },
+  "formatVersion": 1,
+  "id": "f851193f6dfcec30",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

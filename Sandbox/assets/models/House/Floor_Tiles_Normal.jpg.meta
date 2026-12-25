@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Floor_Tiles_Normal.jpg (normal map)",
+    "hash": "f82fedb59f2cdf37"
+  },
+  "formatVersion": 1,
+  "id": "e69619587815bbc7",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

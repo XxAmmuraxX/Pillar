@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shell | Cloakroom.mesh",
+    "hash": "43fea36e15a12dc1"
+  },
+  "formatVersion": 1,
+  "id": "d716016d4bde8df6",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Carpet | Living room.mesh",
+    "hash": "4f8039d19fa6e5b6"
+  },
+  "formatVersion": 1,
+  "id": "824f912c8639e003",
+  "type": "mesh"
+}

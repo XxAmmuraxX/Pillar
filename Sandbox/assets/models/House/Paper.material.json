@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "shading": "lit",
+  "surface": "solid",
+  "twoSided": true,
+  "baseColor": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "baseColorTexture": "6c4c1f2de3e33e69",
+  "baseColorTexturePath": "models/House/Paper_Color.jpg",
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "metallicRoughnessTexture": "1775dd05b7a78e95",
+  "metallicRoughnessTexturePath": "models/House/Paper_Surface.jpg",
+  "occlusionStrength": 1.0,
+  "normalTexture": "0433f902591d3fe7",
+  "normalTexturePath": "models/House/Paper_Normal.jpg",
+  "normalStrength": 1.0,
+  "detailNormalTexture": "0000000000000000",
+  "detailNormalTexturePath": "",
+  "detailScale": 16.0,
+  "detailStrength": 1.0,
+  "emissive": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "emissiveStrength": 1.0,
+  "emissiveTexture": "0000000000000000",
+  "emissiveTexturePath": "",
+  "translucency": 0.5,
+  "translucencyColor": [
+    1.0,
+    0.7200000286102295,
+    0.41999998688697815
+  ],
+  "translucencyDepth": 0.009999999776482582,
+  "thinness": 0.6000000238418579,
+  "alphaCutoff": 0.5,
+  "glassy": 0.0,
+  "texCoordScale": [
+    1.0,
+    1.0
+  ],
+  "texCoordOffset": [
+    0.0,
+    0.0
+  ]
+}

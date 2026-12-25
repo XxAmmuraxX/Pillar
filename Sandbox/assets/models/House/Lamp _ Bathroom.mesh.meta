@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Lamp | Bathroom.mesh",
+    "hash": "c8fe5e3a5def3a7c"
+  },
+  "formatVersion": 1,
+  "id": "35030e78b0706b5c",
+  "type": "mesh"
+}

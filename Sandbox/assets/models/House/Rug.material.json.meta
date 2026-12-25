@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Rug.material.json",
+    "hash": "5bd46316fcf1c087"
+  },
+  "formatVersion": 1,
+  "id": "51d41d87bcfc431e",
+  "type": "material"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Planks_Surface.jpg (data)",
+    "hash": "49c6d8abfd364298"
+  },
+  "formatVersion": 1,
+  "id": "5e435d693a80b9b1",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

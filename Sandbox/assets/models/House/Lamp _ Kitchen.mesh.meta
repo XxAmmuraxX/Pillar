@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Lamp | Kitchen.mesh",
+    "hash": "fe6be0edc7171179"
+  },
+  "formatVersion": 1,
+  "id": "ccc12a1d536e7da8",
+  "type": "mesh"
+}

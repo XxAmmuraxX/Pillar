@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Dining table.mesh",
+    "hash": "ad2c8ec4702b248e"
+  },
+  "formatVersion": 1,
+  "id": "e83b4336198f4104",
+  "type": "mesh"
+}

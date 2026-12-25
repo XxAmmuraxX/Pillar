@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Panel door left 1.00.mesh",
+    "hash": "f7e1af2f90b7d911"
+  },
+  "formatVersion": 1,
+  "id": "749051612d430005",
+  "type": "mesh"
+}

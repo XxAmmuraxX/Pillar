@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Lamp | Stairs.mesh",
+    "hash": "bef0b26f14069cbf"
+  },
+  "formatVersion": 1,
+  "id": "d0af3547202bc347",
+  "type": "mesh"
+}

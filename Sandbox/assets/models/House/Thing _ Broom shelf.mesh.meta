@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Broom shelf.mesh",
+    "hash": "a3051f3007f9870e"
+  },
+  "formatVersion": 1,
+  "id": "7d1ccbdb0e3ac5c5",
+  "type": "mesh"
+}

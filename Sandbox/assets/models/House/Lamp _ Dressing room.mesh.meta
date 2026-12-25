@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Lamp | Dressing room.mesh",
+    "hash": "5117816a753c83b8"
+  },
+  "formatVersion": 1,
+  "id": "ede8a9359c226a59",
+  "type": "mesh"
+}

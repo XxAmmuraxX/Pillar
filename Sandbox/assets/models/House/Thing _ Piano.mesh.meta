@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Piano.mesh",
+    "hash": "17b1af9883a64bd7"
+  },
+  "formatVersion": 1,
+  "id": "656757484bb57fcb",
+  "type": "mesh"
+}

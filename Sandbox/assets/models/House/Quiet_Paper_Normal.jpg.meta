@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Quiet_Paper_Normal.jpg (normal map)",
+    "hash": "897b5ed79e1736d5"
+  },
+  "formatVersion": 1,
+  "id": "b024460eeccb08b8",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

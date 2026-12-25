@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Sunbeams.material.json",
+    "hash": "ba99ab32516a5ff0"
+  },
+  "formatVersion": 1,
+  "id": "301c1b97ccfa7919",
+  "type": "material"
+}

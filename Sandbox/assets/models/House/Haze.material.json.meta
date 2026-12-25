@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Haze.material.json",
+    "hash": "41b7673191db56f1"
+  },
+  "formatVersion": 1,
+  "id": "0229dd828bd3629c",
+  "type": "material"
+}

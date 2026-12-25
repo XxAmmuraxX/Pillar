@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Outside | Trim.mesh",
+    "hash": "f4154cae1f760e30"
+  },
+  "formatVersion": 1,
+  "id": "c9834beae9674de2",
+  "type": "mesh"
+}

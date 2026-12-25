@@ -81,7 +81,7 @@ class Glb:
         return len(self.json["textures"]) - 1
 
     def material(self, name, color=(1, 1, 1, 1), roughness=1.0, picture=None, surface=None, normal=None, glow=(0, 0, 0), glow_strength=1.0, glow_picture=None,
-                 blend=False, two_sided=False, extras=None):
+                 blend=False, two_sided=False, extras=None, cutoff=None):
         def linear(c):
             return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
         look = dict(baseColorFactor=[linear(c) for c in color[:3]] + [color[3]], metallicFactor=0.0, roughnessFactor=roughness)
@@ -102,6 +102,8 @@ class Glb:
             material["emissiveTexture"] = dict(index=glow_picture)
         if blend:
             material["alphaMode"] = "BLEND"
+        if cutoff:                      # Where the picture has less alpha than this, there is nothing
+            material["alphaMode"], material["alphaCutoff"] = "MASK", cutoff
         if two_sided:
             material["doubleSided"] = True
         if extras:
@@ -157,6 +159,28 @@ class Glb:
         self.json["nodes"].append(node)
         self.json["nodes"][0]["children"].append(len(self.json["nodes"]) - 1)
         return len(joints)
+
+    def shape(self, name, parts):
+        """A mesh that several objects can show. parts: (points, normals, uv, triangles, material), already in glTF's axes. Gives its number."""
+        primitives = []
+        for points, normals, uv, triangles, material in parts:
+            attributes = dict(POSITION=self._accessor(points.astype(np.float32), "VEC3", 34962, limits=True),
+                              NORMAL=self._accessor(unit(normals).astype(np.float32), "VEC3", 34962),
+                              TEXCOORD_0=self._accessor(np.stack([uv[:, 0], 1 - uv[:, 1]], 1).astype(np.float32), "VEC2", 34962))
+            primitives.append(dict(attributes=attributes, indices=self._accessor(triangles.astype(np.uint32).ravel(), "SCALAR", 34963), material=material))
+        self.json["meshes"].append(dict(name=name, primitives=primitives))
+        return len(self.json["meshes"]) - 1
+
+    def thing(self, name, place, shape=None, size=None):
+        """An object with an origin of its own, directly below the root. place: a matrix in glTF's axes. Without a shape it only marks
+        a place, and size can say how large that is."""
+        node = dict(name=name, translation=place[:3, 3].tolist(), rotation=quaternion(place[:3, :3]).tolist())
+        if shape is not None:
+            node["mesh"] = shape
+        if size is not None:
+            node["scale"] = [float(value) for value in size]
+        self.json["nodes"].append(node)
+        self.json["nodes"][0]["children"].append(len(self.json["nodes"]) - 1)
 
     def write(self, path):
         self.data += b"\0" * (-len(self.data) % 4)

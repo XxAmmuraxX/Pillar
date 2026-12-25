@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Frame | Windows above.mesh",
+    "hash": "be6e089e93e68b93"
+  },
+  "formatVersion": 1,
+  "id": "e3e781b438c958f2",
+  "type": "mesh"
+}

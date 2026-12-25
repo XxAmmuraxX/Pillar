@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shingles_Normal.jpg (normal map)",
+    "hash": "e71722dd5e6aaf10"
+  },
+  "formatVersion": 1,
+  "id": "c2f3236cee595b18",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

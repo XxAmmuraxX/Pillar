@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Plaster_Normal.jpg (normal map)",
+    "hash": "eda8da0799ebd9e6"
+  },
+  "formatVersion": 1,
+  "id": "1efe666e08f8e348",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

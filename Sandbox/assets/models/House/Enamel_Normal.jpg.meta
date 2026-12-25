@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Enamel_Normal.jpg (normal map)",
+    "hash": "8295f1d419180cd2"
+  },
+  "formatVersion": 1,
+  "id": "57253b281d035a2d",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

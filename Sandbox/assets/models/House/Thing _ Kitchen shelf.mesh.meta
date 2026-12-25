@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Kitchen shelf.mesh",
+    "hash": "a1a161d289755dc1"
+  },
+  "formatVersion": 1,
+  "id": "d8c85045c0169f60",
+  "type": "mesh"
+}

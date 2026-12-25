@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Soft | Shower curtain.mesh",
+    "hash": "3d35c8a0ed0822ef"
+  },
+  "formatVersion": 1,
+  "id": "3dd707c59cf3f533",
+  "type": "mesh"
+}

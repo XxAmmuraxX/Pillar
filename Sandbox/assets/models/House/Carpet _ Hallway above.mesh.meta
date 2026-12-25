@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Carpet | Hallway above.mesh",
+    "hash": "d35b8501b8c34b17"
+  },
+  "formatVersion": 1,
+  "id": "b410f5498387ed28",
+  "type": "mesh"
+}

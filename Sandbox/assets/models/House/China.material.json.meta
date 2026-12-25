@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "China.material.json",
+    "hash": "66206cc12b4af9a4"
+  },
+  "formatVersion": 1,
+  "id": "66e425659b7b5850",
+  "type": "material"
+}

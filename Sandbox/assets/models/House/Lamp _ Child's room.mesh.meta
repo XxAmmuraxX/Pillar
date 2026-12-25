@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Lamp | Child's room.mesh",
+    "hash": "c11a8de4f734b293"
+  },
+  "formatVersion": 1,
+  "id": "30e33a70af59bfdf",
+  "type": "mesh"
+}

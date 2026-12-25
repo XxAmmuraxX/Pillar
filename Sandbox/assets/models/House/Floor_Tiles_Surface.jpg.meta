@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Floor_Tiles_Surface.jpg (data)",
+    "hash": "f9710127af820ee0"
+  },
+  "formatVersion": 1,
+  "id": "95deb8a202c05255",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

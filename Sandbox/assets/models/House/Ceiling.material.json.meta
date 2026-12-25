@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Ceiling.material.json",
+    "hash": "5e12c824101a65f3"
+  },
+  "formatVersion": 1,
+  "id": "5675da04f3d93dad",
+  "type": "material"
+}

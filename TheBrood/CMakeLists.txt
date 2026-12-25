@@ -1,5 +1,6 @@
 # The Brood: a horror game made with Pillar. See README.md.
 add_executable(TheBrood
+    src/HouseBody.cpp
     src/Main.cpp
     src/MotherBody.cpp
 )

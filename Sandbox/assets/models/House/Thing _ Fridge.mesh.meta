@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Fridge.mesh",
+    "hash": "1fd34689537a8d9d"
+  },
+  "formatVersion": 1,
+  "id": "d812f3207502aa40",
+  "type": "mesh"
+}

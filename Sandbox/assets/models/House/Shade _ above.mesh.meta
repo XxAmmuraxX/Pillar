@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shade | above.mesh",
+    "hash": "d86293451535a708"
+  },
+  "formatVersion": 1,
+  "id": "d5b5a9408b2640e2",
+  "type": "mesh"
+}

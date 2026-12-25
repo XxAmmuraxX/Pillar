@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Door | Wardrobe left.mesh",
+    "hash": "f269d7fa8bb8f1cb"
+  },
+  "formatVersion": 1,
+  "id": "c25cdfb15efeb32a",
+  "type": "mesh"
+}

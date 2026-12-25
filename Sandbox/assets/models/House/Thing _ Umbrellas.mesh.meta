@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Umbrellas.mesh",
+    "hash": "e510f9cd02866c9c"
+  },
+  "formatVersion": 1,
+  "id": "60bdf3190d9a0655",
+  "type": "mesh"
+}

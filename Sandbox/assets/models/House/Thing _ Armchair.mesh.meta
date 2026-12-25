@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Armchair.mesh",
+    "hash": "94e03b642f96a7ce"
+  },
+  "formatVersion": 1,
+  "id": "9f3425a2552421d6",
+  "type": "mesh"
+}

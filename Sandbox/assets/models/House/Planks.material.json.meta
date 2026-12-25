@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Planks.material.json",
+    "hash": "8bcaf71ca0eafb10"
+  },
+  "formatVersion": 1,
+  "id": "d4011f3283c04aef",
+  "type": "material"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Cracked_Glass.png",
+    "hash": "da56492a270153d6"
+  },
+  "formatVersion": 1,
+  "id": "51575ea75211ed71",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

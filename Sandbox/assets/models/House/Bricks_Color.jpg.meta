@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Bricks_Color.jpg",
+    "hash": "dd21ee8d3530e4a1"
+  },
+  "formatVersion": 1,
+  "id": "a50f6708d40d75aa",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

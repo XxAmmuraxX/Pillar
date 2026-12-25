@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Sunbeams | Kitchen sink.mesh",
+    "hash": "b706f3935118c284"
+  },
+  "formatVersion": 1,
+  "id": "9a53dbdab3e75940",
+  "type": "mesh"
+}

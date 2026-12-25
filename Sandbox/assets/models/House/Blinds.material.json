@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "shading": "lit",
+  "surface": "solid",
+  "twoSided": true,
+  "baseColor": [
+    0.6200000047683716,
+    0.5,
+    0.3799999952316284,
+    1.0
+  ],
+  "baseColorTexture": "303b9d5f8e153512",
+  "baseColorTexturePath": "models/House/Painted_Wood_Color.jpg",
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "metallicRoughnessTexture": "1aeb69e2caf971a3",
+  "metallicRoughnessTexturePath": "models/House/Painted_Wood_Surface.jpg",
+  "occlusionStrength": 1.0,
+  "normalTexture": "6bd4ac5c78ed9971",
+  "normalTexturePath": "models/House/Painted_Wood_Normal.jpg",
+  "normalStrength": 1.0,
+  "detailNormalTexture": "0000000000000000",
+  "detailNormalTexturePath": "",
+  "detailScale": 16.0,
+  "detailStrength": 1.0,
+  "emissive": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "emissiveStrength": 1.0,
+  "emissiveTexture": "0000000000000000",
+  "emissiveTexturePath": "",
+  "translucency": 0.25,
+  "translucencyColor": [
+    1.0,
+    0.6000000238418579,
+    0.30000001192092896
+  ],
+  "translucencyDepth": 0.009999999776482582,
+  "thinness": 0.3499999940395355,
+  "alphaCutoff": 0.5,
+  "glassy": 0.0,
+  "texCoordScale": [
+    1.0,
+    1.0
+  ],
+  "texCoordOffset": [
+    0.0,
+    0.0
+  ]
+}

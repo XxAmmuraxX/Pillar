@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Prop | Toy car.mesh",
+    "hash": "b96c557df3b0e65a"
+  },
+  "formatVersion": 1,
+  "id": "8f124544768baadc",
+  "type": "mesh"
+}

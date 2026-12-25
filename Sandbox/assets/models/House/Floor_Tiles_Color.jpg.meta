@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Floor_Tiles_Color.jpg",
+    "hash": "77f333fd616d484c"
+  },
+  "formatVersion": 1,
+  "id": "b8f7cdbac73abf79",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

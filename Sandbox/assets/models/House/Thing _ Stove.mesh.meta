@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Stove.mesh",
+    "hash": "521724349214dd4f"
+  },
+  "formatVersion": 1,
+  "id": "3ecb4c4dfcad877c",
+  "type": "mesh"
+}

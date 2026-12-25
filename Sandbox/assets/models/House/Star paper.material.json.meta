@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Star paper.material.json",
+    "hash": "ae95ad7e5507f338"
+  },
+  "formatVersion": 1,
+  "id": "d01d0559ff50bded",
+  "type": "material"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Lamp | Porch.mesh",
+    "hash": "7e6b74c5f99f4dd8"
+  },
+  "formatVersion": 1,
+  "id": "9c898a0acaccf060",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Green wood.material.json",
+    "hash": "fa817eb66f2217f9"
+  },
+  "formatVersion": 1,
+  "id": "dff47f5eecbd8ca6",
+  "type": "material"
+}

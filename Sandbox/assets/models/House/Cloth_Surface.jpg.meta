@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Cloth_Surface.jpg (data)",
+    "hash": "0465da899482a976"
+  },
+  "formatVersion": 1,
+  "id": "0d421859cea11566",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

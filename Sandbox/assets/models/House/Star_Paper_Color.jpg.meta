@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Star_Paper_Color.jpg",
+    "hash": "918ed6aa0c2fdae7"
+  },
+  "formatVersion": 1,
+  "id": "635a1cf59c840cc6",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

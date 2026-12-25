@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Outside | Porch.mesh",
+    "hash": "7067eadb19563d69"
+  },
+  "formatVersion": 1,
+  "id": "d76476a0f0eddb05",
+  "type": "mesh"
+}

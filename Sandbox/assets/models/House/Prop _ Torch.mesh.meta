@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Prop | Torch.mesh",
+    "hash": "ee72e59290f35e60"
+  },
+  "formatVersion": 1,
+  "id": "0ed711eaf1493813",
+  "type": "mesh"
+}

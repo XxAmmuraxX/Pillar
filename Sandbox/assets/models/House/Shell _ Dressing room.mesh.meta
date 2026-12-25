@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shell | Dressing room.mesh",
+    "hash": "4ed38e93a8230e37"
+  },
+  "formatVersion": 1,
+  "id": "0b722f30307a3e67",
+  "type": "mesh"
+}

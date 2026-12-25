@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Trim.material.json",
+    "hash": "60ceb64c798dbd31"
+  },
+  "formatVersion": 1,
+  "id": "ed3a55101e3983b4",
+  "type": "material"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Light.png",
+    "hash": "588aa25e28b1064b"
+  },
+  "formatVersion": 1,
+  "id": "a97324fd9c5f397a",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

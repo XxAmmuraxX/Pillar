@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shell | Kitchen.mesh",
+    "hash": "c2945741eb834161"
+  },
+  "formatVersion": 1,
+  "id": "1d69acb278b871e8",
+  "type": "mesh"
+}

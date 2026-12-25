@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Sunbeams | Hallway below.mesh",
+    "hash": "be50e3d46590f785"
+  },
+  "formatVersion": 1,
+  "id": "97058a9a6c49465a",
+  "type": "mesh"
+}

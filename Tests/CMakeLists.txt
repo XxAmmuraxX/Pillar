@@ -178,6 +178,15 @@ add_executable(PillarTests
 # Render the Sandbox scenes on each backend.
 target_include_directories(PillarTests PRIVATE ${PROJECT_SOURCE_DIR}/Sandbox/src)
 
+# ===================
+# The Brood
+# ===================
+target_sources(PillarTests PRIVATE
+    src/Brood/HouseTests.cpp
+    ${PROJECT_SOURCE_DIR}/TheBrood/src/HouseBody.cpp
+)
+target_include_directories(PillarTests PRIVATE ${PROJECT_SOURCE_DIR}/TheBrood/src)
+
 # Set output directory
 set_target_properties(PillarTests PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${BINARY_OUTPUT_DIR}/Tests

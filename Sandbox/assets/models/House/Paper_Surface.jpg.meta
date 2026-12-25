@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Paper_Surface.jpg (data)",
+    "hash": "1e28b2b00d76f3ac"
+  },
+  "formatVersion": 1,
+  "id": "1775dd05b7a78e95",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}
