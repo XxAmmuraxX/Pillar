@@ -266,6 +266,37 @@ namespace {
         EXPECT_NEAR(color[0], 124, 6); // 0.2
     }
 
+    // Only the sun has a shadow map. A stronger light that needs none must not take its place, or it
+    // would shine through all walls.
+    TEST_P(SceneRendererTest, ALightWithoutShadowsIsOnlyTheSunIfThereIsNoOther)
+    {
+        Scene scene;
+        AddCamera(scene, { 0, 0, 5 });
+        AddCube(scene, { 0, 0, 0 }, AssetRegistry::Get().Add(Material::Create()));
+        auto& sun = scene.CreateEntity("Sun").AddComponent<DirectionalLightComponent>();
+        sun.Color = { 0, 1, 0 };
+        sun.Intensity = 0.3f;
+        sun.AmbientIntensity = 0.0f;
+        auto& glow = scene.CreateEntity("Glow").AddComponent<DirectionalLightComponent>();
+        glow.Color = { 1, 0, 0 };
+        glow.Intensity = 0.5f;
+        glow.AmbientIntensity = 100.0f;
+        glow.CastsShadows = false;
+        SceneLight light = SceneRenderer::FindLight(scene);
+        EXPECT_FLOAT_EQ(light.Intensity, 0.3f);
+        EXPECT_TRUE(light.CastsShadows);
+        Render(scene);
+        const Color color = ReadMiddle();
+        EXPECT_NEAR(color[0], 188, 6); // Linear 0.5: the glow still shines
+        EXPECT_NEAR(color[1], 149, 6); // 0.3
+        EXPECT_NEAR(color[2], 0, 6);   // The glow's sky doesn't count
+
+        scene.GetRegistry().get<DirectionalLightComponent>(scene.FindEntityByName("Sun")).CastsShadows = false;
+        light = SceneRenderer::FindLight(scene);
+        EXPECT_FLOAT_EQ(light.Intensity, 0.5f);
+        EXPECT_FALSE(light.CastsShadows);
+    }
+
     // The shortest way to get a scene on the screen.
     TEST_P(SceneRendererTest, OneCallDrawsAScene)
     {

@@ -34,18 +34,19 @@ namespace Pillar {
 		return std::nullopt;
 	}
 
-	// Of equally strong ones, the one that was made first stays the sun.
+	// Only the sun has a shadow map, so a light without shadows is only the sun if there is no other. Of
+	// equally strong ones, the one that was made first stays the sun.
 	static entt::entity FindSun(Scene& scene)
 	{
 		entt::entity sun = entt::null;
-		float strongest = 0.0f;
+		std::pair<bool, float> best;
 		for (auto [entity, light, transform] : scene.GetRegistry().view<DirectionalLightComponent, TransformComponent>().each())
 		{
-			const float strength = light.Intensity * std::max({ light.Color.r, light.Color.g, light.Color.b });
-			if (sun == entt::null || strength > strongest || (strength == strongest && entity < sun))
+			const std::pair<bool, float> own(light.CastsShadows, light.Intensity * std::max({ light.Color.r, light.Color.g, light.Color.b }));
+			if (sun == entt::null || own > best || (own == best && entity < sun))
 			{
 				sun = entity;
-				strongest = strength;
+				best = own;
 			}
 		}
 		return sun;

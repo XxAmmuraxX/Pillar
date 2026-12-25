@@ -33,7 +33,8 @@ namespace Pillar {
 	public:
 		// What the first camera marked as primary sees.
 		static std::optional<SceneView> FindCamera(Scene& scene, float aspectRatio);
-		// The strongest DirectionalLightComponent, or a light from above for a scene without one.
+		// The strongest DirectionalLightComponent that casts shadows. If none does: the strongest one, or
+		// a light from above for a scene without any.
 		static SceneLight FindLight(Scene& scene);
 
 		// Records and submits everything. The pass gives the target and what to clear; its depth is

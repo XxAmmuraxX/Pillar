@@ -1099,7 +1099,7 @@ lamp.CastsShadows = true;                 // Only for spots
 ```
 
 - New cameras are orthographic. A scene without a sun gets light from above, with shadows.
-- The strongest `DirectionalLightComponent` is the sun. Others add light without shadows.
+- The strongest `DirectionalLightComponent` with `CastsShadows` is the sun. Others add light without shadows, which goes through walls. If none casts shadows, the strongest one is the sun.
 - `ShadowDistance` (60) is how far from the camera there are shadows. Shorter makes near ones sharper.
 - Spots cast shadows with `CastsShadows`. Four can do it at a time: the brightest close to the camera. When a fifth one comes near, the weakest shadows fade out before their place goes to it. Point lamps cast none.
 - Things closer to a spot than `ShadowStart` (0.1) cast none, such as the housing of a street lamp or the hand around a torch.
