@@ -6,6 +6,7 @@
 #include "Pillar/ECS/Scene.h"
 #include "Pillar/ECS/Components/Core/HierarchyComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Physics/SolidShapes.h"
 #include "Pillar/Logger.h"
@@ -14,6 +15,7 @@
 
 #include <array>
 #include <string>
+#include <utility>
 #include <vector>
 
 // The Matriarch on a street at sunset: two models of the project, with their own sun and lamps.
@@ -47,6 +49,8 @@ public:
                 Sun = entity;
             if (entity.HasComponent<DirectionalLightComponent>() && entity.GetComponent<TagComponent>().Tag == "Rim")
                 m_Rim = entity;
+            if (IsPartOf(entity, street) && entity.HasComponent<LampComponent>())
+                m_FillLamps.emplace_back(entity, entity.GetComponent<LampComponent>().Intensity);
             if (!IsPartOf(entity, street) || !entity.HasComponent<MeshRendererComponent>())
                 continue;
             m_Street.push_back(entity);
@@ -83,6 +87,13 @@ public:
         };
         Give(Sun, light(m_ModelLight[0], { 0.8f, -0.32f, 0.42f }, { 1.0f, 0.74f, 0.42f }, 3.0f));
         Give(m_Rim, light(m_ModelLight[1], { -0.6f, -0.6f, 0.35f }, { 0.1f, 0.35f, 1.0f }, 2.0f));
+    }
+
+    // The lamps that nobody can see, which brighten the dark sides of the model. In a wet road they leave streaks.
+    void SwitchFillLamps(bool on)
+    {
+        for (size_t i = 0; i < m_FillLamps.size(); ++i)
+            m_FillLamps[i].first.GetComponent<Pillar::LampComponent>().Intensity = on ? m_FillLamps[i].second : 0.0f;
     }
 
     // Gives everything a shape for the physics, but leaves, what is only painted far away, and the road.
@@ -152,6 +163,7 @@ private:
 
     std::vector<Pillar::Entity> m_Street;
     Pillar::Entity m_Rim;
+    std::vector<std::pair<Pillar::Entity, float>> m_FillLamps; // And how bright they are
     std::array<Light, 2> m_ModelLight; // Of the sun and of the rim light
     bool m_HasSundownLight = false;
 };

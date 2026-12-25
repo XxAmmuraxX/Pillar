@@ -64,10 +64,11 @@ void Keys::Update(float dt)
 	}
 }
 
-void Film::Start(const std::string& file, int picturesPerSecond)
+void Film::Start(const std::string& file, int height, int picturesPerSecond)
 {
 	Stop();
 	m_File = file;
+	m_Height = height;
 	m_Rate = picturesPerSecond;
 	m_Count = 0;
 	m_IsRunning = true;
@@ -77,10 +78,8 @@ void Film::Start(const std::string& file, int picturesPerSecond)
 
 const std::shared_ptr<Framebuffer>& Film::GetPicture()
 {
-	const uint32_t width = Renderer::GetFrameWidth(), height = Renderer::GetFrameHeight();
-	// The size stays the same for the whole film.
-	if (!m_Picture && width > 0 && height > 0)
-		m_Picture = Framebuffer::Create({ width, height });
+	if (!m_Picture)
+		m_Picture = Framebuffer::Create({ static_cast<uint32_t>(m_Height * 16 / 9), static_cast<uint32_t>(m_Height) });
 	return m_Picture;
 }
 

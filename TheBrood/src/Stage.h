@@ -32,6 +32,10 @@ public:
 	void Update(float dt);
 	void Render(const Pillar::SceneView& view);
 
+	// Ink lines, dots in a few colours, and the light of a sundown: like the drawings that this began with. The low sun
+	// shines this way, or as usual if it is 0.
+	void ShowAsDrawing(bool on, const glm::vec3& sunlight = glm::vec3(0.0f));
+
 	// Something solid without a picture
 	Pillar::Entity AddBlock(const glm::vec3& middle, const glm::vec3& halfSize);
 
@@ -55,4 +59,5 @@ public:
 
 private:
 	void BuildFences();
+	float m_Seconds = 0.0f; // For the clouds
 };

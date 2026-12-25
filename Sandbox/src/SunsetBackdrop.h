@@ -10,17 +10,21 @@
 class SunsetBackdrop : public Pillar::PostProcessEffect
 {
 public:
+    // Another shader with the same inputs can paint another sky.
+    explicit SunsetBackdrop(const char* fragment = Fragment) : m_Fragment(fragment) {}
+
     void Init() override
     {
         m_Pipeline = CreateFullscreenPipeline(
-            Pillar::Shader::Create(Pillar::EmbeddedShaders::FullscreenVertex, Fragment),
+            Pillar::Shader::Create(Pillar::EmbeddedShaders::FullscreenVertex, m_Fragment),
             "SunsetBackdrop", sizeof(Camera));
     }
 
-    // Without the street there is only a dark wall, for looking at the outline of a model.
-    void SetView(const Pillar::SceneView& view, bool street)
+    // Without the street there is only a dark wall, for looking at the outline of a model. The seconds are for a
+    // sky that moves.
+    void SetView(const Pillar::SceneView& view, bool street, float seconds = 0.0f)
     {
-        m_Camera = { glm::inverse(view.GetViewProjection()), glm::vec4(view.GetPosition(), street ? 1.0f : 0.0f) };
+        m_Camera = { glm::inverse(view.GetViewProjection()), glm::vec4(view.GetPosition(), street ? 1.0f + seconds : 0.0f) };
     }
 
     void Apply(Pillar::CommandList& commands, const std::shared_ptr<const Pillar::DescriptorSet>& input) override
@@ -41,6 +45,7 @@ private:
     };
     Camera m_Camera{};
     std::shared_ptr<Pillar::Pipeline> m_Pipeline;
+    const char* m_Fragment;
 
     static constexpr const char* Fragment = R"(#version 450 core
 layout(location = 0) in vec2 v_TexCoord;
@@ -49,7 +54,7 @@ PIL_TEXTURE(0, 0) sampler2D u_Scene;
 PIL_PUSH_CONSTANTS Camera
 {
     mat4 u_InverseViewProjection;
-    vec4 u_Eye; // xyz position, w enables the street
+    vec4 u_Eye; // xyz position, w enables the street (and is 1 + the seconds)
 };
 
 float hash(vec2 p)

@@ -134,7 +134,8 @@ public:
 		{
 			const char* from = std::getenv("BROOD_FILM_FROM");
 			const char* length = std::getenv("BROOD_FILM_FOR");
-			m_Film.Start(file);
+			const char* height = std::getenv("BROOD_FILM_HEIGHT");
+			m_Film.Start(file, height ? std::atoi(height) : 1080);
 			m_FilmFrom = from ? std::strtof(from, nullptr) : 0.0f;
 			m_FilmFor = length ? std::strtof(length, nullptr) : 10.0f;
 			m_ShowsText = false;
@@ -207,18 +208,9 @@ private:
 		ShowAsDrawing(true);
 	}
 
-	// Ink lines, dots in a few colours, and the light of a sundown: like the drawings that this began with
 	void ShowAsDrawing(bool on)
 	{
-		Stage& stage = *m_Chapter->World.Level;
-		stage.Effects.Gradient->SetEnabled(false);
-		stage.Effects.Stipple->SetEnabled(on);
-		stage.Effects.InkLines->SetEnabled(on);
-		if (!stage.HasStreet)
-			return;
-		stage.Street.SetSundownLight(on);
-		if (const glm::vec3 way = m_Chapter->GetSunlight(); on && glm::length(way) > 0.0f)
-			stage.Street.Sun.GetComponent<Pillar::TransformComponent>().Rotation = glm::quatLookAt(glm::normalize(way), glm::vec3(0.0f, 1.0f, 0.0f));
+		m_Chapter->World.Level->ShowAsDrawing(on, m_Chapter->GetSunlight());
 	}
 
 	std::unique_ptr<Chapter> m_Chapter;
@@ -231,7 +223,7 @@ private:
 class TheBrood : public Pillar::Application
 {
 public:
-	TheBrood()
+	TheBrood() : Application(Pillar::WindowProps("The Brood", 1600, 900))
 	{
 		const char* room = std::getenv("BROOD_ROOM"); // "model", or the number of a chapter
 		if (room && std::string(room) == "model")

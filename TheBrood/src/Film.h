@@ -39,7 +39,8 @@ class Film
 {
 public:
 	~Film() { Stop(); }
-	void Start(const std::string& file, int picturesPerSecond = 30);
+	// The height is in pixels, and the pictures are 16 : 9.
+	void Start(const std::string& file, int height = 1080, int picturesPerSecond = 30);
 	void Stop();
 	bool IsRunning() const { return m_IsRunning; }
 	float GetStep() const { return 1.0f / m_Rate; } // Of time, in seconds
@@ -54,7 +55,7 @@ private:
 	void Write(const Pillar::PixelReadback& picture);
 
 	bool m_IsRunning = false;
-	int m_Rate = 30, m_Count = 0;
+	int m_Rate = 30, m_Height = 1080, m_Count = 0;
 	std::string m_File;
 	std::FILE* m_Pipe = nullptr;
 	std::shared_ptr<Pillar::Framebuffer> m_Picture;

@@ -1,5 +1,7 @@
 #include "Stage.h"
 
+#include "DuskSky.h"
+
 #include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
@@ -80,6 +82,7 @@ Stage::Stage()
 	Physics.OnAttach(&Level);
 	Creatures.OnAttach(&Level);
 	Bodies.OnAttach(&Level);
+	Effects.Backdrop = std::make_shared<SunsetBackdrop>(DuskSky);
 	Effects.Init();
 }
 
@@ -182,6 +185,7 @@ void Stage::BuildFences()
 
 void Stage::Update(float dt)
 {
+	m_Seconds += dt;
 	Footfalls.clear();
 	Physics.OnUpdate(dt);
 	Creatures.OnUpdate(dt);
@@ -191,8 +195,28 @@ void Stage::Update(float dt)
 		Garden.Break(Physics, step.Place, 0.35f + 1.6f * step.Weight, glm::vec3(0.0f, 0.5f, 0.0f));
 }
 
+void Stage::ShowAsDrawing(bool on, const glm::vec3& sunlight)
+{
+	Effects.Gradient->SetEnabled(false);
+	Effects.Stipple->SetEnabled(on);
+	Effects.InkLines->SetEnabled(on);
+	StippleLook look = Effects.Stipple->GetLook();
+	look.DotSize = 0.6f;
+	Effects.Stipple->SetLook(look);
+	if (!HasStreet)
+		return;
+	Street.SetSundownLight(on);
+	if (!on)
+		return;
+	// Soft enough that a round belly goes from cream over orange to violet, and isn't cream all over
+	Street.Sun.GetComponent<DirectionalLightComponent>().Intensity = 1.7f;
+	Street.SwitchFillLamps(false);
+	if (glm::length(sunlight) > 0.0f)
+		Street.Sun.GetComponent<TransformComponent>().Rotation = glm::quatLookAt(glm::normalize(sunlight), glm::vec3(0.0f, 1.0f, 0.0f));
+}
+
 void Stage::Render(const SceneView& view)
 {
-	Effects.Backdrop->SetView(view, HasStreet);
+	Effects.Backdrop->SetView(view, HasStreet, m_Seconds);
 	Effects.Render(Level, view, glm::vec4(0.02f, 0.02f, 0.03f, 1.0f));
 }

@@ -31,7 +31,7 @@ public:
     void Render(Pillar::Scene& scene, const Pillar::SceneView& view, const glm::vec4& background)
     {
         using namespace Pillar;
-        const uint32_t width = Renderer::GetFrameWidth(), height = Renderer::GetFrameHeight();
+        const uint32_t width = Output ? Output->GetWidth() : Renderer::GetFrameWidth(), height = Output ? Output->GetHeight() : Renderer::GetFrameHeight();
         if (width == 0 || height == 0)
             return;
 
@@ -55,12 +55,10 @@ public:
         pass.Target = m_Picture.get();
         SceneRenderer::Render(scene, view, pass);
         InkLines->SetView(view);
-        if (Output && (Output->GetWidth() != width || Output->GetHeight() != height))
-            Output->Resize(width, height);
         m_Stack.Process(m_Picture, Output);
     }
 
-    std::shared_ptr<Pillar::Framebuffer> Output; // Where the finished picture goes. Null: to the window
+    std::shared_ptr<Pillar::Framebuffer> Output; // Where the finished picture goes, in its size. Null: to the window
 
     // Switches one of the two prints on or off. One over the other would only show the last one.
     void SwitchPrint(const Pillar::PostProcessEffect& print)
@@ -191,7 +189,7 @@ public:
     }
 
     // In the order they are applied.
-    const std::shared_ptr<SunsetBackdrop> Backdrop = std::make_shared<SunsetBackdrop>();
+    std::shared_ptr<SunsetBackdrop> Backdrop = std::make_shared<SunsetBackdrop>(); // Another one goes here before Init.
     const std::shared_ptr<Pillar::InkLinesEffect> InkLines = std::make_shared<Pillar::InkLinesEffect>();
     const std::shared_ptr<Pillar::GrainGradientEffect> Gradient = std::make_shared<Pillar::GrainGradientEffect>();
     const std::shared_ptr<Pillar::StippleEffect> Stipple = std::make_shared<Pillar::StippleEffect>();

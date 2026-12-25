@@ -58,7 +58,7 @@ void Fences::Add(Scene& scene, const glm::vec3& from, const glm::vec3& to)
 	{
 		m_Picket = assets.Add(MakePicket());
 		MaterialData paint;
-		paint.BaseColor = { 0.72f, 0.70f, 0.74f, 1.0f };
+		paint.BaseColor = { 0.40f, 0.36f, 0.44f, 1.0f }; // Old white paint, grey by now
 		paint.Roughness = 0.75f;
 		m_Paint = assets.Add(Material::Create(paint));
 	}
