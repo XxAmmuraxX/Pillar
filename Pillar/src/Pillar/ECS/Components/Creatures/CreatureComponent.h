@@ -42,6 +42,10 @@ namespace Pillar {
 		float StepTime = 0.0f;   // How long a foot is in the air, in seconds
 		float StepHeight = 0.2f; // How high it lifts its feet. 1 is the length of the leg.
 		float Height = 1.0f;     // How high it stands. 1 is as it was built, less is crouching.
+		// How far from the middle of its body the feet stand. 1 is as it was built, 0.5 pulls them in, 1.3 stands wide, as far as
+		// its legs reach. If this changes, the feet walk to their new places one after the other, also while it stands. Together
+		// with a low Height it folds its legs around itself.
+		float Spread = 1.0f;
 
 		// How its body moves
 		float Firmness = 3.0f;     // How quickly the legs bring it back to where it belongs. In swings per second
@@ -88,6 +92,7 @@ namespace Pillar {
 		float StepTime = 0.0f;      // How long this foot is in the air, in seconds. 0: as long as the others
 		float StepHeight = 0.0f;    // How high it is lifted. 1 is the length of the leg. 0: as high as the others
 		float Share = 0.0f;         // How much of the weight it carries. 2 is twice as much as the others. 0: as much as them
+		float LeastSpread = 0.0f;   // Spread doesn't pull this foot in any further. For one that would end up inside of a low belly
 
 		// What the game asks for. Change it at any time.
 		// This limb has something else to do now, such as an arm that reaches for a wall. Its foot lets go at once, carries

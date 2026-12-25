@@ -1370,6 +1370,7 @@ spider.GetComponent<Pillar::CreatureComponent>().Move = { 2.0f, 0.0f, 0.0f };  /
 | `IsLimp` | false | Lets go of everything and falls. It gets up again when this is false |
 | `MaxSpeed`, `StepTime` | 0 | 0 leaves it to Pillar, which goes by the length of the legs |
 | `StepHeight`, `Height` | 0.2, 1 | How high it lifts its feet, as a share of its legs, and how high it stands |
+| `Spread` | 1 | How far from its middle the feet stand. Less than 1 pulls them in, more stands wide. See [Lying down](#lying-down) |
 | `Firmness`, `Bounce` | 3, 0.35 | How quickly the legs bring the body back to where it belongs, and how much it swings |
 | `Strength` | 2.5 | How many times its own weight the legs can push |
 | `FollowsGround` | 0.7 | 1 leans the way the ground does, 0 stays level |
@@ -1404,6 +1405,7 @@ of the object. Its body then follows a calm line instead, and doesn't jump when 
 | `FootParts` | 0 | How many of those belong to a foot that lies flat |
 | `StepTime`, `StepHeight` | 0 | For legs that are slower or lift higher than the others. 0: like the others |
 | `Share` | 0 | How much of the weight it carries. 2 is twice as much as the others. 0: as much as them |
+| `LeastSpread` | 0 | `Spread` doesn't pull this foot in any further. For one that would end up inside of a low belly |
 | `IsFree` | false | This limb has something else to do. See [Limbs that are both](#limbs-that-are-both) |
 
 **Models.** The bones of a skinned model are objects too, so it can walk on them. Its legs often begin at a bone
@@ -1421,6 +1423,24 @@ leg.LiesFlat = true;
 The game may bend the bones of the back while the creature walks. Its feet stay where they stand, and step when
 their hips have gone too far. Toes, which are rows of two or more bones below the ankle or the sole, bend to the ground
 by themselves and spread out in the air.
+
+#### Lying down
+
+A creature that is low and has its feet close to its body folds its legs around itself, with the knees up and outside:
+
+```cpp
+auto& walk = giant.GetComponent<Pillar::CreatureComponent>();
+walk.Spread = 0.55f;                                           // The feet go there by themselves.
+walk.Height = std::max(walk.Height - 0.12f * deltaTime, 0.4f); // The body follows its height at once, so lower it calmly.
+```
+
+- The feet walk to their new places one after the other, with calm steps, also while the creature stands. The others keep
+  still and carry it. Back at 1, it gets up and stands as before. It may walk meanwhile.
+- Give a foot that would end up inside of the belly a `LeastSpread`. Below 1, a creature takes shorter steps.
+- Feet stand as wide as the legs reach and no wider. Legs that are nearly straight need a lower `Height` for that.
+- A leg folds from the moment on in which `Height` or `Spread` isn't 1. As long as both are, it bends as always. Only legs
+  with `FootParts` always fold.
+- Muscles have learned their own way to stand and ignore `Spread`.
 
 #### MuscleComponent
 
@@ -2441,7 +2461,7 @@ Common 2D math utilities (distance, angle, lerp, etc.).
 | | `AnimatorComponent` | MotionID, BySpeed, MoveSpeed, Layers |
 | | `FeetComponent` | Feet, Reach, Share |
 | | `PersonComponent` | BrainID, HitAt, IsLimp, State |
-| **Creatures** | `CreatureComponent` | Move, Turn, IsLimp |
+| **Creatures** | `CreatureComponent` | Move, Turn, IsLimp, Height, Spread |
 | | `NeckComponent` | Looks, LookAt, Reach, Roll |
 | | `ArmComponent` | Mode (also Off), Target, TargetUUID |
 | | `SoftComponent` | Firmness, Bounce, Limit |

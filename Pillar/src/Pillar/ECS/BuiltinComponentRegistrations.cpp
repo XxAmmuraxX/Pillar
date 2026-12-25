@@ -615,6 +615,7 @@ namespace Pillar {
 					{ "stepTime", c.StepTime },
 					{ "stepHeight", c.StepHeight },
 					{ "height", c.Height },
+					{ "spread", c.Spread },
 					{ "firmness", c.Firmness },
 					{ "bounce", c.Bounce },
 					{ "strength", c.Strength },
@@ -638,6 +639,7 @@ namespace Pillar {
 				c.StepTime = j.value("stepTime", c.StepTime);
 				c.StepHeight = j.value("stepHeight", c.StepHeight);
 				c.Height = j.value("height", c.Height);
+				c.Spread = j.value("spread", c.Spread);
 				c.Firmness = j.value("firmness", c.Firmness);
 				c.Bounce = j.value("bounce", c.Bounce);
 				c.Strength = j.value("strength", c.Strength);
@@ -666,7 +668,7 @@ namespace Pillar {
 					{ "rhythm", c.Rhythm }, { "liesFlat", c.LiesFlat }, { "thickness", c.Thickness },
 					{ "parts", c.Parts }, { "footParts", c.FootParts },
 					{ "stepTime", c.StepTime }, { "stepHeight", c.StepHeight }, { "share", c.Share },
-					{ "isFree", c.IsFree }
+					{ "leastSpread", c.LeastSpread }, { "isFree", c.IsFree }
 				};
 			},
 			[](Entity e, const json& j) {
@@ -679,6 +681,7 @@ namespace Pillar {
 				c.StepTime = j.value("stepTime", c.StepTime);
 				c.StepHeight = j.value("stepHeight", c.StepHeight);
 				c.Share = j.value("share", c.Share);
+				c.LeastSpread = j.value("leastSpread", c.LeastSpread);
 				c.IsFree = j.value("isFree", c.IsFree);
 				e.AddComponent<LegComponent>(c);
 			},

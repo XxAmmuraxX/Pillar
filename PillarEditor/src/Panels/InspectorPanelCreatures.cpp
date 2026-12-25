@@ -308,7 +308,9 @@ namespace PillarEditor {
             Label("Step height", "How high it lifts its feet. 1 is the length of the leg.");
             ImGui::SliderFloat("##StepHeight", &creature.StepHeight, 0.02f, 0.6f, "%.2f", flags);
             Label("Height", "1 stands as it was built. Less is crouching.");
-            ImGui::SliderFloat("##Height", &creature.Height, 0.4f, 1.3f, "%.2f", flags);
+            ImGui::SliderFloat("##Height", &creature.Height, 0.35f, 1.3f, "%.2f", flags);
+            Label("Spread", "How far out its feet stand. 1 is as it was built, less pulls them in, and more stands wide. They walk to their new places one after the other.\nWith a low height it folds its legs around itself.");
+            ImGui::SliderFloat("##Spread", &creature.Spread, 0.35f, 1.5f, "%.2f", flags);
 
             Label("Firmness", "How quickly the legs bring the body back to where it belongs");
             ImGui::SliderFloat("##Firmness", &creature.Firmness, 0.5f, 8.0f, "%.1f", flags);
@@ -390,6 +392,7 @@ namespace PillarEditor {
             Choose("Step time", "How long this foot is in the air. Pillar gives all legs the same time.", leg.StepTime, 0.5f, 5.0f, "%.2f s");
             Choose("Step height", "How high it is lifted. 1 is the length of the leg. Pillar lifts it as high as the others.", leg.StepHeight, 0.2f, 0.6f, "%.2f");
             Choose("Carries", "How much of the weight. 2 is twice as much as the others. Legs that carry much take turns.", leg.Share, 2.0f, 20.0f, "%.1f times as much");
+            Choose("Stays out", "The spread of the creature doesn't pull this foot in any further than this. For one that would end up inside of a low belly", leg.LeastSpread, 0.8f, 1.0f, "%.2f");
             Label("Thickness", "Of the leg, from the middle to the outside. Counts when it is limp or has muscles.");
             ImGui::DragFloat("##Thickness", &leg.Thickness, 0.001f, 0.005f, 10.0f, "%.3f m", ImGuiSliderFlags_AlwaysClamp);
             ImGui::TreePop();
