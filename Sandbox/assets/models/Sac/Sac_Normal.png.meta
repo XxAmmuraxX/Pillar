@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Sac.glb",
+    "part": "Sac_Normal.png (normal map)",
+    "hash": "193f8fc332ff389a"
+  },
+  "formatVersion": 1,
+  "id": "65b6df157063867b",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

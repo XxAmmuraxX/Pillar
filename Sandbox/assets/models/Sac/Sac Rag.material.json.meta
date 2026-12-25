@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Sac.glb",
+    "part": "Sac Rag.material.json",
+    "hash": "d384530f79569ddd"
+  },
+  "formatVersion": 1,
+  "id": "2f63c6fa44f32d80",
+  "type": "material"
+}

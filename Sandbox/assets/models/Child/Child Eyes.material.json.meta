@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Child.glb",
+    "part": "Child Eyes.material.json",
+    "hash": "172f8514c5093e78"
+  },
+  "formatVersion": 1,
+  "id": "d9c70b61ec8c57a7",
+  "type": "material"
+}

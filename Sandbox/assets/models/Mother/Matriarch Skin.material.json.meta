@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Matriarch Skin.material.json",
+    "hash": "df16aa2bc497f086"
+  },
+  "formatVersion": 1,
+  "id": "83e854f4300ee5d0",
+  "type": "material"
+}

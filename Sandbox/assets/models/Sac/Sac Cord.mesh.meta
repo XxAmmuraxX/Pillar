@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Sac.glb",
+    "part": "Sac Cord.mesh",
+    "hash": "9e44039f673efd64"
+  },
+  "formatVersion": 1,
+  "id": "02983b66439308ea",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Sac.glb",
+    "part": "Sac Rag.mesh",
+    "hash": "b1dce918f79c88e5"
+  },
+  "formatVersion": 1,
+  "id": "288f0218bc2385d9",
+  "type": "mesh"
+}

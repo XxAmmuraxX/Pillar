@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Matriarch Womb.material.json",
+    "hash": "9908c1c93b530316"
+  },
+  "formatVersion": 1,
+  "id": "7b12c4eab5849373",
+  "type": "material"
+}

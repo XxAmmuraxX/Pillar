@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Limbs_Surface.jpg (data)",
+    "hash": "d65aadf3801e0c56"
+  },
+  "formatVersion": 1,
+  "id": "596b851bed2fa0e6",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

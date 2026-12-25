@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Sac.glb",
+    "part": "Sac_Color.png",
+    "hash": "bd8795939d154afa"
+  },
+  "formatVersion": 1,
+  "id": "4219000132847773",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Membrane_Color.png",
+    "hash": "1afbeb9e91a12d95"
+  },
+  "formatVersion": 1,
+  "id": "e557ff87e531cec3",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Mother.prefab.json",
+    "hash": "2a976efdbac942f4"
+  },
+  "formatVersion": 1,
+  "id": "07515a8b791a0dd0",
+  "type": "prefab"
+}

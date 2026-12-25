@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Membrane_Normal.png (normal map)",
+    "hash": "c9e1fd0865441c7a"
+  },
+  "formatVersion": 1,
+  "id": "70f91d5a40450485",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

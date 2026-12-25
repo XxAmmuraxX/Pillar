@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "shading": "lit",
+  "surface": "solid",
+  "twoSided": false,
+  "baseColor": [
+    1.0,
+    0.6000000238418579,
+    0.29999998211860657,
+    1.0
+  ],
+  "baseColorTexture": "5809f4c71c84877f",
+  "baseColorTexturePath": "models/Mother/Womb_Color.jpg",
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "metallicRoughnessTexture": "e92d40d93797e87f",
+  "metallicRoughnessTexturePath": "models/Mother/Womb_Surface.jpg",
+  "occlusionStrength": 1.0,
+  "normalTexture": "1a66c73f1eae1c08",
+  "normalTexturePath": "models/Mother/Womb_Normal.jpg",
+  "normalStrength": 1.0,
+  "detailNormalTexture": "0000000000000000",
+  "detailNormalTexturePath": "",
+  "detailScale": 16.0,
+  "detailStrength": 1.0,
+  "emissive": [
+    1.0,
+    0.5600000023841858,
+    0.14999999105930328
+  ],
+  "emissiveStrength": 1.5,
+  "emissiveTexture": "5809f4c71c84877f",
+  "emissiveTexturePath": "models/Mother/Womb_Color.jpg",
+  "translucency": 0.4000000059604645,
+  "translucencyColor": [
+    1.0,
+    0.4000000059604645,
+    0.1599999964237213
+  ],
+  "translucencyDepth": 0.3499999940395355,
+  "thinness": 0.0,
+  "alphaCutoff": 0.5,
+  "glassy": 0.0,
+  "texCoordScale": [
+    1.0,
+    1.0
+  ],
+  "texCoordOffset": [
+    0.0,
+    0.0
+  ]
+}

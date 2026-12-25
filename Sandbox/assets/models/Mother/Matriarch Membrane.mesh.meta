@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Matriarch Membrane.mesh",
+    "hash": "7328f728d94c18a0"
+  },
+  "formatVersion": 1,
+  "id": "94a9b11fa05a9ca7",
+  "type": "mesh"
+}

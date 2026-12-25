@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Sac.glb",
+    "part": "Sac.prefab.json",
+    "hash": "08165dfa6a5da405"
+  },
+  "formatVersion": 1,
+  "id": "3f7babb885caf0a7",
+  "type": "prefab"
+}

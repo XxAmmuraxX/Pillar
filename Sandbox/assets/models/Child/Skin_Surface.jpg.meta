@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Child.glb",
+    "part": "Skin_Surface.jpg (data)",
+    "hash": "216699d6b679cbd6"
+  },
+  "formatVersion": 1,
+  "id": "e4e9a961bc159e4f",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

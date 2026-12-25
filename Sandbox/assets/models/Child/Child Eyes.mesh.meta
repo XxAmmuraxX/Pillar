@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Child.glb",
+    "part": "Child Eyes.mesh",
+    "hash": "f09bea3c63530f28"
+  },
+  "formatVersion": 1,
+  "id": "8e2be348bd44141b",
+  "type": "mesh"
+}

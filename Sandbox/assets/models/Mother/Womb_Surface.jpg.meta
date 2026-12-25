@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Womb_Surface.jpg (data)",
+    "hash": "0564e2e9ad988903"
+  },
+  "formatVersion": 1,
+  "id": "e92d40d93797e87f",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

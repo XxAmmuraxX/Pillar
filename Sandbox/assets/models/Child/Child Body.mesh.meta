@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Child.glb",
+    "part": "Child Body.mesh",
+    "hash": "c3dac6839c9ff02d"
+  },
+  "formatVersion": 1,
+  "id": "30227c7fdcf51914",
+  "type": "mesh"
+}

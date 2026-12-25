@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Limbs_Normal.jpg (normal map)",
+    "hash": "b86d4d38fb6a26f0"
+  },
+  "formatVersion": 1,
+  "id": "1ce74318f6a4e12f",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

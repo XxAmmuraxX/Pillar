@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Limbs_Color.jpg",
+    "hash": "c2fe97ebdcdae7c6"
+  },
+  "formatVersion": 1,
+  "id": "da85864c16268d1b",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

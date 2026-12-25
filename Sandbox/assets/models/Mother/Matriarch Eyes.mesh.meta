@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Matriarch Eyes.mesh",
+    "hash": "6f3de62400a3fc76"
+  },
+  "formatVersion": 1,
+  "id": "607ad74fb0c9528e",
+  "type": "mesh"
+}

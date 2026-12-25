@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Sac.glb",
+    "part": "Sac Cord.material.json",
+    "hash": "b6270ff5c928c51a"
+  },
+  "formatVersion": 1,
+  "id": "25d097f27045620a",
+  "type": "material"
+}

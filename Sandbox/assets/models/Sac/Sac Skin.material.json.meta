@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Sac.glb",
+    "part": "Sac Skin.material.json",
+    "hash": "abe3e02beb3055ef"
+  },
+  "formatVersion": 1,
+  "id": "2db033cf60ac9e8e",
+  "type": "material"
+}

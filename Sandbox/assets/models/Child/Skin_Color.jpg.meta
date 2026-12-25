@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Child.glb",
+    "part": "Skin_Color.jpg",
+    "hash": "ac1aa901c3175837"
+  },
+  "formatVersion": 1,
+  "id": "57d2816ce0de7f79",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

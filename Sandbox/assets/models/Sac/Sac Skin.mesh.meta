@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Sac.glb",
+    "part": "Sac Skin.mesh",
+    "hash": "73173fb1b44f461d"
+  },
+  "formatVersion": 1,
+  "id": "73ef5cca4e608174",
+  "type": "mesh"
+}

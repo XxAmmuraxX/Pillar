@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Womb_Color.jpg",
+    "hash": "f94dd4d457b5428d"
+  },
+  "formatVersion": 1,
+  "id": "5809f4c71c84877f",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

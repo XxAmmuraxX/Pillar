@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Womb_Normal.jpg (normal map)",
+    "hash": "09f439622efe450d"
+  },
+  "formatVersion": 1,
+  "id": "1a66c73f1eae1c08",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

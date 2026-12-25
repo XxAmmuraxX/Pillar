@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Child.glb",
+    "part": "Child Skin.material.json",
+    "hash": "d2aa592cc8bbc023"
+  },
+  "formatVersion": 1,
+  "id": "1fe4e08e01744604",
+  "type": "material"
+}

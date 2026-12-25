@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Skin_Normal.jpg (normal map)",
+    "hash": "0d3eb613fb980b04"
+  },
+  "formatVersion": 1,
+  "id": "59842525fda2184b",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

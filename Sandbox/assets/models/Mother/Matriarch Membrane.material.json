@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "shading": "lit",
+  "surface": "seeThrough",
+  "twoSided": false,
+  "baseColor": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "baseColorTexture": "e557ff87e531cec3",
+  "baseColorTexturePath": "models/Mother/Membrane_Color.png",
+  "metallic": 0.0,
+  "roughness": 0.1599999964237213,
+  "metallicRoughnessTexture": "0000000000000000",
+  "metallicRoughnessTexturePath": "",
+  "occlusionStrength": 0.0,
+  "normalTexture": "70f91d5a40450485",
+  "normalTexturePath": "models/Mother/Membrane_Normal.png",
+  "normalStrength": 1.0,
+  "detailNormalTexture": "0000000000000000",
+  "detailNormalTexturePath": "",
+  "detailScale": 16.0,
+  "detailStrength": 1.0,
+  "emissive": [
+    1.0,
+    0.5600000023841858,
+    0.1599999964237213
+  ],
+  "emissiveStrength": 0.62,
+  "emissiveTexture": "e557ff87e531cec3",
+  "emissiveTexturePath": "models/Mother/Membrane_Color.png",
+  "translucency": 0.6000000238418579,
+  "translucencyColor": [
+    1.0,
+    0.5,
+    0.20000000298023224
+  ],
+  "translucencyDepth": 0.3499999940395355,
+  "thinness": 1.0,
+  "alphaCutoff": 0.5,
+  "glassy": 1.0,
+  "texCoordScale": [
+    1.0,
+    1.0
+  ],
+  "texCoordOffset": [
+    0.0,
+    0.0
+  ],
+  "solidDepth": true
+}

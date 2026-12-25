@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Matriarch Limbs.mesh",
+    "hash": "dbfc92dbc04d3b75"
+  },
+  "formatVersion": 1,
+  "id": "e150c048cb4886d6",
+  "type": "mesh"
+}

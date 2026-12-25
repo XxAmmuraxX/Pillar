@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Matriarch Limbs.material.json",
+    "hash": "303b41b124e8d72d"
+  },
+  "formatVersion": 1,
+  "id": "0f5b17a38f1a983d",
+  "type": "material"
+}

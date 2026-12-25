@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mother.glb",
+    "part": "Matriarch Young.material.json",
+    "hash": "8df8308b4e790531"
+  },
+  "formatVersion": 1,
+  "id": "bcb18ff0120262f7",
+  "type": "material"
+}
