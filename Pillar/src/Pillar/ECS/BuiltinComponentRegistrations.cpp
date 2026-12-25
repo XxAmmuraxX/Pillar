@@ -659,13 +659,22 @@ namespace Pillar {
 			[](Entity e) -> json {
 				if (!e.HasComponent<LegComponent>()) return nullptr;
 				const auto& c = e.GetComponent<LegComponent>();
-				return json{ { "rhythm", c.Rhythm }, { "liesFlat", c.LiesFlat }, { "thickness", c.Thickness } };
+				return json{
+					{ "rhythm", c.Rhythm }, { "liesFlat", c.LiesFlat }, { "thickness", c.Thickness },
+					{ "parts", c.Parts }, { "footParts", c.FootParts },
+					{ "stepTime", c.StepTime }, { "stepHeight", c.StepHeight }, { "share", c.Share }
+				};
 			},
 			[](Entity e, const json& j) {
 				LegComponent c;
 				c.Rhythm = j.value("rhythm", c.Rhythm);
 				c.LiesFlat = j.value("liesFlat", c.LiesFlat);
 				c.Thickness = j.value("thickness", c.Thickness);
+				c.Parts = j.value("parts", c.Parts);
+				c.FootParts = j.value("footParts", c.FootParts);
+				c.StepTime = j.value("stepTime", c.StepTime);
+				c.StepHeight = j.value("stepHeight", c.StepHeight);
+				c.Share = j.value("share", c.Share);
 				e.AddComponent<LegComponent>(c);
 			},
 			[](Entity src, Entity dst) {

@@ -1134,6 +1134,8 @@ namespace Pillar {
 		}
 		if (planted == 0.0f || weight == 0.0f)
 			return;
+		if (creature.HasShares) // A leg that carries nearly everything would make it roll like a ship.
+			lean = AtMost(lean * (creature.Legs.size() / all), 0.05f);
 		const float meanA = sumA / weight, meanB = sumB / weight, mean = sum / weight;
 		float aa = 0.02f * creature.Plan.GetLegLength() * creature.Plan.GetLegLength() * weight, bb = aa, ab = 0.0f, ay = 0.0f, by = 0.0f, rough = 0.0f;
 		for (const Leg& leg : creature.Legs)
