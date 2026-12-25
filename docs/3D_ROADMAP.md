@@ -28,6 +28,7 @@ The team chose the best end result over the quickest route for each design quest
 | 13 | A walking character for players | Done |
 | 14 | Bones, so that people and animals can bend | Done |
 | 15 | Muscles, so that people stumble when hit | Done |
+| 16 | Creatures with necks, arms, eyes and ears, and a demo of them: [The Brood](../TheBrood/README.md) | Done |
 
 The [optimisation report](research/reports/Pillar%203D%20rendering%20optimisation.md) explains the numbers and data layouts used below, with the evidence for each.
 
@@ -314,7 +315,7 @@ Known limits:
 - Smooth edges only smooth the outlines of shapes. Shiny surfaces can still sparkle.
 - Pictures with four samples can't be drawn straight into a window; the engine always goes through its own image.
 
-## Phases 10 to 15: Physics and creatures
+## Phases 10 to 16: Physics and creatures
 
 Agreed on 24 December 2026. Jolt does the ordinary part: falling, landing, stacking, joints and walking into things. Our own work goes into the special part: creatures that work out their own steps.
 
@@ -523,6 +524,34 @@ A motion can ask for what no body can do. So before the muscles act, a sudden ch
 
 Try it in `scripts/View-People.cmd`, keys 4 to 6. `scripts/Train-Brain.cmd person` trains.
 
+### Phase 16: Creatures with a will
+
+- [x] Heads that stay perfectly still while the body walks on below them (`NeckComponent`).
+- [x] Arms that feel around, reach, hold, and take turns at being a leg (`ArmComponent`). Soft parts that swing (`SoftComponent`).
+- [x] Legs with up to eight parts, and feet with toes that bend to the ground.
+- [x] A belly that glides over houses (`Clearance`), lying down (`Spread`), and holding on to walls and roofs (`Holds`).
+- [x] Steps that never jump, also when a foot finds a better place halfway or has to go up onto a house.
+- [x] `WayMap`: ways along streets, through rooms, up stairs and over roofs.
+- [x] The look of a drawing: ink lines, dots in a few colours, light from the back.
+- [x] [The Brood](../TheBrood/README.md): the Matriarch, 12 metres high, and her children. Eyes and ears, a will, copying the
+  player, learning to stand, and an X-ray that draws all of it over the picture.
+- [x] Models and sounds that are made by programs ([Art/Brood](../Art/Brood/README.md)).
+- [ ] Left for later: better plants for the street, and hands for the player. Both have been begun on branches of their own.
+
+It is a demo of movement and of the systems behind it, not a game. Every way of moving, from strolling to hunting to
+hanging between two houses, is the same walk with other numbers. No part of it is an animation.
+
+| Measured | |
+|---|---|
+| Her head while she walks 30 metres | Still in 768 of 1,200 pictures. In those it moves by at most 0.2 mm and 0.02 degrees |
+| Her eyes when she looks at you, also upside down or through a window | At most 0.1 degrees beside yours |
+| Her belly over a house of 9.9 metres | Just brushes the ridge: it hangs 5.2 metres below her middle, which stays 5.1 metres above the roof |
+| The fastest foot of a giant, 60 seconds between houses with turns and shoves | 20 m/s. It was 290 before steps were bent instead of replaced |
+| Her eight legs, neck and ten arms | 0.1 ms per picture, and the physics below them 0.17 ms |
+| The whole picture at 1600 x 900 (i5-12450HX, RTX 4050) | 2.8 ms of the processor, 2.1 ms of the graphics card |
+
+Try it with `scripts/Play-TheBrood.cmd`. Begin with *Move her yourself* and press **X**.
+
 ## Later: better 2D
 
 Ideas for flat games, collected while Box2D was replaced. None is needed for the phases above.
@@ -618,3 +647,7 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-25 | What a body can't do is taken out of the motion before the brain sees it | Practice didn't help against a crouch that is faster than falling, or a weight beside the feet. It has to work with the motions of any artist |
 | 2026-12-25 | A brain that goes on learning keeps still until its adviser has settled | The second network starts from nothing, and its first advice ruined a good brain within 25 lessons |
 | 2026-12-25 | One brain for people of all sizes. Its pupils are all different, and everything it sees is measured in lengths of their own legs | Nobody has to train one for their game |
+| 2026-12-25 | The Brood is a pure demo of movement and systems, without story, cutscenes or an ending | That is what it is for. The time goes into how they move |
+| 2026-12-25 | All ways of moving are one walk with other numbers | Changes between them come for free: she can go from strolling to climbing in the middle of a step |
+| 2026-12-25 | Heads are held in the world, not on the body | People find a still head on a moving body uncanny, and it lets eyes look exactly at something |
+| 2026-12-25 | A child learns from a diary of what the player does, and only what it could see or hear | Nothing is staged. What it copies, and when, comes from what really happened |

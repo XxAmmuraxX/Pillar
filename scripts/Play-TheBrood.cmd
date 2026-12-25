@@ -7,7 +7,9 @@ if not exist "%game%" (
     pause
     exit /b 1
 )
-echo Pick something from the menu. Best with headphones.
-echo In the game: W A S D walk    Mouse look    Shift run    Ctrl crouch    Q and E lean    F use    T torch    Space jump    Esc back to the menu    F1 what everybody thinks
+echo Pick something from the menu. Begin with "Move her yourself".
+echo The panel in the corner lists the keys of each scene. In all of them:
+echo   X  X-ray: shows what the systems do        Z    slow motion
+echo   F1 hides the panel                         Esc  back to the menu
 "%game%"
 exit /b %errorlevel%

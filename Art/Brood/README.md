@@ -10,12 +10,13 @@ and lines that press wrinkles into the skin. Change a number, run a program, and
 | `Limbs.py` | Hands, feet, thin legs, rolls of fat, eyeballs. Both creatures are built from these |
 | `Sculpt.py` | The workshop: tells for any point in space how far away the skin is |
 | `Look.py` | Shows a sculpture within seconds, without making a model of it |
+| `Sac.py` | What a child is born in: the bag, the cord, and what is left of them |
 | `Make.py` | Makes the finished model, and puts it into the project |
 | `Mesh.py` | Finds the skin, ties it to the bones, and cuts it into patches for the textures |
 | `Bake.py` | Calculates the textures: colour, wrinkles, shade, and how thin the flesh is |
 | `Flatten.py` | The two things that Blender does: leave out triangles, and lay the skin flat |
 | `Glb.py` | Writes the `.glb` file |
-| `Sounds.py` | All sounds of the game: what each is made of, how long and how loud it is |
+| `Sounds.py` | All sounds: what each is made of, how long and how loud it is |
 | `Acoustics.py` | The workshop of the sounds: voices, things that are hit, things that creak, rooms |
 
 ## Making a model
@@ -66,7 +67,7 @@ its back, so a finger bends around X.
 
 ## Sounds
 
-Nobody recorded them either. One program calculates all 152 files in about a minute, and needs only numpy and scipy:
+Nobody recorded them either. One program calculates all 155 files in about a minute, and needs only numpy and scipy:
 
 ```
 python Art/Brood/Sounds.py
@@ -87,7 +88,7 @@ for its name in the table at the end of `Sounds.py`: it says which function make
 
 Only the music, `house_hum` and `night_wind` are stereo. Everything else is mono, because it has a place in the world.
 
-Moments that the game may want to meet, in seconds:
+Moments that a program may want to meet, in seconds:
 
 | File | What happens |
 |---|---|
@@ -119,13 +120,13 @@ That takes less than a minute and ends in `Sandbox/assets/models/House`. `--quic
 | `HouseShapes.py` | The tools: boxes, bars, turned legs, mouldings, cushions, sheets of paper |
 | `HousePictures.py` | The textures: wallpaper, wood, carpet, tiles, photographs. `python HousePictures.py Runner` draws only that one, into `out/House` |
 
-To walk through it, start `TheBrood --house`. The console lists the keys: 1 is the view of the reference picture, V changes
-between walking and flying, E opens doors, L switches lamps, and TAB shows everything that the game knows about the house.
+To walk through it, start [The Brood](../../TheBrood/README.md), pick *Walk around among them* and press **3**. That puts you
+into the hallway. **F** opens doors and switches lamps.
 
 The axes are those of the engine: X points to the street, Y up. The origin is on the ground in the middle of the walls. The
 house is 9 m deep, plus the porch, and 9.5 m wide. Everything is in metres.
 
-### In the game
+### In the demo
 
 `HouseBody` in `TheBrood/src` puts it into a scene, moves its doors, and knows where everything is:
 
@@ -178,5 +179,5 @@ below a sunny window.
 
 The light of the sky reaches everything, also inside, so a room would look flat. `Shade` helps: strips of see-through black
 along the edges of each room and below the furniture. A new room gets them by itself, and `stand` puts one below furniture.
-While the camera is inside, `HouseRoom.h` also halves the light of the sky and turns off the extra lamps of the street, whose
+While the camera is inside, `Stage` also halves the light of the sky and turns off the extra lamps of the street, whose
 light doesn't stop at walls. A game with this house has to do the same.

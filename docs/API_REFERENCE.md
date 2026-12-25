@@ -328,6 +328,7 @@ pass.Target = sceneFramebuffer.get();
 pass.ClearColor = true;
 Pillar::SceneRenderer::Render(scene, view, pass);
 stack.Process(sceneFramebuffer);
+stack.Process(sceneFramebuffer, picture); // Or into another framebuffer, such as for a film
 ```
 
 | Effect | What it does |
@@ -1384,6 +1385,10 @@ spider.GetComponent<Pillar::CreatureComponent>().Move = { 2.0f, 0.0f, 0.0f };  /
 A body with dynamic physics is held up by its feet like by springs: it dips, leans, and catches itself
 when it is pushed. Any other body is moved by the game, and the feet follow. The legs need no physics.
 
+A foot looks for its place when it leaves the ground, and once more halfway, because the body may be somewhere
+else by then. If the new place is better, the foot bends its way there. It never jumps. A step onto something
+high, or down from it, takes up to twice as long as a usual one.
+
 How high it stands is the average of its feet, where a foot with twice the `Share` counts twice: with half
 of its legs on a roof that is 7 metres high, it rises by 3.5 metres. That suits animals, but not something
 huge that carries its belly over a house. For that there is `Clearance`, in metres that grow with the scale
@@ -1986,6 +1991,39 @@ In code, they go into `PersonSchoolSettings::Exercises`, each with its speed (`M
 `BrainTrainer` (`Pillar/Brains/BrainTrainer.h`) is the part that learns. It knows nothing about walking, so
 it can teach a brain other things too: give it what is seen, do what it chooses, and tell it how good that was.
 
+### Ways
+
+**Header:** `Pillar/Ways/WayMap.h`
+
+`WayMap` feels a scene once from above, with everything that has a collider. Then it finds ways in a fraction of a
+millisecond: along streets, through rooms, up stairs, and over roofs for those who climb.
+
+```cpp
+Pillar::WayMapSettings child;
+child.Low = { -20.0f, -1.0f, -20.0f }; // The box that the map covers
+child.High = { 20.0f, 8.0f, 20.0f };
+child.Radius = 0.3f;                   // How much room it needs to each side
+child.Height = 1.2f;                   // And above the ground
+
+Pillar::WayMap map;
+map.Build(physics, child); // After the scene's first update. A street takes a few tenths of a second.
+for (const glm::vec3& corner : map.Find(from, to))
+    ...
+```
+
+| Function | What it does |
+|---|---|
+| `Find(from, to)` | The corners of the shortest way, or nothing if there is none. A function can make places cost more, so that somebody avoids the light |
+| `FindNearest(place)` | The nearest place to stand |
+| `FindAround(place, distance)` | All places that are so near on foot, for choosing where to look or to hide |
+| `IsStraight(from, to)` | Whether nothing is in between |
+| `Mark(low, high, cost)` | Changes a box: 1 is as usual, 5 is avoided, and below 0 nobody gets through |
+
+- It doesn't notice when the scene changes. Use `Mark` for doors.
+- Each kind of creature needs a map of its own, because they differ in size. With `StepUp` = 10, a giant finds its way
+  over houses. `OnlyTop` is for giants too: they step on things and never under them.
+- `Mask` and `Ignored` say what doesn't count, such as doors, glass and whoever walks.
+
 ### SceneRenderer
 
 **Header:** `Pillar/ECS/SceneRenderer.h`
@@ -2081,6 +2119,9 @@ source->Stop();
 source->SetPosition({x, y, z});
 source->SetMinDistance(5.0f);
 source->SetMaxDistance(50.0f);
+
+// Dull and a little quieter, as if a wall were in between. 1 is a thick one
+source->SetMuffled(0.6f);
 
 // State queries
 bool isPlaying = source->IsPlaying();
