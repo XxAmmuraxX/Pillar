@@ -48,7 +48,8 @@ namespace Pillar {
 		Rests,   // Wanders about a little, close to how it was built
 		Feels,   // Looks for things around it, lays its hand on them, and moves on
 		Holds,   // Lays its hand on the target and stays exactly there, also while that moves
-		Reaches  // Stretches its fingers out to the target
+		Reaches, // Stretches its fingers out to the target
+		Off      // Leaves the limb alone, such as one that is a leg right now. Switched on, it goes on from where the hand is.
 	};
 
 	// A hand has touched something.

@@ -42,6 +42,8 @@ namespace Pillar {
 		// Bends one finger. The spread moves it away from the middle of the hand; 0 leaves it as it was built.
 		void Bend(entt::registry& registry, uint32_t finger, float bend, float spread) const;
 
+		void AddBones(std::vector<entt::entity>& bones) const;
+
 	private:
 		struct Finger
 		{

@@ -5,6 +5,7 @@
 #include "Pillar/Brains/Brain.h"
 #include "Pillar/Creatures/CreatureLegs.h"
 #include "Pillar/Creatures/Fingers.h"
+#include "Pillar/Creatures/Handover.h"
 #include "Pillar/Creatures/Muscles.h"
 #include "Pillar/ECS/Components/Core/HierarchyComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
@@ -20,6 +21,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace Pillar {
@@ -41,7 +43,8 @@ namespace Pillar {
 		{
 			Planted,  // Stays where it is, and carries
 			Swinging, // On its way to a place
-			Dangling  // There is nothing to stand on.
+			Dangling, // There is nothing to stand on.
+			Free      // The limb has something else to do. See LegComponent::IsFree.
 		};
 
 		// A bone between the body and its legs. The game may move it at any time.
@@ -76,6 +79,15 @@ namespace Pillar {
 			std::array<float, Fingers::Most + 1> Drawn{};
 		};
 
+		// What a limb needs while it has something else to do, and on its way back to being a leg
+		struct Errand
+		{
+			float HipHeight = std::numeric_limits<float>::quiet_NaN(), Sinks = 0.0f; // Where its hip is in the world, and how fast that goes down
+			Handover Before;               // How its bones were bent when it came back
+			std::array<float, 3> IsOver{}; // How much of that is over after the last three steps, the newest one first
+			glm::vec3 Around{ 0.0f };      // How far its way back bulges out, to stay clear of its hip
+		};
+
 		struct Leg : LegChain
 		{
 			uint32_t Number = 0; // Of its part in the plan
@@ -84,6 +96,9 @@ namespace Pillar {
 			glm::vec3 Home{ 0.0f }, Hip{ 0.0f }; // From the plan
 			float Length = 1.0f;
 			Foot State = Foot::Dangling;
+			bool IsFree = false;    // From its component
+			bool ComesBack = false; // It was free, and hasn't stood since. Until then it doesn't count either.
+			bool Drops = false;     // It comes down from above, without an arch.
 			std::array<glm::vec3, 3> At{};          // In the world after the last three steps, the newest one first
 			glm::vec3 Normal{ 0.0f, 1.0f, 0.0f };
 			entt::entity Ground = entt::null;       // What it stands on or is about to
@@ -98,6 +113,9 @@ namespace Pillar {
 
 			// While limp
 			std::array<glm::quat, MostParts> LimpTurns{};
+
+			std::shared_ptr<Errand> Away; // Hardly any limb has one.
+			bool Counts() const { return State != Foot::Free && !ComesBack; }
 		};
 
 		// How high the body goes when something hangs down below it. See CreatureComponent::Clearance.
@@ -126,6 +144,8 @@ namespace Pillar {
 			std::vector<Sole> Soles;
 			uint32_t BackVersion = 0, PosedBack = 0, NextCheck = 0;
 			bool HasShares = false; // Its legs carry differently much.
+			bool HasFree = false;   // One of its limbs is busy with something else, or on its way back.
+			uint32_t Counted = 0;   // How many legs it walks with, without those that are free
 			glm::vec3 Scale{ 1.0f };
 			float BuiltHeight = -1.0f, BuiltMaxSpeed = -1.0f, BuiltStepTime = -1.0f; // The settings that the next line was worked out with
 			float BuiltClearance = 0.0f;
@@ -152,7 +172,7 @@ namespace Pillar {
 
 			// What Think wants, for the thread that may change things
 			glm::vec3 Linear{ 0.0f }, Angular{ 0.0f }, Push{ 0.0f };
-			bool WasHit = false;
+			bool WasHit = false, IsHeld = false, HasLostHold = false; // Held: a foot of it stands on something.
 			uint32_t Looks = 0;
 			std::vector<Footstep> Steps;
 		};
@@ -206,6 +226,7 @@ namespace Pillar {
 		void FollowBack(Creature& creature) const;
 		void PlaceHips(Creature& creature) const;
 		void ReadLeg(Creature& creature, size_t number) const;
+		void FindFree();
 
 		void TakeStep(float seconds, uint32_t& looks);
 		void Think(Creature& creature, float seconds);
@@ -547,6 +568,24 @@ namespace Pillar {
 			plan.WantedStepTime = own.StepTime;
 			creature.BuiltHeight = -1.0f; // Work the plan out again.
 		}
+		leg.IsFree = own.IsFree;
+		if (own.IsFree != plan.IsFree)
+		{
+			plan.IsFree = own.IsFree;
+			creature.BuiltHeight = -1.0f; // The rhythm is another one.
+		}
+	}
+
+	// Hardly any limb is ever free. So this looks at all of them in one go, and nobody else has to ask.
+	void CreatureSystem::World::FindFree()
+	{
+		const entt::registry& registry = Level.GetRegistry();
+		const auto* legs = registry.storage<LegComponent>();
+		if (!legs)
+			return;
+		for (const auto [foot, leg] : legs->each())
+			if (const auto* link = leg.IsFree ? registry.try_get<LegLink>(foot) : nullptr; link && link->Slot < Creatures.size())
+				Creatures[link->Slot].HasFree = true;
 	}
 
 	// ------------------------------------------------------------------
@@ -696,6 +735,14 @@ namespace Pillar {
 
 	Frame CreatureSystem::World::FrameOf(const Creature& creature, const BodyPose& pose) const { return Frame(creature.Plan.Kind, pose, creature.Up); }
 
+	// The limb has something else to do.
+	static void LetGo(Leg& leg)
+	{
+		leg.State = Foot::Free;
+		leg.ComesBack = leg.Drops = false;
+		leg.Away = std::make_shared<Errand>();
+	}
+
 	void CreatureSystem::World::Start(Creature& creature, const CreatureComponent& settings, const Frame& frame)
 	{
 		creature.HasStarted = true;
@@ -705,6 +752,13 @@ namespace Pillar {
 		creature.Expected = creature.Speed;
 		for (Leg& leg : creature.Legs)
 		{
+			leg.ComesBack = leg.Drops = false;
+			if (leg.IsFree)
+			{
+				LetGo(leg);
+				continue;
+			}
+			leg.Away.reset();
 			const glm::vec3 home = frame.ToWorld(leg.Home);
 			const Hold hold = Look(creature, settings, frame, leg, home, frame.ToWorld(leg.Hip), frame.A);
 			leg.State = hold.IsThere ? Foot::Planted : Foot::Dangling;
@@ -805,13 +859,23 @@ namespace Pillar {
 	{
 		creature.Linear = creature.Angular = creature.Push = glm::vec3(0.0f);
 		creature.Looks = 0;
+		creature.HasLostHold = false;
 		if (creature.Entity == entt::null || creature.Legs.empty())
 			return;
 		const entt::registry& registry = Level.GetRegistry();
 		const CreatureComponent& settings = registry.get<CreatureComponent>(creature.Entity);
-		if (creature.NextCheck++ % 16 == 0) // Now and then is enough, and not for all creatures in the same step.
+		// Now and then is enough, and not for all creatures in the same step. But a limb that has to catch a fall can't wait.
+		const bool readsAll = creature.NextCheck++ % 16 == 0;
+		if (readsAll || creature.HasFree)
+		{
+			creature.HasFree = false;
 			for (size_t i = 0; i < creature.Legs.size(); ++i)
-				ReadLeg(creature, i);
+			{
+				if (readsAll || registry.get<LegComponent>(creature.Legs[i].Tip).IsFree != creature.Legs[i].IsFree)
+					ReadLeg(creature, i);
+				creature.HasFree |= creature.Legs[i].IsFree || creature.Legs[i].Away;
+			}
+		}
 		const bool isOther = creature.IsAsleep && (settings.Height != creature.BuiltHeight || settings.Clearance != creature.BuiltClearance); // That wakes it up.
 		creature.BuiltClearance = settings.Clearance;
 		if (settings.Height != creature.BuiltHeight || settings.MaxSpeed != creature.BuiltMaxSpeed || settings.StepTime != creature.BuiltStepTime)
@@ -840,6 +904,11 @@ namespace Pillar {
 		{
 			leg.At[2] = leg.At[1];
 			leg.At[1] = leg.At[0];
+			if (creature.HasFree && leg.Away)
+			{
+				leg.Away->IsOver[2] = leg.Away->IsOver[1];
+				leg.Away->IsOver[1] = leg.Away->IsOver[0];
+			}
 		}
 		for (Sole& sole : creature.Soles)
 		{
@@ -875,6 +944,19 @@ namespace Pillar {
 			return;
 		}
 
+		if (creature.HasFree) // Also in its sleep: how fast its shoulders sink, for when it has to catch itself
+		{
+			const Frame now = FrameOf(creature, pose);
+			for (Leg& leg : creature.Legs)
+				if (leg.State == Foot::Free)
+				{
+					Errand& away = *leg.Away;
+					const float height = glm::dot(now.ToWorld(leg.Hip), now.Up);
+					if (!std::isnan(away.HipHeight))
+						away.Sinks += ((away.HipHeight - height) / seconds - away.Sinks) * 0.3f; // The game moves its back once per picture, and not once per step.
+					away.HipHeight = height;
+				}
+		}
 		const bool wantsNothing = glm::length(settings.Move) < 1e-3f && std::abs(settings.Turn) < 1e-3f;
 		const auto groundIsStill = [&]
 		{
@@ -896,7 +978,7 @@ namespace Pillar {
 			if (creature.Back.empty())
 				return true;
 			const Frame frame = FrameOf(creature, pose);
-			return std::all_of(creature.Legs.begin(), creature.Legs.end(), [&](const Leg& leg) { return leg.Back < 0 || glm::length(frame.Level(leg.At[0] - frame.ToWorld(leg.Home))) < 0.12f * leg.Length; });
+			return std::all_of(creature.Legs.begin(), creature.Legs.end(), [&](const Leg& leg) { return leg.Back < 0 || leg.IsFree || glm::length(frame.Level(leg.At[0] - frame.ToWorld(leg.Home))) < 0.12f * leg.Length; });
 		};
 		if (creature.IsAsleep && !isOther && wantsNothing && creature.HasStarted && !wasPut && !Physics->IsAwake(creature.Entity) && groundIsStill() && standsWell())
 			return;
@@ -917,9 +999,16 @@ namespace Pillar {
 		glm::vec3 base(0.0f);
 		uint32_t planted = 0, swinging = 0;
 		float allShares = 0.0f, inTheAir = 0.0f; // Of the weight
-		bool onMoving = false;
+		bool onMoving = false, comesBack = false;
+		creature.Counted = 0;
 		for (Leg& leg : creature.Legs)
 		{
+			if (leg.IsFree && leg.State != Foot::Free)
+				LetGo(leg);
+			comesBack |= !leg.IsFree && !leg.Counts();
+			if (!leg.Counts())
+				continue;
+			++creature.Counted;
 			swinging += leg.State == Foot::Swinging;
 			allShares += leg.Share;
 			inTheAir += leg.State != Foot::Planted ? leg.Share : 0.0f;
@@ -971,7 +1060,7 @@ namespace Pillar {
 		const glm::vec3 way = NormalOr(glm::length(wanted) > 1e-3f ? wanted : speed, creature.Plan.Kind == Kind::Solid ? -frame.B : frame.A);
 		// Pushed too fast, the next foot has to land further out to catch it.
 		const float fall = std::sqrt(std::max(creature.Plan.GetStandHeight(), 0.1f * creature.Plan.GetLegLength()) / 9.81f);
-		const uint32_t count = static_cast<uint32_t>(creature.Legs.size()), mostSwinging = std::max(count / 2, 1u);
+		const uint32_t count = creature.Counted, mostSwinging = std::max(count / 2, 1u);
 		// Legs that carry differently much are weighed, and not counted.
 		const auto canLift = [&](const Leg& leg, uint32_t most, float share) { return creature.HasShares ? inTheAir == 0.0f || inTheAir + leg.Share <= share * allShares + 1e-4f : swinging < most; };
 		// Some legs take their own time.
@@ -1009,7 +1098,11 @@ namespace Pillar {
 			leg.Progress = 0.0f;
 			leg.HasLookedTwice = false;
 			leg.State = Foot::Swinging;
-			inTheAir += leg.Share;
+			if (!leg.ComesBack)
+			{
+				inTheAir += leg.Share;
+				++swinging;
+			}
 			if (leg.Sole >= 0)
 			{
 				Sole& sole = creature.Soles[leg.Sole];
@@ -1019,11 +1112,52 @@ namespace Pillar {
 			}
 			const float climb = std::abs(glm::dot(leg.To - leg.From, frame.Up));
 			leg.Lift = std::max(leg.StepHeight > 0.0f ? leg.StepHeight : settings.StepHeight, 0.02f) * leg.Length * (0.5f + 0.5f * glm::clamp(glm::distance(leg.From, leg.To) / (creature.Plan.GetHalfStride() + 1e-4f), 0.0f, 1.0f)) + climb * 0.35f;
-			++swinging;
+			leg.Drops = leg.ComesBack && glm::dot(leg.From - leg.To, frame.Up) > 0.0f;
+			if (!leg.Drops)
+				return;
+			leg.Lift = std::max(leg.Lift - climb * 1.35f, 0.0f);
+			const glm::vec3 shoulder = frame.ToWorld(leg.Hip), ankle = AnkleAbove(creature, frame, leg), fallen = leg.To - leg.From;
+			const glm::vec3 down = frame.Up * glm::dot(fallen, frame.Up);
+			const auto line = [&](float t) { return leg.From + ankle + (fallen - down) * Smooth(t) + down * (t * t); };
+			// In front of its body and a little to its own side
+			const glm::vec3 usual = creature.Plan.Kind == Kind::Solid ? glm::normalize(frame.A * (leg.Hip.x < 0.0f ? -0.6f : 0.6f) - frame.B) : frame.A;
+			leg.Away->Around = GoAround(line, shoulder, 0.5f * leg.Length, usual);
+		};
+		// A limb that was busy is a leg again. Its foot begins where the limb was drawn last.
+		const auto comeBack = [&](Leg& leg)
+		{
+			TransformComponent tip;
+			tip.SetFromMatrix(Level.ComputeWorldTransform(leg.Tip));
+			leg.At.fill(tip.Position);
+			leg.Normal = frame.Up;
+			leg.ComesBack = true;
+			leg.Away->Before.Begin(registry, leg.Parts.data(), leg.Count, leg.Tip, leg.Sole >= 0 ? &creature.Soles[leg.Sole].Toes : nullptr);
+			leg.Away->IsOver.fill(0.0f);
+			for (uint32_t i = 0; i < leg.Count; ++i)
+				leg.LimpTurns[i] = registry.get<TransformComponent>(leg.Parts[i]).Rotation;
+			if (leg.Sole >= 0)
+			{
+				Sole& sole = creature.Soles[leg.Sole];
+				sole.Turn.fill(glm::normalize(tip.Rotation * glm::conjugate(leg.BuiltTip)));
+				sole.Bend.fill({});
+				sole.Spread.fill(0.0f);
+			}
+			// One step, as always. A long way takes a little longer. But if its shoulder sinks quickly or nothing holds the
+			// body, it has to catch that.
+			const bool isUrgent = planted == 0 || leg.Away->Sinks + glm::dot(base, frame.Up) > 0.12f * std::sqrt(std::max(glm::length(Gravity), 1.0f) * leg.Length);
+			const float away = glm::distance(leg.At[0], frame.ToWorld(leg.Home)) / leg.Length, usual = swingOf(leg);
+			const bool isGiven = creature.Plan.Legs[leg.Number].WantedStepTime > 0.0f;
+			send(leg, isGiven ? usual : usual * (isUrgent ? 0.8f : glm::clamp(std::sqrt(2.0f * away), 1.0f, 1.7f)));
 		};
 
 		for (Leg& leg : creature.Legs)
 		{
+			if (leg.IsFree)
+				continue;
+			if (leg.State == Foot::Free)
+				comeBack(leg);
+			if (creature.HasFree && leg.Away)
+				leg.Away->IsOver[0] = std::min(leg.Away->IsOver[0] + seconds / leg.SwingTime, 1.0f);
 			if (leg.State == Foot::Planted)
 			{
 				const float beat = creature.Clock + creature.Plan.GetRhythm(leg.Number, pace);
@@ -1066,7 +1200,8 @@ namespace Pillar {
 				// A body that is as high as its legs allow bobs up and down a little, and the foot shouldn't let go again at once.
 				if (hold.IsThere && glm::distance(hold.Point + AnkleAbove(creature, frame, leg), hip) < leg.Length * (creature.Riding.IsOn ? 0.955f : 1.0f))
 				{
-					inTheAir -= leg.Share;
+					if (!leg.ComesBack)
+						inTheAir -= leg.Share;
 					send(leg, creature.Plan.GetStepTime() * 0.4f);
 				}
 				else
@@ -1099,8 +1234,9 @@ namespace Pillar {
 					const Hold hold = Look(creature, settings, frame, leg, spot, frame.ToWorld(leg.Hip) + (speed + base) * timeLeft, way);
 					if (hold.IsThere)
 					{
-						const float done = Smooth(leg.Progress);
+						const float done = Smooth(leg.Progress), sunk = leg.Progress * leg.Progress;
 						const glm::vec3 now = glm::mix(leg.From, leg.To, done);
+						const float height = glm::mix(glm::dot(leg.From, frame.Up), glm::dot(leg.To, frame.Up), sunk); // Of one that drops
 						leg.To = hold.Point;
 						leg.ToNormal = hold.Normal;
 						leg.Ground = hold.Ground;
@@ -1109,26 +1245,39 @@ namespace Pillar {
 						if (leg.Sole >= 0)
 							FitSole(creature, settings, frame, leg, turning * timeLeft);
 						leg.From = done < 0.95f ? (now - leg.To * done) / (1.0f - done) : leg.From; // It carries on from where it is.
+						if (leg.Drops && done < 0.95f)
+							leg.From = frame.Level(leg.From) + frame.Up * ((height - glm::dot(leg.To, frame.Up) * sunk) / (1.0f - sunk));
 					}
 				}
 			}
 
-			// Up quickly, then forward, then down: that clears edges better than a simple arc.
+			// Up quickly, then forward, then down: that clears edges better than a simple arc. What drops gets faster and faster.
 			const float t = leg.Progress, forward = Smooth(t);
 			const float from = glm::dot(leg.From, frame.Up), to = glm::dot(leg.To, frame.Up);
-			const float rise = to > from ? Smooth(std::min(t * 1.7f, 1.0f)) : Smooth(glm::clamp((t - 0.35f) / 0.65f, 0.0f, 1.0f));
+			const float rise = leg.Drops ? t * t : to > from ? Smooth(std::min(t * 1.7f, 1.0f)) : Smooth(glm::clamp((t - 0.35f) / 0.65f, 0.0f, 1.0f));
 			const float arch = std::sin(Pi * std::pow(t, 0.8f));
 			leg.At[0] = frame.Level(glm::mix(leg.From, leg.To, forward)) + frame.Up * (glm::mix(from, to, rise) + leg.Lift * arch);
+			if (leg.Drops)
+				leg.At[0] += leg.Away->Around * Bulge(t);
 			leg.Normal = NormalOr(glm::mix(leg.Normal, leg.ToNormal, 0.2f), frame.Up);
 			if (leg.Sole >= 0)
 				SwingSole(creature, leg, leg.Lift * arch);
 			if (leg.Progress < 1.0f)
 				continue;
-			--swinging;
-			inTheAir -= leg.HasPlace ? leg.Share : 0.0f;
+			if (!leg.ComesBack)
+			{
+				--swinging;
+				inTheAir -= leg.HasPlace ? leg.Share : 0.0f;
+			}
 			leg.State = leg.HasPlace ? Foot::Planted : Foot::Dangling;
 			if (!leg.HasPlace)
 				continue;
+			if (leg.ComesBack) // From now on it carries, and waits for its turn like the others.
+			{
+				leg.ComesBack = leg.Drops = false;
+				leg.LastCycle = static_cast<int>(std::floor(creature.Clock + creature.Plan.GetRhythm(leg.Number, pace)));
+				++creature.Counted;
+			}
 			leg.At[0] = leg.To;
 			leg.Normal = leg.ToNormal;
 			if (leg.Ground != entt::null && registry.valid(leg.Ground))
@@ -1142,13 +1291,15 @@ namespace Pillar {
 				creature.Steps.push_back({ leg.Tip, leg.Ground, leg.To, leg.Normal });
 		}
 		creature.IsPosed = false;
+		creature.HasLostHold = creature.IsHeld && planted == 0;
+		creature.IsHeld = planted > 0;
 		creature.Recovered = std::min(creature.Recovered + seconds / 0.45f, 1.0f);
-		creature.StandsFor = creature.Recovered >= 1.0f && planted * 2 >= creature.Legs.size() ? creature.StandsFor + seconds : 0.0f;
+		creature.StandsFor = creature.Recovered >= 1.0f && planted * 2 >= creature.Counted ? creature.StandsFor + seconds : 0.0f;
 
 		if (creature.IsDriven)
 		{
 			MoveBody(creature, settings, frame, wanted, base, seconds);
-			creature.IsAsleep = wantsNothing && !isOther && !onMoving && planted == count && !Physics->IsAwake(creature.Entity);
+			creature.IsAsleep = wantsNothing && !isOther && !onMoving && !comesBack && planted == count && !Physics->IsAwake(creature.Entity);
 			if (creature.IsAsleep)
 				creature.Linear = creature.Angular = glm::vec3(0.0f);
 		}
@@ -1160,6 +1311,11 @@ namespace Pillar {
 	{
 		constexpr float Nothing = -1e9f;
 		Ride& ride = creature.Riding;
+		if (creature.Counted == 0) // All of its legs have something else to do.
+		{
+			ride.IsOn = false;
+			return;
+		}
 		const float size = (std::abs(creature.Scale.x) + std::abs(creature.Scale.y) + std::abs(creature.Scale.z)) / 3.0f;
 		const float hangs = settings.Clearance * size, room = 1.1f * hangs, belly = 0.45f * room; // A little more than it needs
 		const float height = glm::dot(frame.Pose.Position, frame.Up), stand = creature.Plan.GetStandHeight(), built = std::max(creature.Plan.GetBuiltHeight(), 1e-3f);
@@ -1185,12 +1341,14 @@ namespace Pillar {
 		// Where it stands. Legs fold easily, but they can't get longer, so the lower feet count more.
 		float floor = 0.0f, total = 0.0f;
 		for (const Leg& leg : creature.Legs)
-			floor += leg.Floor / creature.Legs.size();
+			floor += leg.Counts() ? leg.Floor / creature.Counted : 0.0f;
 		for (int round = 0; round < 8; ++round)
 		{
 			float sum = total = 0.0f;
 			for (const Leg& leg : creature.Legs)
 			{
+				if (!leg.Counts())
+					continue;
 				const float weight = leg.Floor > floor ? 0.2f : 0.8f;
 				sum += leg.Floor * weight;
 				total += weight;
@@ -1214,6 +1372,8 @@ namespace Pillar {
 			{
 				if (count == reaches.size())
 					break;
+				if (!leg.Counts())
+					continue;
 				const glm::vec3 ankle = leg.Home - creature.Plan.ToPlan(creature.Plan.Legs[leg.Number].Sole * creature.Scale);
 				const float away = glm::distance(glm::vec2(ankle), glm::vec2(leg.Hip)), longest = stretch * leg.Length;
 				reaches[count++] = { leg.Floor + (ankle.z - leg.Home.z) + std::sqrt(std::max(longest * longest - away * away, 0.0f)) - leg.Hip.z, leg.Share };
@@ -1270,6 +1430,34 @@ namespace Pillar {
 		ride.Climbs = std::min(std::abs(ride.Speed) / fastest, 1.0f);
 	}
 
+	// The plane through all feet as they belong below the body: how high it is at the middle of the body, and how much it
+	// rises to the right and to the back
+	static glm::vec3 PlaneOfHomes(const Creature& creature)
+	{
+		float weight = 0.0f;
+		glm::vec3 middle(0.0f);
+		for (const Leg& leg : creature.Legs)
+		{
+			weight += leg.Share;
+			middle += leg.Home * leg.Share;
+		}
+		middle /= weight;
+		// A little stiffer than it would have to be, like the plane that it is compared with
+		float aa = 0.02f * creature.Plan.GetLegLength() * creature.Plan.GetLegLength() * weight, bb = aa, ab = 0.0f, ay = 0.0f, by = 0.0f;
+		for (const Leg& leg : creature.Legs)
+		{
+			const glm::vec3 off = leg.Home - middle;
+			aa += off.x * off.x * leg.Share;
+			bb += off.y * off.y * leg.Share;
+			ab += off.x * off.y * leg.Share;
+			ay += off.x * off.z * leg.Share;
+			by += off.y * off.z * leg.Share;
+		}
+		const float determinant = aa * bb - ab * ab;
+		const float slopeA = (ay * bb - by * ab) / determinant, slopeB = (by * aa - ay * ab) / determinant;
+		return { middle.z - slopeA * middle.x - slopeB * middle.y, slopeA, slopeB };
+	}
+
 	// The feet hold the body up like springs. All forces come from feet that stand on something.
 	void CreatureSystem::World::MoveBody(Creature& creature, const CreatureComponent& settings, const Frame& frame, const glm::vec3& wanted, const glm::vec3& base, float seconds)
 	{
@@ -1297,14 +1485,19 @@ namespace Pillar {
 		float weight = 0.0f, sum = 0.0f, sumA = 0.0f, sumB = 0.0f, lifted = 0.0f;
 		float planted = 0.0f, all = 0.0f; // By how much each leg carries
 		glm::vec3 lean(0.0f), normals(0.0f);
+		// If some of its limbs are busy, it stays as high and as level as if it stood on all of them.
+		const bool isShort = creature.Counted < creature.Legs.size();
+		const glm::vec3 rest = isShort ? PlaneOfHomes(creature) : glm::vec3(0.0f);
 		for (const Leg& leg : creature.Legs)
 		{
+			if (!leg.Counts())
+				continue;
 			all += leg.Share;
 			if (leg.State == Foot::Dangling || (leg.State == Foot::Swinging && !leg.HasPlace))
 				continue;
 			const bool isPlanted = leg.State == Foot::Planted;
 			planted += isPlanted ? leg.Share : 0.0f;
-			const float off = glm::dot((isPlanted ? leg.At[0] : leg.To) - frame.Pose.Position, frame.Up) - leg.Home.z;
+			const float off = glm::dot((isPlanted ? leg.At[0] : leg.To) - frame.Pose.Position, frame.Up) - (isShort ? 0.0f : leg.Home.z);
 			weight += leg.Share;
 			sum += off * leg.Share;
 			sumA += leg.Home.x * leg.Share;
@@ -1321,15 +1514,15 @@ namespace Pillar {
 		if (planted == 0.0f || weight == 0.0f)
 			return;
 		if (creature.HasShares) // A leg that carries nearly everything would make it roll like a ship.
-			lean = AtMost(lean * (creature.Legs.size() / all), 0.05f);
+			lean = AtMost(lean * (creature.Counted / all), 0.05f);
 		const float meanA = sumA / weight, meanB = sumB / weight, mean = sum / weight;
 		float aa = 0.02f * creature.Plan.GetLegLength() * creature.Plan.GetLegLength() * weight, bb = aa, ab = 0.0f, ay = 0.0f, by = 0.0f, rough = 0.0f;
 		for (const Leg& leg : creature.Legs)
 		{
-			if (leg.State == Foot::Dangling || (leg.State == Foot::Swinging && !leg.HasPlace))
+			if (!leg.Counts() || leg.State == Foot::Dangling || (leg.State == Foot::Swinging && !leg.HasPlace))
 				continue;
 			const float a = leg.Home.x - meanA, b = leg.Home.y - meanB;
-			const float y = glm::dot((leg.State == Foot::Planted ? leg.At[0] : leg.To) - frame.Pose.Position, frame.Up) - leg.Home.z - mean;
+			const float y = glm::dot((leg.State == Foot::Planted ? leg.At[0] : leg.To) - frame.Pose.Position, frame.Up) - (isShort ? 0.0f : leg.Home.z) - mean;
 			aa += a * a * leg.Share;
 			bb += b * b * leg.Share;
 			ab += a * b * leg.Share;
@@ -1338,9 +1531,10 @@ namespace Pillar {
 			rough = std::max(rough, std::abs(y));
 		}
 		const float determinant = aa * bb - ab * ab;
-		const float slopeA = (ay * bb - by * ab) / determinant, slopeB = (by * aa - ay * ab) / determinant;
+		const float groundA = (ay * bb - by * ab) / determinant, groundB = (by * aa - ay * ab) / determinant;
+		const float slopeA = groundA - rest.y, slopeB = groundB - rest.z;
 		const glm::vec3 across = glm::normalize(frame.Up - frame.A * slopeA - frame.B * slopeB); // Square to that plane
-		float away = mean - slopeA * meanA - slopeB * meanB, rises = 0.0f;
+		float away = mean - groundA * meanA - groundB * meanB - rest.x, rises = 0.0f;
 		Ride& ride = creature.Riding;
 		if (ride.IsOn)
 		{
@@ -1358,7 +1552,7 @@ namespace Pillar {
 		away -= 0.02f * creature.Plan.GetLegLength() * lifted / all * (1.0f + settings.Bounce) * (ride.IsOn ? 1.0f - 0.65f * ride.Climbs : 1.0f);
 
 		// Half of the feet can carry everything.
-		const float held = std::min(planted / std::max(all * 0.5f, all / creature.Legs.size()), 1.0f);
+		const float held = std::min(planted / std::max(all * 0.5f, all / creature.Counted), 1.0f);
 		const float pull = std::max(glm::length(gravity), 1.0f), most = std::max(settings.Strength, 0.0f) * pull * seconds;
 		const float beats = 2.0f * Pi * glm::clamp(settings.Firmness, 0.1f, 15.0f), damping = 1.0f - glm::clamp(settings.Bounce, 0.0f, 1.0f);
 		const float rise = Spring(away, glm::dot(speed - base, frame.Up) - rises, beats, damping, seconds);
@@ -1405,6 +1599,8 @@ namespace Pillar {
 	{
 		if (creature.Entity == entt::null || !creature.IsDriven || creature.IsLimp || creature.IsAsleep || creature.HasMuscles)
 			return;
+		if (creature.HasLostHold) // Or it would go on sleeping in the air.
+			Physics->WakeUp(creature.Entity);
 		Physics->AddVelocity(creature.Entity, creature.Linear, creature.Angular);
 		if (creature.Push == glm::vec3(0.0f))
 			return;
@@ -1467,6 +1663,7 @@ namespace Pillar {
 					creature.LimpFor = std::max(settings.LimpTime * 0.5f, 0.5f);
 			}
 		}
+		FindFree();
 		ParallelForRanges(Creatures.size(), PerThread, [&](size_t begin, size_t end)
 		{
 			for (size_t i = begin; i < end; ++i)
@@ -1517,6 +1714,13 @@ namespace Pillar {
 			for (uint32_t i = 0; i < leg.Count; ++i)
 				leg.LimpTurns[i] = registry.get<TransformComponent>(leg.Parts[i]).Rotation;
 			RemoveLegBodies(Level, leg);
+			leg.ComesBack = leg.Drops = false;
+			if (leg.IsFree)
+			{
+				LetGo(leg);
+				continue;
+			}
+			leg.Away.reset();
 			// It looks for ground halfway there. Right now, its own legs are still in the way.
 			leg.State = Foot::Swinging;
 			leg.HasPlace = false;
@@ -1560,6 +1764,7 @@ namespace Pillar {
 			plan = creature.Plan;
 			for (uint32_t i = 0; i < creature.Legs.size(); ++i)
 			{
+				plan.Legs[i].IsFree = false; // They have learned to walk on all of them.
 				creature.Legs[i].MuscleNumber = i;
 				if (creature.Legs[i].Sole >= 0 && creature.Soles[creature.Legs[i].Sole].Whole.GetPartCount() > 0)
 				{
@@ -1658,6 +1863,12 @@ namespace Pillar {
 		const size_t newest = Physics && Physics->RunsAlongside() ? 1 : 0;
 		for (Leg& leg : creature.Legs)
 		{
+			if (creature.HasFree && leg.State != Foot::Free && registry.get<LegComponent>(leg.Tip).IsFree) // It lets go right now, also if there is no step in this picture.
+				LetGo(leg);
+			if (leg.State == Foot::Free) // Somebody else bends it.
+				continue;
+			if (leg.Away && leg.Sole >= 0)
+				creature.Soles[leg.Sole].Drawn.fill(std::numeric_limits<float>::quiet_NaN()); // Write all toes. They are mixed below.
 			glm::vec3 foot = glm::mix(leg.At[newest + 1], leg.At[newest], share);
 			if (creature.Plan.Kind != Kind::Solid)
 				foot.z = toWorld[3].z; // Its depth is only for drawing.
@@ -1696,6 +1907,20 @@ namespace Pillar {
 				if (creature.Plan.Kind != Kind::Solid)
 					tip = glm::normalize(glm::quat(tip.w, 0.0f, 0.0f, tip.z));
 				registry.get<TransformComponent>(leg.Tip).Rotation = tip;
+			}
+			if (leg.Away)
+			{
+				// Whoever had this limb may have moved more than the leg does. All of that goes back to how it was built.
+				for (uint32_t i = 0; i < leg.Count; ++i)
+					registry.get<TransformComponent>(leg.Parts[i]).Position = leg.BuiltPlaces[i];
+				TransformComponent& tip = registry.get<TransformComponent>(leg.Tip);
+				tip.Position = leg.BuiltTipPlace;
+				if (leg.Sole < 0)
+					tip.Rotation = glm::normalize(glm::conjugate(leg.BuiltTurns[leg.Count - 1]) * leg.BuiltTip);
+				const float over = glm::mix(leg.Away->IsOver[newest + 1], leg.Away->IsOver[newest], share);
+				leg.Away->Before.Mix(registry, Smooth(over));
+				if (over >= 1.0f && !leg.ComesBack)
+					leg.Away.reset();
 			}
 		}
 	}
@@ -1783,6 +2008,7 @@ namespace Pillar {
 		CreatureStats stats;
 		std::vector<Footstep> steps;
 		std::vector<std::function<void(const Footstep&)>> listeners;
+		world.FindFree();
 		ParallelForRanges(world.Creatures.size(), PerThread, [&](size_t begin, size_t end)
 		{
 			for (size_t i = begin; i < end; ++i)
@@ -1822,7 +2048,8 @@ namespace Pillar {
 		if (!link)
 			return state;
 		const Creature& creature = m_World->Creatures[link->Slot];
-		state.Legs = static_cast<uint32_t>(creature.Legs.size());
+		for (const Leg& leg : creature.Legs)
+			state.Legs += creature.HasMuscles || !leg.IsFree;
 		for (const Leg& leg : creature.Legs)
 			state.Planted += !creature.IsLimp && (creature.HasMuscles ? creature.Muscle.IsPlanted(leg.MuscleNumber) : leg.State == Foot::Planted);
 		state.HasMuscles = creature.HasMuscles;
@@ -1840,7 +2067,7 @@ namespace Pillar {
 		if (link && link->Slot < m_World->Creatures.size() && !m_World->Creatures[link->Slot].IsLimp && !m_World->Creatures[link->Slot].HasMuscles)
 		{
 			for (const Leg& leg : m_World->Creatures[link->Slot].Legs)
-				if (leg.Tip == foot)
+				if (leg.Tip == foot && leg.State != Foot::Free)
 					return leg.At[0];
 		}
 		return m_Scene ? m_Scene->GetWorldPosition(foot) : glm::vec3(0.0f);

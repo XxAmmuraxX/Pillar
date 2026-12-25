@@ -88,6 +88,12 @@ namespace Pillar {
 		float StepTime = 0.0f;      // How long this foot is in the air, in seconds. 0: as long as the others
 		float StepHeight = 0.0f;    // How high it is lifted. 1 is the length of the leg. 0: as high as the others
 		float Share = 0.0f;         // How much of the weight it carries. 2 is twice as much as the others. 0: as much as them
+
+		// What the game asks for. Change it at any time.
+		// This limb has something else to do now, such as an arm that reaches for a wall. Its foot lets go at once, carries
+		// nothing and isn't counted. Nobody bends its bones but whoever took it, such as an ArmComponent on the same limb.
+		// When this is false again, the foot comes down in one step from wherever it is, and carries once it stands.
+		bool IsFree = false;
 	};
 
 	// Makes a creature walk with real muscles: each part of its legs becomes a body with a motor in the

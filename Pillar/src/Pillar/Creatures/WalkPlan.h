@@ -28,6 +28,7 @@ namespace Pillar {
 			glm::vec3 Sole{ 0.0f };     // From where the solver's leg ends to the ground, for a foot that keeps its angle
 			float WantedRhythm = -1.0f; // When it steps, from 0 to 1. Below 0, the plan decides.
 			float WantedStepTime = 0.0f; // How long its foot is in the air. 0 leaves that to the plan.
+			bool IsFree = false;         // It has something else to do, so the others share the rhythm.
 
 			// Worked out. Places are "plan" ones: how far to the right (or forward, if flat), how far back
 			// (or to the left, if seen from above), and how far up.

@@ -4,6 +4,7 @@
 #include "Pillar/Creatures/CreatureLegs.h"
 #include "Pillar/Creatures/Fingers.h"
 #include "Pillar/Creatures/Glide.h"
+#include "Pillar/Creatures/Handover.h"
 #include "Pillar/Creatures/LegSolver.h"
 #include "Pillar/Creatures/NeckSolver.h"
 #include "Pillar/ECS/Components/Core/HierarchyComponent.h"
@@ -11,6 +12,7 @@
 #include "Pillar/ECS/Components/Creatures/CreatureComponent.h"
 #include "Pillar/ECS/Components/Physics/CharacterComponent.h"
 #include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
+#include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 #include "Pillar/ECS/Scene.h"
 #include "Pillar/Logger.h"
 
@@ -19,6 +21,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <memory>
 #include <unordered_map>
 #include <vector>
 
@@ -220,6 +223,12 @@ namespace Pillar {
 			Dice Luck;
 			bool HasStarted = false;
 
+			// Somebody else may have the limb for a while
+			entt::entity Leg = entt::null;     // The foot of the leg that this limb is as well, if any
+			bool IsOff = false, HasWarned = false;
+			std::shared_ptr<Handover> WasBent; // How its bones were when it was switched on
+			float Since = 0.0f;                // How long ago that was
+
 			// While it wanders
 			Wandering Drift, DriftTurn;
 			std::array<Wandering, 2> Curl; // Each value moves one finger.
@@ -359,7 +368,8 @@ namespace Pillar {
 		std::vector<Body> Bodies;
 		std::unordered_map<entt::entity, uint32_t> Places; // Of the bodies in that list
 		std::vector<uint32_t> Free;
-		size_t NeckCount = 0, ArmCount = 0, SoftCount = 0;
+		size_t NeckCount = 0, ArmCount = 0, SoftCount = 0, LegCount = 0;
+		entt::entity LastLeg = entt::null; // Of the list of all legs. With the number, that shows any change of it.
 		// Necks and arms that couldn't be measured. They get another chance when something about them has changed.
 		struct Failure { entt::entity Entity; uint32_t Parts; bool IsNeck, IsWaiting; };
 		std::vector<Failure> Failures;
@@ -380,6 +390,7 @@ namespace Pillar {
 		void ReadFace(Neck& neck, const NeckComponent& wish) const;
 		void ReadPalm(Arm& arm, const ArmComponent& wish) const;
 		void PutInOrder(Body& body);
+		void FindLegs();
 		const Holder& Follow(Body& body, int32_t number) const;
 
 		// Deciding where things go, 60 times a second. Only this looks at the physics.
@@ -400,6 +411,7 @@ namespace Pillar {
 		void Pose(Body& body, float seconds, bool isLate) const;
 		void Pose(Body& body, Neck& neck, float seconds) const;
 		void Pose(Body& body, Arm& arm, float seconds) const;
+		void Watch(const Holder& holder, Arm& arm, float seconds, bool isNew) const;
 		void Pose(Body& body, Soft& soft, float seconds) const;
 		glm::vec3 GetWanted(const Neck& neck, const glm::vec3& joint, const glm::vec3& usual, float* reaches = nullptr) const;
 		glm::quat Facing(Neck& neck, const glm::vec3& place) const;
@@ -417,7 +429,7 @@ namespace Pillar {
 		const uint64_t version = Level.GetHierarchyVersion();
 		const bool hasMoved = version != Hierarchy;
 		Hierarchy = version;
-		bool hasLost = false;
+		bool hasLost = false, hasNew = false;
 		for (size_t i = Failures.size(); i-- > 0;)
 		{
 			Failure& failure = Failures[i];
@@ -509,7 +521,7 @@ namespace Pillar {
 				if (MeasureArm(body, arm))
 				{
 					body.Arms.push_back(std::move(arm));
-					body.HasChanged = true;
+					body.HasChanged = hasNew = true;
 				}
 				else
 					fail(entity, false, registry.get<ArmComponent>(entity).Parts);
@@ -549,6 +561,39 @@ namespace Pillar {
 				Places.erase(body.Entity);
 				body = Body();
 				Free.push_back(slot);
+			}
+		}
+		const auto& legs = registry.storage<LegComponent>();
+		const entt::entity last = legs.empty() ? entt::entity(entt::null) : legs.data()[legs.size() - 1];
+		if (ArmCount > 0 && (hasNew || legs.size() != LegCount || last != LastLeg))
+			FindLegs();
+		LegCount = legs.size();
+		LastLeg = last;
+	}
+
+	// Which arms are legs as well: their hand is somewhere between the body and a foot.
+	void BodySystem::World::FindLegs()
+	{
+		const entt::registry& registry = Level.GetRegistry();
+		for (Body& body : Bodies)
+			for (Arm& arm : body.Arms)
+				arm.Leg = entt::null;
+		for (const entt::entity foot : registry.view<LegComponent>())
+		{
+			uint32_t left = registry.get<LegComponent>(foot).Parts;
+			left = left == 0 ? LegSolver::MostParts : std::min(left, LegSolver::MostParts);
+			for (entt::entity above = foot; registry.valid(above) && !registry.all_of<CreatureComponent>(above);)
+			{
+				const auto* link = registry.try_get<ArmLink>(above);
+				if (link && link->Body < Bodies.size() && link->Number < Bodies[link->Body].Arms.size())
+				{
+					Bodies[link->Body].Arms[link->Number].Leg = foot;
+					break;
+				}
+				const auto* relatives = registry.try_get<HierarchyComponent>(above);
+				if (!relatives || left-- == 0)
+					break;
+				above = relatives->Parent;
 			}
 		}
 	}
@@ -1377,6 +1422,44 @@ namespace Pillar {
 		const ArmComponent& wish = registry.get<ArmComponent>(arm.Entity);
 		if (wish.Palm != arm.GivenPalm || wish.Thickness != arm.GivenThickness)
 			ReadPalm(arm, wish);
+
+		// The physics moves the limbs of whoever is limp. And a leg has to stand, whatever else it is asked for.
+		const auto* leg = registry.valid(arm.Leg) ? registry.try_get<LegComponent>(arm.Leg) : nullptr;
+		const auto* solid = registry.try_get<Rigidbody3DComponent>(arm.Parts[0]);
+		const auto* flat = registry.try_get<RigidbodyComponent>(arm.Parts[0]);
+		const bool isLoose = (solid && solid->Type == BodyType::Dynamic && solid->IsEnabled) || (flat && flat->BodyType == BodyType::Dynamic && flat->IsEnabled);
+		const bool isLeg = leg && !leg->IsFree;
+		if (isLeg && !isLoose && wish.Mode != ArmMode::Off && !arm.HasWarned)
+		{
+			arm.HasWarned = true;
+			PIL_CORE_WARN("'{}' is asked to be an arm while its limb is a leg. The leg wins. Set LegComponent::IsFree to use it as an arm, and ArmMode::Off while it is a leg.", Entity(arm.Entity, &Level).Name());
+		}
+		const bool wasOff = arm.IsOff;
+		arm.IsOff = isLoose || isLeg || wish.Mode == ArmMode::Off;
+		if (arm.IsOff)
+		{
+			if (!wasOff)
+			{
+				LetGo(arm, wish.Restless);
+				arm.Leaves = arm.IsLate = arm.IsTooShort = false;
+				arm.Move.Stop();
+				arm.WasBent.reset();
+				arm.Push = arm.WantedPush = glm::vec3(0.0f);
+				if (!isLoose && !isLeg && arm.HasStarted) // Its place is corrected in the last digits. A leg takes care of that itself.
+					registry.get<TransformComponent>(arm.Entity).Position = arm.BuiltLocal;
+			}
+			return;
+		}
+		if (wasOff && arm.HasStarted) // It goes on from where the hand is, however its bones are bent.
+		{
+			arm.WasBent = std::make_shared<Handover>();
+			arm.WasBent->Begin(registry, arm.Parts.data(), arm.Count, arm.Entity, &arm.Bones);
+			arm.Since = 0.0f;
+			arm.Leaves = true;
+			arm.LeaveTime = 0.0f;
+			arm.LeaveArch = glm::vec3(0.0f);
+		}
+
 		bool obeys = !body.IsLimp && (wish.Mode == ArmMode::Holds || wish.Mode == ArmMode::Reaches);
 		entt::entity target = entt::null;
 		if (obeys && wish.TargetUUID != 0)
@@ -1452,6 +1535,11 @@ namespace Pillar {
 			arm.ShoulderSpeed += ((shoulder - arm.ShoulderAt) / seconds - arm.ShoulderSpeed) * Fades(seconds, 0.15f);
 		arm.ShoulderAt = shoulder;
 		arm.Rest = carry * glm::vec4(arm.BuiltPlace, 1.0f);
+		if (arm.IsOff)
+		{
+			Watch(holder, arm, seconds, isNew);
+			return;
+		}
 
 		// Every hand wanders at its own pace, so no two of them ever keep step.
 		const float slow = glm::clamp(std::sqrt(length), 0.5f, 2.5f);
@@ -1497,7 +1585,14 @@ namespace Pillar {
 			arm.Move.Speed = arm.Speed - (isFixed ? glm::vec3(0.0f) : arm.ShoulderSpeed);
 			arm.Move.Time = 0.0f;
 			arm.Move.Duration = arm.LeaveTime > 0.0f ? arm.LeaveTime : std::max(wish.MoveTime > 0.0f ? wish.MoveTime : usual * glm::clamp(std::sqrt(way / (0.5f * length)), 0.6f, 1.7f), 0.03f);
-			arm.Arch = arm.LeaveArch;
+			const auto line = [&](float t)
+			{
+				Glide then = arm.Move;
+				then.Time = t * then.Duration;
+				return place + then.GetAway();
+			};
+			const glm::vec3 side = arm.Shoulder * glm::vec3(1.0f, 0.0f, 0.0f), outwards = NormalOr(side, glm::vec3(0.0f));
+			arm.Arch = arm.LeaveArch + GoAround(line, shoulder, 0.5f * length, glm::normalize(arm.Carry * (BuiltAhead + 0.6f * outwards)));
 		}
 		else if (isNew)
 			arm.Move.Stop();
@@ -1505,7 +1600,7 @@ namespace Pillar {
 		const float t = arm.Move.GetShare();
 		glm::vec3 drawn = place;
 		if (arm.Move.IsGoing())
-			drawn += arm.Move.GetAway() + arm.Arch * (16.0f * t * t * (1.0f - t) * (1.0f - t));
+			drawn += arm.Move.GetAway() + arm.Arch * Bulge(t);
 		arm.IsTooShort = isFixed && glm::distance(place, shoulder) > 0.97f * length;
 		const float away = glm::distance(drawn, shoulder) / length;
 		if (away > 0.97f)
@@ -1557,6 +1652,13 @@ namespace Pillar {
 			arm.Bend[i] = isNew ? bend : arm.Bend[i] + (bend - arm.Bend[i]) * Fades(seconds, 0.08f);
 			arm.Bones.Bend(registry, i, arm.Bend[i], 0.0f);
 		}
+		if (arm.WasBent)
+		{
+			const float share = std::min((arm.Since += seconds) / (0.25f * slow), 1.0f);
+			arm.WasBent->Mix(registry, Smooth(share));
+			if (share >= 1.0f)
+				arm.WasBent.reset();
+		}
 
 		if (seconds > 0.0f && !isNew)
 		{
@@ -1571,9 +1673,35 @@ namespace Pillar {
 		arm.Leaves = false;
 	}
 
+	// While somebody else bends the arm, it only remembers where the hand is and how it moves, to go on from there.
+	void BodySystem::World::Watch(const Holder& holder, Arm& arm, float seconds, bool isNew) const
+	{
+		const entt::registry& registry = Level.GetRegistry();
+		glm::mat4 matrix = holder.Matrix;
+		glm::quat turn = holder.Turn;
+		for (uint32_t i = 0; i <= arm.Count; ++i)
+		{
+			const TransformComponent& part = registry.get<TransformComponent>(i < arm.Count ? arm.Parts[i] : arm.Entity);
+			matrix = matrix * part.GetTransform();
+			turn = turn * part.Rotation;
+		}
+		const glm::vec3 place = matrix[3];
+		turn = glm::normalize(turn);
+		if (isNew)
+			arm.Speed = arm.Spin = glm::vec3(0.0f);
+		else if (seconds > 0.0f)
+		{
+			arm.Speed = (place - arm.Place) / seconds;
+			arm.Spin = AsVector(turn * glm::conjugate(arm.Turned)) / seconds;
+		}
+		arm.Place = place;
+		arm.Turned = turn;
+		arm.HasStarted = true;
+	}
+
 	void BodySystem::World::Think(Body& body, Arm& arm, float seconds)
 	{
-		if (!arm.HasStarted || !Physics)
+		if (!arm.HasStarted || !Physics || arm.IsOff)
 			return;
 		const ArmComponent& wish = Level.GetRegistry().get<ArmComponent>(arm.Entity);
 		const float restless = body.IsLimp ? 0.0f : std::max(wish.Restless, 0.0f), length = arm.Solver.GetLength() * arm.Size, hand = arm.HandLength * arm.HandSize * arm.Size;
@@ -2017,6 +2145,7 @@ namespace Pillar {
 		state.IsTouching = arm.Does == Hand::Touches && !arm.Move.IsGoing();
 		state.HasArrived = arm.Does == Hand::Obeys && !arm.Move.IsGoing() && !arm.IsTooShort && arm.HasStarted;
 		state.IsTooShort = arm.IsTooShort;
+		state.IsOff = arm.IsOff;
 		state.Touched = arm.Does != Hand::Wanders && !arm.Move.IsGoing() ? arm.Holds : entt::entity(entt::null);
 		state.Position = arm.Place + arm.Turned * arm.Middle * (arm.HandSize * arm.Size);
 		return state;

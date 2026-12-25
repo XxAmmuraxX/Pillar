@@ -188,7 +188,7 @@ namespace PillarEditor {
         {
             for (const float value : { leg->Rhythm, leg->Thickness + leg->LiesFlat, leg->StepTime, leg->StepHeight, leg->Share })
                 add(value);
-            add(static_cast<float>(leg->Parts * 16 + leg->FootParts));
+            add(static_cast<float>(leg->Parts * 16 + leg->FootParts + leg->IsFree * 8));
         }
         if (const auto* neck = entity.TryGetComponent<Pillar::NeckComponent>())
         {
