@@ -77,7 +77,7 @@ namespace Pillar {
 		}
 	}
 
-	void WalkPlan::WorkOut(const glm::vec3& scale, float height, float maxSpeed, float stepTime, bool hasWeight)
+	void WalkPlan::WorkOut(const glm::vec3& scale, float height, float maxSpeed, float stepTime, bool hasWeight, float spread)
 	{
 		if (Legs.empty())
 			return;
@@ -94,9 +94,27 @@ namespace Pillar {
 			leg.Home.z = leg.Hip.z + (leg.Home.z - leg.Hip.z) * glm::clamp(height, 0.2f, 1.5f);
 			const glm::vec3 end = leg.Home - ToPlan(leg.Sole * scale); // Of what bends. The rest of the foot stays stiff.
 			const float drop = std::min(std::abs(leg.Hip.z - end.z), leg.Length * 0.9f);
-			const float reach = std::sqrt(std::max(0.95f * 0.95f * leg.Length * leg.Length - drop * drop, 0.0f)) - glm::distance(glm::vec2(end), glm::vec2(leg.Hip));
+			const float farthest = std::sqrt(std::max(0.95f * 0.95f * leg.Length * leg.Length - drop * drop, 0.0f));
+			float reach = farthest - glm::distance(glm::vec2(end), glm::vec2(leg.Hip));
 			leg.IsStretched = reach < 0.0f;
-			m_HalfStride = std::min(m_HalfStride, std::max(reach, 0.12f * leg.Length));
+			leg.Built = glm::vec2(leg.Home);
+			leg.Spread = 1.0f;
+			if (spread > 1.0f && glm::length(leg.Built) > 1e-3f * leg.Length)
+			{
+				// Until its leg is nearly straight: where a line from its usual place outwards leaves a circle around the hip
+				const float circle = farthest - 0.12f * leg.Length, room = circle * circle - glm::dot(glm::vec2(end - leg.Hip), glm::vec2(end - leg.Hip));
+				const float along = glm::dot(glm::vec2(end - leg.Hip), leg.Built), square = glm::dot(leg.Built, leg.Built);
+				if (circle > 0.0f && room > 0.0f)
+					leg.Spread += std::min(spread - 1.0f, (std::sqrt(along * along + square * room) - along) / square);
+				reach = farthest - glm::distance(glm::vec2(end) + leg.Built * (leg.Spread - 1.0f), glm::vec2(leg.Hip));
+			}
+			else if (spread < 1.0f) // Feet that are closer together take shorter steps, or they would get in each other's way.
+			{
+				leg.Spread = std::max(spread, glm::clamp(leg.LeastSpread, 0.0f, 1.0f));
+				reach *= std::max(spread, 0.25f);
+			}
+			leg.Home = glm::vec3(leg.Built * leg.Spread, leg.Home.z);
+			m_HalfStride = std::min(m_HalfStride, std::max(reach, (spread < 1.0f ? std::max(spread, 0.25f) : 1.0f) * 0.12f * leg.Length));
 			m_Length += leg.Length;
 			m_Stand -= leg.Home.z;
 			m_Radius += glm::length(glm::vec2(leg.Home));

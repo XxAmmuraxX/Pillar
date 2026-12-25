@@ -28,12 +28,15 @@ namespace Pillar {
 			glm::vec3 Sole{ 0.0f };     // From where the solver's leg ends to the ground, for a foot that keeps its angle
 			float WantedRhythm = -1.0f; // When it steps, from 0 to 1. Below 0, the plan decides.
 			float WantedStepTime = 0.0f; // How long its foot is in the air. 0 leaves that to the plan.
+			float LeastSpread = 0.0f;    // How close to the body its foot may come
 			bool IsFree = false;         // It has something else to do, so the others share the rhythm.
 
 			// Worked out. Places are "plan" ones: how far to the right (or forward, if flat), how far back
 			// (or to the left, if seen from above), and how far up.
 			float Rhythm = 0.0f, SlowRhythm = 0.0f; // Running, and at a stroll
 			glm::vec3 Home{ 0.0f }, Hip{ 0.0f };    // Where the foot belongs, and where the leg begins
+			glm::vec2 Built{ 0.0f }; // Where the foot belongs at a spread of 1, seen from above
+			float Spread = 1.0f;     // How far out it belongs, as far as the leg allows what was asked for
 			float Length = 1.0f;
 			bool IsStretched = false; // It is so straight that its foot can't even get to its home while the body stands upright.
 
@@ -45,7 +48,7 @@ namespace Pillar {
 
 		// Call this after changing the legs. The settings are those of a CreatureComponent. Legs with weight
 		// can't swing as quickly as those that are only drawn.
-		void WorkOut(const glm::vec3& scale, float height = 1.0f, float maxSpeed = 0.0f, float stepTime = 0.0f, bool hasWeight = false);
+		void WorkOut(const glm::vec3& scale, float height = 1.0f, float maxSpeed = 0.0f, float stepTime = 0.0f, bool hasWeight = false, float spread = 1.0f);
 
 		// The order the legs should have: from front to back, and from left to right. It only depends on how the
 		// creature is built. A trained brain tells legs apart by their number, and the order in which a scene

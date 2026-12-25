@@ -186,7 +186,7 @@ namespace PillarEditor {
             add(transform.Rotation[i]);
         if (const auto* leg = entity.TryGetComponent<Pillar::LegComponent>())
         {
-            for (const float value : { leg->Rhythm, leg->Thickness + leg->LiesFlat, leg->StepTime, leg->StepHeight, leg->Share })
+            for (const float value : { leg->Rhythm, leg->Thickness + leg->LiesFlat, leg->StepTime, leg->StepHeight, leg->Share, leg->LeastSpread })
                 add(value);
             add(static_cast<float>(leg->Parts * 16 + leg->FootParts + leg->IsFree * 8));
         }
