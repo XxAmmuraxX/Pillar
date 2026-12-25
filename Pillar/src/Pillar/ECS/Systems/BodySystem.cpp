@@ -388,7 +388,7 @@ namespace Pillar {
 		void LookForWalls(Body& body, Neck& neck, uint16_t mask) const;
 		glm::vec3 FindSpot(Body& body, const Neck& neck, const glm::vec3& wanted, const glm::vec3& joint, uint16_t mask) const;
 		void Think(Body& body, Arm& arm, float seconds);
-		void Feel(Body& body, Arm& arm, const ArmComponent& wish);
+		bool Feel(Body& body, Arm& arm, const ArmComponent& wish);
 		void FitFingers(Body& body, Arm& arm, uint16_t mask) const;
 		void LetGo(Arm& arm, float restless) const;
 		RaycastHit Cast(Body& body, const glm::vec3& from, const glm::vec3& to, uint16_t mask, float radius = 0.0f) const;
@@ -1336,6 +1336,22 @@ namespace Pillar {
 		return glm::normalize(glm::quat_cast(there * glm::transpose(here)));
 	}
 
+	// Where a free hand wanders, seen from the body. One that feels around without finding anything gropes far
+	// through the air, but never behind its shoulder.
+	static glm::vec3 GetDrift(const Arm& arm, ArmMode mode, float restless)
+	{
+		const float length = arm.Solver.GetLength();
+		if (mode != ArmMode::Feels || restless <= 0.0f)
+			return arm.BuiltPlace + arm.Drift.Get() * (0.08f * restless * length);
+		const glm::vec3 usual = arm.BuiltPlace - arm.Shoulder, ahead = NormalOr(usual, -BuiltUp);
+		glm::vec3 way = usual + arm.Drift.Get() * (0.4f * std::min(restless, 1.5f) * length);
+		const float behind = 0.45f * length - glm::dot(way, ahead);
+		if (behind > 0.0f)
+			way += ahead * (behind - Limited(behind, 0.0f, 0.15f * length));
+		const float away = std::max(glm::length(way) / length, 1e-3f);
+		return arm.Shoulder + way * (Limited(away, 0.75f, 0.92f) / away);
+	}
+
 	// Where the hand should be, and how it should be turned. False: it is free.
 	bool BodySystem::World::Belongs(const Arm& arm, glm::vec3& place, glm::quat& turn) const
 	{
@@ -1470,9 +1486,8 @@ namespace Pillar {
 		const bool isFixed = Belongs(arm, place, turn);
 		if (!isFixed)
 		{
-			const float far_ = restless * (wish.Mode == ArmMode::Feels ? 0.2f : 0.08f) * arm.Solver.GetLength();
 			arm.Push += (arm.WantedPush - arm.Push) * Fades(seconds, 0.15f);
-			place = glm::vec3(carry * glm::vec4(arm.BuiltPlace + arm.Drift.Get() * far_, 1.0f)) + arm.Push;
+			place = glm::vec3(carry * glm::vec4(GetDrift(arm, wish.Mode, restless), 1.0f)) + arm.Push;
 		}
 		const bool leaves = arm.Leaves && !isNew;
 		if (leaves)
@@ -1567,7 +1582,7 @@ namespace Pillar {
 			// Walls between the shoulder and the place where the hand would like to be
 			if (arm.NextLook++ % 4 == 0)
 			{
-				const glm::vec3 wanted = arm.Rest + arm.Carry * arm.Drift.Get() * (restless * (wish.Mode == ArmMode::Feels ? 0.2f : 0.08f) * length), way = NormalOr(wanted - arm.ShoulderAt, BuiltUp);
+				const glm::vec3 wanted = arm.ShoulderAt + arm.Carry * (GetDrift(arm, wish.Mode, restless) - arm.Shoulder) * arm.Size, way = NormalOr(wanted - arm.ShoulderAt, BuiltUp);
 				const RaycastHit hit = Cast(body, arm.ShoulderAt, wanted + way * hand, wish.TouchMask, 0.25f * hand);
 				arm.WantedPush = hit ? hit.Normal * std::max(0.6f * hand - glm::dot(wanted - hit.Point, hit.Normal), 0.0f) : glm::vec3(0.0f);
 			}
@@ -1594,13 +1609,15 @@ namespace Pillar {
 			if (!Level.GetRegistry().valid(arm.Holds) || !Belongs(arm, place, turn))
 				return;
 			const float away = glm::distance(place, arm.ShoulderAt) / length;
-			if (arm.StaysFor <= 0.0f || away > 0.965f || away < 0.2f)
+			if (away > 0.965f || away < 0.2f)
+				LetGo(arm, restless);
+			else if (arm.StaysFor <= 0.0f && !Feel(body, arm, wish)) // From one place straight to the next
 				LetGo(arm, restless);
 		}
 	}
 
-	// Looks around from the shoulder, two lines at a time, for a good place to put the hand
-	void BodySystem::World::Feel(Body& body, Arm& arm, const ArmComponent& wish)
+	// Looks around from the shoulder, two lines at a time, for a good place to put the hand. False: there is none.
+	bool BodySystem::World::Feel(Body& body, Arm& arm, const ArmComponent& wish)
 	{
 		const entt::registry& registry = Level.GetRegistry();
 		const float length = arm.Solver.GetLength() * arm.Size, scale = arm.HandSize * arm.Size, hand = arm.HandLength * scale;
@@ -1624,7 +1641,7 @@ namespace Pillar {
 				continue;
 			float cost = std::abs(soon - 0.7f) + 0.5f * (1.0f - facing) + 0.4f * glm::distance(wrist, arm.Rest) / length + arm.Luck.Roll(0.0f, 0.5f);
 			for (const glm::vec3& before : arm.Before)
-				cost += std::max(1.0f - glm::distance(before, hit.Point) / (0.4f * length), 0.0f);
+				cost += std::max(1.0f - glm::distance(before, hit.Point) / (0.3f * length), 0.0f);
 			bool isTaken = false;
 			for (const Arm& other : body.Arms)
 				if (other.Entity != arm.Entity && other.HasStarted && other.Does == Hand::Touches)
@@ -1633,21 +1650,21 @@ namespace Pillar {
 				arm.Best = { hit.Entity, hit.Point, hit.Normal, along, cost };
 		}
 		if (arm.Looked < (registry.valid(arm.Best.Entity) ? 8 : 16))
-			return;
+			return true;
 		const Arm::Find best = arm.Best;
 		arm.Best = {};
 		arm.Looked = 0;
 		if (!registry.valid(best.Entity))
 		{
 			arm.Pause = arm.Luck.Roll(0.2f, 0.6f); // Nothing here
-			return;
+			return false;
 		}
 		// The way there: to a place in front of it, and then straight down
 		const glm::vec3 wrist = best.Point - LayPalm(arm, best.Normal, best.Along) * arm.Middle * scale, before = wrist + best.Normal * (0.5f * hand);
 		if (Cast(body, arm.Place, before, wish.TouchMask, 0.2f * hand) || Cast(body, before, wrist + best.Normal * (0.05f * hand), wish.TouchMask))
 		{
 			arm.Pause = arm.Luck.Roll(0.0f, 0.2f);
-			return;
+			return false;
 		}
 		// It stays on what it has found, wherever that goes. The physics is ahead of what is drawn.
 		glm::mat4 matrix = MatrixOf(best.Entity);
@@ -1661,6 +1678,7 @@ namespace Pillar {
 			matrix = now.GetTransform();
 		}
 		const glm::mat3 back = glm::inverse(glm::mat3(matrix));
+		const glm::vec3 lifts = arm.Does == Hand::Touches ? -(arm.Turned * arm.Palm) : glm::vec3(0.0f); // Off what it lies on now
 		arm.Does = Hand::Touches;
 		arm.Holds = best.Entity;
 		arm.Point = glm::inverse(matrix) * glm::vec4(best.Point, 1.0f);
@@ -1673,9 +1691,10 @@ namespace Pillar {
 		arm.Before = { best.Point, arm.Before[0] };
 		arm.Leaves = true;
 		arm.LeaveTime = 0.0f;
-		arm.LeaveArch = best.Normal * std::min(0.6f * hand, 0.3f * glm::distance(arm.Place, wrist));
+		arm.LeaveArch = NormalOr(best.Normal + lifts, best.Normal) * std::min(0.6f * hand, 0.35f * glm::distance(arm.Place, wrist));
 		arm.WantedPush = glm::vec3(0.0f);
 		FitFingers(body, arm, wish.TouchMask);
+		return true;
 	}
 
 	// Looks below each fingertip for the surface, and bends the finger until it gets there.

@@ -135,7 +135,10 @@ namespace {
 		float flat = 0.0f, above = 0.0f, inside = -10.0f, tips = 0.0f, slipped = 0.0f, fastest = 0.0f;
 		int tipsSeen = 0, tipsOn = 0;
 		std::array<glm::vec3, 4> last;
-		std::vector<glm::vec3> places;
+		std::array<std::vector<glm::vec3>, 4> places;
+		// The elbow is a hinge: the lower arm always folds the way it was built, as the upper arm sees it.
+		const glm::vec3 fold = glm::cross(glm::vec3(0.0f, -0.6f, -0.8f), glm::vec3(0.0f, 0.3f, -0.95f));
+		float elbows = 1.0f;
 		for (int i = 0; i < 3600; ++i)
 		{
 			Advance();
@@ -145,6 +148,9 @@ namespace {
 				const Entity hand = made.Hands[arm];
 				const glm::vec3 place = Seen(hand);
 				inside = std::max({ inside, -place.y, place.y - 3.0f, std::abs(place.x) - 1.5f });
+				const Entity lower = Entity(hand).GetParent();
+				const glm::vec3 folds = glm::cross(Transform(lower).Position, Transform(lower).Rotation * Transform(hand).Position);
+				elbows = std::min(elbows, glm::dot(glm::normalize(folds), glm::normalize(fold)));
 				if (i > 0)
 					fastest = std::max(fastest, glm::distance(place, last[arm]) * 60.0f);
 				const ArmState state = Bodies.GetArm(hand);
@@ -153,7 +159,7 @@ namespace {
 					if (!was[arm])
 					{
 						++touches;
-						places.push_back(state.Position);
+						places[arm].push_back(state.Position);
 					}
 					else
 						slipped = std::max(slipped, glm::distance(place, last[arm]));
@@ -177,8 +183,8 @@ namespace {
 				last[arm] = place;
 			}
 		}
-		std::printf("%d touches: floor %d, ceiling %d, walls %d and %d. Flat to %.4f, height off by %.3f, tips below %.3f, %.0f%% of them close, fastest %.1f m/s\n",
-			touches, sides[0], sides[1], sides[2], sides[3], flat, above, tips, 100.0f * tipsOn / std::max(tipsSeen, 1), fastest);
+		std::printf("elbows %.3f, %d touches: floor %d, ceiling %d, walls %d and %d. Flat to %.4f, height off by %.3f, tips below %.3f, %.0f%% of them close, fastest %.1f m/s\n",
+			elbows, touches, sides[0], sides[1], sides[2], sides[3], flat, above, tips, 100.0f * tipsOn / std::max(tipsSeen, 1), fastest);
 		EXPECT_GT(touches, 40);
 		EXPECT_LT(above, 1e-4f); // The palm touches it.
 		EXPECT_EQ(told, touches);
@@ -192,8 +198,13 @@ namespace {
 		EXPECT_LT(tips, 0.02f);
 		EXPECT_GT(tipsOn, tipsSeen * 4 / 5); // The others tap, or hang over an edge.
 		EXPECT_LT(fastest, 8.0f);
-		for (size_t i = 1; i < places.size(); ++i) // It moves on.
-			EXPECT_GT(glm::distance(places[i], places[i - 1]), 0.02f) << i;
+		EXPECT_GT(elbows, 0.99f);
+		for (const auto& hand : places) // It moves on.
+		{
+			EXPECT_GT(hand.size(), 6u);
+			for (size_t i = 1; i < hand.size(); ++i)
+				EXPECT_GT(glm::distance(hand[i], hand[i - 1]), 0.1f) << i;
+		}
 	}
 
 	TEST_F(ArmTests, HoldsOnExactlyToWhatMoves)
