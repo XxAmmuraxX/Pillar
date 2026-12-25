@@ -6,10 +6,12 @@
 #include "Stage.h"
 
 #include <glm/gtc/matrix_transform.hpp>
+#include <imgui.h>
 
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -21,12 +23,17 @@ public:
 	virtual void OnUpdate(float dt) = 0;
 	// Text and controls over the picture
 	virtual void OnGui() {}
+	// What belongs to the game itself and is always there, such as what somebody says
+	virtual void DrawOver() {}
 	virtual Pillar::SceneView GetView() const { return World.Camera.GetView(); }
 	virtual const char* GetHint() const { return ""; }
 	// Which way the light of the low sun goes, when the picture looks like a drawing. 0: as usual
 	virtual glm::vec3 GetSunlight() const { return glm::vec3(0.0f); }
 	// From 0 to 1, for the sounds in your head
 	virtual float GetFear() const { return 0.0f; }
+
+	// If letters on the keyboard belong to the player here, they can't switch the look of the picture.
+	virtual bool NeedsLetters() const { return false; }
 
 	// The view with everything that shakes it
 	Pillar::SceneView Look() const
@@ -62,7 +69,22 @@ public:
 		DemoCamera Camera;
 	} World;
 
+	// A font with letters that are easy to read. Main loads it.
+	static inline ImFont* Letters = nullptr;
+
 protected:
+	// A line of text around the middle of a place on the screen, this many pixels high
+	static void Write(ImDrawList* list, const std::string& text, const ImVec2& middle, float size, float alpha)
+	{
+		ImFont* font = Letters ? Letters : ImGui::GetFont();
+		const ImVec2 extent = font->CalcTextSizeA(size, 1e6f, 0.0f, text.c_str());
+		const ImVec2 at(std::round(middle.x - extent.x * 0.5f), std::round(middle.y - extent.y * 0.5f));
+		const auto color = [&](int r, int g, int b, float a) { return IM_COL32(r, g, b, static_cast<int>(255.0f * std::clamp(a, 0.0f, 1.0f))); };
+		for (const ImVec2& off : { ImVec2(-1.5f, 0.0f), ImVec2(1.5f, 0.0f), ImVec2(0.0f, -1.5f), ImVec2(0.0f, 1.5f), ImVec2(2.0f, 2.5f) })
+			list->AddText(font, size, { at.x + off.x, at.y + off.y }, color(14, 8, 40, alpha * 0.8f), text.c_str());
+		list->AddText(font, size, at, color(255, 236, 200, alpha), text.c_str());
+	}
+
 	// Turns the camera to look from one place to another.
 	void LookFrom(const glm::vec3& eye, const glm::vec3& target)
 	{

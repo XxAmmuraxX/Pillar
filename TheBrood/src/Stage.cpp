@@ -292,13 +292,24 @@ void Stage::ShowAsDrawing(bool on, const glm::vec3& sunlight)
 		return;
 	Street.SwitchFillLamps(!on);
 	Street.SetSundownLight(on);
-	Street.SetRoadRoughness(on ? 0.55f : 0.26f); // The sun would burn a hole into the picture.
+	Street.SetRoadRoughness(on ? 0.75f : 0.26f); // The sun would burn a hole into the picture.
 	if (!on)
 		return;
 	// Soft enough that a round belly goes from cream over orange to violet, and isn't cream all over
 	Street.Sun.GetComponent<DirectionalLightComponent>().Intensity = 1.7f;
 	if (glm::length(sunlight) > 0.0f)
 		Street.Sun.GetComponent<TransformComponent>().Rotation = glm::quatLookAt(glm::normalize(sunlight), glm::vec3(0.0f, 1.0f, 0.0f));
+}
+
+void Stage::SetDarkness(float share)
+{
+	StippleLook look = Effects.Stipple->GetLook();
+	const float exposure = 1.0f - share;
+	if (look.Exposure != exposure)
+	{
+		look.Exposure = exposure;
+		Effects.Stipple->SetLook(look);
+	}
 }
 
 void Stage::Render(const SceneView& view)

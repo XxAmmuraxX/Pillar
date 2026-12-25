@@ -4,6 +4,7 @@ add_executable(TheBrood
     src/BroodBody.cpp
     src/BroodVoices.cpp
     src/Copycat.cpp
+    src/ChapterGame.cpp
     src/ChildBody.cpp
     src/ChildMind.cpp
     src/ChildWill.cpp

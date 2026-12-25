@@ -23,6 +23,7 @@ public:
 	glm::vec3 GetEyes() const { return m_Eyes; }
 	glm::vec3 GetAhead() const;
 	float GetSpeed() const { return m_Speed; }   // Metres per second
+	glm::vec3 GetVelocity() const;
 	float GetCrouch() const { return m_Crouch; } // 0 stands, 1 crouches
 	float GetLean() const { return m_Lean; }     // -1 to the left, 1 to the right
 	bool HasLight() const { return m_HasLight; }
@@ -40,6 +41,8 @@ public:
 	float GetTime() const { return m_Time; }
 
 	void PutAt(const glm::vec3& feet, float yaw);
+	// Turns the head by this share of the way until it looks there.
+	void LookTo(const glm::vec3& place, float share);
 	void Cough();
 
 	float Fear = 0.0f;     // 0 to 1. Is heard in the breath and the heart, and seen in the hands

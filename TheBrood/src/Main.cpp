@@ -4,6 +4,7 @@
 #include "Platform/Environment.h"
 
 #include "ChapterChild.h"
+#include "ChapterGame.h"
 #include "ChapterHunt.h"
 #include "ChapterLook.h"
 #include "ChapterWalk.h"
@@ -13,6 +14,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
 #include <sstream>
 #include <memory>
 #include <string>
@@ -130,6 +132,9 @@ public:
 
 	void OnAttach() override
 	{
+		for (const char* file : { "C:/Windows/Fonts/pala.ttf", "C:/Windows/Fonts/georgia.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf" })
+			if (std::filesystem::exists(file) && !Chapter::Letters)
+				Chapter::Letters = ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 34.0f);
 		if (const char* keys = std::getenv("BROOD_KEYS"))
 			Keys::Read(keys);
 		if (const char* file = std::getenv("BROOD_FILM"))
@@ -173,11 +178,12 @@ public:
 		if (Keys::JustPressed(PIL_KEY_ESCAPE))
 			Application::Get().Close();
 		ScreenEffects& effects = m_Chapter->World.Level->Effects;
-		if (Keys::JustPressed(PIL_KEY_L))
+		const bool canSwitch = !m_Chapter->NeedsLetters();
+		if (canSwitch && Keys::JustPressed(PIL_KEY_L))
 			effects.InkLines->SetEnabled(!effects.InkLines->IsEnabled());
-		if (Keys::JustPressed(PIL_KEY_G))
+		if (canSwitch && Keys::JustPressed(PIL_KEY_G))
 			effects.SwitchPrint(*effects.Gradient);
-		if (Keys::JustPressed(PIL_KEY_P))
+		if (canSwitch && Keys::JustPressed(PIL_KEY_P))
 			ShowAsDrawing(!effects.Stipple->IsEnabled());
 		m_Chapter->OnUpdate(std::min(dt, 0.1f));
 		m_Chapter->Finish(std::min(dt, 0.1f));
@@ -199,6 +205,7 @@ public:
 
 	void OnImGuiRender() override
 	{
+		m_Chapter->DrawOver();
 		if (Keys::JustPressed(PIL_KEY_F1))
 			m_ShowsText = !m_ShowsText;
 		if (!m_ShowsText)
@@ -220,6 +227,7 @@ private:
 		case 2: m_Chapter = std::make_unique<ChapterLook>(); break;
 		case 3: m_Chapter = std::make_unique<ChapterHunt>(); break;
 		case 4: m_Chapter = std::make_unique<ChapterChild>(); break;
+		case 5: m_Chapter = std::make_unique<ChapterGame>(); break;
 		default: m_Chapter = std::make_unique<ChapterWalk>(); break;
 		}
 		ShowAsDrawing(true);

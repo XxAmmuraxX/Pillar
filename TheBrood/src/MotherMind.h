@@ -5,6 +5,7 @@
 
 #include <array>
 #include <optional>
+#include <utility>
 
 // The ways she moves. They are all the same walk with other settings: nothing here is an animation.
 enum class MotherMode
@@ -35,7 +36,11 @@ public:
 	void Wake(Stage& stage, MotherBody& body);
 	void Update(float dt); // Before the stage's
 
-	void SetMode(MotherMode mode) { m_Mode = mode; }
+	void SetMode(MotherMode mode)
+	{
+		if (mode != std::exchange(m_Mode, mode))
+			m_ModeTime = 0.0f;
+	}
 	MotherMode GetMode() const { return m_Mode; }
 
 	// Goes there on foot, and stays there looking this way (0: as she comes). Doesn't change what she looks at. It can be
@@ -76,6 +81,7 @@ private:
 	Stage* m_Stage = nullptr;
 	MotherBody* m_Body = nullptr;
 	MotherMode m_Mode = MotherMode::Walk;
+	float m_ModeTime = 0.0f; // Seconds since she began to move like that
 	Gait m_Now{};
 	float m_Speed = 0.0f;
 

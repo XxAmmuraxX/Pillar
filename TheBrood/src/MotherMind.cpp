@@ -119,6 +119,7 @@ void MotherMind::Update(float dt)
 {
 	if (!m_Body || !m_Body->Walker)
 		return;
+	m_ModeTime += dt;
 	UpdateGait(dt);
 	UpdateWay(dt);
 	UpdateEyes(dt);
@@ -141,7 +142,9 @@ void MotherMind::UpdateGait(float dt)
 		height = std::clamp((m_Close->At.Place.y + 5.6f) / 14.0f, 0.5f, height);
 	// She keeps her belly out of roofs by herself. Only when she rests does she lay it down on one.
 	walk.Clearance = MotherBody::BellyDepth - (m_Mode == MotherMode::Rest ? 0.6f : 0.0f);
-	walk.Height += (height - walk.Height) * (1.0f - std::exp(-dt * (height > walk.Height ? 1.6f : 0.9f)));
+	// Twenty tons don't get up in a second, unless there is something to hunt.
+	const float rises = (height - walk.Height) * (1.0f - std::exp(-dt * (height > walk.Height ? 1.6f : 0.9f))), most = dt * (m_Mode == MotherMode::Hunt ? 0.40f : 0.12f);
+	walk.Height += std::clamp(rises, -most, most);
 	walk.StepTime = m_Now.StepTime;
 	walk.StepHeight = m_Now.StepHeight;
 	walk.Firmness = m_Now.Firmness;
@@ -190,7 +193,8 @@ void MotherMind::UpdateEyes(float dt)
 	auto& neck = m_Body->Neck();
 	neck.LookAtUUID = 0;
 	neck.LookFrom = glm::vec3(0.0f);
-	neck.GlideTime = m_Mode == MotherMode::Hunt ? 0.45f : 0.0f;
+	// First her head comes forward, and then it keeps up with whoever runs away.
+	neck.GlideTime = m_Mode == MotherMode::Hunt ? 1.5f - 1.05f * Smooth(m_ModeTime / 3.0f) : 0.0f;
 	const float follow = 1.0f - std::exp(-dt * 0.9f);
 
 	if (m_Eyes == Eyes::Ahead)
@@ -243,7 +247,8 @@ void MotherMind::UpdateEyes(float dt)
 	const float turned = Smooth((m_CloseTime - TurnsAfter) / 5.0f); // A long look, and then slowly upside down
 	neck.LookAt = at.Place;
 	// She keeps her chin above the ground, and has to have room for her neck below it when she hangs upside down.
-	const float above = std::clamp(glm::mix(1.6f, 3.0f, turned) - at.Place.y, m_Close->IsSomebody ? 0.24f * m_Close->Distance : 0.0f, 0.8f * m_Close->Distance);
+	// Her head begins at its top: her chin is 2.6 metres further down.
+	const float above = std::clamp(glm::mix(2.85f, 3.0f, turned) - at.Place.y, m_Close->IsSomebody ? 0.24f * m_Close->Distance : 0.0f, 0.8f * m_Close->Distance);
 	neck.LookFrom = glm::normalize(at.Normal) * std::sqrt(m_Close->Distance * m_Close->Distance - above * above) + glm::vec3(0.0f, above, 0.0f);
 	neck.Distance = m_Close->Distance;
 	neck.Reach = m_IsThere ? 1.0f : 0.0f;

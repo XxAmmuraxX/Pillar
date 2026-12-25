@@ -41,6 +41,9 @@ public:
 	// shines this way, or as usual if it is 0.
 	void ShowAsDrawing(bool on, const glm::vec3& sunlight = glm::vec3(0.0f));
 
+	// Fades the whole picture to the darkest ink: 0 not at all, 1 completely
+	void SetDarkness(float share);
+
 	// The windows of all houses that look at the road, from the near end of the street to the far one
 	struct Pane
 	{

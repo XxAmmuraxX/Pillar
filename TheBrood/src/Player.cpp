@@ -59,6 +59,19 @@ void Player::PutAt(const glm::vec3& feet, float yaw)
 	m_Beam = GetAhead();
 }
 
+void Player::LookTo(const glm::vec3& place, float share)
+{
+	const glm::vec3 way = glm::normalize(place - m_Eyes);
+	share = std::clamp(share, 0.0f, 1.0f);
+	m_Yaw += std::remainder(std::atan2(way.x, -way.z) - m_Yaw, glm::two_pi<float>()) * share;
+	m_Pitch += (std::asin(std::clamp(way.y, -1.0f, 1.0f)) - m_Pitch) * share;
+}
+
+glm::vec3 Player::GetVelocity() const
+{
+	return m_Body && HasHands ? Entity(m_Body).GetComponent<CharacterComponent>().Velocity : glm::vec3(0.0f);
+}
+
 glm::vec3 Player::GetFeet() const
 {
 	return m_Body ? Entity(m_Body).GetComponent<TransformComponent>().Position : glm::vec3(0.0f);
