@@ -401,9 +401,10 @@ void MotherMind::UpdateHands(float dt)
 	feeler.TargetNormal = glm::vec3(0.0f);
 	if (m_Close->IsSomebody)
 	{
-		// Her fingers come close to a cheek, and stop just before they touch it.
-		const float shy = 0.55f + 1.1f * (1.0f - Smooth(m_CloseTime / 6.0f)) + 0.08f * std::sin(m_CloseTime * 0.9f);
-		feeler.Target = at.Place + side * shy + out * (0.35f + 0.6f * shy) - glm::vec3(0.0f, 0.18f, 0.0f);
+		// Her palm comes close to a cheek from the side, and never gets in the way of her eyes.
+		const float shy = 0.92f + 1.0f * (1.0f - Smooth(m_CloseTime / 6.0f)) + 0.06f * std::sin(m_CloseTime * 0.9f);
+		feeler.Target = at.Place + side * shy + out * 0.65f - glm::vec3(0.0f, 0.35f, 0.0f);
+		feeler.TargetNormal = side;
 		return;
 	}
 	// Her finger taps on the pane, here and there.

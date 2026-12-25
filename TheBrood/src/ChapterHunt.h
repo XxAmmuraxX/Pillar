@@ -19,8 +19,7 @@ public:
 			m_Mind.Wake(stage, m_Mother);
 			m_Voice.Wake(stage, m_Mother);
 		}
-		m_Target = { 4.0f, 7.0f, s_Nest.z };
-		LookFrom({ -4.2f, 1.65f, -39.0f }, m_Target);
+		LookFrom({ -4.2f, 1.65f, -39.0f }, { 4.0f, 7.0f, s_Nest.z });
 	}
 	// On her left side, where her belly can be seen through, and on her face when she comes
 	glm::vec3 GetSunlight() const override { return { 0.80f, -0.36f, 0.22f }; }
@@ -102,9 +101,8 @@ public:
 		{
 			// You look back while you run, now and then to where you are going.
 			const bool looksAhead = m_Part == Part::Hunts && std::fmod(m_Time, 4.6f) > 3.7f;
-			const glm::vec3 target = looksAhead ? you + glm::vec3(-0.6f, -0.05f, -8.0f) : glm::mix(m_Mother.GetFace(), place, m_Part < Part::Sees ? 0.75f : 0.1f);
-			m_Target = glm::mix(m_Target, target, 1.0f - std::exp(-dt * (m_Part == Part::Hunts ? 3.2f : 1.1f)));
-			LookFrom(you, m_Target);
+			const glm::vec3 target = looksAhead ? you + glm::vec3(-0.6f, -0.05f, -8.0f) : glm::mix(m_Mother.GetFace(), place, m_Part < Part::Sees ? 0.75f : m_Part < Part::Falls ? 0.1f : 0.0f);
+			TurnTo(you, target, 1.0f - std::exp(-dt * (m_Part == Part::Hunts ? 4.0f : m_Part == Part::Falls ? 2.0f : 1.1f)));
 		}
 		m_Mind.Update(dt);
 		m_Mother.Update(dt);
@@ -137,5 +135,4 @@ private:
 	Part m_Part = Part::Climbs;
 	float m_Time = 0.0f, m_Steps = 0.0f;
 	bool m_LooksYourself = false;
-	glm::vec3 m_Target{ 0.0f };
 };

@@ -6,6 +6,7 @@
 #include "Stage.h"
 #include "XRay.h"
 
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <imgui.h>
 
@@ -123,12 +124,14 @@ protected:
 	}
 
 	// Turns the camera to look from one place to another.
-	void LookFrom(const glm::vec3& eye, const glm::vec3& target)
+	void LookFrom(const glm::vec3& eye, const glm::vec3& target) { TurnTo(eye, target, 1.0f); }
+	// Only a share of the way there. A head turns around to the side, and never over the top.
+	void TurnTo(const glm::vec3& eye, const glm::vec3& target, float share)
 	{
 		const glm::vec3 way = glm::normalize(target - eye);
 		World.Camera.Eye = eye;
-		World.Camera.Yaw = std::atan2(way.x, -way.z);
-		World.Camera.Pitch = std::asin(glm::clamp(way.y, -1.0f, 1.0f));
+		World.Camera.Yaw += std::remainder(std::atan2(way.x, -way.z) - World.Camera.Yaw, glm::two_pi<float>()) * share;
+		World.Camera.Pitch += (std::asin(glm::clamp(way.y, -1.0f, 1.0f)) - World.Camera.Pitch) * share;
 	}
 
 private:
