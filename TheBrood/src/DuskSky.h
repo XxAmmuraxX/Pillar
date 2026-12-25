@@ -98,19 +98,21 @@ vec3 road(vec2 p, float distance, vec3 ray)
     vec3 asphalt = vec3(0.095, 0.075, 0.20) * (0.65 + 0.7 * patches) * (0.75 + 0.5 * grain) * (1.0 - 0.6 * crack);
 
     // Water stands in the low places: long ones along the road, more of it towards the kerbs
-    float hollow = layers(p * vec2(0.42, 0.155) + 2.7, 5) + 0.05 * smoothstep(4.0, 8.6, abs(p.x));
-    float width = 0.006 + 0.0011 * distance;
-    float puddle = smoothstep(0.525 - width, 0.525 + width, hollow);
+    float hollow = layers(p * vec2(0.50, 0.21) + 2.7, 6) + 0.045 * smoothstep(4.0, 8.6, abs(p.x));
+    float width = 0.0025 + 0.0011 * distance;
+    float puddle = smoothstep(0.545 - width, 0.545 + width, hollow);
     puddle = mix(puddle, 0.36, far);
-    float rim = smoothstep(0.470, 0.520, hollow) * (1.0 - puddle); // Wet asphalt around it is darker.
+    float rim = smoothstep(0.500, 0.540, hollow) * (1.0 - puddle); // Wet asphalt around it is darker.
     asphalt *= 1.0 - 0.45 * rim;
 
     // What it mirrors, moved a little by the wind
     float time = max(u_Eye.w - 1.0, 0.0);
     vec2 ripple = vec2(noise(p * vec2(5.0, 2.2) + time * 0.7), noise(p * vec2(4.0, 2.6) - time * 0.6 + 19.0)) - 0.5;
-    vec3 mirrored = normalize(vec3(ray.x, -ray.y, ray.z) + vec3(ripple.x, 0.0, ripple.y) * 0.035 + vec3(0.0, abs(ripple.x) * 0.05, 0.0));
+    // Real water close to the feet would show the dark sky high above. In the drawing it shows the bright horizon, so
+    // this water lies a little askew.
+    vec3 mirrored = normalize(vec3(ray.x, -ray.y * 0.42, ray.z) + vec3(ripple.x, 0.0, ripple.y) * 0.05 + vec3(0.0, abs(ripple.x) * 0.05, 0.0));
     float grazing = pow(1.0 - clamp(-ray.y, 0.0, 1.0), 5.0);
-    vec3 water = skyOf(mirrored, 3) * mix(0.30, 1.0, grazing);
+    vec3 water = skyOf(mirrored, 3) * mix(0.72, 1.0, grazing);
     // The wet road itself mirrors as well, but like frosted glass: only the light of the horizon, far away
     asphalt += clearSky(normalize(vec3(ray.x, 0.10 - ray.y, ray.z))) * grazing * 0.30;
     return mix(asphalt, water, puddle * 0.92);

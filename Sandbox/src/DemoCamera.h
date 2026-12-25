@@ -13,6 +13,7 @@ struct DemoCamera
 {
 	glm::vec3 Eye{ 0.0f, 4.0f, 18.0f };
 	float Yaw = 0.0f, Pitch = 0.0f;
+	float FieldOfView = 60.0f; // From bottom to top, in degrees
 
 	glm::vec3 GetForward() const { return { std::sin(Yaw) * std::cos(Pitch), std::sin(Pitch), -std::cos(Yaw) * std::cos(Pitch) }; }
 	glm::vec3 GetRight() const { return { std::cos(Yaw), 0.0f, std::sin(Yaw) }; }
@@ -21,7 +22,7 @@ struct DemoCamera
 	Pillar::SceneView GetView() const
 	{
 		const float shape = static_cast<float>(Pillar::Renderer::GetFrameWidth()) / std::max(Pillar::Renderer::GetFrameHeight(), 1u);
-		return { glm::lookAt(Eye, Eye + GetForward(), glm::vec3(0.0f, 1.0f, 0.0f)), Pillar::PerspectiveProjection(glm::radians(60.0f), shape, 0.05f) };
+		return { glm::lookAt(Eye, Eye + GetForward(), glm::vec3(0.0f, 1.0f, 0.0f)), Pillar::PerspectiveProjection(glm::radians(FieldOfView), shape, 0.05f) };
 	}
 
 	// Only turns it, for a camera that somebody else moves

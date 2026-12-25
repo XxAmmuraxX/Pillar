@@ -7,12 +7,16 @@
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
 #include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
+#include "Pillar/ECS/Components/Rendering/LampComponent.h"
+#include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
+#include "Pillar/Renderer/Material.h"
 #include "Pillar/Renderer/Mesh.h"
 
 #include <array>
 #include <functional>
 #include <map>
 #include <unordered_map>
+#include <utility>
 
 using namespace Pillar;
 
@@ -99,6 +103,51 @@ Entity Stage::AddBlock(const glm::vec3& middle, const glm::vec3& halfSize)
 	block.GetComponent<TransformComponent>().Position = middle;
 	block.AddComponent<Collider3DComponent>(Collider3DComponent::Box(halfSize));
 	return block;
+}
+
+void Stage::Light(const WarmWindow& warm)
+{
+	const glm::vec2 size = warm.Size;
+	const glm::vec3 out = glm::normalize(warm.Normal), side = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), out));
+	// The bars of the window stand out, so the pane is as deep as the deepest place here.
+	float depth = -10.0f;
+	for (const float x : { -0.31f, -0.17f, 0.17f, 0.31f })
+		for (const float y : { -0.36f, -0.13f, 0.13f, 0.36f })
+		{
+			const glm::vec3 from = warm.Place + side * (x * size.x) + glm::vec3(0.0f, y * size.y, 0.0f) + out;
+			if (const auto hit = Physics.Raycast(from, from - out * 2.0f, GroundBit))
+				depth = std::max(depth, hit.Distance);
+		}
+	if (depth < 0.0f)
+		return;
+	const glm::vec3 pane = warm.Place + out * (1.0f - depth + 0.012f);
+
+	auto& assets = AssetRegistry::Get();
+	if (!m_WarmGlass)
+	{
+		MaterialData glass;
+		glass.BaseColor = { 0.0f, 0.0f, 0.0f, 1.0f };
+		glass.Roughness = 1.0f;
+		glass.Emissive = { 1.0f, 0.74f, 0.32f };
+		glass.EmissiveStrength = 1.5f;
+		m_WarmGlass = assets.Add(Material::Create(glass));
+	}
+	Entity window = Level.CreateEntity("Window with light");
+	auto& transform = window.GetComponent<TransformComponent>();
+	transform.Position = pane;
+	transform.Rotation = glm::quatLookAt(-out, glm::vec3(0.0f, 1.0f, 0.0f));
+	transform.Scale = { size.x, size.y, 0.004f };
+	auto& mesh = window.AddComponent<MeshRendererComponent>();
+	mesh.MeshID = BuiltinAssets::Cube;
+	mesh.MaterialIDs = { m_WarmGlass };
+	mesh.CastsShadows = false;
+	Entity light = Level.CreateEntity("Light from the window");
+	light.GetComponent<TransformComponent>().Position = pane + out * 0.6f;
+	auto& lamp = light.AddComponent<LampComponent>();
+	lamp.Color = { 1.0f, 0.66f, 0.30f };
+	lamp.Intensity = 9.0f;
+	lamp.Range = 13.0f;
+	lamp.Size = 1.1f;
 }
 
 bool Stage::LoadStreet()
@@ -188,6 +237,8 @@ void Stage::Update(float dt)
 	m_Seconds += dt;
 	Footfalls.clear();
 	Physics.OnUpdate(dt);
+	for (const WarmWindow& window : std::exchange(m_Windows, {}))
+		Light(window);
 	Creatures.OnUpdate(dt);
 	Bodies.OnUpdate(dt);
 	Level.OnUpdate(dt);

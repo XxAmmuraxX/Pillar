@@ -838,10 +838,12 @@ def build(folder, blender, quick, make_):
 
     membrane_picture(512 if quick else 2048, folder / "Membrane_Color.png")
     see_through = glb.material("Matriarch Membrane", picture=glb.picture(folder / "Membrane_Color.png"), normal=glb.picture(folder / "Membrane_Normal.png"), roughness=0.16,
-                               glow=(1.0, 0.56, 0.16), glow_strength=0.10, glow_picture=len(glb.json["textures"]) - 2, blend=True, two_sided=False,
-                               extras=dict(glassy=1.0, translucency=0.6, thinness=1.0, translucencyColor=[1.0, 0.50, 0.20], translucencyDepth=0.35))
+                               glow=(1.0, 0.56, 0.16), glow_strength=0.62, glow_picture=len(glb.json["textures"]) - 2, blend=True, two_sided=False,
+                               # Ink lines go around the belly, not around what is in it.
+                               extras=dict(glassy=1.0, solidDepth=True, translucency=0.6, thinness=1.0, translucencyColor=[1.0, 0.50, 0.20], translucencyDepth=0.35))
     glb.mesh("Matriarch Membrane", [(points, normals, uv, triangles, skin_weights, see_through)], skin_names)
-    dark = glb.material("Matriarch Young", color=(0.045, 0.012, 0.022, 1), roughness=0.55)
+    # Not black: the water around them glows, so they are only soft shadows in it.
+    dark = glb.material("Matriarch Young", color=(0.30, 0.10, 0.05, 1), roughness=0.55, glow=(0.70, 0.26, 0.08), glow_strength=0.16)
     glb.mesh("Matriarch Young", [(young_points, young_normals, np.zeros((len(young_points), 2)), young_faces, young_weights, dark)], young_names)
     black = glb.material("Matriarch Eyes", color=(0.018, 0.012, 0.016, 1), roughness=0.06)
     eyes = [ball(head(EYE * [x, 1, 1] + [0, 0, -0.010]), EYE_BALL * 0.915 * HEAD_SIZE, [(1, 0, 0), HEAD_UP, FACE]) for x in (-1, 1)]

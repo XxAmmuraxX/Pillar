@@ -21,6 +21,7 @@ public:
 		}
 		m_Window.Place = { -12.85f, 4.45f, -40.05f }; // On the upper floor of the fourth house
 		m_Window.Aside = 5.0f;
+		stage.LightWindow(m_Window.Place, m_Window.Normal);
 		LookFrom(s_You, { -1.0f, 6.0f, -50.0f });
 	}
 
@@ -62,6 +63,7 @@ public:
 			m_Mind.Stand();
 			m_Mind.LookAt(m_Window.Place);
 			m_Mother.MouthOpen *= std::exp(-dt);
+			StepAside(dt);
 			if (m_Time > 3.0f)
 			{
 				m_Mind.LookInto(m_Window);
@@ -69,6 +71,7 @@ public:
 			}
 			break;
 		case Part::Window:
+			StepAside(dt);
 			if (m_Mind.GetCloseTime() > 15.0f)
 				Next(Part::Caught);
 			break;
@@ -91,10 +94,16 @@ public:
 		// Your head follows hers by itself, until you look around on your own.
 		m_LooksYourself = m_LooksYourself || World.Camera.IsLooking();
 		World.Camera.OnUpdate(dt);
+		// When she has caught you, you can't look at anything but her face.
+		const float narrow = m_Part == Part::Caught && !m_LooksYourself ? Smooth((m_Time - 1.5f) / 7.0f) : 0.0f;
+		World.Camera.FieldOfView += (60.0f - 38.0f * narrow - World.Camera.FieldOfView) * (1.0f - std::exp(-dt * (narrow > 0.0f ? 6.0f : 1.5f)));
 		if (!m_LooksYourself)
 		{
-			const glm::vec3 face = m_Mother.GetFace(), target = m_Part == Part::Window || m_Part == Part::Leaves || m_Part == Part::Caught ? glm::vec3(-3.5f, 6.4f, -43.0f) : glm::mix(face, place, 0.15f * glm::smoothstep(6.0f, 20.0f, glm::distance(face, you)));
-			const float share = 1.0f - std::exp(-dt * 1.6f);
+			const glm::vec3 face = m_Mother.GetFace();
+			glm::vec3 target = glm::mix(face, place, 0.15f * glm::smoothstep(6.0f, 20.0f, glm::distance(face, you)));
+			if (m_Part == Part::Window || m_Part == Part::Leaves || m_Part == Part::Caught)
+				target = glm::mix(glm::vec3(-4.5f, 6.6f, -41.0f), face, narrow);
+			const float share = 1.0f - std::exp(-dt * (narrow > 0.0f ? 5.0f : 1.6f));
 			m_Target = m_Time > 0.0f && glm::length(m_Target) > 0.0f ? glm::mix(m_Target, target, share) : target;
 			LookFrom(World.Camera.Eye, m_Target);
 		}
@@ -119,13 +128,28 @@ private:
 		m_Time = 0.0f;
 	}
 
-	static constexpr glm::vec3 s_You{ 1.4f, 1.65f, -25.0f };
+	// While she is busy with the window, you go to the edge of the road, where you can see all of her.
+	void StepAside(float dt)
+	{
+		if (m_LooksYourself)
+			return;
+		glm::vec3 way = s_Aside - World.Camera.Eye;
+		way.y = 0.0f;
+		const float distance = glm::length(way), speed = std::min(1.3f, distance * 1.5f);
+		if (distance < 0.01f)
+			return;
+		World.Camera.Eye += way / distance * speed * dt;
+		m_Steps += dt * speed * 1.1f;
+		World.Camera.Eye.y = 1.65f + 0.03f * std::min(speed, 1.0f) * std::sin(m_Steps * glm::two_pi<float>());
+	}
+
+	static constexpr glm::vec3 s_You{ 1.4f, 1.65f, -25.0f }, s_Aside{ 6.8f, 1.65f, -24.0f };
 	MotherBody m_Mother;
 	MotherMind m_Mind;
 	MotherLog m_Log;
 	MotherMind::Window m_Window;
 	Part m_Part = Part::Comes;
-	float m_Time = 0.0f;
+	float m_Time = 0.0f, m_Steps = 0.0f;
 	bool m_LooksYourself = false;
 	glm::vec3 m_Target{ 0.0f };
 };

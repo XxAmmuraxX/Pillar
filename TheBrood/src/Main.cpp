@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <sstream>
 #include <memory>
 #include <string>
 
@@ -138,6 +139,16 @@ public:
 			m_Film.Start(file, height ? std::atoi(height) : 1080);
 			m_FilmFrom = from ? std::strtof(from, nullptr) : 0.0f;
 			m_FilmFor = length ? std::strtof(length, nullptr) : 10.0f;
+			if (const char* eye = std::getenv("BROOD_FILM_EYE")) // "x y z x y z": from the first place towards the second
+			{
+				glm::vec3 place{ 0.0f }, target{ 0.0f };
+				std::istringstream(eye) >> place.x >> place.y >> place.z >> target.x >> target.y >> target.z;
+				const glm::vec3 way = glm::normalize(target - place);
+				m_FilmCamera.Eye = place;
+				m_FilmCamera.Yaw = std::atan2(way.x, -way.z);
+				m_FilmCamera.Pitch = std::asin(way.y);
+				m_FilmFromHere = true;
+			}
 			m_ShowsText = false;
 			Pillar::Application::Get().GetWindow().SetVSync(false);
 		}
@@ -175,7 +186,7 @@ public:
 		if (m_Time < m_FilmFrom) // Time only has to pass.
 			return;
 		effects.Output = m_Film.GetPicture();
-		m_Chapter->World.Level->Render(m_Chapter->GetView());
+		m_Chapter->World.Level->Render(m_FilmFromHere ? m_FilmCamera.GetView() : m_Chapter->GetView());
 		m_Film.Add();
 		if (m_Film.GetTime() >= m_FilmFor)
 			Application::Get().Close();
@@ -217,6 +228,8 @@ private:
 	int m_Number;
 	bool m_ShowsText = true;
 	Film m_Film;
+	DemoCamera m_FilmCamera; // Instead of the chapter's
+	bool m_FilmFromHere = false;
 	float m_Time = 0.0f, m_FilmFrom = 0.0f, m_FilmFor = 0.0f;
 };
 
