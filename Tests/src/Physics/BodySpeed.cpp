@@ -47,6 +47,97 @@ TEST_F(BodySpeed, DISABLED_SmallCreatures)
 	std::printf("400 small creatures: think %.3f ms, bend %.3f ms, places %08x\n", middle(think), middle(pose), sum);
 }
 
+// Prints a number for each kind of walk that says exactly where all bodies are and how every joint is bent, over
+// the whole time. To see if a change to the engine leaves the usual walks as they were.
+TEST_F(BodySpeed, DISABLED_Fingerprints)
+{
+	std::vector<Entity> added;
+	uint32_t sum = 0;
+	const auto put = [&](const glm::vec3& half, const glm::vec3& place, const glm::quat& turn = glm::quat(1.0f, 0.0f, 0.0f, 0.0f))
+	{
+		Entity box = Make(Collider3DComponent::Box(half), place, BodyType::Static);
+		box.GetComponent<TransformComponent>().Rotation = turn;
+		added.push_back(box);
+	};
+	const auto walk = [&](const char* name, const std::vector<Entity>& bodies, float seconds)
+	{
+		std::vector<Entity> parts;
+		for (Entity body : bodies)
+			for (Entity part : Level->GetEntityAndDescendants(body))
+				parts.push_back(part);
+		sum = 2166136261u;
+		uint32_t planted = 0, looked = 0;
+		for (int i = 0, count = static_cast<int>(seconds * 60.0f); i < count; ++i)
+		{
+			Advance();
+			for (Entity part : parts)
+			{
+				const auto& transform = part.GetComponent<TransformComponent>();
+				uint32_t bits[7];
+				std::memcpy(bits, &transform.Position, 12);
+				std::memcpy(bits + 3, &transform.Rotation, 16);
+				for (const uint32_t one : bits)
+					sum = (sum ^ one) * 16777619u;
+			}
+			for (Entity body : bodies)
+				planted += Creatures.GetState(body).Planted;
+			looked += Creatures.GetStats().Looks;
+		}
+		std::printf("%-22s %08x  (%u feet on the ground, %u looks)\n", name, sum, planted, looked);
+		for (Entity body : bodies)
+			Level->DestroyEntity(body);
+		for (Entity one : added)
+			Level->DestroyEntity(one);
+		added.clear();
+		Advance();
+	};
+	const auto small = [&](const glm::vec3& move, float turn = 0.0f)
+	{
+		std::vector<Entity> bodies;
+		for (int i = 0; i < 24; ++i)
+		{
+			Entity body = MakeCreature(*Level, static_cast<CreatureShape>(i % 4), { (i % 6) * 3.0f - 7.5f, 0.0f, (i / 6) * 3.0f });
+			body.GetComponent<CreatureComponent>().Move = move;
+			body.GetComponent<CreatureComponent>().Turn = turn;
+			bodies.push_back(body);
+		}
+		return bodies;
+	};
+
+	MakeFloor();
+	walk("small, flat", small({ 0.5f, 0.0f, -0.9f }), 8.0f);
+	walk("small, turning", small({ 0.3f, 0.0f, 0.0f }, 0.8f), 6.0f);
+	for (int i = 0; i < 60; ++i)
+		put({ 0.5f + 0.1f * (i % 4), 0.03f + 0.05f * (i % 5), 0.4f }, { (i % 10) * 2.0f - 9.0f, 0.03f + 0.05f * (i % 5), -2.0f - 1.5f * (i / 10) }, glm::angleAxis(0.4f * i, glm::vec3(0.0f, 1.0f, 0.0f)));
+	walk("small, blocks", small({ 0.1f, 0.0f, -1.0f }), 12.0f);
+	for (int i = 0; i < 8; ++i)
+		put({ 12.0f, 0.12f * (i + 1), 0.25f }, { 0.0f, 0.12f * (i + 1), -2.0f - 0.5f * i });
+	put({ 12.0f, 0.96f, 3.0f }, { 0.0f, 0.96f, -9.0f });
+	walk("small, stairs", small({ 0.0f, 0.0f, -1.0f }), 12.0f);
+	put({ 3.0f, 3.0f, 3.0f }, { 0.0f, 3.0f, -6.0f });
+	{
+		std::vector<Entity> spiders;
+		for (int i = 0; i < 3; ++i)
+		{
+			spiders.push_back(MakeCreature(*Level, CreatureShape::Spider, { i * 1.8f - 1.8f, 0.0f, 0.0f }));
+			spiders.back().GetComponent<CreatureComponent>().Climbs = true;
+			spiders.back().GetComponent<CreatureComponent>().Move = { 0.0f, 0.0f, -1.0f };
+		}
+		walk("spiders that climb", spiders, 10.0f);
+	}
+	{
+		std::vector<Entity> bodies = small({ 0.0f, 0.0f, -0.6f });
+		for (size_t i = 0; i < bodies.size(); ++i)
+			bodies[i].GetComponent<CreatureComponent>().IsLimp = i % 3 == 0;
+		walk("small, some limp", bodies, 2.0f);
+	}
+	const auto giant = [&] { std::vector<Entity> bodies{ BigBody::Make(*Level, glm::vec3(0.0f)).Body }; bodies[0].GetComponent<CreatureComponent>().Move = { 0.0f, 0.0f, -1.0f }; return bodies; };
+	walk("giant, flat", giant(), 15.0f);
+	for (int i = 0; i < 24; ++i)
+		put({ 2.0f, 0.25f * (1 + i % 3), 1.5f }, { (i % 4) * 7.0f - 10.0f, 0.25f * (1 + i % 3), -10.0f - (i / 4) * 5.0f });
+	walk("giant, blocks", giant(), 20.0f);
+}
+
 class GiantSpeed : public ::testing::Test, protected BodyWorld {};
 
 // One giant that uses all it has: 8 legs, 6 arms that feel around, a neck of 12 bones and 20 soft parts. It walks

@@ -267,6 +267,12 @@ namespace PillarEditor {
             DrawMuscleComponent(entity);
         if (entity.HasComponent<Pillar::LegComponent>())
             DrawLegComponent(entity);
+        if (entity.HasComponent<Pillar::NeckComponent>())
+            DrawNeckComponent(entity);
+        if (entity.HasComponent<Pillar::ArmComponent>())
+            DrawArmComponent(entity);
+        if (entity.HasComponent<Pillar::SoftComponent>())
+            DrawSoftComponent(entity);
         if (entity.HasComponent<Pillar::AnimatorComponent>())
             DrawAnimatorComponent(entity);
         if (entity.HasComponent<Pillar::FeetComponent>())
@@ -3751,6 +3757,9 @@ namespace PillarEditor {
     template bool InspectorPanel::DrawComponentHeader<Pillar::CreatureComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::LegComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::MuscleComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::NeckComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::ArmComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::SoftComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::PersonComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::AnimatorComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::FeetComponent>(const char*, Pillar::Entity, bool);

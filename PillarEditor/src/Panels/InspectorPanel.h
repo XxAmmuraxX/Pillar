@@ -44,6 +44,9 @@ namespace PillarEditor {
         void DrawCreatureComponent(Pillar::Entity entity);
         void DrawLegComponent(Pillar::Entity entity);
         void DrawMuscleComponent(Pillar::Entity entity);
+        void DrawNeckComponent(Pillar::Entity entity);
+        void DrawArmComponent(Pillar::Entity entity);
+        void DrawSoftComponent(Pillar::Entity entity);
         void DrawPersonComponent(Pillar::Entity entity);
         void DrawAddCreatureParts(Pillar::Entity entity);
         void DrawAnimatorComponent(Pillar::Entity entity);

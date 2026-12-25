@@ -7,6 +7,7 @@
 #include "Pillar/Creatures/WalkingSchool.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/Components/Creatures/BodyPartComponents.h"
 #include "Pillar/ECS/Components/Creatures/CreatureComponent.h"
 #include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
 #include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
@@ -14,6 +15,7 @@
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/SceneRenderer.h"
+#include "Pillar/ECS/Systems/BodySystem.h"
 #include "Pillar/ECS/Systems/CreatureSystem.h"
 #include "Pillar/ECS/Systems/PhysicsSystem.h"
 #include "Pillar/Renderer/CommandList.h"
@@ -61,6 +63,7 @@ namespace PillarEditor {
         Pillar::PhysicsSystem Physics{ glm::vec3(0.0f, -9.81f, 0.0f), 2048 };
         std::shared_ptr<Pillar::Scene> World; // Goes before the physics, and tells it.
         std::unique_ptr<Pillar::CreatureSystem> Creatures;
+        std::unique_ptr<Pillar::BodySystem> Bodies;
         Pillar::Entity Body;
         size_t Shape = 0;         // Changes with the parts of the original
         bool IsFromAbove = false, HasMuscles = false;
@@ -73,7 +76,11 @@ namespace PillarEditor {
         glm::vec3 Target{ 0.0f };
         float Yaw = 0.7f, Pitch = -0.3f, Distance = 0.0f;
 
-        ~Preview() { Creatures.reset(); }
+        ~Preview()
+        {
+            Bodies.reset();
+            Creatures.reset();
+        }
 
         Pillar::SceneView GetView() const
         {
@@ -168,6 +175,7 @@ namespace PillarEditor {
     {
         size_t shape = 17;
         const auto add = [&](float value) { shape = shape * 31 + std::hash<float>()(value); };
+        const auto addAll = [&](const glm::vec3& value) { add(value.x); add(value.y); add(value.z); };
         const auto& transform = entity.GetComponent<Pillar::TransformComponent>();
         for (int i = 0; i < 3; ++i)
         {
@@ -178,8 +186,31 @@ namespace PillarEditor {
             add(transform.Rotation[i]);
         if (const auto* leg = entity.TryGetComponent<Pillar::LegComponent>())
         {
-            add(leg->Rhythm);
-            add(leg->Thickness + leg->LiesFlat);
+            for (const float value : { leg->Rhythm, leg->Thickness + leg->LiesFlat, leg->StepTime, leg->StepHeight, leg->Share })
+                add(value);
+            add(static_cast<float>(leg->Parts * 16 + leg->FootParts));
+        }
+        if (const auto* neck = entity.TryGetComponent<Pillar::NeckComponent>())
+        {
+            for (const float value : { static_cast<float>(neck->Parts), static_cast<float>(neck->Looks), neck->Reach, neck->Distance, neck->Roll, neck->Stillness, neck->Slack, neck->GlideTime, neck->HeadSize })
+                add(value);
+            for (const glm::vec3& value : { neck->LookAt, neck->LookFrom, neck->Face })
+                addAll(value);
+            shape = shape * 31 + std::hash<uint64_t>()(neck->LookAtUUID);
+        }
+        if (const auto* arm = entity.TryGetComponent<Pillar::ArmComponent>())
+        {
+            for (const float value : { static_cast<float>(arm->Parts), static_cast<float>(arm->Mode), arm->Grip, arm->Restless, arm->MoveTime, arm->Thickness })
+                add(value);
+            for (const glm::vec3& value : { arm->Target, arm->TargetNormal, arm->Palm })
+                addAll(value);
+            shape = shape * 31 + std::hash<uint64_t>()(arm->TargetUUID);
+        }
+        if (const auto* soft = entity.TryGetComponent<Pillar::SoftComponent>())
+        {
+            for (const float value : { soft->Firmness, soft->Bounce, soft->Limit })
+                add(value);
+            addAll(soft->Middle);
         }
         if (const auto* body = entity.TryGetComponent<Pillar::Rigidbody3DComponent>())
             add(body->Mass + static_cast<float>(body->Type) * 0.1f);
@@ -271,6 +302,8 @@ namespace PillarEditor {
         preview.Physics.OnAttach(&world);
         preview.Creatures = std::make_unique<Pillar::CreatureSystem>(&preview.Physics);
         preview.Creatures->OnAttach(&world);
+        preview.Bodies = std::make_unique<Pillar::BodySystem>(&preview.Physics);
+        preview.Bodies->OnAttach(&world);
         preview.Target = { 0.0f, preview.Start * 0.6f, 0.0f };
         preview.Distance = preview.Size * 4.0f;
         if (before)
@@ -342,6 +375,7 @@ namespace PillarEditor {
 
         preview.Physics.OnUpdate(time);
         preview.Creatures->OnUpdate(time);
+        preview.Bodies->OnUpdate(time);
         const glm::vec3 place = transform.Position;
         preview.Target = glm::mix(preview.Target, glm::vec3(place.x, preview.IsFromAbove ? place.y : glm::mix(place.y, preview.Start, 0.6f) * 0.7f, place.z), std::min(deltaTime * 6.0f, 1.0f));
         if (glm::length(place) > (m_HasBumps ? 24.0f * preview.Size : kFloorSize * 0.4f) || place.y < -50.0f)

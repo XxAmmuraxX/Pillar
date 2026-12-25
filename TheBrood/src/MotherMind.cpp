@@ -125,24 +125,6 @@ void MotherMind::Update(float dt)
 	UpdateHands(dt);
 }
 
-float MotherMind::FindClearHeight() const
-{
-	const glm::vec3 place = m_Body->GetPlace(), ahead = m_Body->GetForward(), right(-ahead.z, 0.0f, ahead.x);
-	float highest = -100.0f, feet = 0.0f;
-	// Her belly is widest a little behind her middle.
-	for (const float along : { -2.5f, 0.0f, 2.5f })
-		for (const float aside : { -2.2f, 0.0f, 2.2f })
-			for (const float soon : { 0.0f, 1.6f, 3.2f }) // Seconds
-			{
-				const glm::vec3 at = place + ahead * along + right * aside + m_Course * soon;
-				if (const auto hit = m_Stage->Physics.Raycast(glm::vec3(at.x, place.y + 8.0f, at.z), glm::vec3(at.x, -1.0f, at.z), Stage::GroundBit))
-					highest = std::max(highest, hit.Point.y);
-			}
-	for (const Entity& sole : m_Body->Soles)
-		feet += m_Stage->Creatures.GetFootPosition(sole).y;
-	return highest - feet / static_cast<float>(m_Body->Soles.size());
-}
-
 void MotherMind::UpdateGait(float dt)
 {
 	const Gait& want = GetGait(m_Mode);
@@ -157,9 +139,8 @@ void MotherMind::UpdateGait(float dt)
 	float height = m_Now.Height;
 	if (m_Close) // Low enough for her neck to get there. Its root is 14 metres up when she stands.
 		height = std::clamp((m_Close->At.Place.y + 5.6f) / 14.0f, 0.5f, height);
-	// Up in good time, and never with her belly in a roof
-	const float clear = (FindClearHeight() + MotherBody::BellyDepth + (m_Mode == MotherMode::Rest ? -0.25f : 0.35f)) / MotherBody::BuiltHeight;
-	height = std::clamp(std::max(height, clear), 0.4f, 1.22f);
+	// She keeps her belly out of roofs by herself. Only when she rests does she lay it down on one.
+	walk.Clearance = MotherBody::BellyDepth - (m_Mode == MotherMode::Rest ? 0.6f : 0.0f);
 	walk.Height += (height - walk.Height) * (1.0f - std::exp(-dt * (height > walk.Height ? 1.6f : 0.9f)));
 	walk.StepTime = m_Now.StepTime;
 	walk.StepHeight = m_Now.StepHeight;
@@ -174,7 +155,6 @@ void MotherMind::UpdateWay(float dt)
 {
 	const glm::vec3 place = m_Body->GetPlace();
 	float speed = 0.0f;
-	m_Course = m_Body->Walk().Move;
 	if (m_Goal)
 	{
 		glm::vec3 way = *m_Goal - place;

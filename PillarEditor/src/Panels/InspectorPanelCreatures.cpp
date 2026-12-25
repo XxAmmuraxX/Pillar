@@ -1,4 +1,4 @@
-// The inspector's controls for joints, creatures, their feet and their muscles.
+// The inspector's controls for joints, and for creatures: their legs, muscles, necks, arms and soft parts.
 
 #include "InspectorPanel.h"
 #include "../EditorConstants.h"
@@ -6,6 +6,7 @@
 #include "../Utils/AssetField.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/Assets/AssetRegistry.h"
+#include "Pillar/ECS/Components/Creatures/BodyPartComponents.h"
 #include "Pillar/ECS/Components/Creatures/CreatureComponent.h"
 #include "Pillar/ECS/Components/Creatures/PersonComponent.h"
 #include "Pillar/ECS/Components/Motion/AnimatorComponent.h"
@@ -43,6 +44,65 @@ namespace PillarEditor {
         Label(label, tooltip);
         if (ImGui::DragFloat((std::string("##") + label).c_str(), &degrees, 0.5f, from, to, "%.0f degrees", ImGuiSliderFlags_AlwaysClamp))
             radians = glm::radians(degrees);
+    }
+
+    // For settings where 0 means that Pillar works it out
+    static void Choose(const char* label, const char* tooltip, float& value, float usual, float most, const char* format)
+    {
+        bool isGiven = value > 0.0f;
+        ImGui::PushID(label);
+        Label(label, tooltip);
+        if (ImGui::Checkbox("##Given", &isGiven))
+            value = isGiven ? usual : 0.0f;
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(-1);
+        if (isGiven)
+            ImGui::DragFloat("##Value", &value, usual * 0.01f, usual * 0.01f, most, format, ImGuiSliderFlags_AlwaysClamp);
+        else
+            ImGui::TextDisabled("Pillar decides");
+        ImGui::PopID();
+    }
+
+    // How many of the objects above this one belong to it
+    static void CountParts(const char* label, const char* tooltip, uint32_t& parts, int most, const char* none)
+    {
+        int count = static_cast<int>(parts);
+        Label(label, tooltip);
+        if (ImGui::SliderInt((std::string("##") + label).c_str(), &count, 0, most, count == 0 ? none : "%d", ImGuiSliderFlags_AlwaysClamp))
+            parts = static_cast<uint32_t>(count);
+    }
+
+    static void Mask(const char* label, const char* tooltip, uint16_t& bits)
+    {
+        int value = bits;
+        Label(label, tooltip);
+        if (ImGui::InputInt((std::string("##") + label).c_str(), &value, 0, 0, ImGuiInputTextFlags_CharsHexadecimal))
+            bits = static_cast<uint16_t>(value & 0xFFFF);
+    }
+
+    // A list of the objects in the scene that fit
+    template<typename Fits>
+    static void PickObject(const char* label, const char* tooltip, const char* none, Pillar::Scene& scene, uint64_t& uuid, Fits&& fits)
+    {
+        const Pillar::Entity chosen = uuid ? scene.FindEntityByUUID(uuid) : Pillar::Entity();
+        Label(label, tooltip);
+        ImGui::PushID(label);
+        if (ImGui::BeginCombo("##Object", chosen ? chosen.Name().c_str() : uuid ? "(missing)" : none))
+        {
+            if (ImGui::Selectable(none, uuid == 0))
+                uuid = 0;
+            for (Pillar::Entity candidate : scene.GetAllEntities())
+            {
+                if (!fits(candidate))
+                    continue;
+                ImGui::PushID(static_cast<int>(static_cast<entt::entity>(candidate)));
+                if (ImGui::Selectable(candidate.Name().c_str(), candidate == chosen))
+                    uuid = candidate.GetUUID();
+                ImGui::PopID();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::PopID();
     }
 
     static bool HasBody(Pillar::Entity entity)
@@ -125,23 +185,8 @@ namespace PillarEditor {
             if (ImGui::Combo("##Type", &type, "Hinge\0" "Ball\0" "Slider\0" "Fixed\0" "Rope\0"))
                 joint.Type = static_cast<JointType>(type);
 
-            const Pillar::Entity other = joint.OtherUUID ? scene.FindEntityByUUID(joint.OtherUUID) : Pillar::Entity();
-            Label("Tied to", "The closest object above it with a Rigidbody, or the world if there is none. Or pick one.");
-            if (ImGui::BeginCombo("##Other", other ? other.Name().c_str() : joint.OtherUUID ? "(missing)" : "The body above it"))
-            {
-                if (ImGui::Selectable("The body above it", joint.OtherUUID == 0))
-                    joint.OtherUUID = 0;
-                for (Pillar::Entity candidate : scene.GetAllEntities())
-                {
-                    if (candidate == entity || !HasBody(candidate))
-                        continue;
-                    ImGui::PushID(static_cast<int>(static_cast<entt::entity>(candidate)));
-                    if (ImGui::Selectable(candidate.Name().c_str(), candidate == other))
-                        joint.OtherUUID = candidate.GetUUID();
-                    ImGui::PopID();
-                }
-                ImGui::EndCombo();
-            }
+            PickObject("Tied to", "The closest object above it with a Rigidbody, or the world if there is none. Or pick one.", "The body above it", scene, joint.OtherUUID,
+                [&](Pillar::Entity candidate) { return candidate != entity && HasBody(candidate); });
             if (joint.Type != JointType::Fixed)
             {
                 Label("Place", "Where the joint is, seen from this object");
@@ -258,23 +303,8 @@ namespace PillarEditor {
             ImGui::DragFloat3("##Move", &creature.Move.x, 0.05f, -50.0f, 50.0f, "%.1f");
             DragDegrees("Turns", "Degrees per second, counterclockwise as seen from above", creature.Turn, -360.0f, 360.0f);
 
-            const auto choice = [&](const char* label, const char* tooltip, float& value, float usual, float most, const char* format)
-            {
-                bool isGiven = value > 0.0f;
-                ImGui::PushID(label);
-                Label(label, tooltip);
-                if (ImGui::Checkbox("##Given", &isGiven))
-                    value = isGiven ? usual : 0.0f;
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(-1);
-                if (isGiven)
-                    ImGui::DragFloat("##Value", &value, usual * 0.01f, usual * 0.01f, most, format, flags);
-                else
-                    ImGui::TextDisabled("Pillar decides");
-                ImGui::PopID();
-            };
-            choice("Fastest", "It won't walk faster than this. Pillar goes by the length of the legs.", creature.MaxSpeed, 2.0f, 100.0f, "%.2f m/s");
-            choice("Step time", "How long a foot is in the air. Short steps look hurried, long ones heavy.", creature.StepTime, 0.3f, 5.0f, "%.2f s");
+            Choose("Fastest", "It won't walk faster than this. Pillar goes by the length of the legs.", creature.MaxSpeed, 2.0f, 100.0f, "%.2f m/s");
+            Choose("Step time", "How long a foot is in the air. Short steps look hurried, long ones heavy.", creature.StepTime, 0.3f, 5.0f, "%.2f s");
             Label("Step height", "How high it lifts its feet. 1 is the length of the leg.");
             ImGui::SliderFloat("##StepHeight", &creature.StepHeight, 0.02f, 0.6f, "%.2f", flags);
             Label("Height", "1 stands as it was built. Less is crouching.");
@@ -295,10 +325,19 @@ namespace PillarEditor {
             {
                 Label("Climbs", "Walks up walls and along ceilings, like a spider. For 3D");
                 ImGui::Checkbox("##Climbs", &creature.Climbs);
-                Label("Ground", "The categories of things it can step on, as a hexadecimal number. Usually everything but creatures.");
-                int mask = creature.GroundMask;
-                if (ImGui::InputInt("##GroundMask", &mask, 0, 0, ImGuiInputTextFlags_CharsHexadecimal))
-                    creature.GroundMask = static_cast<uint16_t>(mask & 0xFFFF);
+                if (!creature.Climbs)
+                {
+                    bool hangs = creature.Clearance > 0.0f;
+                    Label("Has a belly", "Something hangs down below its body. It then glides over roofs, wires and other things in its way, and never lets the belly touch them.");
+                    if (ImGui::Checkbox("##Hangs", &hangs))
+                        creature.Clearance = hangs ? 1.0f : 0.0f;
+                    if (hangs)
+                    {
+                        Label("How far down", "From the middle of its body to the lowest point of the belly, in metres. It grows with the object's scale.");
+                        ImGui::DragFloat("##Clearance", &creature.Clearance, 0.02f, 0.01f, 100.0f, "%.2f m", flags);
+                    }
+                }
+                Mask("Ground", "The categories of things it can step on, as a hexadecimal number. Usually everything but creatures.", creature.GroundMask);
                 bool falls = creature.LimpAt > 0.0f;
                 Label("Falls over", "A hard hit knocks it over. It gets up again by itself.");
                 if (ImGui::Checkbox("##Falls", &falls))
@@ -342,8 +381,13 @@ namespace PillarEditor {
                 Label("Steps at", "From 0 to 1. Two legs with the same number step together, and with 0.5 between them they take turns.");
                 ImGui::SliderFloat("##Rhythm", &leg.Rhythm, 0.0f, 0.99f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             }
-            Label("Lies flat", "Turns the foot the way the ground leans. For feet with a sole, not for tips");
+            Label("Lies flat", "Turns the foot the way the ground leans, and keeps it from turning while it stands. For feet with a sole, not for tips");
             ImGui::Checkbox("##LiesFlat", &leg.LiesFlat);
+            CountParts("Bones", "How many of the objects above the foot are the leg. For models whose legs begin at a bone of the back", leg.Parts, 8, "All up to the body");
+            CountParts("Stiff bones", "How many of those belong to a foot that lies flat. 1 for an ankle that is well above the sole", leg.FootParts, 4, "None");
+            Choose("Step time", "How long this foot is in the air. Pillar gives all legs the same time.", leg.StepTime, 0.5f, 5.0f, "%.2f s");
+            Choose("Step height", "How high it is lifted. 1 is the length of the leg. Pillar lifts it as high as the others.", leg.StepHeight, 0.2f, 0.6f, "%.2f");
+            Choose("Carries", "How much of the weight. 2 is twice as much as the others. Legs that carry much take turns.", leg.Share, 2.0f, 20.0f, "%.1f times as much");
             Label("Thickness", "Of the leg, from the middle to the outside. Counts when it is limp or has muscles.");
             ImGui::DragFloat("##Thickness", &leg.Thickness, 0.001f, 0.005f, 10.0f, "%.3f m", ImGuiSliderFlags_AlwaysClamp);
             ImGui::TreePop();
@@ -435,21 +479,157 @@ namespace PillarEditor {
                 Label("From front", "A motion that begins lying face down");
                 AssetField("##FromFront", Pillar::AssetType::Motion, person.GetUpFromFrontID);
             }
-            const auto mask = [](const char* label, const char* tooltip, uint16_t& bits)
-            {
-                int value = bits;
-                Label(label, tooltip);
-                if (ImGui::InputInt((std::string("##") + label).c_str(), &value, 0, 0, ImGuiInputTextFlags_CharsHexadecimal))
-                    bits = static_cast<uint16_t>(value & 0xFFFF);
-            };
-            mask("Category", "What the parts of the body are, as a hexadecimal number", person.CategoryBits);
-            mask("Touches", "The categories of things that they touch", person.MaskBits);
+            Mask("Category", "What the parts of the body are, as a hexadecimal number", person.CategoryBits);
+            Mask("Touches", "The categories of things that they touch", person.MaskBits);
             if (m_EditorLayer && m_EditorLayer->GetEditorState() == EditorState::Play)
             {
                 const char* states[] = { "Moved by motions", "Keeps the balance", "Fell down", "Gets up" };
                 ImGui::TextDisabled("%s", states[static_cast<int>(person.State)]);
                 if (ImGui::Button("Push", ImVec2(-1, 0)))
                     m_EditorLayer->PushPerson(entity);
+            }
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+
+    // The creature that a part belongs to, or else the topmost object
+    static Pillar::Entity FindOwner(Pillar::Entity part)
+    {
+        Pillar::Entity above = part.GetParent();
+        while (above && !above.HasComponent<Pillar::CreatureComponent>() && above.GetParent())
+            above = above.GetParent();
+        return above;
+    }
+
+    void InspectorPanel::DrawNeckComponent(Pillar::Entity entity)
+    {
+        ImGui::PushID("NeckComponent");
+        const bool open = DrawComponentHeader<Pillar::NeckComponent>("Neck", entity);
+        if (!open && !entity.HasComponent<Pillar::NeckComponent>())
+            return; // Component was removed
+
+        if (open)
+        {
+            auto& neck = entity.GetComponent<Pillar::NeckComponent>();
+            constexpr auto flags = ImGuiSliderFlags_AlwaysClamp;
+            if (const Pillar::Entity owner = FindOwner(entity))
+                ImGui::TextDisabled("The head of %s", owner.Name().c_str());
+            else
+                ImGui::TextWrapped("This belongs on a head. The objects above it are its neck, but there are none.");
+            if (const auto* bodies = m_EditorLayer && m_EditorLayer->GetEditorState() == EditorState::Play ? m_EditorLayer->GetBodySystem() : nullptr)
+                ImGui::TextDisabled("%s", bodies->GetNeck(entity).IsGliding ? "It glides to its next place." : "It is still.");
+            CountParts("Bones", "How many of the objects above the head are its neck. Set this for models, or the neck takes the bones of the back along.", neck.Parts, 16, "All up to the body");
+
+            Label("Looks", "At something. If not, it looks ahead, as it was built.");
+            ImGui::Checkbox("##Looks", &neck.Looks);
+            if (neck.Looks)
+            {
+                PickObject("At", "Follows this object with its eyes", "A place in the world", *entity.GetScene(), neck.LookAtUUID, [&](Pillar::Entity candidate) { return candidate != entity; });
+                Label("Place", neck.LookAtUUID ? "Seen from that object" : "In the world");
+                ImGui::DragFloat3("##LookAt", &neck.LookAt.x, 0.05f, 0.0f, 0.0f, "%.2f");
+                Label("Reaches for it", "0 stays above the body, 1 goes there if the neck is long enough.");
+                ImGui::SliderFloat("##Reach", &neck.Reach, 0.0f, 1.0f, "%.2f", flags);
+                if (neck.Reach > 0.0f)
+                {
+                    Choose("Distance", "How close it gets. Pillar takes twice the size of the head.", neck.Distance, 1.0f, 1000.0f, "%.2f m");
+                    Label("From", "The side that it goes to, such as the way a window looks. 0: the side where it is anyway");
+                    ImGui::DragFloat3("##LookFrom", &neck.LookFrom.x, 0.01f, -1.0f, 1.0f, "%.2f");
+                }
+            }
+            DragDegrees("Rolls", "Turns the head around the way it looks. 180 is upside down. The whole neck shares the twist.", neck.Roll, -180.0f, 180.0f);
+            Label("Stillness", "1 stays perfectly still in the world while the body moves, like a bird. 0 goes along with the body.");
+            ImGui::SliderFloat("##Stillness", &neck.Stillness, 0.0f, 1.0f, "%.2f", flags);
+            if (neck.Stillness > 0.0f)
+            {
+                Label("Slack", "How far the body may get away before the head follows. 1 is the length of the neck.");
+                ImGui::SliderFloat("##Slack", &neck.Slack, 0.02f, 0.6f, "%.2f", flags);
+            }
+            Choose("Glide time", "How long it takes to get to its next place. Pillar goes by the length of the neck, and of the way.", neck.GlideTime, 0.5f, 10.0f, "%.2f s");
+            Choose("Head size", "How far the head reaches to all sides. It keeps this far away from walls and the ground.", neck.HeadSize, 0.5f, 100.0f, "%.2f m");
+            Label("Face", "Which way the face looks, seen from this object. 0: the way the body looks");
+            ImGui::DragFloat3("##Face", &neck.Face.x, 0.01f, -1.0f, 1.0f, "%.2f");
+            Mask("Goes around", "The categories of things that it doesn't go through, as a hexadecimal number", neck.GroundMask);
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+
+    void InspectorPanel::DrawArmComponent(Pillar::Entity entity)
+    {
+        ImGui::PushID("ArmComponent");
+        const bool open = DrawComponentHeader<Pillar::ArmComponent>("Arm", entity);
+        if (!open && !entity.HasComponent<Pillar::ArmComponent>())
+            return; // Component was removed
+
+        if (open)
+        {
+            auto& arm = entity.GetComponent<Pillar::ArmComponent>();
+            constexpr auto flags = ImGuiSliderFlags_AlwaysClamp;
+            if (const Pillar::Entity owner = FindOwner(entity))
+                ImGui::TextDisabled("A hand of %s", owner.Name().c_str());
+            else
+                ImGui::TextWrapped("This belongs on a hand. The objects above it are its arm, but there are none.");
+            if (const auto* bodies = m_EditorLayer && m_EditorLayer->GetEditorState() == EditorState::Play ? m_EditorLayer->GetBodySystem() : nullptr)
+            {
+                const Pillar::ArmState state = bodies->GetArm(entity);
+                ImGui::TextDisabled("%s", state.IsTooShort ? "It is too short to get there." : state.IsTouching ? "It touches something." : state.HasArrived ? "It is there." : "It is in the air.");
+            }
+            CountParts("Bones", "How many of the objects above the hand are the arm", arm.Parts, 8, "All up to the body");
+
+            int mode = static_cast<int>(arm.Mode);
+            Label("Does", "Rests: wanders about a little.\nFeels around: looks for things near it, lays its hand on them, and moves on.\nHolds: stays exactly on its target, also while that moves.\nReaches: stretches its fingers out to the target.");
+            if (ImGui::Combo("##Mode", &mode, "Rests\0" "Feels around\0" "Holds\0" "Reaches\0"))
+                arm.Mode = static_cast<Pillar::ArmMode>(mode);
+            if (arm.Mode == Pillar::ArmMode::Holds || arm.Mode == Pillar::ArmMode::Reaches)
+            {
+                PickObject("Target", "The hand stays on this object, wherever that goes", "A place in the world", *entity.GetScene(), arm.TargetUUID, [&](Pillar::Entity candidate) { return candidate != entity; });
+                Label("Place", arm.TargetUUID ? "Seen from that object" : "In the world");
+                ImGui::DragFloat3("##Target", &arm.Target.x, 0.01f, 0.0f, 0.0f, "%.2f");
+                Label("Faces", "Which way the surface looks there. The palm lies flat on it. 0: the hand stays as it comes");
+                ImGui::DragFloat3("##TargetNormal", &arm.TargetNormal.x, 0.01f, -1.0f, 1.0f, "%.2f");
+            }
+            Label("Grip", "How far the fingers close");
+            ImGui::SliderFloat("##Grip", &arm.Grip, 0.0f, 1.0f, "%.2f", flags);
+            Label("Restless", "How far it wanders, and how soon a feeling hand moves on. 0 keeps still.");
+            ImGui::SliderFloat("##Restless", &arm.Restless, 0.0f, 3.0f, "%.2f", flags);
+            Choose("Move time", "How long it takes to get somewhere. Pillar goes by the length of the arm, and of the way.", arm.MoveTime, 0.5f, 10.0f, "%.2f s");
+            Label("Palm", "Which way the palm looks, seen from this object. 0: Pillar goes by how the fingers are bent");
+            ImGui::DragFloat3("##Palm", &arm.Palm.x, 0.01f, -1.0f, 1.0f, "%.2f");
+            Choose("Thickness", "Of the hand, from its bones to the palm", arm.Thickness, 0.05f, 10.0f, "%.3f m");
+            Mask("Touches", "The categories of things that it can touch, as a hexadecimal number", arm.TouchMask);
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+
+    void InspectorPanel::DrawSoftComponent(Pillar::Entity entity)
+    {
+        ImGui::PushID("SoftComponent");
+        const bool open = DrawComponentHeader<Pillar::SoftComponent>("Soft part", entity);
+        if (!open && !entity.HasComponent<Pillar::SoftComponent>())
+            return; // Component was removed
+
+        if (open)
+        {
+            auto& soft = entity.GetComponent<Pillar::SoftComponent>();
+            constexpr auto flags = ImGuiSliderFlags_AlwaysClamp;
+            if (!entity.GetParent())
+                ImGui::TextWrapped("This belongs on a bone. It swings after the object above it, but there is none.");
+            Label("Swings", "How quickly. Heavy and soft things are slow.");
+            ImGui::SliderFloat("##Firmness", &soft.Firmness, 0.2f, 15.0f, "%.1f times a second", flags | ImGuiSliderFlags_Logarithmic);
+            Label("Bounce", "0 settles at once, 1 goes on swinging for ever.");
+            ImGui::SliderFloat("##Bounce", &soft.Bounce, 0.0f, 0.98f, "%.2f", flags);
+            Label("At most", "How far it gets away from its place");
+            ImGui::DragFloat("##Limit", &soft.Limit, 0.005f, 0.001f, 1000.0f, "%.3f m", flags);
+            Label("Hangs", "Off: the whole bone moves, such as a belly.\nOn: it stays where it is attached and turns, such as an ear.");
+            bool hangs = glm::length(soft.Middle) > 0.0f;
+            if (ImGui::Checkbox("##Hangs", &hangs))
+                soft.Middle = hangs ? glm::vec3(0.0f, 0.3f, 0.0f) : glm::vec3(0.0f);
+            if (hangs)
+            {
+                Label("Weight at", "Where its weight sits, seen from this object");
+                ImGui::DragFloat3("##Middle", &soft.Middle.x, 0.01f, 0.0f, 0.0f, "%.2f");
             }
             ImGui::TreePop();
         }
@@ -492,6 +672,14 @@ namespace PillarEditor {
             entity.AddComponent<Pillar::LegComponent>();
         if (entity.HasComponent<Pillar::CreatureComponent>() && !entity.HasComponent<Pillar::MuscleComponent>() && entry("Muscles", "The creature walks with real strength and can lose its balance. For a few big ones"))
             entity.AddComponent<Pillar::MuscleComponent>();
+        if (!entity.GetParent())
+            return; // The rest is for bones.
+        if (!entity.HasComponent<Pillar::NeckComponent>() && entry("Neck", "For a head on a long neck. It stays perfectly still while the body moves, and looks at things."))
+            entity.AddComponent<Pillar::NeckComponent>();
+        if (!entity.HasComponent<Pillar::ArmComponent>() && entry("Arm", "For a hand. It wanders about, feels for things around it, or holds on to something."))
+            entity.AddComponent<Pillar::ArmComponent>();
+        if (!entity.HasComponent<Pillar::SoftComponent>() && entry("Soft part", "For bones that swing after the body: bellies, loose skin, ears and tails"))
+            entity.AddComponent<Pillar::SoftComponent>();
     }
 
 }

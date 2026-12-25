@@ -34,6 +34,7 @@ namespace Pillar {
 			float Rhythm = 0.0f, SlowRhythm = 0.0f; // Running, and at a stroll
 			glm::vec3 Home{ 0.0f }, Hip{ 0.0f };    // Where the foot belongs, and where the leg begins
 			float Length = 1.0f;
+			bool IsStretched = false; // It is so straight that its foot can't even get to its home while the body stands upright.
 
 			glm::vec3 GetFoot() const { return Solver.GetFoot() + Sole; } // Where it touches the ground, as it was built
 		};
@@ -52,6 +53,7 @@ namespace Pillar {
 
 		float GetLegLength() const { return m_Length; }     // On average, like the others
 		float GetStandHeight() const { return m_Stand; }    // Of the middle of the body above the ground
+		float GetBuiltHeight() const { return m_Built; }    // The same, if it stands as it was built
 		float GetRadius() const { return m_Radius; }        // How far out the feet are
 		float GetHalfStride() const { return m_HalfStride; } // The furthest that a foot gets from its home
 		float GetStepTime() const { return m_StepTime; }    // How long a foot is in the air
@@ -84,7 +86,7 @@ namespace Pillar {
 	private:
 		void PickRhythm();
 
-		float m_Length = 1.0f, m_HalfStride = 0.3f, m_Stand = 1.0f, m_Radius = 0.5f, m_StepTime = 0.2f, m_TopSpeed = 1.0f;
+		float m_Length = 1.0f, m_HalfStride = 0.3f, m_Stand = 1.0f, m_Built = 1.0f, m_Radius = 0.5f, m_StepTime = 0.2f, m_TopSpeed = 1.0f;
 		float m_LeastStance = 0.2f, m_MostStance = 1.5f; // How long feet stay on the ground when it runs, and when it hardly moves
 	};
 
