@@ -250,11 +250,11 @@ namespace Pillar::VK {
     Buffer::Buffer(Device& gpu, VkBufferUsageFlags usage, uint32_t size, const void* data)
         : GPU(gpu), Size(size)
     {
-        const bool dynamic = !data && (usage & (VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT));
+        const bool dynamic = !data && (usage & (VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT));
         if (dynamic)
         {
             // Different frames must never share a non-coherent cache atom.
-            auto alignment = std::max(GPU.Limits.nonCoherentAtomSize, GPU.Limits.minUniformBufferOffsetAlignment);
+            auto alignment = std::max({ GPU.Limits.nonCoherentAtomSize, GPU.Limits.minUniformBufferOffsetAlignment, GPU.Limits.minStorageBufferOffsetAlignment });
             FrameStride = (size + alignment - 1) & ~(alignment - 1);
         }
 
@@ -543,6 +543,11 @@ namespace Pillar::VK {
     std::shared_ptr<UniformBuffer> Device::CreateUniformBuffer(uint32_t size)
     {
         return size ? std::make_shared<Uniforms>(*this, size) : nullptr;
+    }
+
+    std::shared_ptr<StorageBuffer> Device::CreateStorageBuffer(uint32_t size)
+    {
+        return size ? std::make_shared<Storage>(*this, size) : nullptr;
     }
 
     std::shared_ptr<Texture2D> Device::CreateTexture2D(uint32_t width, uint32_t height, const TextureSettings& settings)

@@ -21,6 +21,7 @@ namespace Pillar {
     class Shader;
     class Texture2D;
     class UniformBuffer;
+    class StorageBuffer;
     class VertexBuffer;
     struct FramebufferSpecification;
     struct PipelineSpecification;
@@ -95,6 +96,7 @@ namespace Pillar {
         virtual std::shared_ptr<IndexBuffer> CreateIndexBuffer(const uint32_t* indices, uint32_t count) = 0;
         virtual std::shared_ptr<IndexBuffer> CreateIndexBuffer(const uint16_t* indices, uint32_t count) = 0;
         virtual std::shared_ptr<UniformBuffer> CreateUniformBuffer(uint32_t size) = 0;
+        virtual std::shared_ptr<StorageBuffer> CreateStorageBuffer(uint32_t size) = 0;
         virtual std::shared_ptr<Texture2D> CreateTexture2D(uint32_t width, uint32_t height, const TextureSettings& settings) = 0;
         virtual std::shared_ptr<Shader> CreateShader(const std::string& vertexSrc, const std::string& fragmentSrc) = 0;
         virtual std::unique_ptr<CommandList> CreateCommandList() = 0;

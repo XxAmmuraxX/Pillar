@@ -522,7 +522,7 @@ TEST_F(ModelImporterTests, WhatIsLeftOutIsReported)
 
     const char* expected[] = {
         "Ambient occlusion textures are not supported and are left out: 'm'",
-        "Animations are not supported", "Cameras are not imported", "Skeletons are not supported",
+        "Animations that move no nodes are left out: 'Motion'", "Cameras are not imported",
         "Extra sets of texture coordinates are left out: 'busy'",
         "Meshes without usable triangles are left out: 'dots', 'z1', 'z2' and 2 more",
         "Points and lines are not supported and are left out: 'busy', 'dots'",

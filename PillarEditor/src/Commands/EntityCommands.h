@@ -2,9 +2,12 @@
 
 #include "SceneCommand.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
+#include "Pillar/ECS/Physics/SolidShapes.h"
 #include "Pillar/ECS/PrefabSerializer.h"
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace PillarEditor {
@@ -195,6 +198,56 @@ namespace PillarEditor {
         uint64_t m_OldParentID;
         uint64_t m_NewParentID;
         Pillar::TransformComponent m_OldTransform;
+    };
+
+    /**
+     * @brief Command for giving everything that an entity shows a collider that suits it
+     *
+     * Those that have a collider keep it.
+     */
+    class MakeSolidCommand : public SceneCommand
+    {
+    public:
+        MakeSolidCommand(EditorLayer* editor, Pillar::Entity entity)
+            : SceneCommand(editor)
+            , m_EntityID(entity.GetUUID())
+        {
+        }
+
+        void Execute() override
+        {
+            if (!m_Added.empty()) // Again, after an undo
+            {
+                for (const auto& [id, collider] : m_Added)
+                    if (Pillar::Entity entity = Find(id); entity && !entity.HasComponent<Pillar::Collider3DComponent>())
+                        entity.AddComponent<Pillar::Collider3DComponent>(collider);
+                return;
+            }
+            std::vector<Pillar::Entity> without;
+            for (Pillar::Entity entity : GetScene()->GetEntityAndDescendants(Find(m_EntityID)))
+                if (!entity.HasComponent<Pillar::Collider3DComponent>())
+                    without.push_back(entity);
+            Pillar::MakeSolid(Find(m_EntityID));
+            for (Pillar::Entity entity : without)
+                if (const auto* collider = entity.TryGetComponent<Pillar::Collider3DComponent>())
+                    m_Added.emplace_back(entity.GetUUID(), *collider);
+        }
+
+        void Undo() override
+        {
+            for (const auto& [id, collider] : m_Added)
+                if (Pillar::Entity entity = Find(id); entity && entity.HasComponent<Pillar::Collider3DComponent>())
+                    entity.RemoveComponent<Pillar::Collider3DComponent>();
+        }
+
+        std::string GetName() const override { return "Make Solid"; }
+        bool IsValid() const override { return static_cast<bool>(Find(m_EntityID)); }
+
+        size_t GetCount() const { return m_Added.size(); }
+
+    private:
+        uint64_t m_EntityID;
+        std::vector<std::pair<uint64_t, Pillar::Collider3DComponent>> m_Added;
     };
 
 } // namespace PillarEditor

@@ -136,6 +136,11 @@ namespace {
 							(*it)["parentUUID"] = (mapIt != uuidRemap.end()) ? mapIt->second : 0ull;
 						}
 					}
+					if (auto joint = entityJson.find("joint"); joint != entityJson.end() && joint->is_object())
+					{
+						const auto partner = uuidRemap.find(joint->value("otherUUID", 0ull));
+						(*joint)["otherUUID"] = partner != uuidRemap.end() ? partner->second : 0ull;
+					}
 				}
 			}
 

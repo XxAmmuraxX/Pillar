@@ -1,6 +1,8 @@
 #include "JoltTouches.h"
+#include "JoltShapes.h"
 
 #include <Jolt/Physics/Body/Body.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -30,11 +32,71 @@ namespace Pillar {
 		return data;
 	}
 
-	void JoltTouches::Note(const JPH::Body& a, const JPH::Body& b, const JPH::ContactSettings& settings)
+	JPH::ValidateResult JoltTouches::OnContactValidate(const JPH::Body& a, const JPH::Body& b, JPH::RVec3Arg origin, const JPH::CollideShapeResult& touch)
 	{
+		const JoltBodyData dataA = JoltBodyData::Of(a), dataB = JoltBodyData::Of(b);
+		if (dataA.IsJoined && dataB.IsJoined && m_Apart.count(PairOf(a.GetID(), b.GetID())))
+			return JPH::ValidateResult::RejectAllContactsForThisBodyPair;
+		if (dataA.IsFlat != dataB.IsFlat)
+		{
+			const float depth = static_cast<float>(origin.GetZ()) + (touch.mContactPointOn1.GetZ() + touch.mContactPointOn2.GetZ()) * 0.5f;
+			if (std::abs(depth) > FlatHalfDepth + 0.01f)
+				return JPH::ValidateResult::RejectContact;
+		}
+		return JPH::ValidateResult::AcceptAllContactsForThisBodyPair;
+	}
+
+	uint64_t JoltTouches::PairOf(JPH::BodyID a, JPH::BodyID b)
+	{
+		const uint32_t first = a.GetIndexAndSequenceNumber(), second = b.GetIndexAndSequenceNumber();
+		return static_cast<uint64_t>(std::min(first, second)) << 32 | std::max(first, second);
+	}
+
+	void JoltTouches::KeepApart(JPH::BodyID a, JPH::BodyID b, bool isApart)
+	{
+		const uint64_t pair = PairOf(a, b);
+		if (isApart)
+			m_Apart.insert(pair);
+		else if (const auto known = m_Apart.find(pair); known != m_Apart.end())
+			m_Apart.erase(known);
+	}
+
+	void JoltTouches::SetSurfaces(uint32_t slot, std::vector<Surface> surfaces)
+	{
+		if (surfaces.empty())
+			m_Surfaces.erase(slot);
+		else
+			m_Surfaces[slot] = std::move(surfaces);
+	}
+
+	JoltTouches::Surface JoltTouches::SurfaceOf(const JPH::Body& body, const JoltBodyData& data, JPH::SubShapeID place) const
+	{
+		if (data.HasParts)
+		{
+			const auto surfaces = m_Surfaces.find(data.Slot);
+			const uint32_t part = JoltShapes::PartOf(*body.GetShape(), place);
+			if (surfaces != m_Surfaces.end() && part < surfaces->second.size())
+				return surfaces->second[part];
+		}
+		return { body.GetFriction(), body.GetRestitution(), data.RollingResistance };
+	}
+
+	void JoltTouches::Note(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& manifold, JPH::ContactSettings& settings)
+	{
+		JoltBodyData dataA = JoltBodyData::Of(a), dataB = JoltBodyData::Of(b);
+		if (dataA.HasParts || dataB.HasParts)
+		{
+			const Surface onA = SurfaceOf(a, dataA, manifold.mSubShapeID1), onB = SurfaceOf(b, dataB, manifold.mSubShapeID2);
+			settings.mCombinedFriction = std::sqrt(onA.Friction * onB.Friction); // As Jolt does it
+			settings.mCombinedRestitution = std::max(onA.Restitution, onB.Restitution);
+			dataA.RollingResistance = onA.RollingResistance;
+			dataB.RollingResistance = onB.RollingResistance;
+		}
+		if (dataA.IsHeard || dataB.IsHeard)
+			Log.Add(a, b, manifold, settings);
 		if (settings.mIsSensor)
 			return;
-		const float resistance = std::max(JoltBodyData::Of(a).RollingResistance, JoltBodyData::Of(b).RollingResistance);
+		const float resistance = std::max(dataA.RollingResistance, dataB.RollingResistance);
 		Note(a, b, resistance);
 		Note(b, a, resistance);
 	}

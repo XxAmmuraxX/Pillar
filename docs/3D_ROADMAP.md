@@ -22,12 +22,12 @@ The team chose the best end result over the quickest route for each design quest
 | 7 | Measure and widen test coverage | Done. Still open: an AMD card |
 | 8 | Instancing and other tuning | Done |
 | 9 | Lamps, sun shadows, smooth edges, many objects | Done |
-| 10 | 3D physics: things fall, land and stack | Done |
-| 11 | Touch messages, "what does this line hit?", shapes made from models | Planned |
-| 12 | Creatures that work out their own steps | Planned |
-| 13 | A walking character for players | Planned |
-| 14 | Bones, so that people and animals can bend | Planned |
-| 15 | Muscles, so that they stumble when hit | Planned |
+| 10 | Physics: things fall, land and stack, flat and 3D in one world | Done |
+| 11 | Touch messages, steadier stacks, shapes made from models | Done |
+| 12 | Creatures that work out their own steps, joints, muscles and trained brains | Done |
+| 13 | A walking character for players | Done |
+| 14 | Bones, so that people and animals can bend | Done |
+| 15 | Muscles, so that people stumble when hit | Done |
 
 The [optimisation report](research/reports/Pillar%203D%20rendering%20optimisation.md) explains the numbers and data layouts used below, with the evidence for each.
 
@@ -45,7 +45,7 @@ The [optimisation report](research/reports/Pillar%203D%20rendering%20optimisatio
 | Click selection | Object IDs drawn to a hidden image | Picks exactly what is visible |
 | Depth | Reversed (near 1, far 0), 32-bit float wherever the GPU can | Distant surfaces do not flicker; works on AMD |
 | Lighting | Forward rendering: light each object as it is drawn | Suits large triangles, sprites, transparency and smooth edges |
-| 3D physics | [Jolt](https://github.com/jrouwe/JoltPhysics), hidden behind Pillar's own components, with our own changes on top | Proven in big games, and has room for our own shapes, joints and rules |
+| Physics | One world for flat and 3D objects. [Jolt](https://github.com/jrouwe/JoltPhysics), hidden behind Pillar's own components, with our own changes on top | Proven in big games, and has room for our own shapes, joints and rules |
 | What makes Pillar special | Creatures that work out their own steps, built on our own maths | Easy to see, cheap enough for many at once, and rare as a ready-made part |
 | Data sizes | Colour 4 bytes, sprite 40 (once instanced), mesh vertex 16, world matrix 48, object record 64 | Saves memory and CPU copying; instancing needs no rewrite |
 
@@ -337,6 +337,9 @@ No Jolt type appears in a header that games include. That keeps games working wh
 - [x] Saving, loading, copying and the inspector, with outlines of the shapes in the viewport.
 - [x] Our first additions to Jolt: rolling things come to rest, and tall towers stand.
 - [x] A demo to play with, and timings.
+- [x] Flat objects in the same world as the 3D ones, and Box2D removed.
+- [x] Nothing flies through walls, however fast it is. There is no switch for it.
+- [x] "What does this line hit first?", for flat and 3D objects.
 
 **Done when:** a stack of boxes stands still, a ball rolls down a slope, a saved scene behaves the same after loading, and 2D games play as before.
 
@@ -358,51 +361,185 @@ It adds about 2% to the time of a pile that moves.
 
 Tried and dropped, because it didn't help or not enough: going through the pairs from bottom to top (a patch in Jolt), more position passes, a smaller allowed overlap, and two half steps instead of one, which also took more than twice as long.
 
+**One world instead of two.** Until 24 December 2026, flat objects were moved by Box2D and 3D ones by Jolt. They couldn't touch, and everything we add would have been needed twice. Now `PhysicsSystem` does both. A flat object is a slab one metre deep that can only move in X and Y and turn around Z. Its depth in the scene only decides what is drawn in front.
+
+Games made with Box2D have to feel the same. So `Physics2DTests` holds the numbers from Box2D 2.4.2 for falling, slowing down, sliding, rolling, bouncing, kicks, crowds and pushing, and compares. Three things needed extra care:
+- Jolt slows things down by a slightly different rule. Pillar converts the number, so that the old settings mean the same.
+- Jolt treats flat things smaller than about 2.5 cm as if they were hard to turn. Pillar sets the right value itself.
+- A flat circle is a ball inside, because that is faster. It would touch 3D things far in front of the plane, so Pillar rejects those touches.
+
+One step for a flat crowd that pushes to the middle, in Release on the i5-12450HX:
+
+| Enemies | Box2D 2.4.2, one thread | Now, half of the threads |
+|---|---|---|
+| 200 | 0.20 ms | 0.37 ms |
+| 1,000 | 1.5 ms | 1.4 ms |
+| 3,000 | 4.8 ms | 3.3 ms |
+
+With one thread each, Box2D 2.4.2 is 1.5 to 2 times faster for crowds. The threads make up for it. The newer Box2D 3 is said to be more than twice as fast as 2.4, but would have been a rewrite as well, and a second world to look after.
+
+**Flying through walls.** Physics looks 60 times a second, so a fast thing can be in front of a thin wall in one step and behind it in the next. Of 200 balls 20 cm wide, thrown at 60 m/s against a wall 20 cm thick, 154 went through. Jolt can check the whole way instead, and does so only for things that move far enough in one step. A pile, a wall and 20,000 falling things took the same time with and without it, so it is now on for everything, and the "Bullet" setting is gone. Now none of the 200 get through.
+
 **Timings** in Release on the i5-12450HX, using half of its 12 threads. One step, 60 times a second:
 
 | Scene | Jolt | Our own part |
 |---|---|---|
 | Pile of 5,000 mixed shapes, all moving | 9.8 ms | 0.2 ms |
 | Wall of 2,000 boxes | 3.8 ms | 0.1 ms |
-| 20,000 things in the air | 7.4 ms | 1.1 ms |
+| 20,000 things in the air | 8.1 ms | 1.1 ms |
 | 20,000 pieces of scenery | 0 ms | 0.3 ms |
 
 More threads help less and less: 1 thread needs 34.6 ms for the pile, 4 need 11.4, 6 need 9.7 and 11 need 7.8. Building Jolt for newer processors only (AVX2) gave 2% to 3%, so it isn't done.
 
 Known limits:
-- Towers of single things higher than about 20 still sway, and so do shorter ones inside or on top of a heap.
-- A collider below an object with a body does nothing yet. Phase 11 joins them.
-- Games can't hear about touches yet, so sensors only let things through.
+- Towers of single things higher than about 20 still sway, and so do shorter ones inside or on top of a heap. Small steps (phase 11) raise that to about 30.
 - Changes to components in the inspector can't be undone, as for every component but the transform.
 
 To repeat the timings: `PillarTests --gtest_filter=Physics3DSpeed.* --gtest_also_run_disabled_tests`.
 
-### Phase 11: Touches, lines and shapes from models
+### Phase 11: Touches, steadier stacks and shapes from models
 
-- [ ] Games hear when two things start and stop touching, in 3D and in 2D. The 2D listener exists but does nothing yet.
-- [ ] "What does this line hit?" and "what is in this area?", for shooting, clicking and finding the floor.
-- [ ] Exact shapes for scenery that never moves, and a shrink-wrap for things that do, made from a mesh. Pillar suggests one.
-- [ ] Several shapes for one body, taken from its children.
-- [ ] Smooth movement for 2D physics as well.
+In this order:
+
+- [x] Games hear when two things start and stop touching, flat and 3D alike (`TouchComponent`). "What is in this area?" goes with it (`FindInSphere`, `FindInBox`).
+- [x] Many small steps instead of many passes (`SetSmallSteps`), our first change inside Jolt.
+- [x] Physics works while the picture is drawn, instead of before it (`SetRunsAlongside`).
+- [x] Exact shapes for scenery that never moves, and a shrink-wrap for things that do, made from a mesh. Pillar picks one (`MakeSolid`).
+- [x] Several shapes for one body, taken from its children.
+
+**Touches.** Jolt reports everything that is within 2 cm, in every step, and goes silent about things that fall asleep. Pillar turns that into two messages per touch, and a sleeping crate keeps its button pressed. Only objects with a `TouchComponent` take part. If all 5,000 things of the pile listen, an update takes about 3 ms longer.
+
+**Small steps.** Jolt looks for touches once per step and then goes through them 10 times. With small steps it also looks once, but then moves everything 4 or 5 times a little, and goes through the touches 3 times each. What is known as "soft step" in Box2D 3. The numbers, measured in turns on the same computer:
+
+| | As before | 4 small steps | 5 small steps |
+|---|---|---|---|
+| Pile of 5,000 shapes | 100% | 94% | 107% |
+| 96 towers of 20 crates after a minute | 83 at rest, 11 sway, 2 fell | 87 at rest, 9 fell | 95 at rest, 1 fell |
+| 96 towers of 30 crates | 37 at rest, 8 sway, 51 fell | 71 at rest, 25 fell | 91 at rest, 5 fell |
+| 1,000 kg on five crates of 10 kg | Squashes them | Stands | Stands |
+
+It is off unless a game asks for it, because the usual way is fine for most games and a little better at bouncing: small steps lose up to 4% of the height. Groups that hang together by joints are still solved in Jolt's own way.
+
+**While drawing.** The step that is due next runs in the background. In the demo, 2,000 shapes that are stirred held a picture up for 5.0 ms on average, and now for 0.3 ms. The longest picture went from 27 ms to 12 ms. In return, what the game does shows one step (17 ms) later, which is why it is a switch. Apart from that, everything plays out the same, down to the last digit, and that is tested.
+
+**Shapes from models.** A part becomes a box, ball, capsule or cylinder if it nearly fills one, else a shrink-wrap if it has no dents, else its exact shape. The shrink-wrap is our own code on top of Jolt's: it keeps the corners that matter, up to 256. Choosing the shapes for the 169 solid parts of the largest Matriarch scene takes 0.12 to 0.25 seconds, and building them about as long. A shape is built once for each mesh and shared by all its copies. What falls never gets an exact shape, because hollow things can't be weighed.
+
+Try them in `scripts/View-Physics.cmd`: keys 6 to 9 and 0. For shapes from models, see `scripts/View-Creatures.cmd`, key 8.
 
 ### Phase 12: Creatures that work out their own steps
 
-- [ ] Legs that bend to reach a point.
-- [ ] Feet that find the ground, and step when the body has moved on.
-- [ ] A spider made of stiff parts that walks through the Matriarch street, then hundreds of them.
-- [ ] A test that replays a known walk and warns if an update of Jolt changes it.
+- [x] Legs that bend to reach a point.
+- [x] Feet that find the ground, and step when the body has moved on.
+- [x] Bodies that hang on their legs like on springs, get pushed, fall and get up. Climbing, and flat creatures seen from the side and from above.
+- [x] Joints with limits and motors for everything, flat and 3D (`JointComponent`).
+- [x] Creatures with real muscles, and a school that trains a brain for them.
+- [x] A test that replays a known walk and warns if an update of Jolt changes it.
+- [x] Editor: ready-made creatures, all settings, and a workshop to try out and train them.
+- [x] A walk through the Matriarch street.
 
-### Phases 13 to 15
+**Springy feet** are the usual way. Each creature has a clock, and each foot has its moment on it. The rhythm changes from a stroll to a run. A foot that is about to step aims ahead of where the body is going, tries several places on the ground, and takes the best. Two bones are bent by a formula, longer chains by FABRIK. The body is held by springs in the standing feet, worked out so that they stay calm however stiff they are. A hard hit turns the legs into a ragdoll for a while.
 
-- **13, walking character:** climbs steps, stays put on slopes, rides on lifts. Jolt has the hard part.
-- **14, bones:** read skins and animations from glTF, and bend meshes on the graphics card.
-- **15, muscles:** bodies that hold a pose but stumble when hit, from Jolt's ragdolls.
+500 walking creatures take 0.4 ms per picture for thinking and 0.3 ms for bending their legs, on the i5-12450HX in Release. Standing ones are asleep and cost next to nothing.
+
+**Muscles** are for a few big ones. Every bone is a body with a motor in its joint, and nothing else holds the creature up. Pillar works out a walk and how much each standing foot has to carry. The brain adds corrections, 30 times a second: how much further each foot goes, and how hard it pushes.
+
+**Training** is our own code, without a library: PPO with a small dense network (two layers of 128) on the CPU. 512 copies practise at once, a third of them without a leg or two, half of them on bumpy ground, and all get pushed. Each experience also counts as its mirror image. A lesson takes about a second. Measured after 900 lessons (16 minutes for each animal):
+
+| Falls in a minute | Without a brain | With a brain |
+|---|---|---|
+| Spider, all six legs | 0 | 0 |
+| Spider, one or two legs lost | 7 | 0.9 |
+| Dog, all four legs | 2.5 | 0.1 |
+| Dog, one leg lost | 52 | 2 |
+
+Half of them walk on bumps here and everyone gets pushed. The numbers vary by about a third from draw to draw. A dog on three legs still falls now and then, and gets up again.
+
+Legs are numbered by where they are on the body, because a scene lists its objects in another order once some were deleted. That mistake made good brains fall, and has a test now.
+
+Try them in `scripts/View-Creatures.cmd`. `scripts/Train-Brain.cmd` trains, and `scripts/View-Training.cmd` shows how it goes.
+
+### Phase 13: A walking character
+
+- [x] `CharacterComponent`: walks, climbs steps, stays put on slopes, slides along walls, jumps, crouches.
+- [x] Lifts, roundabouts, seesaws and rope bridges carry it. It pushes what a strong person could push.
+- [x] Editor: **Entity → Character**, all settings, and steering with the arrow keys while the scene plays.
+
+It is built on Jolt's virtual character, which only asks the physics what is in the way. Ours are the steps, the ride on moving ground, the strength of its push, its weight on what it stands on, the kindnesses for jumping, and crouching below a ceiling. Other things see it as a solid body, so rays, touches and creatures' feet work on it.
+
+One character takes about 0.2 ms a frame, most of it to begin the physics at all. 50 take 0.35 ms and 500 take 2.8 ms, so about 5.5 microseconds each.
+
+Try it in `scripts/View-Walk.cmd`: a playground, the Matriarch street, and a crowd.
+
+### Phase 14: Bones
+
+- [x] Skins and animations from glTF (`Animator`, `Feet`, `.motion` files), also in the editor.
+- [x] Mixing by speed and by part of the body, and motions that carry the object along.
+- [x] Feet that find stairs and stones, with the same maths as the creatures.
+- [x] A person of our own with nine motions, made by a program (`Art/Person`).
+- [ ] Left for later: shape keys, such as for faces.
+
+Meshes bend with up to 256 bones, in the vertex shader, from one buffer for the whole frame. So characters with the same mesh and material still share a draw call. Bones are ordinary objects, and anything can hang from them. A corner follows up to four of them and takes 8 more bytes.
+
+| 1,000 people, i5-12450HX and RTX 4050, 1920 x 1080 with shadows | Processor | Graphics card |
+|---|---|---|
+| All motions | 0.4 ms | |
+| Motions, and feet on the ground | 1.4 ms | |
+| Drawing them | 1.8 ms | 1.7 ms |
+| Drawing them without bones | 1.2 ms | 1.6 ms |
+
+Meshes without bones are as fast as before. `Scene` used to link the whole scene again for every new character. Now only the new objects are linked, and one more person in a crowd of 1,000 takes 0.03 ms.
+
+Try them in `scripts/View-People.cmd`, keys 1 to 3.
+
+### Phase 15: Muscles for people
+
+- [x] A body with weight, worked out from the bones (`PersonComponent`).
+- [x] A brain that follows the motions and keeps the balance, and a school that trains it.
+- [x] The change from motion to real body and back, without a jump. Falling, lying, getting up.
+- [x] Editor: **Add Component → Real body**, with a button to push them.
+
+As long as nothing happens, the motions move the bones, and it costs next to nothing. `PersonSystem` looks 0.12 seconds ahead. Before something hits, 14 bodies with 13 joints take over in the same pose and at the same speed. The motion keeps playing unseen, and the motors pull towards it. The brain (199 numbers in, layers of 256 and 192, 31 out) corrects every joint 30 times a second. After a jolt, the wish goes along with it and then slows down. Somebody who walks gets their steps turned to where they go, and somebody who stands gets steps of their own. So there is always a step to copy, also to the side and back. Once they stand firmly, the motions go on. If they fall, a motion gets them up from the pose in which they lie.
+
+**Training** copies the motions under shoves, which is known as DeepMimic. 1,024 people of different size and strength practise at once, on flat ground, bumps and stairs, while they squat, and with any further motions that a game has (`--motions`). Each direction, standing, walking, running and squatting, has its own difficulty, so that three out of four shoves are caught. All of it together took 9,250 lessons, about 2,100 hours of practice, in six hours on the i5-12450HX.
+
+How many catch themselves, from the average over eight directions with 50 people each:
+
+| | Shove of 0.8 m/s | 1.2 m/s | 1.6 m/s |
+|---|---|---|---|
+| Standing | 100 % | 99 % | 94 % |
+| Walking at 1.4 m/s | 100 % | 94 % | 76 % |
+| Running at 3 m/s | 100 % | 98 % | 82 % |
+
+On the course of the school, with stairs, bumps, squats and the hardest shoves, one person falls 2.2 times a minute. Without a brain it is 60 times. Of 64 people each, all stay on their feet while they stand, wave, crouch and walk crouched.
+
+A motion can ask for what no body can do. So before the muscles act, a sudden change is stretched to what gravity allows, the hips move until the weight is above the feet, and feet that have to be somewhere else take a step. Whoever tips over takes steps too: as soon as the spot where they would come to rest (the capture point) leaves their feet.
+
+| On an i5-12450HX, for each step of the physics | |
+|---|---|
+| 1,000 people moved by motions, all of them watched for hits | 0.4 ms |
+| 1 real body with its brain | 0.17 ms |
+| 20 | 0.95 ms |
+| 100 | 3.5 ms |
+
+Try it in `scripts/View-People.cmd`, keys 4 to 6. `scripts/Train-Brain.cmd person` trains.
+
+## Later: better 2D
+
+Ideas for flat games, collected while Box2D was replaced. None is needed for the phases above.
+
+- Flat colliders that grow with the object's scale, as the 3D ones do. Old scenes need a switch, or they would change.
+- A flat collider alone as scenery, without a body.
+- Flat capsules, for characters that don't get caught on edges, and lines and chains for ground.
+- Rolling resistance for flat balls.
+- Platforms that can be jumped through from below.
+- Tile maps that become one smooth collider.
+- A pixel-art shader that stays sharp when sprites turn.
 
 ## Not planned yet
 
 A render graph, which is worth revisiting once there are several drawing passes.
 
-Good next steps besides physics: shadows from lamps, and a pixel-art shader that stays sharp when sprites turn. Slug text can be added at any time. If bloom is built, use a chain of half-size images.
+Good next steps: shadows from lamps. Slug text can be added at any time. If bloom is built, use a chain of half-size images.
 
 Skip for now: everything marked Skip in Group C of the report.
 
@@ -458,4 +595,26 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-24 | Creatures that work out their own steps are Pillar's special part | People see it at once, and its first level is our own maths |
 | 2026-12-24 | Rolling resistance on every collider, 0.02 unless changed | Without it a single ball keeps a whole pile awake, and balls roll for ever |
 | 2026-12-24 | More passes only for towers, not for everything | As steady as 50 passes for all, and piles stay as fast as before |
-| 2026-12-24 | 2D physics stays on Box2D, next to Jolt | Existing games keep working. New games can put flat objects into the 3D world by locking axes |
+| 2026-12-24 | One physics world for flat and 3D objects. Box2D is removed. This replaces "2D physics stays on Box2D" | Everything we add works for both, and they can touch. Flat games feel the same, checked against Box2D's own numbers. Faster from about 1,000 moving things, a little slower below |
+| 2026-12-24 | Nothing can fly through walls, without a setting | It costs nothing measurable, and nobody has to find out why a shot got lost |
+| 2026-12-24 | Flat objects sit at a depth of 0 for the physics, whatever Z says | Games use Z to decide what is drawn in front. It must not decide what touches |
+| 2026-12-24 | A touch is told to the objects that listen, through a component | Nothing to look up, and it costs nothing for all others. The functions run after the physics, so they may delete things |
+| 2026-12-24 | Small steps are our own patch to Jolt, and off by default | Four full steps of Jolt do the same but take 3 times as long. Off, every result stays the same as without the patch |
+| 2026-12-24 | Physics while drawing is a switch, off by default | It makes pictures come evenly but shows input 17 ms later. Which one matters more depends on the game |
+| 2026-12-24 | Creatures get both: springy feet for all, muscles and a brain for a few | Springy feet never fail and are cheap enough for crowds. Muscles look heavier and cope with a lost leg, but cost about twenty times as much |
+| 2026-12-24 | The brain corrects a walk that Pillar works out, instead of learning from nothing | It can nearly walk before the first lesson, so minutes are enough on a normal processor |
+| 2026-12-24 | The learning is our own code, on the CPU | No library of a gigabyte, no special graphics card, and the finished game only needs a small reader |
+| 2026-12-24 | A brain belongs to one kind of body, and says which | One for all bodies would be much larger and take days to train |
+| 2026-12-24 | Legs need no physics of their own until they go limp or get muscles | Hundreds of creatures stay cheap, and nobody has to set up ragdolls |
+| 2026-12-24 | Pillar picks the solid shape of each part, and the game can choose another one | Most parts are simple, and simple shapes are the fastest. Nobody has to model a second, invisible version |
+| 2026-12-24 | The player is a character of its own kind, not a body that gets pushed around | It has to go exactly where the player wants, and never fall over |
+| 2026-12-24 | Bones are ordinary objects in the scene | Things can hang from a hand, colliders can sit on a head, and physics can take over any bone. Slower than a hidden list, but 1,000 people still take 0.4 ms |
+| 2026-12-24 | Four bones for each corner, in 8 bytes, and only for meshes that have bones | More hardly show, and stiff meshes stay as small as before |
+| 2026-12-24 | People follow motions with their muscles, instead of learning a walk of their own | They move the way the artist wants, and one brain works for all motions |
+| 2026-12-25 | The real body only takes over when something is about to hit | It looks the same and costs nothing for everybody else. A crowd with bodies for all would need the whole processor |
+| 2026-12-25 | After a shove, only the jolt itself changes where they want to go | At first the wish followed the speed of the body. The brain learned to stroll away for ever after every shove, because walking is safer than standing |
+| 2026-12-25 | The school keeps a difficulty for each direction, and an exam with the same shove for everybody | The average looked good while nobody ever caught themselves to the back |
+| 2026-12-25 | Arms and upper body may only leave the motion freely when somebody is about to fall | With rewards alone, everybody soon went about with their arms spread, because that is safest |
+| 2026-12-25 | What a body can't do is taken out of the motion before the brain sees it | Practice didn't help against a crouch that is faster than falling, or a weight beside the feet. It has to work with the motions of any artist |
+| 2026-12-25 | A brain that goes on learning keeps still until its adviser has settled | The second network starts from nothing, and its first advice ruined a good brain within 25 lessons |
+| 2026-12-25 | One brain for people of all sizes. Its pupils are all different, and everything it sees is measured in lengths of their own legs | Nobody has to train one for their game |

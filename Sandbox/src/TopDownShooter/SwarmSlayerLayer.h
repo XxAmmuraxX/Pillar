@@ -4,7 +4,6 @@
 #include <Pillar/ECS/Scene.h>
 #include <Pillar/ECS/Entity.h>
 #include <Pillar/ECS/Systems/PhysicsSystem.h>
-#include <Pillar/ECS/Systems/PhysicsSyncSystem.h>
 #include <Pillar/ECS/Systems/VelocityIntegrationSystem.h>
 #include <Pillar/ECS/Systems/BulletCollisionSystem.h>
 #include <Pillar/ECS/Systems/AnimationSystem.h>
@@ -222,12 +221,8 @@ namespace Game {
             // Shutdown systems first (they may reference the scene)
             ShutdownGameSystems();
 
-            // IMPORTANT: Scene has an on_destroy<RigidbodyComponent> hook that can call
-            // m_PhysicsSystem via Scene::m_PhysicsSystem. Clear these pointers before
-            // destroying entities / dropping the scene.
             if (m_Scene)
             {
-                m_Scene->SetPhysicsSystem(nullptr);
                 m_Scene->SetAnimationSystem(nullptr);
 
                 // Clear entities to avoid leaving registry state around between runs
@@ -386,11 +381,6 @@ namespace Game {
             // Initialize Physics (ZERO GRAVITY for top-down!)
             m_PhysicsSystem = new Pillar::PhysicsSystem(glm::vec2(0.0f, 0.0f));
             m_PhysicsSystem->OnAttach(m_Scene.get());
-            m_Scene->SetPhysicsSystem(m_PhysicsSystem);
-
-            // Physics Sync System
-            m_PhysicsSyncSystem = new Pillar::PhysicsSyncSystem();
-            m_PhysicsSyncSystem->OnAttach(m_Scene.get());
 
             // Player Movement System
             m_PlayerMovementSystem = new PlayerMovementSystem(
@@ -727,7 +717,6 @@ namespace Game {
             if (m_VelocitySystem) { m_VelocitySystem->OnDetach(); delete m_VelocitySystem; m_VelocitySystem = nullptr; }
             if (m_WeaponSystem) { m_WeaponSystem->OnDetach(); delete m_WeaponSystem; m_WeaponSystem = nullptr; }
             if (m_PlayerMovementSystem) { m_PlayerMovementSystem->OnDetach(); delete m_PlayerMovementSystem; m_PlayerMovementSystem = nullptr; }
-            if (m_PhysicsSyncSystem) { m_PhysicsSyncSystem->OnDetach(); delete m_PhysicsSyncSystem; m_PhysicsSyncSystem = nullptr; }
             if (m_PhysicsSystem) { m_PhysicsSystem->OnDetach(); delete m_PhysicsSystem; m_PhysicsSystem = nullptr; }
         }
 
@@ -794,7 +783,6 @@ namespace Game {
 
             // Physics
             m_PhysicsSystem->OnUpdate(dt);
-            m_PhysicsSyncSystem->OnUpdate(dt);
 
             // Velocity (bullets)
             m_VelocitySystem->OnUpdate(dt);
@@ -1163,7 +1151,6 @@ namespace Game {
 
         // Systems
         Pillar::PhysicsSystem* m_PhysicsSystem = nullptr;
-        Pillar::PhysicsSyncSystem* m_PhysicsSyncSystem = nullptr;
         Pillar::VelocityIntegrationSystem* m_VelocitySystem = nullptr;
         Pillar::BulletCollisionSystem* m_BulletCollisionSystem = nullptr;
         Pillar::AnimationSystem* m_AnimationSystem = nullptr;

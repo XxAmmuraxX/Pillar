@@ -12,7 +12,6 @@
 #include "Pillar/ECS/Components/Gameplay/BulletComponent.h"
 #include "Pillar/ECS/Components/Gameplay/XPGemComponent.h"
 #include "Pillar/ECS/Systems/PhysicsSystem.h"
-#include "Pillar/ECS/Systems/PhysicsSyncSystem.h"
 #include "Pillar/ECS/Systems/VelocityIntegrationSystem.h"
 #include "Pillar/ECS/Systems/BulletCollisionSystem.h"
 #include "Pillar/ECS/Systems/XPCollectionSystem.h"
@@ -38,19 +37,14 @@ public:
 
 		// Create systems
 		m_PhysicsSystem = new Pillar::PhysicsSystem(glm::vec2(0.0f, 0.0f)); // No gravity (top-down)
-		m_PhysicsSyncSystem = new Pillar::PhysicsSyncSystem();
 		m_VelocityIntegrationSystem = new Pillar::VelocityIntegrationSystem();
 		m_BulletCollisionSystem = new Pillar::BulletCollisionSystem(m_PhysicsSystem);
 		m_XPCollectionSystem = new Pillar::XPCollectionSystem();
 
 		m_PhysicsSystem->OnAttach(m_Scene.get());
-		m_PhysicsSyncSystem->OnAttach(m_Scene.get());
 		m_VelocityIntegrationSystem->OnAttach(m_Scene.get());
 		m_BulletCollisionSystem->OnAttach(m_Scene.get());
 		m_XPCollectionSystem->OnAttach(m_Scene.get());
-
-		// Tell scene about physics system (for cleanup)
-		m_Scene->SetPhysicsSystem(m_PhysicsSystem);
 
 		// Create world
 		CreateWalls();
@@ -64,7 +58,6 @@ public:
 	void OnDetach() override
 	{
 		delete m_PhysicsSystem;
-		delete m_PhysicsSyncSystem;
 		delete m_VelocityIntegrationSystem;
 		delete m_BulletCollisionSystem;
 		delete m_XPCollectionSystem;
@@ -82,7 +75,6 @@ public:
 
 		// Update systems in correct order
 		m_PhysicsSystem->OnUpdate(dt);
-		m_PhysicsSyncSystem->OnUpdate(dt);
 		m_VelocityIntegrationSystem->OnUpdate(dt);
 		m_BulletCollisionSystem->OnUpdate(dt);
 		m_XPCollectionSystem->OnUpdate(dt);
@@ -118,35 +110,20 @@ public:
 	}
 
 private:
+	void AddWall(const char* name, const glm::vec2& position, const glm::vec2& halfSize)
+	{
+		auto wall = m_Scene->CreateEntity(name);
+		wall.GetComponent<Pillar::TransformComponent>().SetPosition(position);
+		wall.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Static);
+		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(halfSize));
+	}
+
 	void CreateWalls()
 	{
-		// Bottom wall
-		auto wall = m_Scene->CreateEntity("Wall");
-		auto& transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.SetPosition(0.0f, -8.0f);
-		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
-		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(15.0f, 0.5f)));
-
-		// Top wall
-		wall = m_Scene->CreateEntity("Wall");
-		transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.SetPosition(0.0f, 8.0f);
-		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
-		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(15.0f, 0.5f)));
-
-		// Left wall
-		wall = m_Scene->CreateEntity("Wall");
-		transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.SetPosition(-15.0f, 0.0f);
-		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
-		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(0.5f, 8.0f)));
-
-		// Right wall
-		wall = m_Scene->CreateEntity("Wall");
-		transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.SetPosition(15.0f, 0.0f);
-		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
-		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(0.5f, 8.0f)));
+		AddWall("Wall", { 0.0f, -8.0f }, { 15.0f, 0.5f });
+		AddWall("Wall", { 0.0f, 8.0f }, { 15.0f, 0.5f });
+		AddWall("Wall", { -15.0f, 0.0f }, { 0.5f, 8.0f });
+		AddWall("Wall", { 15.0f, 0.0f }, { 0.5f, 8.0f });
 	}
 
 	void CreatePlayer()
@@ -155,7 +132,7 @@ private:
 		auto& transform = m_Player.GetComponent<Pillar::TransformComponent>();
 		transform.SetPosition(0.0f, 0.0f);
 
-		m_Player.AddComponent<Pillar::RigidbodyComponent>(b2_dynamicBody);
+		m_Player.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Dynamic);
 		auto& rb = m_Player.GetComponent<Pillar::RigidbodyComponent>();
 		rb.FixedRotation = true; // Don't rotate
 
@@ -174,7 +151,7 @@ private:
 			auto& transform = enemy.GetComponent<Pillar::TransformComponent>();
 			transform.SetPosition(pos);
 
-			enemy.AddComponent<Pillar::RigidbodyComponent>(b2_dynamicBody);
+			enemy.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Dynamic);
 			enemy.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Circle(0.4f));
 		}
 	}
@@ -200,10 +177,6 @@ private:
 		if (!m_Player)
 			return;
 
-		auto& rb = m_Player.GetComponent<Pillar::RigidbodyComponent>();
-		if (!rb.Body)
-			return;
-
 		glm::vec2 input(0.0f);
 		// Use arrow keys for player movement (camera uses WASD)
 		if (Pillar::Input::IsKeyPressed(PIL_KEY_UP)) input.y += 1.0f;
@@ -212,14 +185,8 @@ private:
 		if (Pillar::Input::IsKeyPressed(PIL_KEY_RIGHT)) input.x += 1.0f;
 
 		if (glm::length(input) > 0.0f)
-		{
 			input = glm::normalize(input) * m_PlayerSpeed;
-			rb.Body->SetLinearVelocity(b2Vec2(input.x, input.y));
-		}
-		else
-		{
-			rb.Body->SetLinearVelocity(b2Vec2(0, 0));
-		}
+		m_PhysicsSystem->SetLinearVelocity(m_Player, input);
 
 		// Reset demo
 		if (Pillar::Input::IsKeyPressed(PIL_KEY_R))
@@ -350,7 +317,6 @@ private:
 
 	// Systems
 	Pillar::PhysicsSystem* m_PhysicsSystem = nullptr;
-	Pillar::PhysicsSyncSystem* m_PhysicsSyncSystem = nullptr;
 	Pillar::VelocityIntegrationSystem* m_VelocityIntegrationSystem = nullptr;
 	Pillar::BulletCollisionSystem* m_BulletCollisionSystem = nullptr;
 	Pillar::XPCollectionSystem* m_XPCollectionSystem = nullptr;

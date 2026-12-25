@@ -135,23 +135,23 @@ TEST(BulletCollisionTests, MultipleBullets_AllExist)
 	EXPECT_EQ(scene.GetEntityCount(), 3);  // All still exist
 }
 
-TEST(BulletCollisionTests, RaycastSkipsOwnerAndSensorFixtures)
+TEST(BulletCollisionTests, RaycastSkipsOwnerAndSensors)
 {
 	Scene scene;
 	Entity owner = scene.CreateEntity("Owner");
 	owner.GetComponent<TransformComponent>().SetPosition(1.5f, 0.0f);
-	owner.AddComponent<RigidbodyComponent>(b2_staticBody);
+	owner.AddComponent<RigidbodyComponent>(BodyType::Static);
 	owner.AddComponent<ColliderComponent>(ColliderComponent::Box({ 0.5f, 0.5f }));
 
 	Entity sensor = scene.CreateEntity("Sensor");
 	sensor.GetComponent<TransformComponent>().SetPosition(3.0f, 0.0f);
-	sensor.AddComponent<RigidbodyComponent>(b2_staticBody);
+	sensor.AddComponent<RigidbodyComponent>(BodyType::Static);
 	auto& sensorCollider = sensor.AddComponent<ColliderComponent>(ColliderComponent::Box({ 0.5f, 0.5f }));
 	sensorCollider.IsSensor = true;
 
 	Entity target = scene.CreateEntity("Target");
 	target.GetComponent<TransformComponent>().SetPosition(5.0f, 0.0f);
-	target.AddComponent<RigidbodyComponent>(b2_staticBody);
+	target.AddComponent<RigidbodyComponent>(BodyType::Static);
 	target.AddComponent<ColliderComponent>(ColliderComponent::Box({ 0.5f, 0.5f }));
 
 	Entity bullet = scene.CreateEntity("Bullet");

@@ -12,7 +12,6 @@
 #include <Pillar/ECS/Components/Physics/VelocityComponent.h>
 #include <Pillar/ECS/Components/Rendering/Light2DComponent.h>
 #include <Pillar/Renderer/Renderer2D.h>
-#include <box2d/b2_body.h>
 #include <glm/glm.hpp>
 #include <functional>
 #include <cmath>
@@ -228,14 +227,7 @@ namespace Game {
             // Move toward player
             if (distance > attackRange)
             {
-                if (auto* rb = entity.TryGetComponent<Pillar::RigidbodyComponent>())
-                {
-                    if (rb->Body)
-                    {
-                        b2Vec2 velocity(toPlayer.x * boss.MoveSpeed, toPlayer.y * boss.MoveSpeed);
-                        rb->Body->SetLinearVelocity(velocity);
-                    }
-                }
+                m_Scene->GetPhysicsSystem()->SetLinearVelocity(entity, toPlayer * boss.MoveSpeed);
             }
             else
             {
@@ -264,26 +256,12 @@ namespace Game {
             if (distance < preferredDistance - 1.0f)
             {
                 // Move away
-                if (auto* rb = entity.TryGetComponent<Pillar::RigidbodyComponent>())
-                {
-                    if (rb->Body)
-                    {
-                        b2Vec2 velocity(-toPlayer.x * boss.MoveSpeed, -toPlayer.y * boss.MoveSpeed);
-                        rb->Body->SetLinearVelocity(velocity);
-                    }
-                }
+                m_Scene->GetPhysicsSystem()->SetLinearVelocity(entity, -toPlayer * boss.MoveSpeed);
             }
             else if (distance > preferredDistance + 2.0f)
             {
                 // Move closer
-                if (auto* rb = entity.TryGetComponent<Pillar::RigidbodyComponent>())
-                {
-                    if (rb->Body)
-                    {
-                        b2Vec2 velocity(toPlayer.x * boss.MoveSpeed, toPlayer.y * boss.MoveSpeed);
-                        rb->Body->SetLinearVelocity(velocity);
-                    }
-                }
+                m_Scene->GetPhysicsSystem()->SetLinearVelocity(entity, toPlayer * boss.MoveSpeed);
             }
 
             // Spawn minions periodically
@@ -316,26 +294,12 @@ namespace Game {
             if (distance < preferredDistance - 2.0f)
             {
                 // Move away slowly
-                if (auto* rb = entity.TryGetComponent<Pillar::RigidbodyComponent>())
-                {
-                    if (rb->Body)
-                    {
-                        b2Vec2 velocity(-toPlayer.x * boss.MoveSpeed * 0.5f, -toPlayer.y * boss.MoveSpeed * 0.5f);
-                        rb->Body->SetLinearVelocity(velocity);
-                    }
-                }
+                m_Scene->GetPhysicsSystem()->SetLinearVelocity(entity, -toPlayer * boss.MoveSpeed * 0.5f);
             }
             else if (distance > preferredDistance + 3.0f)
             {
                 // Move closer
-                if (auto* rb = entity.TryGetComponent<Pillar::RigidbodyComponent>())
-                {
-                    if (rb->Body)
-                    {
-                        b2Vec2 velocity(toPlayer.x * boss.MoveSpeed, toPlayer.y * boss.MoveSpeed);
-                        rb->Body->SetLinearVelocity(velocity);
-                    }
-                }
+                m_Scene->GetPhysicsSystem()->SetLinearVelocity(entity, toPlayer * boss.MoveSpeed);
             }
 
             // Ranged attack

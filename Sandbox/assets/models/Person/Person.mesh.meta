@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Person.glb",
+    "part": "Person.mesh",
+    "hash": "9699ee05d687100a"
+  },
+  "formatVersion": 1,
+  "id": "543fc8fa115121fc",
+  "type": "mesh"
+}

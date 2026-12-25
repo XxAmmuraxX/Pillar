@@ -1,0 +1,1027 @@
+Solve touches in many small steps
+
+Jolt looks for touches once per step, and then goes through all of them 10 times to push things apart.
+With PhysicsSettings::mNumSmallSteps it still looks only once, but then takes that many small steps in
+time. Each one starts with better numbers, which holds up heavy things on light ones and tall towers.
+It is off (0) by default, and then every result is the same as before, down to the last digit.
+
+There was no socket for it: Jolt can take several full steps, but then looks for touches in each one.
+
+What stays the way it was: islands with joints. If those should profit too, SmallSteps has to set the
+joints up again in each small step.
+
+Most of it is in two new files, SmallSteps.h and SmallSteps.cpp. The rest is where Jolt calls them.
+
+A pile of 5,000 shapes on an i5-12450HX, with 6 threads, in Release. The time for one step:
+
+    without the patch       20.4 ms
+    10 passes, as before    20.7 ms
+    4 small steps           19.4 ms
+    5 small steps           22.1 ms
+    8 full steps            about 5 times as long
+
+Of 96 crooked towers of crates, after a minute (Pillar gives towers more passes, or more small steps):
+
+                 10 passes                      5 small steps
+    20 high      83 at rest, 2 fell             95 at rest, 1 fell
+    30 high      37 at rest, 51 fell            91 at rest, 5 fell
+
+A crate of 1,000 kg on five crates of 10 kg: squashes them with 10 passes, stands with small steps.
+
+diff --git a/Jolt/Jolt.cmake b/Jolt/Jolt.cmake
+index fe18b560..9ae9844f 100644
+--- a/Jolt/Jolt.cmake
++++ b/Jolt/Jolt.cmake
+@@ -401,6 +401,8 @@ set(JOLT_PHYSICS_SRC_FILES
+ 	${JOLT_PHYSICS_ROOT}/Physics/SoftBody/SoftBodyMotionProperties.h
+ 	${JOLT_PHYSICS_ROOT}/Physics/SoftBody/SoftBodyShape.cpp
+ 	${JOLT_PHYSICS_ROOT}/Physics/SoftBody/SoftBodyShape.h
++	${JOLT_PHYSICS_ROOT}/Physics/SmallSteps.cpp
++	${JOLT_PHYSICS_ROOT}/Physics/SmallSteps.h
+ 	${JOLT_PHYSICS_ROOT}/Physics/SoftBody/SoftBodySharedSettings.cpp
+ 	${JOLT_PHYSICS_ROOT}/Physics/SoftBody/SoftBodySharedSettings.h
+ 	${JOLT_PHYSICS_ROOT}/Physics/SoftBody/SoftBodyUpdateContext.h
+diff --git a/Jolt/Physics/Constraints/ConstraintPart/ContactConstraintPart.h b/Jolt/Physics/Constraints/ConstraintPart/ContactConstraintPart.h
+index 6646fbd8..02b89289 100644
+--- a/Jolt/Physics/Constraints/ConstraintPart/ContactConstraintPart.h
++++ b/Jolt/Physics/Constraints/ConstraintPart/ContactConstraintPart.h
+@@ -165,6 +165,20 @@ public:
+ 		return ApplyVelocityStep(ioLinearVelocity1, ioAngularVelocity1, ioLinearVelocity2, ioAngularVelocity2, inInvMass1, inInvMass2, inWorldSpaceAxis, this->mTotalLambda);
+ 	}
+ 
++	/// Pillar: for solving in small steps. The jacobian times these velocities, or times distances moved.
++	JPH_INLINE float			CalculateJv(Vec3Arg inLinearVelocity1, Vec3Arg inAngularVelocity1, Vec3Arg inLinearVelocity2, Vec3Arg inAngularVelocity2, Vec3Arg inWorldSpaceAxis) const
++	{
++		float jv = 0.0f;
++		if constexpr (Type1 != EMotionType::Static)
++			jv += inWorldSpaceAxis.Dot(inLinearVelocity1) + Vec3::sLoadFloat3Unsafe(this->mR1PlusUxAxis).Dot(inAngularVelocity1);
++		if constexpr (Type2 != EMotionType::Static)
++			jv -= inWorldSpaceAxis.Dot(inLinearVelocity2) + Vec3::sLoadFloat3Unsafe(this->mR2xAxis).Dot(inAngularVelocity2);
++		return jv;
++	}
++	inline float				GetEffectiveMass() const								{ return this->mEffectiveMass; }
++	inline float				GetBias() const											{ return mBias; }
++	inline void					SetBias(float inBias)									{ mBias = inBias; }
++
+ 	/// Part 1 of AxisConstraint::SolveVelocityConstraint: get the total lambda
+ 	JPH_INLINE float			SolveVelocityConstraintGetTotalLambda(Vec3Arg inLinearVelocity1, Vec3Arg inAngularVelocity1, Vec3Arg inLinearVelocity2, Vec3Arg inAngularVelocity2, Vec3Arg inWorldSpaceAxis) const
+ 	{
+diff --git a/Jolt/Physics/Constraints/ContactConstraintManager.cpp b/Jolt/Physics/Constraints/ContactConstraintManager.cpp
+index 7bc01409..0ae9316c 100644
+--- a/Jolt/Physics/Constraints/ContactConstraintManager.cpp
++++ b/Jolt/Physics/Constraints/ContactConstraintManager.cpp
+@@ -123,6 +123,7 @@ JPH_INLINE void ContactConstraintManager::WorldContactPoint<Type1, Type2>::Calcu
+ 	}
+ 
+ 	mNonPenetrationConstraint.CalculateConstraintProperties(inInvM1, inInvI1, inR1, inInvM2, inInvI2, inR2, inWorldSpaceNormal, normal_velocity_bias);
++	mGap = -inPenetration;
+ }
+ 
+ ////////////////////////////////////////////////////////////////////////////////////////////////////////
+@@ -747,6 +748,7 @@ void ContactConstraintManager::PrepareConstraintBuffer(PhysicsUpdateContext *inC
+ {
+ 	// Store context
+ 	mUpdateContext = inContext;
++	mCanBounce.store(false, memory_order_relaxed);
+ 
+ 	// Store read / write cache
+ 	mReadCache = &mCache[mCacheWriteIdx ^ 1];
+@@ -826,6 +828,8 @@ JPH_INLINE ContactConstraintManager::ContactConstraint<Type1, Type2> *ContactCon
+ 	constraint->mInvInertiaScale2 = inSettings.mInvInertiaScale2;
+ 	constraint->mCachedManifoldHandle = inCachedManifoldHandle;
+ 	constraint->mNumContactPoints = inNumContactPoints;
++	constraint->mPushedPoints = 0;
++	constraint->mCombinedRestitution = inSettings.mCombinedRestitution;
+ 
+ #ifdef JPH_TRACK_SIMULATION_STATS
+ 	// Track new contact constraints
+@@ -972,6 +976,8 @@ void ContactConstraintManager::TemplatedGetContactsFromCache(ContactAllocator &i
+ 
+ 				wcp.mNonPenetrationConstraint.SetTotalLambda(ccp.mNonPenetrationLambda);
+ 				wcp.CalculateNonPenetrationConstraintProperties(delta_time, gravity, inBody1, inBody2, constraint->mInvMass1, constraint->mInvMass2, inv_i1, inv_i2, p1, p2, penetration, world_space_normal, settings, mPhysicsSettings.mMinVelocityForRestitution);
++				if (wcp.mNonPenetrationConstraint.GetBias() < 0.0f)
++					mCanBounce.store(true, memory_order_relaxed);
+ 			}
+ 
+ 			// Calculate tangents
+@@ -1286,6 +1292,8 @@ void ContactConstraintManager::TemplatedAddContactConstraint(ContactAllocator &i
+ 
+ 			// Setup velocity constraint
+ 			wcp.CalculateNonPenetrationConstraintProperties(delta_time, gravity, inBody1, inBody2, constraint->mInvMass1, constraint->mInvMass2, inv_i1, inv_i2, p1, p2, penetration, inManifold.mWorldSpaceNormal, settings, mPhysicsSettings.mMinVelocityForRestitution);
++			if (wcp.mNonPenetrationConstraint.GetBias() < 0.0f)
++				mCanBounce.store(true, memory_order_relaxed);
+ 		}
+ 
+ 		// Calculate tangents
+@@ -1693,7 +1701,100 @@ template void ContactConstraintManager::WarmStartVelocityConstraints<CalculateSo
+ template void ContactConstraintManager::WarmStartVelocityConstraints<DummyCalculateSolverSteps>(const uint32 *inConstraintOffsetBegin, const uint32 *inConstraintOffsetEnd, float inWarmStartImpulseRatio, DummyCalculateSolverSteps &ioCallback);
+ 
+ template <EMotionType Type1, EMotionType Type2>
+-bool ContactConstraintManager::sSolveVelocityConstraint(ContactConstraintBase &ioConstraint, MotionProperties *ioMotionProperties1, MotionProperties *ioMotionProperties2)
++bool ContactConstraintManager::sSolveSmallStep(ContactConstraint<Type1, Type2> &ioConstraint, const MotionProperties *inMotionProperties1, const MotionProperties *inMotionProperties2, Vec3 &ioLinearVelocity1, Vec3 &ioAngularVelocity1, Vec3 &ioLinearVelocity2, Vec3 &ioAngularVelocity2, const SmallSteps::Pass &inPass)
++{
++	const SmallSteps::Plan &plan = *inPass.mPlan;
++	Vec3 ws_normal = ioConstraint.GetWorldSpaceNormal();
++	bool any_impulse_applied = false;
++
++	if (inPass.mKind == SmallSteps::EPass::Bounce)
++	{
++		// Everything has come to a stop at what it hit. Send it back. A box hits with four corners, which
++		// have to agree on how hard each of them pushes.
++		constexpr int cNumRounds = 6;
++		float previous_lambda[MaxContactPoints];
++		for (uint32 i = 0; i < ioConstraint.mNumContactPoints; ++i)
++			previous_lambda[i] = ioConstraint.mContactPoints[i].mNonPenetrationConstraint.GetTotalLambda();
++		for (int round = 0; round < cNumRounds; ++round)
++			for (uint32 i = 0; i < ioConstraint.mNumContactPoints; ++i)
++			{
++				ContactConstraintPart<Type1, Type2> &part = ioConstraint.mContactPoints[i].mNonPenetrationConstraint;
++				if (part.GetBias() >= 0.0f || (ioConstraint.mPushedPoints & (1U << i)) == 0)
++					continue;
++				float lambda = part.SolveVelocityConstraintGetTotalLambda(ioLinearVelocity1, ioAngularVelocity1, ioLinearVelocity2, ioAngularVelocity2, ws_normal);
++				if (part.SolveVelocityConstraintApplyLambda(ioLinearVelocity1, ioAngularVelocity1, ioLinearVelocity2, ioAngularVelocity2, ioConstraint.mInvMass1, ioConstraint.mInvMass2, ws_normal, max(lambda, 0.0f)))
++					any_impulse_applied = true;
++			}
++		for (uint32 i = 0; i < ioConstraint.mNumContactPoints; ++i)
++			ioConstraint.mContactPoints[i].mNonPenetrationConstraint.SetTotalLambda(previous_lambda[i]); // The next step should not start with a hit
++		return any_impulse_applied;
++	}
++
++	// How far the bodies have gone since the start of the step
++	Vec3 move1 = Vec3::sZero(), turn1 = Vec3::sZero(), move2 = Vec3::sZero(), turn2 = Vec3::sZero();
++	if constexpr (Type1 == EMotionType::Dynamic)
++	{
++		const SmallSteps::Motion &motion = inPass.mMotions[inMotionProperties1->GetIndexInActiveBodiesInternal()];
++		move1 = motion.mMove;
++		turn1 = motion.mTurn;
++	}
++	else if constexpr (Type1 == EMotionType::Kinematic)
++	{
++		move1 = inPass.mTime * ioLinearVelocity1;
++		turn1 = inPass.mTime * ioAngularVelocity1;
++	}
++	if constexpr (Type2 == EMotionType::Dynamic)
++	{
++		const SmallSteps::Motion &motion = inPass.mMotions[inMotionProperties2->GetIndexInActiveBodiesInternal()];
++		move2 = motion.mMove;
++		turn2 = motion.mTurn;
++	}
++	else if constexpr (Type2 == EMotionType::Kinematic)
++	{
++		move2 = inPass.mTime * ioLinearVelocity2;
++		turn2 = inPass.mTime * ioAngularVelocity2;
++	}
++
++	float gaps[MaxContactPoints];
++	for (uint32 i = 0; i < ioConstraint.mNumContactPoints; ++i)
++	{
++		WorldContactPoint<Type1, Type2> &wcp = ioConstraint.mContactPoints[i];
++		gaps[i] = wcp.mGap - wcp.mNonPenetrationConstraint.CalculateJv(move1, turn1, move2, turn2, ws_normal);
++
++		// Remember how hard it hit, before any of the points slows it down
++		if (ioConstraint.mCombinedRestitution > 0.0f && (ioConstraint.mPushedPoints & (1U << i)) == 0)
++		{
++			float speed = wcp.mNonPenetrationConstraint.CalculateJv(ioLinearVelocity1, ioAngularVelocity1, ioLinearVelocity2, ioAngularVelocity2, ws_normal);
++			if (gaps[i] <= speed * plan.mDeltaTime)
++			{
++				ioConstraint.mPushedPoints |= 1U << i;
++				wcp.mNonPenetrationConstraint.SetBias(speed > inPass.mMinVelocityForRestitution? -ioConstraint.mCombinedRestitution * speed : 0.0f);
++			}
++		}
++	}
++
++	for (uint32 i = 0; i < ioConstraint.mNumContactPoints; ++i)
++	{
++		ContactConstraintPart<Type1, Type2> &part = ioConstraint.mContactPoints[i].mNonPenetrationConstraint;
++		float jv = part.CalculateJv(ioLinearVelocity1, ioAngularVelocity1, ioLinearVelocity2, ioAngularVelocity2, ws_normal);
++		float lambda = part.GetTotalLambda();
++		if (gaps[i] > 0.0f)
++			lambda += part.GetEffectiveMass() * (jv - gaps[i] / plan.mDeltaTime); // They may still come this close
++		else if (inPass.mKind == SmallSteps::EPass::Push)
++		{
++			float bias = max(plan.mPushRate * min(gaps[i] + inPass.mSlop, 0.0f), -inPass.mMaxPushSpeed);
++			lambda += plan.mStiffness * part.GetEffectiveMass() * (jv - bias) - plan.mSoftness * lambda;
++		}
++		else
++			lambda += part.GetEffectiveMass() * jv;
++		if (part.SolveVelocityConstraintApplyLambda(ioLinearVelocity1, ioAngularVelocity1, ioLinearVelocity2, ioAngularVelocity2, ioConstraint.mInvMass1, ioConstraint.mInvMass2, ws_normal, max(lambda, 0.0f)))
++			any_impulse_applied = true;
++	}
++	return any_impulse_applied;
++}
++
++template <EMotionType Type1, EMotionType Type2>
++bool ContactConstraintManager::sSolveVelocityConstraint(ContactConstraintBase &ioConstraint, MotionProperties *ioMotionProperties1, MotionProperties *ioMotionProperties2, const SmallSteps::Pass *inPass)
+ {
+ 	ContactConstraint<Type1, Type2> &constraint = static_cast<ContactConstraint<Type1, Type2> &>(ioConstraint);
+ 
+@@ -1707,6 +1808,19 @@ bool ContactConstraintManager::sSolveVelocityConstraint(ContactConstraintBase &i
+ 	Vec3 linear_velocity1, angular_velocity1, linear_velocity2, angular_velocity2;
+ 	sGetVelocities<Type1, Type2>(ioMotionProperties1, ioMotionProperties2, linear_velocity1, angular_velocity1, linear_velocity2, angular_velocity2);
+ 
++	// Pillar: small steps have their own way with the non-penetration constraints
++	if (inPass != nullptr)
++	{
++		if (sSolveSmallStep<Type1, Type2>(constraint, ioMotionProperties1, ioMotionProperties2, linear_velocity1, angular_velocity1, linear_velocity2, angular_velocity2, *inPass))
++			any_impulse_applied = true;
++		if (inPass->mKind == SmallSteps::EPass::Bounce)
++		{
++			if (any_impulse_applied)
++				sSetVelocities<Type1, Type2>(ioMotionProperties1, ioMotionProperties2, linear_velocity1, angular_velocity1, linear_velocity2, angular_velocity2);
++			return any_impulse_applied;
++		}
++	}
++
+ 	bool linear_friction_active = constraint.mFrictionConstraint1.IsActive() || constraint.mFrictionConstraint2.IsActive();
+ 	bool angular_friction_active = constraint.mAngularFrictionConstraint.IsActive();
+ 
+@@ -1756,7 +1870,7 @@ bool ContactConstraintManager::sSolveVelocityConstraint(ContactConstraintBase &i
+ 		any_impulse_applied = true;
+ 
+ 	// Then apply all non-penetration constraints
+-	for (uint32 i = 0; i < constraint.mNumContactPoints; ++i)
++	for (uint32 i = 0; i < constraint.mNumContactPoints && inPass == nullptr; ++i)
+ 	{
+ 		WorldContactPoint<Type1, Type2> &wcp = constraint.mContactPoints[i];
+ 
+@@ -1778,12 +1892,12 @@ bool ContactConstraintManager::sSolveVelocityConstraint(ContactConstraintBase &i
+ 	return true;
+ }
+ 
+-bool ContactConstraintManager::SolveVelocityConstraints(const uint32 *inConstraintOffsetBegin, const uint32 *inConstraintOffsetEnd)
++bool ContactConstraintManager::SolveVelocityConstraints(const uint32 *inConstraintOffsetBegin, const uint32 *inConstraintOffsetEnd, const SmallSteps::Pass *inPass)
+ {
+ 	JPH_PROFILE_FUNCTION();
+ 
+ 	// Build dispatch table
+-	using DispatchFunc = bool (*)(ContactConstraintBase &, MotionProperties *, MotionProperties *);
++	using DispatchFunc = bool (*)(ContactConstraintBase &, MotionProperties *, MotionProperties *, const SmallSteps::Pass *);
+ 	static const DispatchFunc table[3][3] = {
+ 		{
+ 			nullptr, // Static vs static doesn't exist
+@@ -1822,14 +1936,14 @@ bool ContactConstraintManager::SolveVelocityConstraints(const uint32 *inConstrai
+ 		// Dispatch to the correct templated form
+ 		Body &body1 = *constraint.mBody1;
+ 		Body &body2 = *constraint.mBody2;
+-		any_impulse_applied |= table[(int)body1.GetMotionType()][(int)body2.GetMotionType()](constraint, body1.GetMotionPropertiesUnchecked(), body2.GetMotionPropertiesUnchecked());
++		any_impulse_applied |= table[(int)body1.GetMotionType()][(int)body2.GetMotionType()](constraint, body1.GetMotionPropertiesUnchecked(), body2.GetMotionPropertiesUnchecked(), inPass);
+ 	}
+ 
+ 	return any_impulse_applied;
+ }
+ 
+ template <EMotionType Type1, EMotionType Type2>
+-void ContactConstraintManager::sStoreAppliedImpulses(ContactConstraintBase &ioConstraint, ManifoldCache &inManifoldCache)
++void ContactConstraintManager::sStoreAppliedImpulses(ContactConstraintBase &ioConstraint, ManifoldCache &inManifoldCache, float inScale)
+ {
+ 	ContactConstraint<Type1, Type2> &constraint = static_cast<ContactConstraint<Type1, Type2> &>(ioConstraint);
+ 	CachedManifold &cached_manifold = inManifoldCache.FromHandle(constraint.mCachedManifoldHandle)->GetValue();
+@@ -1838,18 +1952,18 @@ void ContactConstraintManager::sStoreAppliedImpulses(ContactConstraintBase &ioCo
+ 	{
+ 		const WorldContactPoint<Type1, Type2> &wcp = constraint.mContactPoints[i];
+ 		CachedContactPoint &ccp = cached_manifold.mContactPoints[i];
+-		ccp.mNonPenetrationLambda = wcp.mNonPenetrationConstraint.GetTotalLambda();
++		ccp.mNonPenetrationLambda = inScale * wcp.mNonPenetrationConstraint.GetTotalLambda();
+ 	}
+ 
+-	cached_manifold.mFrictionLambda[0] = constraint.mFrictionConstraint1.GetTotalLambda();
+-	cached_manifold.mFrictionLambda[1] = constraint.mFrictionConstraint2.GetTotalLambda();
+-	cached_manifold.mAngularFrictionLambda = constraint.mAngularFrictionConstraint.GetTotalLambda();
++	cached_manifold.mFrictionLambda[0] = inScale * constraint.mFrictionConstraint1.GetTotalLambda();
++	cached_manifold.mFrictionLambda[1] = inScale * constraint.mFrictionConstraint2.GetTotalLambda();
++	cached_manifold.mAngularFrictionLambda = inScale * constraint.mAngularFrictionConstraint.GetTotalLambda();
+ }
+ 
+-void ContactConstraintManager::StoreAppliedImpulses(const uint32 *inConstraintOffsetBegin, const uint32 *inConstraintOffsetEnd) const
++void ContactConstraintManager::StoreAppliedImpulses(const uint32 *inConstraintOffsetBegin, const uint32 *inConstraintOffsetEnd, int inNumSmallSteps) const
+ {
+ 	// Build dispatch table
+-	using DispatchFunc = void (*)(ContactConstraintBase &, ManifoldCache &);
++	using DispatchFunc = void (*)(ContactConstraintBase &, ManifoldCache &, float);
+ 	static const DispatchFunc table[3][3] = {
+ 		{
+ 			nullptr, // Static vs static doesn't exist
+@@ -1885,7 +1999,7 @@ void ContactConstraintManager::StoreAppliedImpulses(const uint32 *inConstraintOf
+ 			next_constraint = nullptr;
+ 
+ 		// Dispatch to the correct templated form
+-		table[(int)constraint.mBody1->GetMotionType()][(int)constraint.mBody2->GetMotionType()](constraint, *mWriteCache);
++		table[(int)constraint.mBody1->GetMotionType()][(int)constraint.mBody2->GetMotionType()](constraint, *mWriteCache, float(inNumSmallSteps));
+ 	}
+ }
+ 
+@@ -2003,6 +2117,7 @@ void ContactConstraintManager::RecycleConstraintBuffer()
+ {
+ 	// Reset constraint array
+ 	mNumConstraintsAndNextConstraintOffset = 0;
++	mCanBounce.store(false, memory_order_relaxed);
+ 
+ 	// Store read / write cache
+ 	mReadCache = &mCache[mCacheWriteIdx ^ 1];
+diff --git a/Jolt/Physics/Constraints/ContactConstraintManager.h b/Jolt/Physics/Constraints/ContactConstraintManager.h
+index ed6f06d2..602fdece 100644
+--- a/Jolt/Physics/Constraints/ContactConstraintManager.h
++++ b/Jolt/Physics/Constraints/ContactConstraintManager.h
+@@ -16,6 +16,7 @@
+ #include <Jolt/Core/HashCombine.h>
+ #include <Jolt/Core/NonCopyable.h>
+ #include <Jolt/Math/Vector.h>
++#include <Jolt/Physics/SmallSteps.h>
+ 
+ JPH_SUPPRESS_WARNINGS_STD_BEGIN
+ #include <atomic>
+@@ -209,10 +210,15 @@ public:
+ 	/// e = the restitution coefficient, v_n^- is the normal velocity prior to the collision
+ 	///
+ 	/// Restitution is only applied when v_n^- is large enough and the points are moving towards collision
+-	bool						SolveVelocityConstraints(const uint32 *inConstraintOffsetBegin, const uint32 *inConstraintOffsetEnd);
++	/// inPass is for solving in small steps
++	bool						SolveVelocityConstraints(const uint32 *inConstraintOffsetBegin, const uint32 *inConstraintOffsetEnd, const SmallSteps::Pass *inPass = nullptr);
++
++	/// Pillar: if any of the contacts of this step may bounce
++	bool						CanBounce() const											{ return mCanBounce.load(memory_order_relaxed); }
+ 
+ 	/// Save back the lambdas to the contact cache for the next warm start
+-	void						StoreAppliedImpulses(const uint32 *inConstraintOffsetBegin, const uint32 *inConstraintOffsetEnd) const;
++	/// inNumSmallSteps converts the impulses of one small step to those of a whole step
++	void						StoreAppliedImpulses(const uint32 *inConstraintOffsetBegin, const uint32 *inConstraintOffsetEnd, int inNumSmallSteps = 1) const;
+ 
+ 	/// Solve position constraints.
+ 	/// This is using the approach described in 'Modeling and Solving Constraints' by Erin Catto presented at GDC 2007.
+@@ -445,6 +451,9 @@ private:
+ 
+ 		/// Distance between the friction center and this contact point
+ 		float					mDistanceToFrictionCenter;
++
++		/// Pillar: distance between the bodies at the start of the step, negative if they overlap. Only for small steps.
++		float					mGap;
+ 	};
+ 
+ 	class ContactConstraintBase
+@@ -476,6 +485,8 @@ private:
+ 		float					mInvInertiaScale2;
+ 		uint32					mCachedManifoldHandle;
+ 		uint32					mNumContactPoints;
++		uint32					mPushedPoints;										///< Pillar: a bit for each contact point that was hit in one of the small steps
++		float					mCombinedRestitution;								///< Pillar: for small steps
+ 	};
+ 
+ 	/// Contact constraint class, used for solving penetrations
+@@ -500,7 +511,8 @@ private:
+ 
+ public:
+ 	/// Maximum size a single constraint can take
+-	static constexpr uint32		cMaxConstraintSize = sizeof(ContactConstraint<EMotionType::Dynamic, EMotionType::Dynamic>) + (MaxContactPoints - 1) * sizeof(WorldContactPoint<EMotionType::Dynamic, EMotionType::Dynamic>);
++	/// (Pillar: with room for the rounding up in CreateConstraint)
++	static constexpr uint32		cMaxConstraintSize = sizeof(ContactConstraint<EMotionType::Dynamic, EMotionType::Dynamic>) + (MaxContactPoints - 1) * sizeof(WorldContactPoint<EMotionType::Dynamic, EMotionType::Dynamic>) + alignof(ContactConstraint<EMotionType::Dynamic, EMotionType::Dynamic>);
+ 
+ 	/// The maximum value that can be passed to Init for inMaxContactConstraints. Note you should really use a lower value, using this value will cost a lot of memory!
+ 	static constexpr uint		cMaxContactConstraintsLimit = ~uint(0) / cMaxConstraintSize;
+@@ -535,11 +547,15 @@ private:
+ 
+ 	/// Internal helper function to solve a single velocity constraint. Templated to the motion type to reduce the amount of branches and calculations.
+ 	template <EMotionType Type1, EMotionType Type2>
+-	static bool					sSolveVelocityConstraint(ContactConstraintBase &ioConstraint, MotionProperties *ioMotionProperties1, MotionProperties *ioMotionProperties2);
++	static bool					sSolveVelocityConstraint(ContactConstraintBase &ioConstraint, MotionProperties *ioMotionProperties1, MotionProperties *ioMotionProperties2, const SmallSteps::Pass *inPass);
++
++	/// Pillar: goes through the non-penetration constraints of one contact in small steps
++	template <EMotionType Type1, EMotionType Type2>
++	static bool					sSolveSmallStep(ContactConstraint<Type1, Type2> &ioConstraint, const MotionProperties *inMotionProperties1, const MotionProperties *inMotionProperties2, Vec3 &ioLinearVelocity1, Vec3 &ioAngularVelocity1, Vec3 &ioLinearVelocity2, Vec3 &ioAngularVelocity2, const SmallSteps::Pass &inPass);
+ 
+ 	/// Internal helper function to store lambdas applied during sSolveVelocityConstraint.
+ 	template <EMotionType Type1, EMotionType Type2>
+-	static void					sStoreAppliedImpulses(ContactConstraintBase &ioConstraint, ManifoldCache &inManifoldCache);
++	static void					sStoreAppliedImpulses(ContactConstraintBase &ioConstraint, ManifoldCache &inManifoldCache, float inScale);
+ 
+ 	/// Internal helper function to solve a single position constraint. Templated to the motion type to reduce the amount of branches and calculations.
+ 	template <EMotionType Type1, EMotionType Type2>
+@@ -548,6 +564,9 @@ private:
+ 	/// The main physics settings instance
+ 	const PhysicsSettings &		mPhysicsSettings;
+ 
++	/// Pillar: set when a contact may bounce, so that the pass for it can be left out otherwise
++	atomic<bool>				mCanBounce { false };
++
+ 	/// Listener that is notified whenever a contact point between two bodies is added/updated/removed
+ 	ContactListener *			mContactListener = nullptr;
+ 
+diff --git a/Jolt/Physics/LargeIslandSplitter.cpp b/Jolt/Physics/LargeIslandSplitter.cpp
+index a34ca748..92977f99 100644
+--- a/Jolt/Physics/LargeIslandSplitter.cpp
++++ b/Jolt/Physics/LargeIslandSplitter.cpp
+@@ -16,7 +16,7 @@
+ 
+ JPH_NAMESPACE_BEGIN
+ 
+-LargeIslandSplitter::EStatus LargeIslandSplitter::Splits::FetchNextBatch(uint32 &outConstraintsBegin, uint32 &outConstraintsEnd, uint32 &outContactsBegin, uint32 &outContactsEnd, bool &outFirstIteration)
++LargeIslandSplitter::EStatus LargeIslandSplitter::Splits::FetchNextBatch(uint32 &outConstraintsBegin, uint32 &outConstraintsEnd, uint32 &outContactsBegin, uint32 &outContactsEnd, int &outIteration)
+ {
+ 	{
+ 		// First check if we can get a new batch (doing a read to avoid hammering an atomic with an atomic subtract)
+@@ -70,7 +70,7 @@ LargeIslandSplitter::EStatus LargeIslandSplitter::Splits::FetchNextBatch(uint32
+ 			outConstraintsEnd = split.mConstraintBufferEnd;
+ 			outContactsBegin = split.mContactBufferBegin;
+ 			outContactsEnd = split.mContactBufferEnd;
+-			outFirstIteration = iteration == 0;
++			outIteration = iteration;
+ 			return EStatus::BatchRetrieved;
+ 		}
+ 		else
+@@ -116,11 +116,12 @@ LargeIslandSplitter::EStatus LargeIslandSplitter::Splits::FetchNextBatch(uint32
+ 		outContactsEnd = 0;
+ 	}
+ 
+-	outFirstIteration = iteration == 0;
++	outIteration = iteration;
+ 	return EStatus::BatchRetrieved;
+ }
+ 
+-void LargeIslandSplitter::Splits::MarkBatchProcessed(uint inNumProcessed, bool &outLastIteration, bool &outFinalBatch)
++template <class FinishIteration>
++void LargeIslandSplitter::Splits::MarkBatchProcessed(uint inNumProcessed, bool &outLastIteration, bool &outFinalBatch, const FinishIteration &inFinishIteration)
+ {
+ 	// We fetched this batch, nobody should change the split and or iteration until we mark the last batch as processed so we can safely get the current status
+ 	uint64 status = mStatus.load(memory_order_relaxed);
+@@ -147,6 +148,7 @@ void LargeIslandSplitter::Splits::MarkBatchProcessed(uint inNumProcessed, bool &
+ 		mItemsProcessed.store(0, memory_order_release);
+ 
+ 		// Determine next split
++		int finished_iteration = iteration;
+ 		do
+ 		{
+ 			if (split_index == cNonParallelSplitIdx)
+@@ -168,6 +170,9 @@ void LargeIslandSplitter::Splits::MarkBatchProcessed(uint inNumProcessed, bool &
+ 		while (iteration < mNumIterations
+ 			&& mSplits[split_index].GetNumItems() == 0); // We don't support processing empty splits, skip to the next split in this case
+ 
++		if (iteration != finished_iteration)
++			inFinishIteration(finished_iteration);
++
+ 		mStatus.store((uint64(iteration) << StatusIterationShift) | (uint64(split_index) << StatusSplitShift), memory_order_release);
+ 	}
+ 
+@@ -284,7 +289,7 @@ uint LargeIslandSplitter::AssignToNonParallelSplit(const Body *inBody)
+ 	return cNonParallelSplitIdx;
+ }
+ 
+-bool LargeIslandSplitter::SplitIsland(uint32 inIslandIndex, const IslandBuilder &inIslandBuilder, const BodyManager &inBodyManager, const ContactConstraintManager &inContactManager, Constraint **inActiveConstraints, CalculateSolverSteps &ioStepsCalculator)
++bool LargeIslandSplitter::SplitIsland(uint32 inIslandIndex, const IslandBuilder &inIslandBuilder, const BodyManager &inBodyManager, const ContactConstraintManager &inContactManager, Constraint **inActiveConstraints, CalculateSolverSteps &ioStepsCalculator, SmallSteps &ioSmallSteps)
+ {
+ 	// Get the contacts in this island
+ 	uint32 *contacts_start, *contacts_end;
+@@ -363,6 +368,14 @@ bool LargeIslandSplitter::SplitIsland(uint32 inIslandIndex, const IslandBuilder
+ 	splits.mNumVelocitySteps = ioStepsCalculator.GetNumVelocitySteps();
+ 	splits.mNumPositionSteps = ioStepsCalculator.GetNumPositionSteps();
+ 	splits.mItemsProcessed.store(0, memory_order_release);
++	splits.mPlan = SmallSteps::Plan();
++	if (ioSmallSteps.IsOn() && num_constraints_in_island == 0)
++	{
++		splits.mPlan = ioSmallSteps.MakePlan(0, inContactManager.CanBounce()); // Too large for extra steps
++		splits.mNumIterations = splits.mPlan.mNumIterations;
++		splits.mNumPositionSteps = 1; // There is nothing to solve, but the bodies need to be finished
++		ioSmallSteps.FinishIteration(splits.mPlan, -1, inIslandIndex);
++	}
+ 
+ 	// Allocate space to store the sorted constraint and contact indices per split
+ 	uint32 *constraint_buffer_cur[cNumSplits], *contact_buffer_cur[cNumSplits];
+@@ -489,7 +502,7 @@ bool LargeIslandSplitter::SplitIsland(uint32 inIslandIndex, const IslandBuilder
+ 	return true;
+ }
+ 
+-LargeIslandSplitter::EStatus LargeIslandSplitter::FetchNextBatch(uint &outSplitIslandIndex, uint32 *&outConstraintsBegin, uint32 *&outConstraintsEnd, uint32 *&outContactsBegin, uint32 *&outContactsEnd, bool &outFirstIteration)
++LargeIslandSplitter::EStatus LargeIslandSplitter::FetchNextBatch(uint &outSplitIslandIndex, uint32 *&outConstraintsBegin, uint32 *&outConstraintsEnd, uint32 *&outContactsBegin, uint32 *&outContactsEnd, int &outIteration)
+ {
+ 	// We can't be done when all islands haven't been submitted yet
+ 	uint num_splits_created = mNextSplitIsland.load(memory_order_acquire);
+@@ -498,7 +511,7 @@ LargeIslandSplitter::EStatus LargeIslandSplitter::FetchNextBatch(uint &outSplitI
+ 	// Loop over all split islands to find work
+ 	uint32 constraints_begin, constraints_end, contacts_begin, contacts_end;
+ 	for (Splits *s = mSplitIslands; s < mSplitIslands + num_splits_created; ++s)
+-		switch (s->FetchNextBatch(constraints_begin, constraints_end, contacts_begin, contacts_end, outFirstIteration))
++		switch (s->FetchNextBatch(constraints_begin, constraints_end, contacts_begin, contacts_end, outIteration))
+ 		{
+ 		case EStatus::AllBatchesDone:
+ 			break;
+@@ -519,13 +532,17 @@ LargeIslandSplitter::EStatus LargeIslandSplitter::FetchNextBatch(uint &outSplitI
+ 	return all_done? EStatus::AllBatchesDone : EStatus::WaitingForBatch;
+ }
+ 
+-void LargeIslandSplitter::MarkBatchProcessed(uint inSplitIslandIndex, const uint32 *inConstraintsBegin, const uint32 *inConstraintsEnd, const uint32 *inContactsBegin, const uint32 *inContactsEnd, bool &outLastIteration, bool &outFinalBatch)
++void LargeIslandSplitter::MarkBatchProcessed(uint inSplitIslandIndex, const uint32 *inConstraintsBegin, const uint32 *inConstraintsEnd, const uint32 *inContactsBegin, const uint32 *inContactsEnd, bool &outLastIteration, bool &outFinalBatch, SmallSteps *ioSmallSteps)
+ {
+ 	uint num_items_processed = uint(inConstraintsEnd - inConstraintsBegin) + uint(inContactsEnd - inContactsBegin);
+ 
+ 	JPH_ASSERT(inSplitIslandIndex < mNextSplitIsland.load(memory_order_relaxed));
+ 	Splits &splits = mSplitIslands[inSplitIslandIndex];
+-	splits.MarkBatchProcessed(num_items_processed, outLastIteration, outFinalBatch);
++	splits.MarkBatchProcessed(num_items_processed, outLastIteration, outFinalBatch, [&](int inIteration)
++		{
++			if (ioSmallSteps != nullptr && splits.mPlan.mNumSteps > 0)
++				ioSmallSteps->FinishIteration(splits.mPlan, inIteration, splits.mIslandIndex);
++		});
+ }
+ 
+ void LargeIslandSplitter::PrepareForSolvePositions()
+diff --git a/Jolt/Physics/LargeIslandSplitter.h b/Jolt/Physics/LargeIslandSplitter.h
+index 4a7169c6..8d8fda51 100644
+--- a/Jolt/Physics/LargeIslandSplitter.h
++++ b/Jolt/Physics/LargeIslandSplitter.h
+@@ -5,6 +5,7 @@
+ 
+ #include <Jolt/Core/NonCopyable.h>
+ #include <Jolt/Core/Atomics.h>
++#include <Jolt/Physics/SmallSteps.h>
+ 
+ JPH_NAMESPACE_BEGIN
+ 
+@@ -92,10 +93,12 @@ public:
+ 		}
+ 
+ 		/// Fetch the next batch to process
+-		EStatus				FetchNextBatch(uint32 &outConstraintsBegin, uint32 &outConstraintsEnd, uint32 &outContactsBegin, uint32 &outContactsEnd, bool &outFirstIteration);
++		EStatus				FetchNextBatch(uint32 &outConstraintsBegin, uint32 &outConstraintsEnd, uint32 &outContactsBegin, uint32 &outContactsEnd, int &outIteration);
+ 
+ 		/// Mark a batch as processed
+-		void				MarkBatchProcessed(uint inNumProcessed, bool &outLastIteration, bool &outFinalBatch);
++		/// inFinishIteration is called with the number of an iteration when it is done and before the next one starts
++		template <class FinishIteration>
++		void				MarkBatchProcessed(uint inNumProcessed, bool &outLastIteration, bool &outFinalBatch, const FinishIteration &inFinishIteration);
+ 
+ 		enum EIterationStatus : uint64
+ 		{
+@@ -127,6 +130,7 @@ public:
+ 		int					mNumIterations;										///< Number of iterations to do
+ 		int					mNumVelocitySteps;									///< Number of velocity steps to do (cached for 2nd sub step)
+ 		int					mNumPositionSteps;									///< Number of position steps to do
++		SmallSteps::Plan	mPlan;												///< Pillar: if and how the island is solved in small steps
+ 		atomic<uint64>		mStatus;											///< Status of the split, see EIterationStatus
+ 		atomic<uint>		mItemsProcessed;									///< Number of items that have been marked as processed
+ 	};
+@@ -145,13 +149,19 @@ public:
+ 	uint					AssignToNonParallelSplit(const Body *inBody);
+ 
+ 	/// Splits up an island, the created splits will be added to the list of batches and can be fetched with FetchNextBatch. Returns false if the island did not need splitting.
+-	bool					SplitIsland(uint32 inIslandIndex, const IslandBuilder &inIslandBuilder, const BodyManager &inBodyManager, const ContactConstraintManager &inContactManager, Constraint **inActiveConstraints, CalculateSolverSteps &ioStepsCalculator);
++	bool					SplitIsland(uint32 inIslandIndex, const IslandBuilder &inIslandBuilder, const BodyManager &inBodyManager, const ContactConstraintManager &inContactManager, Constraint **inActiveConstraints, CalculateSolverSteps &ioStepsCalculator, SmallSteps &ioSmallSteps);
+ 
+ 	/// Fetch the next batch to process, returns a handle in outSplitIslandIndex that must be provided to MarkBatchProcessed when complete
+-	EStatus					FetchNextBatch(uint &outSplitIslandIndex, uint32 *&outConstraintsBegin, uint32 *&outConstraintsEnd, uint32 *&outContactsBegin, uint32 *&outContactsEnd, bool &outFirstIteration);
++	EStatus					FetchNextBatch(uint &outSplitIslandIndex, uint32 *&outConstraintsBegin, uint32 *&outConstraintsEnd, uint32 *&outContactsBegin, uint32 *&outContactsEnd, int &outIteration);
+ 
+ 	/// Mark a batch as processed
+-	void					MarkBatchProcessed(uint inSplitIslandIndex, const uint32 *inConstraintsBegin, const uint32 *inConstraintsEnd, const uint32 *inContactsBegin, const uint32 *inContactsEnd, bool &outLastIteration, bool &outFinalBatch);
++	void					MarkBatchProcessed(uint inSplitIslandIndex, const uint32 *inConstraintsBegin, const uint32 *inConstraintsEnd, const uint32 *inContactsBegin, const uint32 *inContactsEnd, bool &outLastIteration, bool &outFinalBatch, SmallSteps *ioSmallSteps = nullptr);
++
++	/// Pillar: if and how a split island is solved in small steps
++	inline const SmallSteps::Plan &GetPlan(uint inSplitIslandIndex) const
++	{
++		return mSplitIslands[inSplitIslandIndex].mPlan;
++	}
+ 
+ 	/// Get the island index of the island that was split for a particular split island index
+ 	inline uint32			GetIslandIndex(uint inSplitIslandIndex) const
+diff --git a/Jolt/Physics/PhysicsSettings.h b/Jolt/Physics/PhysicsSettings.h
+index bf70053c..3c30ca77 100644
+--- a/Jolt/Physics/PhysicsSettings.h
++++ b/Jolt/Physics/PhysicsSettings.h
+@@ -86,6 +86,19 @@ struct PhysicsSettings
+ 	/// Number of solver position iterations to run
+ 	uint		mNumPositionSteps = 2;
+ 
++	/// Pillar: solve touches in this many small steps instead of in mNumVelocitySteps passes, see SmallSteps. 0 turns it off.
++	/// A body that overrides the number of velocity steps gets one small step for each 3 of them, if that is more and it is not in a large island.
++	uint		mNumSmallSteps = 0;
++
++	/// Pillar: how stiff touches are in small steps. Higher sinks in less, but is less calm. (unit: Hz)
++	float		mSmallStepsFrequency = 120.0f;
++
++	/// Pillar: how far things may sink into each other in small steps (unit: meters)
++	float		mSmallStepsSlop = 0.005f;
++
++	/// Pillar: how fast small steps push things out of each other (unit: m/s)
++	float		mSmallStepsMaxPushSpeed = 1.0f;
++
+ 	/// Minimal velocity needed before a collision can be elastic. If the relative velocity between colliding objects
+ 	/// in the direction of the contact normal is lower than this, the restitution will be zero regardless of the configured
+ 	/// value. This lets an object settle sooner. Must be a positive number. (unit: m)
+diff --git a/Jolt/Physics/PhysicsSystem.cpp b/Jolt/Physics/PhysicsSystem.cpp
+index 6cf2b077..77f3fab0 100644
+--- a/Jolt/Physics/PhysicsSystem.cpp
++++ b/Jolt/Physics/PhysicsSystem.cpp
+@@ -233,6 +233,7 @@ EPhysicsUpdateError PhysicsSystem::Update(float inDeltaTime, int inCollisionStep
+ 	context.mStepDeltaTime = step_delta_time;
+ 	context.mWarmStartImpulseRatio = warm_start_impulse_ratio;
+ 	context.mSteps.resize(inCollisionSteps);
++	mSmallSteps.Prepare(mPhysicsSettings, step_delta_time, mIslandBuilder, mBodyManager);
+ 
+ 	// Allocate space for body pairs
+ 	JPH_ASSERT(context.mBodyPairs == nullptr);
+@@ -793,11 +794,19 @@ void PhysicsSystem::JobApplyGravity(const PhysicsUpdateContext *ioContext, Physi
+ 			{
+ 				MotionProperties *mp = body.GetMotionProperties();
+ 				Quat rotation = body.GetRotation();
++				Vec3 old_linear_velocity = mp->GetLinearVelocity(), old_angular_velocity = mp->GetAngularVelocity();
+ 
+ 				if (body.GetApplyGyroscopicForce())
+ 					mp->ApplyGyroscopicForceInternal(rotation, delta_time);
+ 
+ 				mp->ApplyForceTorqueAndDragInternal(rotation, mGravity, delta_time);
++
++				if (mSmallSteps.IsOn())
++				{
++					SmallSteps::Motion &motion = mSmallSteps.GetMotion(active_body_idx);
++					motion.mLinearGain = mp->GetLinearVelocity() - old_linear_velocity;
++					motion.mAngularGain = mp->GetAngularVelocity() - old_angular_velocity;
++				}
+ 			}
+ 			active_body_idx++;
+ 		}
+@@ -1419,10 +1428,10 @@ void PhysicsSystem::JobSolveVelocityConstraints(PhysicsUpdateContext *ioContext,
+ 		// First try to get work from large islands
+ 		if (check_split_islands)
+ 		{
+-			bool first_iteration;
++			int iteration;
+ 			uint split_island_index;
+ 			uint32 *constraints_begin, *constraints_end, *contacts_begin, *contacts_end;
+-			switch (mLargeIslandSplitter.FetchNextBatch(split_island_index, constraints_begin, constraints_end, contacts_begin, contacts_end, first_iteration))
++			switch (mLargeIslandSplitter.FetchNextBatch(split_island_index, constraints_begin, constraints_end, contacts_begin, contacts_end, iteration))
+ 			{
+ 			case LargeIslandSplitter::EStatus::BatchRetrieved:
+ 				{
+@@ -1430,7 +1439,10 @@ void PhysicsSystem::JobSolveVelocityConstraints(PhysicsUpdateContext *ioContext,
+ 					uint64 start_tick = GetProcessorTickCount();
+ 				#endif
+ 
+-					if (first_iteration)
++					const SmallSteps::Plan &plan = mLargeIslandSplitter.GetPlan(split_island_index);
++					if (plan.mNumSteps > 0)
++						SolveSmallStep(plan, iteration, contacts_begin, contacts_end, warm_start_impulse_ratio);
++					else if (iteration == 0)
+ 					{
+ 						// Iteration 0 is used to warm start the batch (we added 1 to the number of iterations in LargeIslandSplitter::SplitIsland)
+ 						DummyCalculateSolverSteps dummy;
+@@ -1446,11 +1458,11 @@ void PhysicsSystem::JobSolveVelocityConstraints(PhysicsUpdateContext *ioContext,
+ 
+ 					// Mark the batch as processed
+ 					bool last_iteration, final_batch;
+-					mLargeIslandSplitter.MarkBatchProcessed(split_island_index, constraints_begin, constraints_end, contacts_begin, contacts_end, last_iteration, final_batch);
++					mLargeIslandSplitter.MarkBatchProcessed(split_island_index, constraints_begin, constraints_end, contacts_begin, contacts_end, last_iteration, final_batch, &mSmallSteps);
+ 
+ 					// Save back the lambdas in the contact cache for the warm start of the next physics update
+ 					if (last_iteration)
+-						mContactManager.StoreAppliedImpulses(contacts_begin, contacts_end);
++						mContactManager.StoreAppliedImpulses(contacts_begin, contacts_end, max(plan.mNumSteps, 1));
+ 
+ 				#ifdef JPH_TRACK_SIMULATION_STATS
+ 					uint64 num_ticks = GetProcessorTickCount() - start_tick;
+@@ -1525,12 +1537,18 @@ void PhysicsSystem::JobSolveVelocityConstraints(PhysicsUpdateContext *ioContext,
+ 		#endif
+ 			CalculateSolverSteps steps_calculator(mPhysicsSettings);
+ 			if (!mPhysicsSettings.mUseLargeIslandSplitter
+-				|| !mLargeIslandSplitter.SplitIsland(island_idx, mIslandBuilder, mBodyManager, mContactManager, active_constraints, steps_calculator))
++				|| !mLargeIslandSplitter.SplitIsland(island_idx, mIslandBuilder, mBodyManager, mContactManager, active_constraints, steps_calculator, mSmallSteps))
+ 			{
+ 			#ifdef JPH_TRACK_SIMULATION_STATS
+ 				is_large_island = false;
+ 			#endif
+ 
++				if (mSmallSteps.IsOn() && !has_constraints)
++				{
++					SolveInSmallSteps(island_idx, contacts_begin, contacts_end, warm_start_impulse_ratio);
++					continue;
++				}
++
+ 				// We didn't create a split, just run the solver now for this entire island. Begin by warm starting.
+ 				ConstraintManager::sWarmStartVelocityConstraints(active_constraints, constraints_begin, constraints_end, warm_start_impulse_ratio, steps_calculator);
+ 				mContactManager.WarmStartVelocityConstraints(contacts_begin, contacts_end, warm_start_impulse_ratio, steps_calculator);
+@@ -1576,6 +1594,46 @@ void PhysicsSystem::JobSolveVelocityConstraints(PhysicsUpdateContext *ioContext,
+ 
+ JPH_SUPPRESS_WARNING_POP
+ 
++void PhysicsSystem::SolveSmallStep(const SmallSteps::Plan &inPlan, int inIteration, const uint32 *inContactsBegin, const uint32 *inContactsEnd, float inWarmStartImpulseRatio)
++{
++	SmallSteps::Pass pass = mSmallSteps.GetPass(inPlan, inIteration);
++	if (pass.mKind == SmallSteps::EPass::WarmStart)
++	{
++		// The impulses of the previous step are those of a whole step
++		DummyCalculateSolverSteps dummy;
++		mContactManager.WarmStartVelocityConstraints(inContactsBegin, inContactsEnd, inIteration == 0? inWarmStartImpulseRatio / float(inPlan.mNumSteps) : 1.0f, dummy);
++	}
++	else
++		mContactManager.SolveVelocityConstraints(inContactsBegin, inContactsEnd, &pass);
++}
++
++void PhysicsSystem::SolveInSmallSteps(uint32 inIslandIndex, const uint32 *inContactsBegin, const uint32 *inContactsEnd, float inWarmStartImpulseRatio)
++{
++	// See if a body wants more steps than the others
++	CalculateSolverSteps steps_calculator(mPhysicsSettings);
++	BodyID *bodies_begin, *bodies_end;
++	mIslandBuilder.GetBodiesInIsland(inIslandIndex, bodies_begin, bodies_end);
++	for (const BodyID *id = bodies_begin; id < bodies_end; ++id)
++	{
++		const Body &body = mBodyManager.GetBody(*id);
++		if (body.IsDynamic())
++			steps_calculator(body.GetMotionPropertiesUnchecked());
++	}
++	steps_calculator.Finalize();
++	SmallSteps::Plan plan = mSmallSteps.MakePlan(steps_calculator.GetNumVelocitySteps(), mContactManager.CanBounce());
++
++	mSmallSteps.FinishIteration(plan, -1, inIslandIndex);
++	for (int iteration = 0; iteration < plan.mNumIterations; ++iteration)
++	{
++		SolveSmallStep(plan, iteration, inContactsBegin, inContactsEnd, inWarmStartImpulseRatio);
++		mSmallSteps.FinishIteration(plan, iteration, inIslandIndex);
++	}
++	mContactManager.StoreAppliedImpulses(inContactsBegin, inContactsEnd, plan.mNumSteps);
++
++	// The small steps have pushed everything apart
++	mIslandBuilder.SetNumPositionSteps(inIslandIndex, 0);
++}
++
+ void PhysicsSystem::JobPreIntegrateVelocity(PhysicsUpdateContext *ioContext, PhysicsUpdateContext::Step *ioStep)
+ {
+ 	// Reserve enough space for all bodies that may need a cast
+@@ -1645,11 +1703,24 @@ void PhysicsSystem::JobIntegrateVelocity(const PhysicsUpdateContext *ioContext,
+ 			// time step) resulting in a lot of stolen time and the body appearing to be frozen in an unnatural pose (like it is glued at an angle to the surface). (2) obviously has some negative side effects
+ 			// too as simulating the rotation first may cause it to tunnel through a small object that the linear cast might have otherwise detected. In any case a linear cast is not good for detecting
+ 			// tunneling due to angular rotation, so we don't care about that too much (you'd need a full cast to take angular effects into account).
+-			body.AddRotationStep(body.GetAngularVelocity() * delta_time);
++			Vec3 delta_rot = body.GetAngularVelocity() * delta_time;
+ 
+ 			// Get delta position
+ 			Vec3 delta_pos = body.GetLinearVelocity() * delta_time;
+ 
++			if (mSmallSteps.IsOn())
++			{
++				// Go where the small steps went, and leave everything empty for the next step
++				SmallSteps::Motion &motion = mSmallSteps.GetMotion(active_body_idx);
++				if (motion.mIsUsed)
++				{
++					delta_rot = motion.mTurn;
++					delta_pos = motion.mMove;
++				}
++				motion = SmallSteps::Motion();
++			}
++			body.AddRotationStep(delta_rot);
++
+ 			// If the position should be updated (or if it is delayed because of CCD)
+ 			bool update_position = true;
+ 
+@@ -2551,10 +2622,10 @@ void PhysicsSystem::JobSolvePositionConstraints(PhysicsUpdateContext *ioContext,
+ 		// First try to get work from large islands
+ 		if (check_split_islands)
+ 		{
+-			bool first_iteration;
++			int iteration;
+ 			uint split_island_index;
+ 			uint32 *constraints_begin, *constraints_end, *contacts_begin, *contacts_end;
+-			switch (mLargeIslandSplitter.FetchNextBatch(split_island_index, constraints_begin, constraints_end, contacts_begin, contacts_end, first_iteration))
++			switch (mLargeIslandSplitter.FetchNextBatch(split_island_index, constraints_begin, constraints_end, contacts_begin, contacts_end, iteration))
+ 			{
+ 			case LargeIslandSplitter::EStatus::BatchRetrieved:
+ 				{
+@@ -2563,8 +2634,11 @@ void PhysicsSystem::JobSolvePositionConstraints(PhysicsUpdateContext *ioContext,
+ 				#endif
+ 
+ 					// Solve the batch
+-					ConstraintManager::sSolvePositionConstraints(active_constraints, constraints_begin, constraints_end, delta_time, baumgarte);
+-					mContactManager.SolvePositionConstraints(contacts_begin, contacts_end);
++					if (mLargeIslandSplitter.GetPlan(split_island_index).mNumSteps == 0)
++					{
++						ConstraintManager::sSolvePositionConstraints(active_constraints, constraints_begin, constraints_end, delta_time, baumgarte);
++						mContactManager.SolvePositionConstraints(contacts_begin, contacts_end);
++					}
+ 
+ 					// Mark the batch as processed
+ 					bool last_iteration, final_batch;
+diff --git a/Jolt/Physics/PhysicsSystem.h b/Jolt/Physics/PhysicsSystem.h
+index b244a516..119df811 100644
+--- a/Jolt/Physics/PhysicsSystem.h
++++ b/Jolt/Physics/PhysicsSystem.h
+@@ -277,6 +277,10 @@ private:
+ 	void						JobFinalizeIslands(PhysicsUpdateContext *ioContext);
+ 	void						JobBodySetIslandIndex();
+ 	void						JobSolveVelocityConstraints(PhysicsUpdateContext *ioContext, PhysicsUpdateContext::Step *ioStep);
++
++	/// Pillar: one time through the contacts of an island, or a part of it, in small steps
++	void						SolveSmallStep(const SmallSteps::Plan &inPlan, int inIteration, const uint32 *inContactsBegin, const uint32 *inContactsEnd, float inWarmStartImpulseRatio);
++	void						SolveInSmallSteps(uint32 inIslandIndex, const uint32 *inContactsBegin, const uint32 *inContactsEnd, float inWarmStartImpulseRatio);
+ 	void						JobPreIntegrateVelocity(PhysicsUpdateContext *ioContext, PhysicsUpdateContext::Step *ioStep);
+ 	void						JobIntegrateVelocity(const PhysicsUpdateContext *ioContext, PhysicsUpdateContext::Step *ioStep);
+ 	void						JobPostIntegrateVelocity(PhysicsUpdateContext *ioContext, PhysicsUpdateContext::Step *ioStep) const;
+@@ -381,6 +385,9 @@ private:
+ 	/// Will split large islands into smaller groups of bodies that can be processed in parallel
+ 	LargeIslandSplitter			mLargeIslandSplitter;
+ 
++	/// Pillar: for solving in small steps
++	SmallSteps					mSmallSteps;
++
+ 	/// Mutex protecting mStepListeners
+ 	Mutex						mStepListenersMutex;
+ 
+diff --git a/Jolt/Physics/SmallSteps.cpp b/Jolt/Physics/SmallSteps.cpp
+new file mode 100644
+index 00000000..c5923564
+--- /dev/null
++++ b/Jolt/Physics/SmallSteps.cpp
+@@ -0,0 +1,101 @@
++// Part of Pillar, not of Jolt. See patches/jolt in Pillar's repository.
++// SPDX-License-Identifier: MIT
++
++#include <Jolt/Jolt.h>
++
++#include <Jolt/Physics/SmallSteps.h>
++#include <Jolt/Physics/Body/BodyManager.h>
++#include <Jolt/Physics/IslandBuilder.h>
++#include <Jolt/Physics/PhysicsSettings.h>
++
++JPH_NAMESPACE_BEGIN
++
++void SmallSteps::Prepare(const PhysicsSettings &inSettings, float inDeltaTime, const IslandBuilder &inIslandBuilder, const BodyManager &inBodyManager)
++{
++	mIslandBuilder = &inIslandBuilder;
++	mBodyManager = &inBodyManager;
++	mNumSteps = int(inSettings.mNumSmallSteps);
++	mNumVelocitySteps = inSettings.mNumVelocitySteps;
++	mDeltaTime = inDeltaTime;
++	mFrequency = inSettings.mSmallStepsFrequency;
++	mSlop = inSettings.mSmallStepsSlop;
++	mMaxPushSpeed = inSettings.mSmallStepsMaxPushSpeed;
++	mMinVelocityForRestitution = inSettings.mMinVelocityForRestitution;
++	if (mNumSteps > 0 && mMotions.size() < inBodyManager.GetMaxBodies())
++		mMotions.resize(inBodyManager.GetMaxBodies());
++}
++
++SmallSteps::Plan SmallSteps::MakePlan(uint inNumVelocitySteps, bool inCanBounce) const
++{
++	Plan plan;
++	plan.mNumSteps = mNumSteps;
++	if (inNumVelocitySteps > mNumVelocitySteps)
++		plan.mNumSteps = max(mNumSteps, int(inNumVelocitySteps + cPassesPerStep - 1) / cPassesPerStep);
++	plan.mNumIterations = plan.mNumSteps * cPassesPerStep + int(inCanBounce);
++	plan.mDeltaTime = mDeltaTime / float(plan.mNumSteps);
++
++	// Touches are very stiff and strongly damped springs. Four small steps per swing is the least that stays stable.
++	constexpr float cDamping = 10.0f;
++	float omega = 2.0f * JPH_PI * min(mFrequency, 0.25f / plan.mDeltaTime);
++	float a1 = 2.0f * cDamping + plan.mDeltaTime * omega;
++	float a2 = plan.mDeltaTime * omega * a1;
++	plan.mPushRate = omega / a1;
++	plan.mSoftness = 1.0f / (1.0f + a2);
++	plan.mStiffness = a2 * plan.mSoftness;
++	return plan;
++}
++
++SmallSteps::Pass SmallSteps::GetPass(const Plan &inPlan, int inIteration) const
++{
++	int step = inIteration / cPassesPerStep;
++	Pass pass;
++	pass.mPlan = &inPlan;
++	pass.mMotions = mMotions.data();
++	pass.mKind = step < inPlan.mNumSteps? EPass(inIteration % cPassesPerStep) : EPass::Bounce;
++	pass.mTime = inPlan.mDeltaTime * float(pass.mKind == EPass::Settle? step + 1 : step);
++	pass.mSlop = mSlop;
++	pass.mMaxPushSpeed = mMaxPushSpeed;
++	pass.mMinVelocityForRestitution = mMinVelocityForRestitution;
++	return pass;
++}
++
++void SmallSteps::FinishIteration(const Plan &inPlan, int inIteration, uint32 inIslandIndex)
++{
++	bool is_start = inIteration < 0;
++	int pass = is_start? -1 : inIteration % cPassesPerStep;
++	int step = inIteration / cPassesPerStep;
++	bool moves = pass == int(EPass::Push) && step < inPlan.mNumSteps;
++	bool speeds_up = pass == int(EPass::Settle) && step < inPlan.mNumSteps - 1;
++	if (!is_start && !moves && !speeds_up)
++		return;
++
++	BodyID *bodies_begin, *bodies_end;
++	mIslandBuilder->GetBodiesInIsland(inIslandIndex, bodies_begin, bodies_end);
++
++	// All of the speed was added at the start of the step. Leave only the share of the first small step.
++	float share = 1.0f / float(inPlan.mNumSteps);
++	if (is_start)
++		share -= 1.0f;
++
++	for (const BodyID *id = bodies_begin; id < bodies_end; ++id)
++	{
++		Body &body = *mBodyManager->GetBodies()[id->GetIndex()];
++		if (!body.IsDynamic())
++			continue;
++		MotionProperties *mp = body.GetMotionPropertiesUnchecked();
++		Motion &motion = mMotions[mp->GetIndexInActiveBodiesInternal()];
++		if (moves)
++		{
++			motion.mMove += inPlan.mDeltaTime * mp->GetLinearVelocity();
++			motion.mTurn += inPlan.mDeltaTime * mp->GetAngularVelocity();
++		}
++		else
++		{
++			mp->AddLinearVelocityStep(share * motion.mLinearGain);
++			mp->AddAngularVelocityStep(share * motion.mAngularGain);
++			motion.mIsUsed = true;
++		}
++	}
++}
++
++JPH_NAMESPACE_END
+diff --git a/Jolt/Physics/SmallSteps.h b/Jolt/Physics/SmallSteps.h
+new file mode 100644
+index 00000000..bc22e972
+--- /dev/null
++++ b/Jolt/Physics/SmallSteps.h
+@@ -0,0 +1,92 @@
++// Part of Pillar, not of Jolt. See patches/jolt in Pillar's repository.
++// SPDX-License-Identifier: MIT
++
++#pragma once
++
++#include <Jolt/Core/NonCopyable.h>
++#include <Jolt/Physics/Body/BodyID.h>
++
++JPH_NAMESPACE_BEGIN
++
++class BodyManager;
++class IslandBuilder;
++class MotionProperties;
++struct PhysicsSettings;
++
++/// Solves touches in many small steps. Jolt looks for touches once per step and then goes through all of them
++/// PhysicsSettings::mNumVelocitySteps times. With PhysicsSettings::mNumSmallSteps it still looks only once, but then
++/// takes that many small steps in time, and in each it goes through the touches three times: to apply what was
++/// needed last time, to push apart, and to take the speed out again that came from pushing.
++/// This holds up heavy things on light ones and tall towers, for about the same cost.
++///
++/// The method is known as "soft step" from Box2D 3: https://box2d.org/posts/2024/02/solver2d/
++///
++/// Islands with constraints (joints) are still solved in Jolt's own way.
++class SmallSteps : public NonCopyable
++{
++public:
++	/// How far a body has gone since the start of the step. There is one for each active body.
++	struct alignas(16) Motion
++	{
++		Vec3					mMove = Vec3::sZero();								///< Along the way (unit: m)
++		Vec3					mTurn = Vec3::sZero();								///< Rotation axis times angle (unit: rad)
++		Vec3					mLinearGain = Vec3::sZero();						///< Speed that gravity, forces and damping add in the whole step
++		Vec3					mAngularGain = Vec3::sZero();
++		bool					mIsUsed = false;									///< If the body was moved in small steps
++	};
++
++	/// How to solve one island
++	struct Plan
++	{
++		int						mNumSteps = 0;										///< 0 for Jolt's own way
++		int						mNumIterations = 0;									///< How many times to go through all touches
++		float					mDeltaTime = 0.0f;									///< Of one small step
++		float					mPushRate = 0.0f;									///< Speed to push apart with per meter of penetration (unit: 1/s)
++		float					mStiffness = 1.0f;									///< 1 for rigid
++		float					mSoftness = 0.0f;									///< Share of the impulse that is let go in each small step
++	};
++
++	enum class EPass { WarmStart, Push, Settle, Bounce };
++
++	/// One time through all touches
++	struct Pass
++	{
++		const Plan *			mPlan;
++		const Motion *			mMotions;											///< By index in the list of active bodies
++		EPass					mKind;
++		float					mTime;												///< Time since the start of the whole step
++		float					mSlop;												///< Penetration that is left alone
++		float					mMaxPushSpeed;
++		float					mMinVelocityForRestitution;
++	};
++
++	/// To be called at the start of each collision step
++	void						Prepare(const PhysicsSettings &inSettings, float inDeltaTime, const IslandBuilder &inIslandBuilder, const BodyManager &inBodyManager);
++
++	bool						IsOn() const										{ return mNumSteps > 0; }
++	Motion &					GetMotion(uint32 inActiveBodyIndex)					{ return mMotions[inActiveBodyIndex]; }
++
++	/// An island that asks for more velocity steps than usual gets more small steps. That is for towers, which are
++	/// small islands. In a large one it would only cost time, so those pass 0.
++	Plan						MakePlan(uint inNumVelocitySteps, bool inCanBounce) const;
++	Pass						GetPass(const Plan &inPlan, int inIteration) const;
++
++	/// Moves the bodies of an island along between two iterations. -1 is before the first one.
++	void						FinishIteration(const Plan &inPlan, int inIteration, uint32 inIslandIndex);
++
++private:
++	static constexpr int		cPassesPerStep = 3;
++
++	const IslandBuilder *		mIslandBuilder = nullptr;
++	const BodyManager *			mBodyManager = nullptr;
++	Array<Motion>				mMotions;
++	int							mNumSteps = 0;
++	uint						mNumVelocitySteps = 0;
++	float						mDeltaTime = 0.0f;
++	float						mFrequency = 0.0f;
++	float						mSlop = 0.0f;
++	float						mMaxPushSpeed = 0.0f;
++	float						mMinVelocityForRestitution = 0.0f;
++};
++
++JPH_NAMESPACE_END

@@ -13,8 +13,10 @@ namespace Pillar {
     // Submeshes stay apart, and places where two of them touch are the same in every level. A small
     // submesh can have no triangles left in the simpler levels.
     //
+    // A skin has one entry for each vertex. Simpler levels keep what is needed to bend well.
+    //
     // Takes what MeshData::Pack takes, and fails like it does.
     MeshData OptimizeMesh(const std::vector<MeshVertex>& vertices, const std::vector<uint32_t>& indices,
-                          const std::vector<SubMesh>& subMeshes = {});
+                          const std::vector<SubMesh>& subMeshes = {}, const MeshSkin& skin = {});
 
 }

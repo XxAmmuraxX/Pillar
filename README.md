@@ -20,7 +20,10 @@
 - **Editor** - 2D and 3D scenes, undo, prefabs, and import of glTF models from Blender and other programs
 - **Audio System** - OpenAL-Soft backend with 2D/3D spatial audio, WAV loading, and volume/pitch controls
 - **Entity Component System** - EnTT-based ECS with scene management and component architecture
-- **Physics** - Box2D for 2D games and Jolt for 3D worlds, in the same scene if you like. Bodies, colliders and a spatial hash grid
+- **Physics** - Things fall, bounce, stack and get pushed. Flat and 3D objects live in one world, by Jolt Physics. Nothing flies through walls, objects can tell what hit them, and the physics can work while the picture is drawn. Models from Blender become solid by themselves
+- **Walking character** - A player who climbs stairs and slopes, rides on lifts, crouches, jumps and pushes crates, in three lines of code
+- **Creatures** - Give anything legs, and it finds its own steps over any ground, in 2D and 3D. No animation needed. Big ones can have real muscles and a trained brain, and limp on when they lose a leg
+- **People and animals with bones** - Import characters with their motions from Blender. They walk, run and wave, blend from one into the other, hold things, and put their feet on stairs and stones. A thousand of them at once. When something hits them, they get real weight and muscles: they stagger, catch themselves or fall, and get up again
 - **Event System** - Type-safe event dispatching with keyboard, mouse, window, and audio events
 - **Layer Architecture** - Stackable layers for modular game logic
 - **ImGui Integration** - Built-in Dear ImGui (docking branch) for debug UI and tools
@@ -87,13 +90,83 @@ and farther, **R** resets everything and **Esc** closes.
 
 ### The 3D physics demo
 
-A wall to shoot at, a pyramid, 420 dominoes, a box full of shapes, and a few machines. After building
-Sandbox, double-click [`scripts/View-Physics.cmd`](scripts/View-Physics.cmd), or set `PILLAR_DEMO` to
-`physics` as above.
+A wall to shoot at, a pyramid, 420 dominoes, a box full of shapes, and a few machines. Five more scenes
+each show one ability:
 
-The left mouse button shoots. Hold the right one to look around, and fly with **W A S D Q E**. **1**
-to **5** pick the scene, **R** starts it again, **Space** drops 100 more shapes, **T** is slow motion
-and **P** pauses. **G** turns everything grey that has fallen asleep and costs nothing.
+| Key | Scene |
+|---|---|
+| **6** | Balls of up to 400 metres a second against walls two centimetres thick |
+| **7** | Things that flash when they hit something, a button that opens a gate, and a plate that deletes what touches it |
+| **8** | Laser beams that end at what they hit, and blasts |
+| **9** | The same towers twice: solved the usual way, and in small steps |
+| **0** | 2,000 shapes that are stirred, and a graph that shows how long the picture waits for them |
+
+After building Sandbox, double-click [`scripts/View-Physics.cmd`](scripts/View-Physics.cmd), or set
+`PILLAR_DEMO` to `physics` as above.
+
+The left mouse button shoots, and **B** sets off a blast where you look. Hold the right button to look
+around, and fly with **W A S D Q E**. **1** to **9** and **0** pick the scene, **R** starts it again,
+**Space** drops 100 more shapes, **T** is slow motion and **P** pauses. **G** turns everything grey that
+has fallen asleep and costs nothing. **K** lets the physics work while the picture is drawn.
+
+### The creatures demo
+
+Nothing in here is animated. Each foot finds its own place.
+
+| Key | Scene |
+|---|---|
+| **1** | A spider, a crab, a dog and a two-legged strider on a path with obstacles |
+| **2** | A crowd of 200 |
+| **3** | Climbing up walls and along a ceiling |
+| **4** | Hits, falls and getting up again |
+| **5** | Flat creatures, seen from the side and from above |
+| **6** | Joints with motors |
+| **7** | Muscles and trained brains |
+| **8** | A spider in the Matriarch street, where every house, fence and car is solid. Crates fall on the roofs |
+
+After building Sandbox, double-click [`scripts/View-Creatures.cmd`](scripts/View-Creatures.cmd), or set
+`PILLAR_DEMO` to `creatures`. The arrow keys steer, **L** tears off a leg, **B** sets off a blast and the
+left mouse button shoots. The other keys are those of the physics demo.
+
+### The walking demo
+
+| Key | Scene |
+|---|---|
+| **1** | A playground: stairs, slopes, a lift, a rope bridge, a roundabout, a low tunnel, crates to push and a seesaw |
+| **2** | A stroll through the Matriarch street |
+| **3** | A crowd of 300 |
+
+After building Sandbox, double-click [`scripts/View-Walk.cmd`](scripts/View-Walk.cmd), or set `PILLAR_DEMO` to
+`walk`. The person finds the way alone until you press a key: **W A S D** or the arrow keys walk, **Shift** runs,
+**Space** jumps and **C** crouches. Hold the right mouse button to look around, and turn the wheel to come closer.
+**V** looks through the person's eyes. The left mouse button throws a ball, and **B** sets off a blast.
+
+### The people demo
+
+| Key | Scene |
+|---|---|
+| **1** | One person on a round course with stairs, a slope and stones. A slider sets the speed |
+| **2** | All motions side by side |
+| **3** | A square with 50 to 2,000 people, and how long they take |
+| **4** | One person who gets hit by balls and punches, stumbles over low steps, and gets up again |
+| **5** | A way between heavy bags that swing on ropes |
+| **6** | 28 people and a boulder of three tonnes |
+
+After building Sandbox, double-click [`scripts/View-People.cmd`](scripts/View-People.cmd), or set
+`PILLAR_DEMO` to `people`. In the first scene, **V** waves, **Space** jumps, **G** lies down and gets up
+again and **H** picks up a lantern. The arrow keys steer, and **B** shows the bones. Hold the right mouse
+button to look around, and fly with **W A S D Q E**.
+
+### Teaching a creature to walk
+
+[`scripts/Train-Brain.cmd`](scripts/Train-Brain.cmd) trains a spider for 10 to 20 minutes. Build the target
+`TrainBrain` in Release first. For another body, add `crab`, `dog`, `strider` or a prefab file. Meanwhile,
+[`scripts/View-Training.cmd`](scripts/View-Training.cmd) shows the newest brain beside older ones, and the
+progress as curves. Add the same name there, such as `dog`. The editor can do it too, in **View → Creature Workshop**.
+
+`scripts/Train-Brain.cmd person` trains the brain that keeps people on their feet. That takes several hours. You
+rarely need it, because the one in `Sandbox/assets/brains` works for people of all sizes. `View-Training.cmd person`
+shows its curves, but not the people.
 
 ### Optional Vulkan backend
 
@@ -252,8 +325,7 @@ CMake fetches the dependencies below. Vulkan builds also use a local Vulkan SDK.
 | [stb_image](https://github.com/nothings/stb) | master | Image loading |
 | [OpenAL-Soft](https://github.com/kcat/openal-soft) | 1.24.3 | Audio backend |
 | [EnTT](https://github.com/skypjack/entt) | 3.13.2 | ECS library |
-| [Box2D](https://github.com/erincatto/box2d) | 2.4.2 | 2D physics |
-| [Jolt Physics](https://github.com/jrouwe/JoltPhysics) | 5.7.0 | 3D physics |
+| [Jolt Physics](https://github.com/jrouwe/JoltPhysics) | 5.7.0 | Physics, for flat and 3D objects |
 | [cgltf](https://github.com/jkuhlmann/cgltf) | 1.15 | Reads glTF models |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.3 | Faster meshes and detail levels |
 | [Google Test](https://github.com/google/googletest) | 1.14.0 | Testing framework |

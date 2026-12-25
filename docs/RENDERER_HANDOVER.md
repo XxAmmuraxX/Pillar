@@ -126,7 +126,7 @@ These were proposed milestones, written before the team chose a 3D scene format.
 ### 2. Integrate 3D assets, scenes and editor tools
 
 - Define mesh and material ownership, loading and caching around the working draw path. Choose an import format after the prototype proves the data requirements.
-- Done: one 3D [`TransformComponent`](../Pillar/src/Pillar/ECS/Components/Core/TransformComponent.h) serves 2D and 3D objects. Scenes and prefabs saved by older versions still load, and Box2D changes only the flat part.
+- Done: one 3D [`TransformComponent`](../Pillar/src/Pillar/ECS/Components/Core/TransformComponent.h) serves 2D and 3D objects. Scenes and prefabs saved by older versions still load, and flat physics changes only the flat part.
 - Add camera and mesh components, scene serialization, editor viewport navigation and inspector controls. Round-trip a 3D scene and reopen an existing 2D scene before expanding into 3D lighting or shadows.
 
 ### 3. Measure performance and strengthen regression coverage

@@ -13,7 +13,7 @@ namespace Pillar {
 	class Entity;
 	class BulletPool;
 
-	// Uses Box2D Raycasts to detect bullet hits against Heavy Entities
+	// Checks the way of each bullet with PhysicsSystem::Raycast, for everything that has a collider
 	// Also performs circle-circle collision against Light Entities (VelocityComponent only)
 	// NOTE: This system ONLY detects hits and decrements HitsRemaining.
 	// Bullet cleanup (pool return) is handled by BulletLifetimeSystem.

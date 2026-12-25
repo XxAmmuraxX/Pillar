@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Person.glb",
+    "part": "GetUpFromFront.motion",
+    "hash": "9dec4dd747516ac5"
+  },
+  "formatVersion": 1,
+  "id": "42e0654c5cc53c56",
+  "type": "motion"
+}

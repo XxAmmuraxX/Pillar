@@ -34,23 +34,45 @@ namespace Pillar {
 
 	}
 
+	void PrepareJolt()
+	{
+		static std::once_flag once;
+		std::call_once(once, []
+		{
+			JPH::RegisterDefaultAllocator();
+			JPH::Trace = Trace;
+			JPH_IF_ENABLE_ASSERTS(JPH::AssertFailed = AssertFailed;)
+		});
+	}
+
 	std::shared_ptr<JoltRuntime> JoltRuntime::Get()
 	{
+		// The users are counted by hand, so that the last one takes everything down inside the lock. A
+		// weak_ptr would let the next one build a new runtime while the old one is still being taken
+		// down, and both share what Jolt has only once.
 		static std::mutex mutex;
-		static std::weak_ptr<JoltRuntime> shared;
+		static std::unique_ptr<JoltRuntime> runtime;
+		static size_t users = 0;
 
-		std::lock_guard lock(mutex);
-		std::shared_ptr<JoltRuntime> runtime = shared.lock();
-		if (!runtime)
-			shared = runtime = std::make_shared<JoltRuntime>();
-		return runtime;
+		JoltRuntime* shared = nullptr;
+		{
+			const std::lock_guard lock(mutex);
+			if (!runtime)
+				runtime = std::make_unique<JoltRuntime>();
+			++users;
+			shared = runtime.get();
+		}
+		return { shared, [](JoltRuntime*)
+		{
+			const std::lock_guard lock(mutex);
+			if (--users == 0)
+				runtime.reset();
+		} };
 	}
 
 	JoltRuntime::JoltRuntime()
 	{
-		JPH::RegisterDefaultAllocator();
-		JPH::Trace = Trace;
-		JPH_IF_ENABLE_ASSERTS(JPH::AssertFailed = AssertFailed;)
+		PrepareJolt();
 		JPH::Factory::sInstance = new JPH::Factory();
 		JPH::RegisterTypes();
 

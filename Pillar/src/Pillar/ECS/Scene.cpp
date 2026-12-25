@@ -5,9 +5,8 @@
 #include "Components/Core/TagComponent.h"
 #include "Components/Core/TransformComponent.h"
 #include "Components/Core/UUIDComponent.h"
-#include "Components/Physics/RigidbodyComponent.h"
+#include "Components/Physics/JointComponent.h"
 #include "Systems/PhysicsSystem.h"
-#include "Systems/Physics3DSystem.h"
 #include "Pillar/Logger.h"
 #include <glm/gtc/matrix_inverse.hpp>
 #include <algorithm>
@@ -40,11 +39,7 @@ namespace Pillar {
 	Scene::~Scene()
 	{
 		if (m_PhysicsSystem)
-		{
 			m_PhysicsSystem->OnDetach();
-		}
-		if (m_Physics3DSystem)
-			m_Physics3DSystem->OnDetach();
 		PIL_CORE_TRACE("Scene '{}' destroyed", m_Name);
 	}
 
@@ -129,7 +124,13 @@ namespace Pillar {
 			CopyComponents(child, childCopy);
 			copiedIDs[child.GetUUID()] = childCopy.GetUUID();
 			childCopy.AddOrReplaceComponent<HierarchyComponent>(copiedIDs[child.GetComponent<HierarchyComponent>().ParentUUID]);
-			m_LinksChanged = true;
+		}
+		// Joints between two of the copied objects connect their copies.
+		for (const auto& [original, copy] : copiedIDs)
+		{
+			auto* joint = m_Registry.try_get<JointComponent>(m_EntitiesByUUID.at(copy));
+			if (const auto partner = joint ? copiedIDs.find(joint->OtherUUID) : copiedIDs.end(); partner != copiedIDs.end())
+				joint->OtherUUID = partner->second;
 		}
 
 		return newEntity;
@@ -242,12 +243,13 @@ namespace Pillar {
 				RemoveFromChildList(hierarchy->Parent, childHandle);
 			else
 				m_Registry.emplace<HierarchyComponent>(childHandle);
-			m_LinksChanged = false;
+			m_NewLinks.clear();
 
 			auto& hierarchy = m_Registry.get<HierarchyComponent>(childHandle);
 			hierarchy.ParentUUID = parent.GetUUID();
 			hierarchy.Parent = parentHandle;
 			AddToChildList(parentHandle, childHandle);
+			++m_HierarchyVersion;
 
 			for (Entity entity : GetEntityAndDescendants(child))
 			{
@@ -411,20 +413,42 @@ namespace Pillar {
 
 	void Scene::LinkParents()
 	{
-		if (!m_LinksChanged)
+		if (!m_LinksChanged && m_NewLinks.empty())
 			return;
 
+		// Mostly there are a few new objects, such as another character with its bones, and nothing
+		// changes for the rest. Unless something already hangs from a new one, and moves down a level.
+		auto& links = m_Registry.storage<HierarchyComponent>();
+		std::vector<entt::entity> entities;
+		if (!m_LinksChanged && m_NewLinks.size() < links.size() / 2)
+		{
+			entities.swap(m_NewLinks);
+			std::sort(entities.begin(), entities.end());
+			entities.erase(std::unique(entities.begin(), entities.end()), entities.end());
+			entities.erase(std::remove_if(entities.begin(), entities.end(), [&](entt::entity entity) { return !links.contains(entity); }), entities.end());
+			m_LinksChanged = std::any_of(entities.begin(), entities.end(), [&](entt::entity entity) { return m_Children.find(entity) != m_Children.end(); });
+		}
+		else
+			m_LinksChanged = true;
+		const bool all = m_LinksChanged;
+		if (all)
+		{
+			const entt::sparse_set& everything = links;
+			entities.assign(everything.begin(), everything.end());
+			m_HasMissingParents = false;
+			m_Children.clear();
+		}
+		m_NewLinks.clear();
 		m_LinksChanged = false;
 		m_OrderChanged = true;
-		m_HasMissingParents = false;
-		m_Children.clear();
+		++m_HierarchyVersion;
 
 		constexpr uint32_t unknown = std::numeric_limits<uint32_t>::max();
 		constexpr uint32_t climbing = unknown - 1;
 
-		auto view = m_Registry.view<HierarchyComponent>();
-		for (auto [entity, hierarchy] : view.each())
+		for (const entt::entity entity : entities)
 		{
+			auto& hierarchy = links.get(entity);
 			hierarchy.Level = unknown;
 			hierarchy.Parent = entt::null;
 			if (hierarchy.ParentUUID == 0)
@@ -437,7 +461,7 @@ namespace Pillar {
 		}
 
 		std::vector<entt::entity> path;
-		for (auto [entity, hierarchy] : view.each())
+		for (const entt::entity entity : entities)
 		{
 			// Climb to the first ancestor whose level is known, then number the way back down.
 			path.clear();
@@ -472,13 +496,19 @@ namespace Pillar {
 				m_Registry.get<HierarchyComponent>(*it).Level = level++;
 		}
 
-		for (auto [entity, hierarchy] : view.each())
+		for (const entt::entity entity : entities)
 		{
-			if (hierarchy.Parent != entt::null)
-				m_Children[hierarchy.Parent].push_back(entity);
+			const entt::entity parent = links.get(entity).Parent;
+			if (parent == entt::null)
+				continue;
+			if (all)
+				m_Children[parent].push_back(entity);
+			else
+				AddToChildList(parent, entity);
 		}
-		for (auto& [parent, children] : m_Children)
-			std::sort(children.begin(), children.end(), ComesFirst);
+		if (all)
+			for (auto& [parent, children] : m_Children)
+				std::sort(children.begin(), children.end(), ComesFirst);
 	}
 
 	entt::entity Scene::GetParentHandle(entt::entity entity)
@@ -509,7 +539,6 @@ namespace Pillar {
 
 	void Scene::ConnectSignals()
 	{
-		m_Registry.on_destroy<RigidbodyComponent>().connect<&Scene::OnRigidbodyDestroyed>(this);
 		m_Registry.on_construct<UUIDComponent>().connect<&Scene::OnUUIDConstructed>(this);
 		m_Registry.on_destroy<UUIDComponent>().connect<&Scene::OnUUIDDestroyed>(this);
 		m_Registry.on_construct<HierarchyComponent>().connect<&Scene::OnHierarchyConstructed>(this);
@@ -518,7 +547,6 @@ namespace Pillar {
 
 	void Scene::DisconnectSignals()
 	{
-		m_Registry.on_destroy<RigidbodyComponent>().disconnect<&Scene::OnRigidbodyDestroyed>(this);
 		m_Registry.on_construct<UUIDComponent>().disconnect<&Scene::OnUUIDConstructed>(this);
 		m_Registry.on_destroy<UUIDComponent>().disconnect<&Scene::OnUUIDDestroyed>(this);
 		m_Registry.on_construct<HierarchyComponent>().disconnect<&Scene::OnHierarchyConstructed>(this);
@@ -534,8 +562,10 @@ namespace Pillar {
 		std::swap(m_EntitiesByUUID, other.m_EntitiesByUUID);
 		std::swap(m_Children, other.m_Children);
 		std::swap(m_LinksChanged, other.m_LinksChanged);
+		std::swap(m_NewLinks, other.m_NewLinks);
 		std::swap(m_OrderChanged, other.m_OrderChanged);
 		std::swap(m_HasMissingParents, other.m_HasMissingParents);
+		m_HierarchyVersion = other.m_HierarchyVersion = std::max(m_HierarchyVersion, other.m_HierarchyVersion) + 1;
 		ConnectSignals();
 		other.ConnectSignals();
 	}
@@ -558,27 +588,18 @@ namespace Pillar {
 			m_LinksChanged = true; // Destroyed without DestroyEntity: its children lose their parent.
 	}
 
-	void Scene::OnHierarchyConstructed(entt::registry& /*registry*/, entt::entity /*entity*/)
+	void Scene::OnHierarchyConstructed(entt::registry& /*registry*/, entt::entity entity)
 	{
-		m_LinksChanged = true;
+		m_NewLinks.push_back(entity);
 	}
 
 	void Scene::OnHierarchyDestroyed(entt::registry& registry, entt::entity entity)
 	{
 		RemoveFromChildList(registry.get<HierarchyComponent>(entity).Parent, entity);
+		++m_HierarchyVersion;
 		m_OrderChanged = true; // Removing one moves the last one into its place.
 		if (m_Children.find(entity) != m_Children.end())
 			m_LinksChanged = true; // Everything below it moves up a level.
-	}
-
-	void Scene::OnRigidbodyDestroyed(entt::registry& registry, entt::entity entity)
-	{
-		auto& rigidbody = registry.get<RigidbodyComponent>(entity);
-		if (rigidbody.Body && m_PhysicsSystem)
-		{
-			m_PhysicsSystem->GetWorld()->DestroyBody(rigidbody.Body);
-			rigidbody.Body = nullptr;
-		}
 	}
 
 } // namespace Pillar

@@ -171,6 +171,8 @@ namespace PillarEditor {
             }
         }
 
+        StartMotionPreview();
+
         // The 2D lights need a camera that looks straight at the sprites.
         const bool lit = m_EnableLitPreview && m_Scene && !m_View.IsPerspective() && m_View.GetForward().z < -0.999f;
         if (lit)
@@ -179,6 +181,7 @@ namespace PillarEditor {
             RenderSceneUnlit();
 
         RenderPick();
+        FinishMotionPreview();
     }
 
     void ViewportPanel::RenderFlatOverlays()
@@ -1257,7 +1260,8 @@ namespace PillarEditor {
         if (!m_Scene)
             return;
 
-        bool isPlaying = m_EditorLayer && m_EditorLayer->GetEditorState() == EditorState::Play;
+        const bool isPlaying = m_EditorLayer && m_EditorLayer->GetEditorState() == EditorState::Play;
+        const Pillar::PhysicsSystem* physics = isPlaying ? m_Scene->GetPhysicsSystem() : nullptr;
 
         // Get all entities with rigidbodies
         auto view = m_Scene->GetRegistry().view<Pillar::TransformComponent, Pillar::RigidbodyComponent>();
@@ -1274,29 +1278,29 @@ namespace PillarEditor {
             glm::vec4 bodyColor;
             switch (rb.BodyType)
             {
-            case b2_staticBody:
+            case Pillar::BodyType::Static:
                 // Static: Gray
                 bodyColor = glm::vec4(0.7f, 0.7f, 0.7f, 0.9f);
                 break;
-            case b2_kinematicBody:
+            case Pillar::BodyType::Kinematic:
                 // Kinematic: Cyan/Blue
                 bodyColor = glm::vec4(0.3f, 0.7f, 1.0f, 0.9f);
                 break;
-            case b2_dynamicBody:
+            case Pillar::BodyType::Dynamic:
                 // Dynamic: Bright Green
                 bodyColor = glm::vec4(0.4f, 1.0f, 0.4f, 0.9f);
                 break;
             }
 
             // Modify color based on body state (play mode only)
-            if (isPlaying && rb.Body)
+            if (physics)
             {
-                if (!rb.Body->IsEnabled())
+                if (!rb.IsEnabled)
                 {
                     // Inactive: Bright Red
                     bodyColor = glm::vec4(1.0f, 0.3f, 0.3f, 0.9f);
                 }
-                else if (!rb.Body->IsAwake())
+                else if (rb.BodyType != Pillar::BodyType::Static && !physics->IsAwake(entity))
                 {
                     // Sleeping: Desaturate and dim
                     bodyColor.r *= 0.5f;
@@ -1319,13 +1323,13 @@ namespace PillarEditor {
             // Draw dark background for contrast
             glm::vec4 bgColor(0.0f, 0.0f, 0.0f, 0.6f);
 
-            if (rb.BodyType == b2_staticBody)
+            if (rb.BodyType == Pillar::BodyType::Static)
             {
                 // Static: Filled square (immovable)
                 Pillar::Renderer2D::DrawCircle(position, indicatorSize * 1.2f, bgColor, 4, 0.0f);
                 Pillar::Renderer2D::DrawCircle(position, indicatorSize, bodyColor, 4, 0.0f);
             }
-            else if (rb.BodyType == b2_kinematicBody)
+            else if (rb.BodyType == Pillar::BodyType::Kinematic)
             {
                 // Kinematic: Filled diamond shape (controlled movement)
                 float halfSize = indicatorSize;
@@ -1354,19 +1358,17 @@ namespace PillarEditor {
             }
 
             // === VELOCITY VECTOR (Play Mode, Dynamic Bodies Only) ===
-            if (isPlaying && rb.Body && rb.BodyType == b2_dynamicBody)
+            if (physics && rb.BodyType == Pillar::BodyType::Dynamic)
             {
-                b2Vec2 linearVel = rb.Body->GetLinearVelocity();
-                float speed = linearVel.Length();
+                glm::vec2 velDir(physics->GetLinearVelocity(entity));
+                const float speed = glm::length(velDir);
 
                 // Only draw if moving significantly
                 if (speed > 0.5f)
                 {
                     // Scale velocity for visibility (clamp to reasonable length)
                     float arrowLength = glm::min(speed * 0.05f, 1.5f);
-                    glm::vec2 velDir(linearVel.x, linearVel.y);
-                    if (speed > 0.0f)
-                        velDir = glm::normalize(velDir);
+                    velDir /= speed;
 
                     glm::vec2 arrowEnd = position + velDir * arrowLength;
 
@@ -1406,8 +1408,7 @@ namespace PillarEditor {
 
                 // === CENTER OF MASS INDICATOR ===
                 // Draw filled circle at center of mass
-                b2Vec2 com = rb.Body->GetWorldCenter();
-                glm::vec2 comPos(com.x, com.y);
+                const glm::vec2 comPos(physics->GetCenterOfMass(entity));
                 float comSize = 0.06f;
                 glm::vec4 comColor(1.0f, 0.6f, 0.1f, 1.0f); // Bright Orange
 

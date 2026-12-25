@@ -10,7 +10,6 @@
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Systems/PhysicsSystem.h"
-#include "Pillar/ECS/Systems/PhysicsSyncSystem.h"
 #include "Pillar/ECS/Systems/WorldTransformSystem.h"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -345,30 +344,21 @@ TEST(Transform3DTests, PhysicsChangesOnlyTheFlatPart)
 	Scene scene;
 	PhysicsSystem physics(glm::vec2(0.0f, -10.0f));
 	physics.OnAttach(&scene);
-	PhysicsSyncSystem sync;
-	sync.OnAttach(&scene);
 
 	Entity entity = scene.CreateEntity("Falling and spinning");
 	auto& transform = entity.GetComponent<TransformComponent>();
 	transform.Position = { 0.0f, 100.0f, 12.0f };
 	transform.Rotation = TiltAroundX(0.4f);
 	transform.Scale = { 1.0f, 1.0f, 6.0f };
-	entity.AddComponent<RigidbodyComponent>(b2_dynamicBody);
+	entity.AddComponent<RigidbodyComponent>(BodyType::Dynamic);
 	entity.AddComponent<ColliderComponent>(ColliderComponent::Box(glm::vec2(0.5f)));
 
-	physics.OnUpdate(0.02f);
-	auto* body = entity.GetComponent<RigidbodyComponent>().Body;
-	ASSERT_NE(body, nullptr);
-	body->SetAngularVelocity(2.0f);
-	for (int i = 0; i < 60; ++i)
-	{
+	physics.SetAngularVelocity(entity, 2.0f);
+	for (int i = 0; i < 61; ++i) // What is shown is one step behind.
 		physics.OnUpdate(1.0f / 60.0f);
-		sync.OnUpdate(1.0f / 60.0f);
-	}
 
 	EXPECT_LT(transform.Position.y, 99.0f);
-	EXPECT_LT(AngleBetween(transform.GetRotationZ(), body->GetAngle()), 1e-4f);
-	EXPECT_GT(std::abs(transform.GetRotationZ()), 0.5f);
+	EXPECT_NEAR(transform.GetRotationZ(), 2.0f, 1e-3f);
 	EXPECT_EQ(transform.Position.z, 12.0f);
 	EXPECT_EQ(transform.Scale, glm::vec3(1.0f, 1.0f, 6.0f));
 	EXPECT_NEAR((transform.Rotation * glm::vec3(0.0f, 0.0f, 1.0f)).z, std::cos(0.4f), 1e-4f);

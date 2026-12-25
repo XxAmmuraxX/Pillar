@@ -1,27 +1,34 @@
 #pragma once
 
-#include <box2d/box2d.h>
+#include "BodyType.h"
 
 namespace Pillar {
 
-	// CRITICAL: This component means "this entity is a Heavy Entity"
-	// Presence of this component = entity has a b2Body
+	// Makes an object part of the physics, for 2D games: it moves along X and Y and turns around Z.
+	// Its shape comes from a ColliderComponent. How deep it lies (Position.z) only counts for drawing:
+	// all flat objects touch each other, and also the 3D objects that reach through the plane Z = 0.
+	//
+	// These are settings only. To move or push the object, change its TransformComponent or call the
+	// functions of PhysicsSystem.
 	struct RigidbodyComponent
 	{
-		b2Body* Body = nullptr;     // Owned by b2World, cleaned up by on_destroy listener
-
-		b2BodyType BodyType = b2_dynamicBody;
-		bool FixedRotation = false; // Prevent rotation (useful for characters)
+		// The full name, because the member has the same one.
+		Pillar::BodyType BodyType = Pillar::BodyType::Dynamic;
+		bool FixedRotation = false; // Never turns: useful for characters
 		float GravityScale = 1.0f;
-		float LinearDamping = 0.0f;  // Air resistance for linear motion
-		float AngularDamping = 0.0f; // Air resistance for rotation
-		bool IsBullet = false;       // Enable continuous collision detection for fast objects
-		bool IsEnabled = true;       // Can temporarily disable physics
+		float LinearDamping = 0.0f;  // How fast it slows down by itself
+		float AngularDamping = 0.0f; // The same for turning
+		bool IsEnabled = true;       // Off: it stays where it is, and nothing touches it.
 
 		RigidbodyComponent() = default;
-		RigidbodyComponent(b2BodyType type) : BodyType(type) {}
-		RigidbodyComponent(const RigidbodyComponent&) = delete; // No copy (b2Body* is unique)
-		RigidbodyComponent& operator=(const RigidbodyComponent&) = delete;
+		RigidbodyComponent(Pillar::BodyType type) : BodyType(type) {}
+
+		bool operator==(const RigidbodyComponent& other) const
+		{
+			return BodyType == other.BodyType && FixedRotation == other.FixedRotation && GravityScale == other.GravityScale
+				&& LinearDamping == other.LinearDamping && AngularDamping == other.AngularDamping && IsEnabled == other.IsEnabled;
+		}
+		bool operator!=(const RigidbodyComponent& other) const { return !(*this == other); }
 	};
 
 } // namespace Pillar

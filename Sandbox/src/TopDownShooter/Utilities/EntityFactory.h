@@ -14,7 +14,6 @@
 #include <Pillar/Assets/AssetRegistry.h>
 #include <Pillar/Renderer/Texture.h>
 #include <Pillar/Utils/AssetManager.h>
-#include <box2d/b2_body.h>
 
 #include "../Components/PlayerTagComponent.h"
 #include "../Components/WeaponComponent.h"
@@ -51,7 +50,7 @@ namespace Game {
             sprite.ZIndex = DrawOrder::Player;
 
             // Physics - Dynamic body with fixed rotation
-            auto& rb = player.AddComponent<Pillar::RigidbodyComponent>(b2_dynamicBody);
+            auto& rb = player.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Dynamic);
             rb.FixedRotation = true;
             rb.LinearDamping = 8.0f;  // Snappy stop when releasing movement keys
 
@@ -113,7 +112,7 @@ namespace Game {
             sprite.ZIndex = DrawOrder::Walls;
 
             // Static body - does not move
-            auto& rb = wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
+            auto& rb = wall.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Static);
 
             // Box collider matching sprite size
             auto collider = Pillar::ColliderComponent::Box(size * 0.5f);
@@ -204,15 +203,15 @@ namespace Game {
             // Hitbox sizes increased proportionally with sprite sizes
             if (type == EnemyType::Swarm)
             {
-                // Lightweight enemies use VelocityComponent (no Box2D overhead)
+                // Lightweight enemies use VelocityComponent (no physics overhead)
                 auto& velocity = enemy.AddComponent<Pillar::VelocityComponent>();
                 velocity.Drag = 2.0f;
                 velocity.MaxSpeed = 8.0f * speedScale;
             }
             else
             {
-                // Heavy enemies use Box2D
-                auto& rb = enemy.AddComponent<Pillar::RigidbodyComponent>(b2_dynamicBody);
+                // Heavy enemies are part of the physics
+                auto& rb = enemy.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Dynamic);
                 rb.FixedRotation = true;
                 rb.LinearDamping = 4.0f;
 
@@ -471,7 +470,7 @@ namespace Game {
             }
 
             // Physics - Dynamic body, heavy
-            auto& rb = boss.AddComponent<Pillar::RigidbodyComponent>(b2_dynamicBody);
+            auto& rb = boss.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Dynamic);
             rb.FixedRotation = true;
             rb.LinearDamping = 3.0f;
 
@@ -559,7 +558,7 @@ namespace Game {
             light.CastShadows = false;
 
             // Static physics body so bullets can detect it
-            auto& rb = barrel.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
+            auto& rb = barrel.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Static);
 
             auto collider = Pillar::ColliderComponent::Box(glm::vec2(0.35f, 0.45f));
             collider.CategoryBits = CollisionCategory::Wall;  // Treated as obstacle

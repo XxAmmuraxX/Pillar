@@ -10,46 +10,10 @@
 #include "Pillar/ECS/Components/Gameplay/BulletComponent.h"
 #include "Pillar/ECS/Components/Gameplay/HealthComponent.h"
 #include "Pillar/Logger.h"
-#include <box2d/box2d.h>
 #include <vector>
 #include <glm/gtx/norm.hpp>
 
 namespace Pillar {
-
-	// Raycast callback to find the closest hit
-	class BulletRaycastCallback : public b2RayCastCallback
-	{
-	public:
-		explicit BulletRaycastCallback(uintptr_t ignoredEntity)
-			: m_Hit(false), m_Fraction(1.0f), m_IgnoredEntity(ignoredEntity) {}
-
-		float ReportFixture(b2Fixture* fixture, const b2Vec2& point, const b2Vec2& normal, float fraction) override
-		{
-			b2Body* body = fixture->GetBody();
-			if (fixture->IsSensor() || body->GetUserData().pointer == m_IgnoredEntity)
-				return -1.0f;
-
-			// Store the closest hit
-			if (fraction < m_Fraction)
-			{
-				m_Hit = true;
-				m_Fraction = fraction;
-				m_Point = point;
-				m_Normal = normal;
-				m_Fixture = fixture;
-			}
-
-			// Return fraction to continue raycasting (find closest hit)
-			return fraction;
-		}
-
-		bool m_Hit;
-		float m_Fraction;
-		uintptr_t m_IgnoredEntity;
-		b2Vec2 m_Point;
-		b2Vec2 m_Normal;
-		b2Fixture* m_Fixture = nullptr;
-	};
 
 	BulletCollisionSystem::BulletCollisionSystem(PhysicsSystem* physicsSystem)
 		: m_PhysicsSystem(physicsSystem), m_OnBulletHit(nullptr), m_LightEntityGrid(2.0f)
@@ -93,7 +57,7 @@ namespace Pillar {
 			glm::vec2 start(m_Scene->GetWorldPosition(entity));
 			glm::vec2 end = start + velocity.Velocity * deltaTime;
 
-			// Try raycast first (for heavy entities with Box2D bodies)
+			// Try raycast first (for heavy entities, which are part of the physics)
 			Entity hitEntity;
 			glm::vec2 hitPoint;
 			bool hitDetected = false;
@@ -104,7 +68,7 @@ namespace Pillar {
 			}
 			else
 			{
-				// Check circle collision against light entities (no Box2D body)
+				// Check circle collision against light entities (not part of the physics)
 				if (CheckCircleCollision(bulletEntity, hitEntity, hitPoint))
 				{
 					hitDetected = true;
@@ -142,49 +106,15 @@ namespace Pillar {
 
 	bool BulletCollisionSystem::RaycastBullet(Entity bulletEntity, const glm::vec2& start, const glm::vec2& end, Entity& hitEntity, glm::vec2& hitPoint)
 	{
-		if (!m_PhysicsSystem || !m_PhysicsSystem->GetWorld())
+		if (!m_PhysicsSystem)
+			return false;
+		const RaycastHit hit = m_PhysicsSystem->Raycast(start, end, 0xFFFF, bulletEntity.GetComponent<BulletComponent>().Owner);
+		if (!hit)
 			return false;
 
-		// Box2D asserts that raycast length > 0, so skip zero-length rays
-		glm::vec2 ray = end - start;
-		if (glm::dot(ray, ray) < 1e-8f)
-		{
-			return false;
-		}
-
-		const auto& bullet = bulletEntity.GetComponent<BulletComponent>();
-		BulletRaycastCallback callback(static_cast<uint32_t>(bullet.Owner));
-
-		b2Vec2 p1(start.x, start.y);
-		b2Vec2 p2(end.x, end.y);
-
-		m_PhysicsSystem->GetWorld()->RayCast(&callback, p1, p2);
-
-		if (callback.m_Hit)
-		{
-			// Get entity from fixture user data
-			b2Body* body = callback.m_Fixture->GetBody();
-			uintptr_t entityPtr = body->GetUserData().pointer;
-			uint32_t entityId = static_cast<uint32_t>(entityPtr);
-
-			// Create Entity from handle
-			entt::entity hitEntityHandle = static_cast<entt::entity>(entityId);
-			hitEntity = Entity(hitEntityHandle, m_Scene);
-
-			// Don't hit ourselves (bullet owner)
-			auto& bullet = bulletEntity.GetComponent<BulletComponent>();
-			if (hitEntity == bullet.Owner)
-			{
-				return false;
-			}
-
-			// Store hit point
-			hitPoint = glm::vec2(callback.m_Point.x, callback.m_Point.y);
-
-			return true;
-		}
-
-		return false;
+		hitEntity = Entity(hit.Entity, m_Scene);
+		hitPoint = glm::vec2(hit.Point);
+		return true;
 	}
 
 	bool BulletCollisionSystem::CheckCircleCollision(Entity bulletEntity, Entity& targetEntity, glm::vec2& hitPoint)

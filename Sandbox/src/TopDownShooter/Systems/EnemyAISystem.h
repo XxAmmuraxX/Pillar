@@ -10,7 +10,6 @@
 #include <Pillar/ECS/Components/Gameplay/BulletComponent.h>
 #include <Pillar/ECS/Components/Rendering/SpriteComponent.h>
 #include <Pillar/ECS/Components/Rendering/AnimationComponent.h>
-#include <box2d/b2_body.h>
 #include <string>
 #include <cmath>
 
@@ -122,18 +121,7 @@ namespace Game {
             {
                 enemy.State = EnemyState::Chasing;
 
-                // Apply movement via Box2D
-                if (auto* rb = entity.TryGetComponent<Pillar::RigidbodyComponent>())
-                {
-                    if (rb->Body)
-                    {
-                        b2Vec2 velocity(
-                            toPlayer.x * enemy.MoveSpeed,
-                            toPlayer.y * enemy.MoveSpeed
-                        );
-                        rb->Body->SetLinearVelocity(velocity);
-                    }
-                }
+                m_Scene->GetPhysicsSystem()->SetLinearVelocity(entity, toPlayer * enemy.MoveSpeed);
             }
             else
             {
@@ -167,45 +155,19 @@ namespace Game {
             {
                 // Back away
                 enemy.State = EnemyState::Chasing;
-                if (auto* rb = entity.TryGetComponent<Pillar::RigidbodyComponent>())
-                {
-                    if (rb->Body)
-                    {
-                        b2Vec2 velocity(
-                            -toPlayer.x * enemy.MoveSpeed,
-                            -toPlayer.y * enemy.MoveSpeed
-                        );
-                        rb->Body->SetLinearVelocity(velocity);
-                    }
-                }
+                m_Scene->GetPhysicsSystem()->SetLinearVelocity(entity, -toPlayer * enemy.MoveSpeed);
             }
             else if (distance > idealDistance + 2.0f)
             {
                 // Move closer
                 enemy.State = EnemyState::Chasing;
-                if (auto* rb = entity.TryGetComponent<Pillar::RigidbodyComponent>())
-                {
-                    if (rb->Body)
-                    {
-                        b2Vec2 velocity(
-                            toPlayer.x * enemy.MoveSpeed,
-                            toPlayer.y * enemy.MoveSpeed
-                        );
-                        rb->Body->SetLinearVelocity(velocity);
-                    }
-                }
+                m_Scene->GetPhysicsSystem()->SetLinearVelocity(entity, toPlayer * enemy.MoveSpeed);
             }
             else
             {
                 // In ideal range - stop and shoot
                 enemy.State = EnemyState::Attacking;
-                if (auto* rb = entity.TryGetComponent<Pillar::RigidbodyComponent>())
-                {
-                    if (rb->Body)
-                    {
-                        rb->Body->SetLinearVelocity(b2Vec2(0.0f, 0.0f));
-                    }
-                }
+                m_Scene->GetPhysicsSystem()->SetLinearVelocity(entity, glm::vec2(0.0f));
 
                 // Fire projectiles at player
                 if (enemy.AttackTimer <= 0.0f)

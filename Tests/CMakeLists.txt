@@ -121,11 +121,33 @@ add_executable(PillarTests
     # ===================
     # Physics Tests
     # ===================
-    src/Physics/Box2DContactListenerTests.cpp
-    src/Physics/Box2DBodyFactoryTests.cpp
-    src/Physics/PhysicsSystemTests.cpp
+    src/Physics/Physics2DTests.cpp
     src/Physics/Physics3DTests.cpp
+    src/Physics/TouchTests.cpp
+    src/Physics/SmallStepsTests.cpp
+    src/Physics/AlongsideTests.cpp
+    src/Physics/JointTests.cpp
+    src/Physics/PersonMuscleTests.cpp
+    src/Physics/SolidShapeTests.cpp
+    src/Physics/CharacterTests.cpp
+    src/Physics/BrainTests.cpp
+    src/Physics/CreatureFixture.h
+    src/Physics/LegSolverTests.cpp
+    src/Physics/CreatureTests.cpp
+    src/Physics/WalkingSchoolTests.cpp
     src/Physics/Physics3DSpeed.cpp
+
+    # ===================
+    # Motion Tests
+    # ===================
+    src/Motions/BendingBar.h
+    src/Motions/BoneMeshTests.cpp
+    src/Motions/BoneImportTests.cpp
+    src/Motions/MotionTests.cpp
+    src/Motions/MotionSystemTests.cpp
+    src/Motions/BentMeshTests.cpp
+    src/Motions/PersonTests.cpp
+    src/Motions/MotionSpeed.cpp
     
     # ===================
     # Integration Tests

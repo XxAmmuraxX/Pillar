@@ -625,6 +625,8 @@ namespace PillarEditor {
         case Pillar::AssetType::Mesh:      return "Mesh";
         case Pillar::AssetType::Material:  return "Material";
         case Pillar::AssetType::Prefab:    return "Prefab";
+        case Pillar::AssetType::Brain:     return "Brain";
+        case Pillar::AssetType::Motion:    return "Motion";
         default: break;
         }
         const std::string name = path.filename().u8string();

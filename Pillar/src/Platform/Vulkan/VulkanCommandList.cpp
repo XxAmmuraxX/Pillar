@@ -181,6 +181,18 @@ namespace Pillar::VK {
                 descriptor.Resource = uniform->Data.Id;
                 descriptor.Buffer = { uniform->Data.Handle, uniform->Data.Offset() + write.Offset, write.Size };
             }
+            else if (write.Storage)
+            {
+                auto* list = dynamic_cast<const Storage*>(write.Storage.get());
+                if (!list || &list->Data.GPU != &GPU || write.Size > GPU.Limits.maxStorageBufferRange)
+                {
+                    PIL_CORE_ERROR("Invalid Vulkan storage buffer range at set {}, binding {}", index, write.Binding);
+                    return false;
+                }
+                descriptor.Resource = list->Data.Id;
+                descriptor.Buffer = { list->Data.Handle, list->Data.Offset() + write.Offset, write.Size };
+                descriptor.Storage = true;
+            }
             else
             {
                 auto* texture = dynamic_cast<const SampledImage*>(write.Texture.get());

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Person.glb",
+    "part": "Person.prefab.json",
+    "hash": "e26cdcf2e760029b"
+  },
+  "formatVersion": 1,
+  "id": "65ac2cf33df36e03",
+  "type": "prefab"
+}

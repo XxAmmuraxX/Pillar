@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Person.glb",
+    "part": "Person.material.json",
+    "hash": "0a23af7ff527733e"
+  },
+  "formatVersion": 1,
+  "id": "ddf953d71906d2fb",
+  "type": "material"
+}

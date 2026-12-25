@@ -97,13 +97,6 @@ FetchContent_Declare(
   GIT_TAG 78213075654a688e9da6bc49f7f873d25c26d12c # v3.13.2
 )
 
-# Box2D (2D physics engine)
-FetchContent_Declare(
-  box2d
-  GIT_REPOSITORY https://github.com/erincatto/box2d.git
-  GIT_TAG 411acc32eb6d4f2e96fc70ddbdf01fe5f9b16230 # v2.4.2
-)
-
 # OpenAL-Soft (cross-platform audio library)
 FetchContent_Declare(
   openal
@@ -142,11 +135,6 @@ set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
 # Configure GLM options
 set(GLM_TEST_ENABLE OFF CACHE BOOL "" FORCE)
 
-# Configure Box2D options
-set(BOX2D_BUILD_UNIT_TESTS OFF CACHE BOOL "" FORCE)
-set(BOX2D_BUILD_TESTBED OFF CACHE BOOL "" FORCE)
-set(BOX2D_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-
 # Configure OpenAL-Soft options
 set(ALSOFT_UTILS OFF CACHE BOOL "" FORCE)
 set(ALSOFT_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -175,7 +163,7 @@ FetchContent_Declare(
 )
 
 # Make dependencies available (except glad - we'll handle it specially)
-FetchContent_MakeAvailable(spdlog glfw glm stb imgui imguizmo entt box2d openal nlohmann_json cgltf meshoptimizer)
+FetchContent_MakeAvailable(spdlog glfw glm stb imgui imguizmo entt openal nlohmann_json cgltf meshoptimizer)
 
 # Now make GLAD available and generate the loader
 FetchContent_MakeAvailable(glad)
@@ -257,6 +245,7 @@ endif()
 # Add subdirectories
 add_subdirectory(Pillar)
 add_subdirectory(Sandbox)
+add_subdirectory(Tools/TrainBrain)
 add_subdirectory(PillarEditor)
 add_subdirectory(templates/GemRun)
 
@@ -294,7 +283,7 @@ if(PILLAR_ENABLE_SDK_INSTALL)
   # We intentionally do NOT export these CMake targets (their include dirs often point to build-machine paths).
   # Note: GoogleTest is excluded via INSTALL_GTEST=OFF in Tests/CMakeLists.txt
   set(_PILLAR_SDK_DEP_LIB_TARGETS "")
-  foreach(_t IN ITEMS glfw glad_gl_core_46 imgui imguizmo box2d OpenAL spdlog)
+  foreach(_t IN ITEMS glfw glad_gl_core_46 imgui imguizmo OpenAL spdlog)
     if(TARGET ${_t})
       list(APPEND _PILLAR_SDK_DEP_LIB_TARGETS ${_t})
     endif()
@@ -370,13 +359,6 @@ if(PILLAR_ENABLE_SDK_INSTALL)
       DESTINATION "include/thirdparty/nlohmann"
     )
   endif()
-  if(DEFINED box2d_SOURCE_DIR)
-    if(EXISTS "${box2d_SOURCE_DIR}/include/box2d")
-      install(DIRECTORY "${box2d_SOURCE_DIR}/include/box2d/"
-        DESTINATION "include/thirdparty/box2d"
-      )
-    endif()
-  endif()
   
   # ImGui headers (required for OnImGuiRender() in game projects)
   if(DEFINED imgui_SOURCE_DIR)
@@ -428,7 +410,6 @@ if(PILLAR_ENABLE_SDK_INSTALL)
   if(PILLAR_ENABLE_VULKAN)
     install(FILES "${vma_SOURCE_DIR}/LICENSE.txt" DESTINATION "licenses/third-party/vma")
   endif()
-  install(FILES "${box2d_SOURCE_DIR}/LICENSE" DESTINATION "licenses/third-party/box2d")
   install(FILES "${cgltf_SOURCE_DIR}/LICENSE" DESTINATION "licenses/third-party/cgltf")
   install(FILES "${entt_SOURCE_DIR}/LICENSE" DESTINATION "licenses/third-party/entt")
   install(FILES "${glad_SOURCE_DIR}/LICENSE" DESTINATION "licenses/third-party/glad")

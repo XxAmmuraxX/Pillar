@@ -13,9 +13,10 @@
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
+#include "Pillar/ECS/Physics/SolidShapes.h"
 #include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
 #include "Pillar/ECS/Scene.h"
-#include "Pillar/ECS/Systems/Physics3DSystem.h"
+#include "Pillar/ECS/Systems/PhysicsSystem.h"
 #include "Pillar/Renderer/Mesh.h"
 
 #include <imgui.h>
@@ -172,9 +173,9 @@ namespace PillarEditor {
             int type = static_cast<int>(body.Type);
             Label("Kind", "Static: never moves by itself.\nKinematic: moves as the game says and pushes what is in its way, like a lift.\nDynamic: falls, bounces and gets pushed.");
             if (ImGui::Combo("##Type", &type, "Static\0" "Kinematic\0" "Dynamic\0"))
-                body.Type = static_cast<Pillar::BodyType3D>(type);
+                body.Type = static_cast<Pillar::BodyType>(type);
 
-            if (body.Type == Pillar::BodyType3D::Dynamic)
+            if (body.Type == Pillar::BodyType::Dynamic)
             {
                 bool isGiven = body.Mass > 0.0f;
                 Label("Own mass", "Off: the mass comes from the size and density of the collider.");
@@ -204,15 +205,13 @@ namespace PillarEditor {
                     }
                     ImGui::PopID();
                 };
-                axes("Can't move", "Along these axes of the world. Lock Z for a flat game.", body.LockPosition);
+                axes("Can't move", "Along these axes of the world. A 2D game is better off with the flat Rigidbody.", body.LockPosition);
                 axes("Can't turn", "Around these axes of the world. Lock all three for a character that must not fall over.", body.LockRotation);
-                Label("Bullet", "For small, fast things that would otherwise jump through walls. Costs more.");
-                ImGui::Checkbox("##IsBullet", &body.IsBullet);
             }
             Label("Switched on", "Off: it stays where it is, and nothing touches it.");
             ImGui::Checkbox("##IsEnabled", &body.IsEnabled);
 
-            const auto* physics = entity.GetScene()->GetPhysics3DSystem();
+            const auto* physics = entity.GetScene()->GetPhysicsSystem();
             if (physics && m_EditorLayer && m_EditorLayer->GetEditorState() != EditorState::Edit)
                 ImGui::TextDisabled("%.1f kg, %.2f m/s, %s", physics->GetMass(entity), glm::length(physics->GetLinearVelocity(entity)), physics->IsAwake(entity) ? "awake" : "asleep");
             ImGui::TreePop();
@@ -226,10 +225,16 @@ namespace PillarEditor {
         if (!type)
         {
             const Pillar::AssetID mesh = renderer ? renderer->MeshID : Pillar::AssetID();
+            if (const auto data = Pillar::AssetRegistry::Get().GetMeshData(mesh))
+                return Pillar::SuggestCollider(*data);
             type = mesh == Pillar::BuiltinAssets::Sphere ? Pillar::Collider3DType::Sphere
                  : mesh == Pillar::BuiltinAssets::Capsule ? Pillar::Collider3DType::Capsule
                  : mesh == Pillar::BuiltinAssets::Cylinder ? Pillar::Collider3DType::Cylinder : Pillar::Collider3DType::Box;
         }
+        if (*type == Pillar::Collider3DType::Mesh)
+            return Pillar::Collider3DComponent::Mesh();
+        if (*type == Pillar::Collider3DType::Hull)
+            return Pillar::Collider3DComponent::Hull();
         if (renderer)
         {
             if (const auto& mesh = Pillar::AssetRegistry::Get().GetMesh(renderer->MeshID))
@@ -250,22 +255,34 @@ namespace PillarEditor {
         if (open)
         {
             auto& collider = entity.GetComponent<Pillar::Collider3DComponent>();
-            const auto fit = [&](Pillar::Collider3DType type) {
+            const auto fit = [&](std::optional<Pillar::Collider3DType> type) {
                 const auto fitting = MakeFittingCollider(entity, type);
-                collider.Type = type;
+                collider.Type = fitting.Type;
                 collider.HalfExtents = fitting.HalfExtents;
                 collider.Radius = fitting.Radius;
                 collider.Height = fitting.Height;
                 collider.Offset = fitting.Offset;
+                collider.Rotation = fitting.Rotation;
             };
 
             int type = static_cast<int>(collider.Type);
-            Label("Shape", "Simple shapes are the fastest. Capsules suit characters, because they don't catch on steps and edges.");
-            if (ImGui::Combo("##Type", &type, "Box\0" "Sphere\0" "Capsule\0" "Cylinder\0"))
+            Label("Shape", "Simple shapes are the fastest. Capsules suit characters, because they don't catch on steps and edges.\n"
+                           "Mesh: exactly what is drawn, with all holes. For scenery.\n"
+                           "Shrink-wrap: as if foil was pulled tight around it. For what falls.");
+            if (ImGui::Combo("##Type", &type, "Box\0" "Sphere\0" "Capsule\0" "Cylinder\0" "Mesh\0" "Shrink-wrap\0"))
                 fit(static_cast<Pillar::Collider3DType>(type));
 
             constexpr auto flags = ImGuiSliderFlags_AlwaysClamp;
-            if (collider.Type == Pillar::Collider3DType::Box)
+            if (collider.UsesMesh())
+            {
+                Label("Mesh", "Empty: the one that the object shows. A simpler one of your own is faster.");
+                AssetField("##ColliderMesh", Pillar::AssetType::Mesh, collider.MeshID);
+                if (!Pillar::FindColliderMesh(entity))
+                    ImGui::TextDisabled("There is no mesh. It is a box.");
+                else if (collider.Type == Pillar::Collider3DType::Mesh && !Pillar::IsColliderExact(entity))
+                    ImGui::TextDisabled("It falls or senses, so it gets a shrink-wrap.");
+            }
+            else if (collider.Type == Pillar::Collider3DType::Box)
             {
                 glm::vec3 size = collider.HalfExtents * 2.0f;
                 Label("Size", "Before the object's own scale");
@@ -284,8 +301,12 @@ namespace PillarEditor {
             }
             Label("Offset", "Moves the shape away from the middle of the object");
             ImGui::DragFloat3("##Offset", &collider.Offset.x, 0.01f, 0.0f, 0.0f, "%.2f");
-            if (ImGui::Button("Fit to the mesh", ImVec2(-1, 0)))
+            if (!collider.UsesMesh() && ImGui::Button("Fit to the mesh", ImVec2(-1, 0)))
                 fit(collider.Type);
+            if (ImGui::Button("Pick the best shape", ImVec2(-1, 0)))
+                fit(std::nullopt);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("The simplest shape that still looks like the mesh");
 
             Label("Grip", "0 slides like ice, 1 grips like rubber.");
             ImGui::SliderFloat("##Friction", &collider.Friction, 0.0f, 1.0f, "%.2f");
@@ -304,10 +325,14 @@ namespace PillarEditor {
                     Label(label, tooltip);
                     int number = value;
                     if (ImGui::InputInt(("##" + std::string(label)).c_str(), &number, 0, 0, ImGuiInputTextFlags_CharsHexadecimal))
-                        value = static_cast<uint16_t>(number & 0x7FFF);
+                        value = static_cast<uint16_t>(number & 0xFFFF);
                 };
                 bits("Category", "What it is: one bit for each kind of thing, written as a hexadecimal number", collider.CategoryBits);
                 bits("Touches", "The categories it touches. Two objects touch only if both want to.", collider.MaskBits);
+                Label("Group", "Comes before the categories. Objects with the same number above 0 always touch, and with the same number below 0 never do, like the parts of one body. 0: no group");
+                int group = collider.GroupIndex;
+                if (ImGui::InputInt("##Group", &group, 1, 10))
+                    collider.GroupIndex = static_cast<int16_t>(std::clamp(group, -32768, 32767));
                 ImGui::TreePop();
             }
             ImGui::TreePop();

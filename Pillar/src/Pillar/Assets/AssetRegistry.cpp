@@ -7,6 +7,8 @@
 #include "Pillar/Assets/TextureCooker.h"
 #include "Pillar/Audio/AudioBuffer.h"
 #include "Pillar/Audio/AudioEngine.h"
+#include "Pillar/Assets/MotionFile.h"
+#include "Pillar/Brains/Brain.h"
 #include "Pillar/ECS/Components/Rendering/AnimationClip.h"
 #include "Pillar/Logger.h"
 #include "Pillar/Renderer/Renderer.h"
@@ -117,8 +119,12 @@ namespace Pillar {
         m_Missing.clear();
         ReleaseGraphics();
         m_MadeInCode.clear();
+        m_MeshDataMadeInCode.clear();
+        m_MeshData.clear();
         m_Sounds.clear();
         m_Animations.clear();
+        m_Brains.clear();
+        m_Motions.clear();
     }
 
     bool AssetRegistry::Scan()
@@ -237,12 +243,15 @@ namespace Pillar {
             for (auto it = loaded.begin(); it != loaded.end();)
             {
                 const File* file = Find(it->first);
-                it = !file || !file->Exists || !it->second || it->second == failed ? loaded.erase(it) : std::next(it);
+                const bool isGone = (!file || !file->Exists) && !m_MadeInCode.count(it->first);
+                it = isGone || !it->second || it->second == failed ? loaded.erase(it) : std::next(it);
             }
         };
         forget(m_Textures, m_Textures.empty() ? nullptr : AssetManager::GetMissingTexture());
         forget(m_Sounds, nullptr);
         forget(m_Animations, nullptr);
+        forget(m_Brains, nullptr);
+        forget(m_Motions, nullptr);
         return true;
     }
 
@@ -653,6 +662,46 @@ namespace Pillar {
         return animation->second;
     }
 
+    std::shared_ptr<const Brain> AssetRegistry::GetBrain(AssetID id)
+    {
+        if (!id)
+            return nullptr;
+
+        const auto [brain, added] = m_Brains.try_emplace(id);
+        if (added)
+        {
+            const std::string path = LocateForLoading(id, AssetType::Brain);
+            if (!path.empty())
+                brain->second = Brain::Load(std::filesystem::u8path(path)); // It reports what went wrong.
+        }
+        return brain->second;
+    }
+
+    static MeshData MakeBuiltinMesh(AssetID id)
+    {
+        return id == BuiltinAssets::Cube       ? MeshData::CreateCube()
+               : id == BuiltinAssets::Sphere   ? MeshData::CreateSphere()
+               : id == BuiltinAssets::Capsule  ? MeshData::CreateCapsule()
+               : id == BuiltinAssets::Cylinder ? MeshData::CreateCylinder()
+               : id == BuiltinAssets::Plane    ? MeshData::CreatePlane()
+                                               : MeshData();
+    }
+
+    std::shared_ptr<const Motion> AssetRegistry::GetMotion(AssetID id)
+    {
+        if (!id)
+            return nullptr;
+
+        const auto [motion, added] = m_Motions.try_emplace(id);
+        if (added)
+        {
+            const std::string path = LocateForLoading(id, AssetType::Motion);
+            if (!path.empty())
+                motion->second = MotionFile::Load(std::filesystem::u8path(path)); // It reports what went wrong.
+        }
+        return motion->second;
+    }
+
     const std::shared_ptr<Mesh>& AssetRegistry::GetMesh(AssetID id)
     {
         static const std::shared_ptr<Mesh> none;
@@ -663,16 +712,10 @@ namespace Pillar {
         if (!added)
             return mesh->second;
 
-        if (id == BuiltinAssets::Cube)
-            mesh->second = Mesh::Create(MeshData::CreateCube());
-        else if (id == BuiltinAssets::Sphere)
-            mesh->second = Mesh::Create(MeshData::CreateSphere());
-        else if (id == BuiltinAssets::Capsule)
-            mesh->second = Mesh::Create(MeshData::CreateCapsule());
-        else if (id == BuiltinAssets::Cylinder)
-            mesh->second = Mesh::Create(MeshData::CreateCylinder());
-        else if (id == BuiltinAssets::Plane)
-            mesh->second = Mesh::Create(MeshData::CreatePlane());
+        if (FindBuiltin(id))
+            mesh->second = Mesh::Create(MakeBuiltinMesh(id));
+        else if (const auto kept = m_MeshDataMadeInCode.find(id); kept != m_MeshDataMadeInCode.end())
+            mesh->second = Mesh::Create(*kept->second);
         else
         {
             auto content = m_Background->Take(id);
@@ -689,6 +732,30 @@ namespace Pillar {
                 PIL_CORE_ERROR("Asset {} ('{}') can't be loaded", id.ToString(), GetPath(id));
         }
         return mesh->second;
+    }
+
+    std::shared_ptr<const MeshData> AssetRegistry::GetMeshData(AssetID id)
+    {
+        if (!id)
+            return nullptr;
+        if (const auto kept = m_MeshDataMadeInCode.find(id); kept != m_MeshDataMadeInCode.end())
+            return kept->second;
+        const auto known = m_MeshData.find(id);
+        if (auto data = known != m_MeshData.end() ? known->second.lock() : nullptr)
+            return data;
+
+        MeshData data;
+        if (FindBuiltin(id))
+            data = MakeBuiltinMesh(id);
+        else if (m_MadeInCode.count(id))
+            PIL_CORE_ERROR("A mesh that was made in code has no triangles that the engine can read. Add it to the registry as MeshData.");
+        else if (const std::string path = LocateForLoading(id, AssetType::Mesh); !path.empty())
+            data = LoadMesh(std::filesystem::u8path(path)); // It reports what went wrong.
+        if (!data.IsValid())
+            return nullptr;
+        auto shared = std::make_shared<const MeshData>(std::move(data));
+        m_MeshData[id] = shared;
+        return shared;
     }
 
     const std::shared_ptr<Mesh>* AssetRegistry::FindLoadedMesh(AssetID id) const
@@ -798,18 +865,23 @@ namespace Pillar {
 
     AssetID AssetRegistry::Add(std::shared_ptr<Texture2D> texture) { return AddTo(m_Textures, std::move(texture)); }
     AssetID AssetRegistry::Add(std::shared_ptr<Mesh> mesh) { return AddTo(m_Meshes, std::move(mesh)); }
+    AssetID AssetRegistry::Add(MeshData mesh) { return mesh.IsValid() ? AddTo(m_MeshDataMadeInCode, std::shared_ptr<const MeshData>(std::make_shared<MeshData>(std::move(mesh)))) : AssetID(); }
     AssetID AssetRegistry::Add(std::shared_ptr<Material> material) { return AddTo(m_Materials, std::move(material)); }
+    AssetID AssetRegistry::Add(std::shared_ptr<const Motion> motion) { return AddTo(m_Motions, std::move(motion)); }
 
     void AssetRegistry::Reload(AssetID id)
     {
         if (m_MadeInCode.count(id))
             return;
         m_Background->Remove(id);
+        m_MeshData.erase(id);
         m_Meshes.erase(id);
         m_Materials.erase(id);
         m_Textures.erase(id);
         m_Sounds.erase(id);
         m_Animations.erase(id);
+        m_Brains.erase(id);
+        m_Motions.erase(id);
     }
 
     void AssetRegistry::ReleaseUnused()
@@ -819,10 +891,14 @@ namespace Pillar {
                 it = it->second.use_count() == 1 && !m_MadeInCode.count(it->first) ? loaded.erase(it) : std::next(it);
         };
         release(m_Meshes);
+        for (auto it = m_MeshData.begin(); it != m_MeshData.end();)
+            it = it->second.expired() ? m_MeshData.erase(it) : std::next(it);
         release(m_Materials);
         release(m_Textures);
         release(m_Sounds);
         release(m_Animations);
+        release(m_Brains);
+        release(m_Motions);
     }
 
     void AssetRegistry::ReleaseGraphics()

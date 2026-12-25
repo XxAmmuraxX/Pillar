@@ -10,7 +10,6 @@
 #include <Pillar/ECS/Components/Physics/RigidbodyComponent.h>
 #include <Pillar/ECS/Components/Physics/VelocityComponent.h>
 #include <Pillar/Logger.h>
-#include <box2d/b2_body.h>
 
 #include "../Components/EnemyComponent.h"
 #include "../Components/PlayerTagComponent.h"
@@ -111,21 +110,17 @@ namespace Game {
                         }
 
                         // Apply knockback to enemy
-                        if (auto* rb = target.TryGetComponent<Pillar::RigidbodyComponent>())
+                        if (target.HasComponent<Pillar::RigidbodyComponent>())
                         {
-                            if (rb->Body)
+                            glm::vec2 knockDir(1.0f, 0.0f);
+                            if (auto* vel = bullet.TryGetComponent<Pillar::VelocityComponent>())
                             {
-                                glm::vec2 knockDir(1.0f, 0.0f);
-                                if (auto* vel = bullet.TryGetComponent<Pillar::VelocityComponent>())
-                                {
-                                    if (glm::length(vel->Velocity) > 0.01f)
-                                        knockDir = glm::normalize(vel->Velocity);
-                                }
-                                // Higher force to overcome LinearDamping of 4.0
-                                float knockbackForce = 8.0f;
-                                rb->Body->ApplyLinearImpulseToCenter(
-                                    b2Vec2(knockDir.x * knockbackForce, knockDir.y * knockbackForce), true);
+                                if (glm::length(vel->Velocity) > 0.01f)
+                                    knockDir = glm::normalize(vel->Velocity);
                             }
+                            // Higher force to overcome LinearDamping of 4.0
+                            float knockbackForce = 8.0f;
+                            m_Scene->GetPhysicsSystem()->AddImpulse(target, knockDir * knockbackForce);
                         }
                         else if (auto* vel = target.TryGetComponent<Pillar::VelocityComponent>())
                         {

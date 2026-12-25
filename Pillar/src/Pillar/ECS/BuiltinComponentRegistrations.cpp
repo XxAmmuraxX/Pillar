@@ -7,7 +7,13 @@
 #include "Components/Physics/ColliderComponent.h"
 #include "Components/Physics/VelocityComponent.h"
 #include "Components/Physics/Rigidbody3DComponent.h"
+#include "Components/Physics/CharacterComponent.h"
 #include "Components/Physics/Collider3DComponent.h"
+#include "Components/Physics/JointComponent.h"
+#include "Components/Creatures/CreatureComponent.h"
+#include "Components/Creatures/PersonComponent.h"
+#include "Components/Motion/AnimatorComponent.h"
+#include "Components/Motion/FeetComponent.h"
 #include "Components/Gameplay/XPGemComponent.h"
 #include "Components/Gameplay/BulletComponent.h"
 #include "Components/Gameplay/ParticleComponent.h"
@@ -24,8 +30,9 @@
 #include "Components/Audio/AudioListenerComponent.h"
 #include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/Logger.h"
-#include <box2d/box2d.h>
+#include <algorithm>
 #include <cmath>
+#include <string_view>
 
 namespace Pillar {
 
@@ -36,6 +43,19 @@ namespace Pillar {
 		{
 			const auto id = j.find(idKey);
 			return AssetRegistry::Get().Resolve(id == j.end() ? AssetID() : id->get<AssetID>(), j.value(pathKey, std::string()));
+		}
+
+		constexpr std::string_view ColliderTypes[] = { "box", "sphere", "capsule", "cylinder", "mesh", "hull" };
+
+		inline const char* SerializeBodyType(BodyType type)
+		{
+			return type == BodyType::Static ? "static" : type == BodyType::Kinematic ? "kinematic" : "dynamic";
+		}
+
+		inline BodyType DeserializeBodyType(const json& j)
+		{
+			const std::string type = j.value("bodyType", "dynamic");
+			return type == "static" ? BodyType::Static : type == "kinematic" ? BodyType::Kinematic : BodyType::Dynamic;
 		}
 
 		inline json SerializeVec2(const glm::vec2& vec)
@@ -172,33 +192,18 @@ namespace Pillar {
 			[](Entity e) -> json {
 				if (!e.HasComponent<RigidbodyComponent>()) return nullptr;
 				auto& rb = e.GetComponent<RigidbodyComponent>();
-				std::string bodyType;
-				switch (rb.BodyType)
-				{
-					case b2_staticBody: bodyType = "static"; break;
-					case b2_kinematicBody: bodyType = "kinematic"; break;
-					case b2_dynamicBody: bodyType = "dynamic"; break;
-				}
 				return json{
-					{ "bodyType", bodyType },
+					{ "bodyType", JsonHelpers::SerializeBodyType(rb.BodyType) },
 					{ "fixedRotation", rb.FixedRotation },
 					{ "gravityScale", rb.GravityScale },
 					{ "linearDamping", rb.LinearDamping },
 					{ "angularDamping", rb.AngularDamping },
-					{ "isBullet", rb.IsBullet },
 					{ "isEnabled", rb.IsEnabled }
 				};
 			},
 			// Deserialize
 			[](Entity e, const json& j) {
-				b2BodyType bodyType = b2_dynamicBody;
-				if (j.contains("bodyType"))
-				{
-					std::string typeStr = j["bodyType"].get<std::string>();
-					if (typeStr == "static") bodyType = b2_staticBody;
-					else if (typeStr == "kinematic") bodyType = b2_kinematicBody;
-				}
-				auto& rb = e.AddComponent<RigidbodyComponent>(bodyType);
+				auto& rb = e.AddComponent<RigidbodyComponent>(JsonHelpers::DeserializeBodyType(j));
 				if (j.contains("fixedRotation"))
 					rb.FixedRotation = j["fixedRotation"].get<bool>();
 				if (j.contains("gravityScale"))
@@ -207,23 +212,13 @@ namespace Pillar {
 					rb.LinearDamping = j["linearDamping"].get<float>();
 				if (j.contains("angularDamping"))
 					rb.AngularDamping = j["angularDamping"].get<float>();
-				if (j.contains("isBullet"))
-					rb.IsBullet = j["isBullet"].get<bool>();
 				if (j.contains("isEnabled"))
 					rb.IsEnabled = j["isEnabled"].get<bool>();
 			},
-			// Copy - RigidbodyComponent has unique b2Body*, so we only copy data
+			// Copy
 			[](Entity src, Entity dst) {
 				if (!src.HasComponent<RigidbodyComponent>()) return;
-				auto& s = src.GetComponent<RigidbodyComponent>();
-				auto& d = dst.AddComponent<RigidbodyComponent>(s.BodyType);
-				d.FixedRotation = s.FixedRotation;
-				d.GravityScale = s.GravityScale;
-				d.LinearDamping = s.LinearDamping;
-				d.AngularDamping = s.AngularDamping;
-				d.IsBullet = s.IsBullet;
-				d.IsEnabled = s.IsEnabled;
-				// Note: Body pointer stays null, will be created by physics system
+				dst.AddComponent<RigidbodyComponent>(src.GetComponent<RigidbodyComponent>());
 			}
 		);
 
@@ -245,11 +240,21 @@ namespace Pillar {
 					j["type"] = "circle";
 					j["radius"] = c.Radius;
 				}
+				else
+				{
+					j["type"] = "polygon";
+					j["vertices"] = json::array();
+					for (const glm::vec2& vertex : c.Vertices)
+						j["vertices"].push_back(JsonHelpers::SerializeVec2(vertex));
+				}
 				
 				j["offset"] = JsonHelpers::SerializeVec2(c.Offset);
 				j["friction"] = c.Friction;
 				j["restitution"] = c.Restitution;
 				j["density"] = c.Density;
+				j["categoryBits"] = c.CategoryBits;
+				j["maskBits"] = c.MaskBits;
+				j["groupIndex"] = c.GroupIndex;
 				j["isSensor"] = c.IsSensor;
 				
 				return j;
@@ -262,6 +267,13 @@ namespace Pillar {
 				if (type == "circle")
 				{
 					collider = ColliderComponent::Circle(j.value("radius", 0.5f));
+				}
+				else if (type == "polygon")
+				{
+					std::vector<glm::vec2> vertices;
+					for (const json& vertex : j.value("vertices", json::array()))
+						vertices.push_back(JsonHelpers::DeserializeVec2(vertex));
+					collider = ColliderComponent::Polygon(vertices);
 				}
 				else
 				{
@@ -276,6 +288,9 @@ namespace Pillar {
 				collider.Friction = j.value("friction", 0.3f);
 				collider.Restitution = j.value("restitution", 0.0f);
 				collider.Density = j.value("density", 1.0f);
+				collider.CategoryBits = j.value("categoryBits", collider.CategoryBits);
+				collider.MaskBits = j.value("maskBits", collider.MaskBits);
+				collider.GroupIndex = j.value("groupIndex", collider.GroupIndex);
 				collider.IsSensor = j.value("isSensor", false);
 				
 				e.AddComponent<ColliderComponent>(collider);
@@ -284,18 +299,7 @@ namespace Pillar {
 			[](Entity src, Entity dst) {
 				if (!src.HasComponent<ColliderComponent>()) return;
 				auto& s = src.GetComponent<ColliderComponent>();
-				ColliderComponent d;
-				d.Type = s.Type;
-				d.Offset = s.Offset;
-				if (s.Type == ColliderType::Circle)
-					d.Radius = s.Radius;
-				else
-					d.HalfExtents = s.HalfExtents;
-				d.Density = s.Density;
-				d.Friction = s.Friction;
-				d.Restitution = s.Restitution;
-				d.IsSensor = s.IsSensor;
-				dst.AddComponent<ColliderComponent>(d);
+				dst.AddComponent<ColliderComponent>(s);
 			}
 		);
 
@@ -306,22 +310,20 @@ namespace Pillar {
 				if (!e.HasComponent<Rigidbody3DComponent>()) return nullptr;
 				const auto& rb = e.GetComponent<Rigidbody3DComponent>();
 				return json{
-					{ "bodyType", rb.Type == BodyType3D::Static ? "static" : rb.Type == BodyType3D::Kinematic ? "kinematic" : "dynamic" },
+					{ "bodyType", JsonHelpers::SerializeBodyType(rb.Type) },
 					{ "mass", rb.Mass },
 					{ "gravityScale", rb.GravityScale },
 					{ "linearDamping", rb.LinearDamping },
 					{ "angularDamping", rb.AngularDamping },
 					{ "lockPosition", json::array({ rb.LockPosition.x, rb.LockPosition.y, rb.LockPosition.z }) },
 					{ "lockRotation", json::array({ rb.LockRotation.x, rb.LockRotation.y, rb.LockRotation.z }) },
-					{ "isBullet", rb.IsBullet },
 					{ "isEnabled", rb.IsEnabled }
 				};
 			},
 			// Deserialize
 			[](Entity e, const json& j) {
 				Rigidbody3DComponent rb;
-				const std::string type = j.value("bodyType", "dynamic");
-				rb.Type = type == "static" ? BodyType3D::Static : type == "kinematic" ? BodyType3D::Kinematic : BodyType3D::Dynamic;
+				rb.Type = JsonHelpers::DeserializeBodyType(j);
 				rb.Mass = j.value("mass", rb.Mass);
 				rb.GravityScale = j.value("gravityScale", rb.GravityScale);
 				rb.LinearDamping = j.value("linearDamping", rb.LinearDamping);
@@ -333,7 +335,6 @@ namespace Pillar {
 					if (j.contains("lockRotation"))
 						rb.LockRotation[axis] = j["lockRotation"].at(axis).get<bool>();
 				}
-				rb.IsBullet = j.value("isBullet", rb.IsBullet);
 				rb.IsEnabled = j.value("isEnabled", rb.IsEnabled);
 				e.AddComponent<Rigidbody3DComponent>(rb);
 			},
@@ -344,42 +345,107 @@ namespace Pillar {
 			}
 		);
 
+		// CharacterComponent
+		registry.Register<CharacterComponent>("character",
+			// Serialize
+			[](Entity e) -> json {
+				if (!e.HasComponent<CharacterComponent>()) return nullptr;
+				const auto& c = e.GetComponent<CharacterComponent>();
+				return json{
+					{ "stepHeight", c.StepHeight },
+					{ "maxSlope", c.MaxSlope },
+					{ "acceleration", c.Acceleration },
+					{ "turnSpeed", c.TurnSpeed },
+					{ "jumpHeight", c.JumpHeight },
+					{ "airControl", c.AirControl },
+					{ "gravityScale", c.GravityScale },
+					{ "jumpGrace", c.JumpGrace },
+					{ "jumpMemory", c.JumpMemory },
+					{ "mass", c.Mass },
+					{ "strength", c.Strength },
+					{ "isEnabled", c.IsEnabled }
+				};
+			},
+			// Deserialize
+			[](Entity e, const json& j) {
+				CharacterComponent c;
+				c.StepHeight = j.value("stepHeight", c.StepHeight);
+				c.MaxSlope = j.value("maxSlope", c.MaxSlope);
+				c.Acceleration = j.value("acceleration", c.Acceleration);
+				c.TurnSpeed = j.value("turnSpeed", c.TurnSpeed);
+				c.JumpHeight = j.value("jumpHeight", c.JumpHeight);
+				c.AirControl = j.value("airControl", c.AirControl);
+				c.GravityScale = j.value("gravityScale", c.GravityScale);
+				c.JumpGrace = j.value("jumpGrace", c.JumpGrace);
+				c.JumpMemory = j.value("jumpMemory", c.JumpMemory);
+				c.Mass = j.value("mass", c.Mass);
+				c.Strength = j.value("strength", c.Strength);
+				c.IsEnabled = j.value("isEnabled", c.IsEnabled);
+				e.AddComponent<CharacterComponent>(c);
+			},
+			// Copy. What it is doing right now belongs to the old one.
+			[](Entity src, Entity dst) {
+				if (!src.HasComponent<CharacterComponent>()) return;
+				auto& c = dst.AddComponent<CharacterComponent>(src.GetComponent<CharacterComponent>());
+				const CharacterComponent fresh;
+				c.IsOnGround = fresh.IsOnGround;
+				c.Velocity = fresh.Velocity;
+				c.GroundNormal = fresh.GroundNormal;
+				c.Ground = fresh.Ground;
+				c.AirTime = fresh.AirTime;
+				c.HasRoom = fresh.HasRoom;
+			}
+		);
+
 		// Collider3DComponent
 		registry.Register<Collider3DComponent>("collider3D",
 			// Serialize
 			[](Entity e) -> json {
 				if (!e.HasComponent<Collider3DComponent>()) return nullptr;
 				const auto& c = e.GetComponent<Collider3DComponent>();
-				const char* types[] = { "box", "sphere", "capsule", "cylinder" };
-				return json{
-					{ "type", types[static_cast<int>(c.Type)] },
+				json result{
+					{ "type", JsonHelpers::ColliderTypes[static_cast<size_t>(c.Type)] },
 					{ "halfExtents", JsonHelpers::SerializeVec3(c.HalfExtents) },
 					{ "radius", c.Radius },
 					{ "height", c.Height },
 					{ "offset", JsonHelpers::SerializeVec3(c.Offset) },
+					{ "rotation", JsonHelpers::SerializeRotation(c.Rotation) },
 					{ "friction", c.Friction },
 					{ "restitution", c.Restitution },
 					{ "rollingResistance", c.RollingResistance },
 					{ "density", c.Density },
 					{ "categoryBits", c.CategoryBits },
 					{ "maskBits", c.MaskBits },
+					{ "groupIndex", c.GroupIndex },
 					{ "isSensor", c.IsSensor }
 				};
+				if (c.UsesMesh())
+				{
+					result["mesh"] = c.MeshID;
+					result["meshPath"] = AssetRegistry::Get().GetPath(c.MeshID);
+				}
+				return result;
 			},
 			// Deserialize
 			[](Entity e, const json& j) {
 				Collider3DComponent c;
-				const std::string type = j.value("type", "box");
-				c.Type = type == "sphere" ? Collider3DType::Sphere : type == "capsule" ? Collider3DType::Capsule : type == "cylinder" ? Collider3DType::Cylinder : Collider3DType::Box;
+				const auto& types = JsonHelpers::ColliderTypes;
+				const auto type = std::find(std::begin(types), std::end(types), j.value("type", "box"));
+				c.Type = type != std::end(types) ? static_cast<Collider3DType>(type - std::begin(types)) : Collider3DType::Box;
+				if (c.UsesMesh())
+					c.MeshID = JsonHelpers::DeserializeAsset(j, "mesh", "meshPath");
 				if (j.contains("halfExtents"))
 					c.HalfExtents = JsonHelpers::DeserializeVec3(j["halfExtents"]);
 				c.Radius = j.value("radius", c.Radius);
 				c.Height = j.value("height", c.Height);
 				if (j.contains("offset"))
 					c.Offset = JsonHelpers::DeserializeVec3(j["offset"]);
+				if (j.contains("rotation"))
+					c.Rotation = JsonHelpers::DeserializeRotation(j["rotation"]);
 				c.Friction = j.value("friction", c.Friction);
 				c.Restitution = j.value("restitution", c.Restitution);
 				c.RollingResistance = j.value("rollingResistance", c.RollingResistance);
+				c.GroupIndex = j.value("groupIndex", c.GroupIndex);
 				c.Density = j.value("density", c.Density);
 				c.CategoryBits = j.value("categoryBits", c.CategoryBits);
 				c.MaskBits = j.value("maskBits", c.MaskBits);
@@ -390,6 +456,285 @@ namespace Pillar {
 			[](Entity src, Entity dst) {
 				if (!src.HasComponent<Collider3DComponent>()) return;
 				dst.AddComponent<Collider3DComponent>(src.GetComponent<Collider3DComponent>());
+			}
+		);
+
+		// JointComponent
+		registry.Register<JointComponent>("joint",
+			// Serialize
+			[](Entity e) -> json {
+				if (!e.HasComponent<JointComponent>()) return nullptr;
+				const auto& c = e.GetComponent<JointComponent>();
+				const char* types[] = { "hinge", "ball", "slider", "fixed", "rope" };
+				const char* motors[] = { "off", "holds", "runs" };
+				return json{
+					{ "type", types[static_cast<int>(c.Type)] },
+					{ "otherUUID", c.OtherUUID },
+					{ "anchor", JsonHelpers::SerializeVec3(c.Anchor) },
+					{ "axis", JsonHelpers::SerializeVec3(c.Axis) },
+					{ "hasLimits", c.HasLimits },
+					{ "lowerLimit", c.LowerLimit },
+					{ "upperLimit", c.UpperLimit },
+					{ "swingLimit", c.SwingLimit },
+					{ "twistLimit", c.TwistLimit },
+					{ "length", c.Length },
+					{ "otherAnchor", JsonHelpers::SerializeVec3(c.OtherAnchor) },
+					{ "motor", motors[static_cast<int>(c.Motor)] },
+					{ "target", c.Target },
+					{ "targetRotation", JsonHelpers::SerializeRotation(c.TargetRotation) },
+					{ "hasRest", c.HasRest },
+					{ "rest", JsonHelpers::SerializeRotation(c.Rest) },
+					{ "strength", c.Strength },
+					{ "firmness", c.Firmness },
+					{ "damping", c.Damping },
+					{ "stiffness", c.Stiffness },
+					{ "brake", c.Brake },
+					{ "friction", c.Friction },
+					{ "collides", c.Collides },
+					{ "isEnabled", c.IsEnabled }
+				};
+			},
+			// Deserialize
+			[](Entity e, const json& j) {
+				JointComponent c;
+				const std::string type = j.value("type", "hinge"), motor = j.value("motor", "off");
+				c.Type = type == "ball" ? JointType::Ball : type == "slider" ? JointType::Slider : type == "fixed" ? JointType::Fixed : type == "rope" ? JointType::Rope : JointType::Hinge;
+				c.Motor = motor == "holds" ? JointMotor::Holds : motor == "runs" ? JointMotor::Runs : JointMotor::Off;
+				c.OtherUUID = j.value("otherUUID", c.OtherUUID);
+				if (j.contains("anchor"))
+					c.Anchor = JsonHelpers::DeserializeVec3(j["anchor"]);
+				if (j.contains("axis"))
+					c.Axis = JsonHelpers::DeserializeVec3(j["axis"]);
+				if (j.contains("otherAnchor"))
+					c.OtherAnchor = JsonHelpers::DeserializeVec3(j["otherAnchor"]);
+				if (j.contains("targetRotation"))
+					c.TargetRotation = JsonHelpers::DeserializeRotation(j["targetRotation"]);
+				c.HasRest = j.value("hasRest", c.HasRest);
+				if (j.contains("rest"))
+					c.Rest = JsonHelpers::DeserializeRotation(j["rest"]);
+				c.HasLimits = j.value("hasLimits", c.HasLimits);
+				c.LowerLimit = j.value("lowerLimit", c.LowerLimit);
+				c.UpperLimit = j.value("upperLimit", c.UpperLimit);
+				c.SwingLimit = j.value("swingLimit", c.SwingLimit);
+				c.TwistLimit = j.value("twistLimit", c.TwistLimit);
+				c.Length = j.value("length", c.Length);
+				c.Target = j.value("target", c.Target);
+				c.Strength = j.value("strength", c.Strength);
+				c.Firmness = j.value("firmness", c.Firmness);
+				c.Damping = j.value("damping", c.Damping);
+				c.Stiffness = j.value("stiffness", c.Stiffness);
+				c.Brake = j.value("brake", c.Brake);
+				c.Friction = j.value("friction", c.Friction);
+				c.Collides = j.value("collides", c.Collides);
+				c.IsEnabled = j.value("isEnabled", c.IsEnabled);
+				e.AddComponent<JointComponent>(c);
+			},
+			// Copy
+			[](Entity src, Entity dst) {
+				if (!src.HasComponent<JointComponent>()) return;
+				dst.AddComponent<JointComponent>(src.GetComponent<JointComponent>());
+			}
+		);
+
+		registry.Register<AnimatorComponent>("animator",
+			[](Entity e) -> json
+			{
+				if (!e.HasComponent<AnimatorComponent>()) return nullptr;
+				const auto& a = e.GetComponent<AnimatorComponent>();
+				const auto asset = [](json& j, AssetID id) { j["motion"] = id; j["motionPath"] = AssetRegistry::Get().GetPath(id); };
+				json j{ { "loops", a.Loops }, { "staysAtEnd", a.StaysAtEnd }, { "playing", a.IsPlaying }, { "speed", a.Speed }, { "fadeTime", a.FadeTime }, { "startsAt", a.StartsAt },
+					{ "moveSpeed", a.MoveSpeed }, { "movesObject", a.MovesObject }, { "bySpeed", json::array() }, { "layers", json::array() } };
+				asset(j, a.MotionID);
+				for (const auto& one : a.BySpeed)
+					asset(j["bySpeed"].emplace_back(json{ { "moveSpeed", one.MoveSpeed } }), one.MotionID);
+				for (const auto& layer : a.Layers)
+					asset(j["layers"].emplace_back(json{ { "bone", layer.Bone }, { "loops", layer.Loops }, { "speed", layer.Speed }, { "share", layer.Share } }), layer.MotionID);
+				return j;
+			},
+			[](Entity e, const json& j)
+			{
+				AnimatorComponent a;
+				a.MotionID = JsonHelpers::DeserializeAsset(j, "motion", "motionPath");
+				a.Loops = j.value("loops", a.Loops);
+				a.StaysAtEnd = j.value("staysAtEnd", a.StaysAtEnd);
+				a.IsPlaying = j.value("playing", a.IsPlaying);
+				a.Speed = j.value("speed", a.Speed);
+				a.FadeTime = j.value("fadeTime", a.FadeTime);
+				a.StartsAt = j.value("startsAt", a.StartsAt);
+				a.MoveSpeed = j.value("moveSpeed", a.MoveSpeed);
+				a.MovesObject = j.value("movesObject", a.MovesObject);
+				for (const json& one : j.value("bySpeed", json::array()))
+					a.BySpeed.push_back({ JsonHelpers::DeserializeAsset(one, "motion", "motionPath"), one.value("moveSpeed", 0.0f) });
+				for (const json& one : j.value("layers", json::array()))
+					a.Layers.push_back({ one.value("bone", std::string()), JsonHelpers::DeserializeAsset(one, "motion", "motionPath"), one.value("loops", true),
+						one.value("speed", 1.0f), one.value("share", 1.0f) });
+				e.AddComponent<AnimatorComponent>(std::move(a));
+			},
+			[](Entity src, Entity dst)
+			{
+				if (src.HasComponent<AnimatorComponent>())
+					dst.AddComponent<AnimatorComponent>(src.GetComponent<AnimatorComponent>());
+			});
+
+		registry.Register<FeetComponent>("feet",
+			[](Entity e) -> json
+			{
+				if (!e.HasComponent<FeetComponent>()) return nullptr;
+				const auto& f = e.GetComponent<FeetComponent>();
+				return json{ { "feet", f.Feet }, { "reach", f.Reach }, { "smoothTime", f.SmoothTime }, { "tilt", f.Tilt }, { "share", f.Share }, { "groundMask", f.GroundMask } };
+			},
+			[](Entity e, const json& j)
+			{
+				FeetComponent f;
+				f.Feet = j.value("feet", f.Feet);
+				f.Reach = j.value("reach", f.Reach);
+				f.SmoothTime = j.value("smoothTime", f.SmoothTime);
+				f.Tilt = j.value("tilt", f.Tilt);
+				f.Share = j.value("share", f.Share);
+				f.GroundMask = j.value("groundMask", f.GroundMask);
+				e.AddComponent<FeetComponent>(std::move(f));
+			},
+			[](Entity src, Entity dst)
+			{
+				if (src.HasComponent<FeetComponent>())
+					dst.AddComponent<FeetComponent>(src.GetComponent<FeetComponent>());
+			});
+
+		// CreatureComponent: how it walks, not what it is doing right now
+		registry.Register<CreatureComponent>("creature",
+			// Serialize
+			[](Entity e) -> json {
+				if (!e.HasComponent<CreatureComponent>()) return nullptr;
+				const auto& c = e.GetComponent<CreatureComponent>();
+				return json{
+					{ "move", JsonHelpers::SerializeVec3(c.Move) },
+					{ "turn", c.Turn },
+					{ "isLimp", c.IsLimp },
+					{ "maxSpeed", c.MaxSpeed },
+					{ "stepTime", c.StepTime },
+					{ "stepHeight", c.StepHeight },
+					{ "height", c.Height },
+					{ "firmness", c.Firmness },
+					{ "bounce", c.Bounce },
+					{ "strength", c.Strength },
+					{ "followsGround", c.FollowsGround },
+					{ "seenFromAbove", c.SeenFromAbove },
+					{ "climbs", c.Climbs },
+					{ "groundMask", c.GroundMask },
+					{ "limpAt", c.LimpAt },
+					{ "limpTime", c.LimpTime }
+				};
+			},
+			// Deserialize
+			[](Entity e, const json& j) {
+				CreatureComponent c;
+				if (j.contains("move"))
+					c.Move = JsonHelpers::DeserializeVec3(j["move"]);
+				c.Turn = j.value("turn", c.Turn);
+				c.IsLimp = j.value("isLimp", c.IsLimp);
+				c.MaxSpeed = j.value("maxSpeed", c.MaxSpeed);
+				c.StepTime = j.value("stepTime", c.StepTime);
+				c.StepHeight = j.value("stepHeight", c.StepHeight);
+				c.Height = j.value("height", c.Height);
+				c.Firmness = j.value("firmness", c.Firmness);
+				c.Bounce = j.value("bounce", c.Bounce);
+				c.Strength = j.value("strength", c.Strength);
+				c.FollowsGround = j.value("followsGround", c.FollowsGround);
+				c.SeenFromAbove = j.value("seenFromAbove", c.SeenFromAbove);
+				c.Climbs = j.value("climbs", c.Climbs);
+				c.GroundMask = j.value("groundMask", c.GroundMask);
+				c.LimpAt = j.value("limpAt", c.LimpAt);
+				c.LimpTime = j.value("limpTime", c.LimpTime);
+				e.AddComponent<CreatureComponent>(c);
+			},
+			// Copy
+			[](Entity src, Entity dst) {
+				if (!src.HasComponent<CreatureComponent>()) return;
+				dst.AddComponent<CreatureComponent>(src.GetComponent<CreatureComponent>());
+			}
+		);
+
+		// LegComponent
+		registry.Register<LegComponent>("leg",
+			[](Entity e) -> json {
+				if (!e.HasComponent<LegComponent>()) return nullptr;
+				const auto& c = e.GetComponent<LegComponent>();
+				return json{ { "rhythm", c.Rhythm }, { "liesFlat", c.LiesFlat }, { "thickness", c.Thickness } };
+			},
+			[](Entity e, const json& j) {
+				LegComponent c;
+				c.Rhythm = j.value("rhythm", c.Rhythm);
+				c.LiesFlat = j.value("liesFlat", c.LiesFlat);
+				c.Thickness = j.value("thickness", c.Thickness);
+				e.AddComponent<LegComponent>(c);
+			},
+			[](Entity src, Entity dst) {
+				if (!src.HasComponent<LegComponent>()) return;
+				dst.AddComponent<LegComponent>(src.GetComponent<LegComponent>());
+			}
+		);
+
+		registry.Register<MuscleComponent>("muscles",
+			[](Entity e) -> json {
+				if (!e.HasComponent<MuscleComponent>()) return nullptr;
+				const auto& c = e.GetComponent<MuscleComponent>();
+				return json{ { "brain", c.BrainID }, { "brainPath", AssetRegistry::Get().GetPath(c.BrainID) }, { "strength", c.Strength }, { "getsUp", c.GetsUp } };
+			},
+			[](Entity e, const json& j) {
+				MuscleComponent c;
+				c.BrainID = JsonHelpers::DeserializeAsset(j, "brain", "brainPath");
+				c.Strength = j.value("strength", c.Strength);
+				c.GetsUp = j.value("getsUp", c.GetsUp);
+				e.AddComponent<MuscleComponent>(c);
+			},
+			[](Entity src, Entity dst) {
+				if (!src.HasComponent<MuscleComponent>()) return;
+				dst.AddComponent<MuscleComponent>(src.GetComponent<MuscleComponent>());
+			}
+		);
+
+		registry.Register<PersonComponent>("person",
+			[](Entity e) -> json {
+				if (!e.HasComponent<PersonComponent>()) return nullptr;
+				const auto& c = e.GetComponent<PersonComponent>();
+				return json{
+					{ "brain", c.BrainID }, { "brainPath", AssetRegistry::Get().GetPath(c.BrainID) },
+					{ "isAlwaysReal", c.IsAlwaysReal },
+					{ "hitAt", c.HitAt },
+					{ "hardLanding", c.HardLanding },
+					{ "mass", c.Mass },
+					{ "strength", c.Strength },
+					{ "isLimp", c.IsLimp },
+					{ "getsUp", c.GetsUp },
+					{ "downTime", c.DownTime },
+					{ "getUpFromBack", c.GetUpFromBackID }, { "getUpFromBackPath", AssetRegistry::Get().GetPath(c.GetUpFromBackID) },
+					{ "getUpFromFront", c.GetUpFromFrontID }, { "getUpFromFrontPath", AssetRegistry::Get().GetPath(c.GetUpFromFrontID) },
+					{ "categoryBits", c.CategoryBits },
+					{ "maskBits", c.MaskBits }
+				};
+			},
+			[](Entity e, const json& j) {
+				PersonComponent c;
+				c.BrainID = JsonHelpers::DeserializeAsset(j, "brain", "brainPath");
+				c.IsAlwaysReal = j.value("isAlwaysReal", c.IsAlwaysReal);
+				c.HitAt = j.value("hitAt", c.HitAt);
+				c.HardLanding = j.value("hardLanding", c.HardLanding);
+				c.Mass = j.value("mass", c.Mass);
+				c.Strength = j.value("strength", c.Strength);
+				c.IsLimp = j.value("isLimp", c.IsLimp);
+				c.GetsUp = j.value("getsUp", c.GetsUp);
+				c.DownTime = j.value("downTime", c.DownTime);
+				c.GetUpFromBackID = JsonHelpers::DeserializeAsset(j, "getUpFromBack", "getUpFromBackPath");
+				c.GetUpFromFrontID = JsonHelpers::DeserializeAsset(j, "getUpFromFront", "getUpFromFrontPath");
+				c.CategoryBits = j.value("categoryBits", c.CategoryBits);
+				c.MaskBits = j.value("maskBits", c.MaskBits);
+				e.AddComponent<PersonComponent>(c);
+			},
+			[](Entity src, Entity dst) {
+				if (!src.HasComponent<PersonComponent>()) return;
+				PersonComponent copy = src.GetComponent<PersonComponent>();
+				copy.State = PersonState::Acting;
+				dst.AddComponent<PersonComponent>(copy);
 			}
 		);
 

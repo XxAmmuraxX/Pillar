@@ -4,7 +4,6 @@
 #include <Pillar/ECS/Scene.h>
 #include <Pillar/ECS/Entity.h>
 #include <Pillar/ECS/Systems/PhysicsSystem.h>
-#include <Pillar/ECS/Systems/PhysicsSyncSystem.h>
 #include <Pillar/ECS/Systems/VelocityIntegrationSystem.h>
 #include <Pillar/ECS/Systems/BulletCollisionSystem.h>
 #include <Pillar/ECS/Systems/AnimationSystem.h>
@@ -61,11 +60,6 @@ namespace Game {
             // 2. Initialize Physics (ZERO GRAVITY for top-down!)
             m_PhysicsSystem = new Pillar::PhysicsSystem(glm::vec2(0.0f, 0.0f));
             m_PhysicsSystem->OnAttach(m_Scene.get());
-            m_Scene->SetPhysicsSystem(m_PhysicsSystem);
-
-            // 2b. Initialize Physics Sync System (syncs Box2D positions back to ECS)
-            m_PhysicsSyncSystem = new Pillar::PhysicsSyncSystem();
-            m_PhysicsSyncSystem->OnAttach(m_Scene.get());
 
             // 3. Initialize Camera
             m_CameraController = std::make_unique<Pillar::OrthographicCameraController>(
@@ -296,13 +290,6 @@ namespace Game {
                 m_PlayerMovementSystem = nullptr;
             }
 
-            if (m_PhysicsSyncSystem)
-            {
-                m_PhysicsSyncSystem->OnDetach();
-                delete m_PhysicsSyncSystem;
-                m_PhysicsSyncSystem = nullptr;
-            }
-
             if (m_PhysicsSystem)
             {
                 m_PhysicsSystem->OnDetach();
@@ -336,11 +323,8 @@ namespace Game {
             // 4. Weapon System (handles firing, bullet spawning)
             m_WeaponSystem->OnUpdate(dt);
 
-            // 5. Physics Step (Box2D for heavy entities)
+            // 5. Physics (for heavy entities)
             m_PhysicsSystem->OnUpdate(dt);
-
-            // 5b. Sync Box2D positions back to ECS transforms (CRITICAL for movement!)
-            m_PhysicsSyncSystem->OnUpdate(dt);
 
             // 6. Velocity Integration (for light entities like bullets)
             m_VelocitySystem->OnUpdate(dt);
@@ -670,7 +654,6 @@ namespace Game {
 
         // Systems
         Pillar::PhysicsSystem* m_PhysicsSystem = nullptr;
-        Pillar::PhysicsSyncSystem* m_PhysicsSyncSystem = nullptr;
         Pillar::VelocityIntegrationSystem* m_VelocitySystem = nullptr;
         Pillar::BulletCollisionSystem* m_BulletCollisionSystem = nullptr;
         Pillar::AnimationSystem* m_AnimationSystem = nullptr;

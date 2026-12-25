@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Person.glb",
+    "part": "Run.motion",
+    "hash": "53f2d434f53e5ce2"
+  },
+  "formatVersion": 1,
+  "id": "829de51d303a554c",
+  "type": "motion"
+}

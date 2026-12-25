@@ -24,6 +24,8 @@ add_library(Pillar STATIC
     src/Pillar/Assets/ImportFolder.cpp
     src/Pillar/Assets/MaterialFile.cpp
     src/Pillar/Assets/MeshFile.cpp
+    src/Pillar/Assets/MotionFile.cpp
+    src/Pillar/Assets/MotionFile.h
     src/Pillar/Assets/MeshOptimizer.cpp
     src/Pillar/Assets/ModelAssets.cpp
     src/Pillar/Assets/ModelImporter.cpp
@@ -111,11 +113,57 @@ add_library(Pillar STATIC
     src/Pillar/ECS/Components/Core/UUIDComponent.h
     src/Pillar/ECS/Components/Core/HierarchyComponent.h
     # ECS - Physics Components
+    src/Pillar/ECS/Components/Physics/BodyType.h
     src/Pillar/ECS/Components/Physics/RigidbodyComponent.h
     src/Pillar/ECS/Components/Physics/ColliderComponent.h
     src/Pillar/ECS/Components/Physics/VelocityComponent.h
     src/Pillar/ECS/Components/Physics/Rigidbody3DComponent.h
     src/Pillar/ECS/Components/Physics/Collider3DComponent.h
+    src/Pillar/ECS/Components/Physics/TouchComponent.h
+    src/Pillar/ECS/Components/Physics/JointComponent.h
+    # Trained brains
+    src/Pillar/Brains/Brain.cpp
+    src/Pillar/Brains/Brain.h
+    src/Pillar/Brains/BrainMath.cpp
+    src/Pillar/Brains/BrainMath.h
+    src/Pillar/Brains/BrainMath.inl
+    src/Pillar/Brains/BrainMathAvx2.cpp
+    src/Pillar/Brains/BrainTrainer.cpp
+    src/Pillar/Brains/BrainTrainer.h
+
+    # Bones and motions
+    src/Pillar/Motions/Motion.cpp
+    src/Pillar/Motions/Motion.h
+    src/Pillar/ECS/Components/Motion/AnimatorComponent.h
+    src/Pillar/ECS/Components/Motion/FeetComponent.h
+    src/Pillar/ECS/Components/Rendering/MeshBonesComponent.h
+    src/Pillar/ECS/Systems/MotionSystem.cpp
+    src/Pillar/ECS/Systems/MotionSystem.h
+
+    # ECS - Creatures
+    src/Pillar/ECS/Components/Creatures/CreatureComponent.h
+    src/Pillar/ECS/Components/Creatures/PersonComponent.h
+    src/Pillar/Creatures/CreatureLegs.cpp
+    src/Pillar/Creatures/CreatureMaker.cpp
+    src/Pillar/Creatures/CreatureLegs.h
+    src/Pillar/Creatures/LegSolver.cpp
+    src/Pillar/Creatures/LegSolver.h
+    src/Pillar/Creatures/Muscles.cpp
+    src/Pillar/Creatures/Muscles.h
+    src/Pillar/Creatures/PersonBody.cpp
+    src/Pillar/Creatures/PersonBody.h
+    src/Pillar/Creatures/PersonMuscles.cpp
+    src/Pillar/Creatures/PersonMuscles.h
+    src/Pillar/Creatures/PersonSchool.cpp
+    src/Pillar/Creatures/PersonSchool.h
+    src/Pillar/Creatures/WalkingSchool.cpp
+    src/Pillar/Creatures/WalkingSchool.h
+    src/Pillar/Creatures/WalkPlan.cpp
+    src/Pillar/Creatures/WalkPlan.h
+    src/Pillar/ECS/Systems/CreatureSystem.cpp
+    src/Pillar/ECS/Systems/CreatureSystem.h
+    src/Pillar/ECS/Systems/PersonSystem.cpp
+    src/Pillar/ECS/Systems/PersonSystem.h
     # ECS - Gameplay Components
     src/Pillar/ECS/Components/Gameplay/BulletComponent.h
     src/Pillar/ECS/Components/Gameplay/XPGemComponent.h
@@ -126,18 +174,16 @@ add_library(Pillar STATIC
     src/Pillar/ECS/Components/Audio/AudioSourceComponent.h
     src/Pillar/ECS/Components/Audio/AudioListenerComponent.h
     # ECS - Physics
-    src/Pillar/ECS/Physics/Box2DWorld.cpp
-    src/Pillar/ECS/Physics/Box2DBodyFactory.cpp
-    src/Pillar/ECS/Physics/Box2DContactListener.cpp
     src/Pillar/ECS/Physics/SpatialHashGrid.cpp
+    src/Pillar/ECS/Physics/SolidShapes.cpp
     # ECS - Systems
     src/Pillar/ECS/Systems/System.h
+    src/Pillar/ECS/BoneFinder.cpp
+    src/Pillar/ECS/BoneFinder.h
     src/Pillar/ECS/SceneRenderer.cpp
     src/Pillar/ECS/SceneRenderer.h
     src/Pillar/ECS/Systems/WorldTransformSystem.cpp
     src/Pillar/ECS/Systems/WorldTransformSystem.h
-    src/Pillar/ECS/Systems/PhysicsSystem.cpp
-    src/Pillar/ECS/Systems/PhysicsSyncSystem.cpp
     src/Pillar/ECS/Systems/VelocityIntegrationSystem.cpp
     src/Pillar/ECS/Systems/BulletCollisionSystem.cpp
     src/Pillar/ECS/Systems/XPCollectionSystem.cpp
@@ -189,21 +235,25 @@ target_sources(Pillar PRIVATE
     ${meshoptimizer_SOURCE_DIR}/src/vfetchoptimizer.cpp
 )
 
-# 3D physics. The files that use Jolt are built on their own, because Jolt wants its own compiler
+# Physics. The files that use Jolt are built on their own, because Jolt wants its own compiler
 # settings. They and Jolt itself then go into the engine's library, for the same reason as above.
-add_library(PillarPhysics3D OBJECT
-    src/Pillar/ECS/Systems/Physics3DSystem.cpp
+add_library(PillarPhysics OBJECT
+    src/Pillar/ECS/Systems/PhysicsSystem.cpp
+    src/Platform/Jolt/JoltHull.cpp
+    src/Platform/Jolt/JoltWalker.cpp
+    src/Platform/Jolt/JoltJoints.cpp
     src/Platform/Jolt/JoltRuntime.cpp
     src/Platform/Jolt/JoltShapes.cpp
     src/Platform/Jolt/JoltTouches.cpp
+    src/Platform/Jolt/JoltTouchLog.cpp
 )
-target_include_directories(PillarPhysics3D PRIVATE src)
-target_compile_definitions(PillarPhysics3D PRIVATE PIL_STATIC_LIB GLM_ENABLE_EXPERIMENTAL GLM_FORCE_DEPTH_ZERO_TO_ONE $<$<CONFIG:Debug>:PIL_ENABLE_ASSERTS>)
-target_link_libraries(PillarPhysics3D PRIVATE Jolt spdlog::spdlog glm::glm EnTT::EnTT nlohmann_json::nlohmann_json)
+target_include_directories(PillarPhysics PRIVATE src)
+target_compile_definitions(PillarPhysics PRIVATE PIL_STATIC_LIB GLM_ENABLE_EXPERIMENTAL GLM_FORCE_DEPTH_ZERO_TO_ONE $<$<CONFIG:Debug>:PIL_ENABLE_ASSERTS>)
+target_link_libraries(PillarPhysics PRIVATE Jolt spdlog::spdlog glm::glm EnTT::EnTT nlohmann_json::nlohmann_json)
 if(MSVC)
-    target_compile_options(PillarPhysics3D PRIVATE /utf-8)
+    target_compile_options(PillarPhysics PRIVATE /utf-8)
 endif()
-target_sources(Pillar PRIVATE $<TARGET_OBJECTS:PillarPhysics3D> $<TARGET_OBJECTS:Jolt>)
+target_sources(Pillar PRIVATE $<TARGET_OBJECTS:PillarPhysics> $<TARGET_OBJECTS:Jolt>)
 
 if(PILLAR_ENABLE_VULKAN)
     # Compiles the shaders of EngineShaders.h into a source file of the engine. That header is part
@@ -248,6 +298,17 @@ if(PILLAR_ENABLE_VULKAN)
     target_link_libraries(Pillar PRIVATE Vulkan::Vulkan "${PILLAR_SHADERC}")
 endif()
 
+# The sums of trained brains may be added up in any order, which is what makes them quick. One of the
+# two files is for newer processors, and is only used on those.
+if(MSVC)
+    set_source_files_properties(src/Pillar/Brains/BrainMath.cpp PROPERTIES COMPILE_OPTIONS "/fp:fast")
+    set_source_files_properties(src/Pillar/Brains/BrainMathAvx2.cpp PROPERTIES COMPILE_OPTIONS "/fp:fast;/arch:AVX2")
+else()
+    set(PILLAR_BRAIN_OPTIONS -O3 -fno-math-errno -fno-trapping-math -fno-signed-zeros -fassociative-math)
+    set_source_files_properties(src/Pillar/Brains/BrainMath.cpp PROPERTIES COMPILE_OPTIONS "${PILLAR_BRAIN_OPTIONS}")
+    set_source_files_properties(src/Pillar/Brains/BrainMathAvx2.cpp PROPERTIES COMPILE_OPTIONS "${PILLAR_BRAIN_OPTIONS};-mavx2;-mfma")
+endif()
+
 # Set output directories
 set_target_properties(Pillar PROPERTIES
     ARCHIVE_OUTPUT_DIRECTORY ${LIBRARY_OUTPUT_DIR}
@@ -276,7 +337,6 @@ target_link_libraries(Pillar
         glm::glm
         imgui
         EnTT::EnTT
-        box2d
         OpenAL::OpenAL
         nlohmann_json::nlohmann_json
 )

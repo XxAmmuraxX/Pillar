@@ -11,11 +11,12 @@ namespace Pillar {
 
     class GraphicsDevice;
     class UniformBuffer;
+    class StorageBuffer;
     class Texture2D;
     class Framebuffer;
 
     enum class ShaderStage : uint8_t { None = 0, Vertex = 1, Fragment = 2, AllGraphics = 3 };
-    enum class DescriptorType : uint8_t { UniformBuffer, SampledTexture };
+    enum class DescriptorType : uint8_t { UniformBuffer, SampledTexture, StorageBuffer };
 
     struct DescriptorBinding
     {
@@ -70,7 +71,8 @@ namespace Pillar {
         uint32_t Binding = 0;
         uint32_t Element = 0;
         std::shared_ptr<const UniformBuffer> Buffer;
-        uint32_t Offset = 0;
+        std::shared_ptr<const StorageBuffer> Storage;
+        uint32_t Offset = 0; // In either kind of buffer
         uint32_t Size = 0;
         std::shared_ptr<const Texture2D> Texture;
         std::shared_ptr<const Framebuffer> FramebufferSource;
@@ -80,6 +82,8 @@ namespace Pillar {
         // Size zero selects the rest of the buffer.
         static DescriptorWrite Uniform(uint32_t binding, std::shared_ptr<const UniformBuffer> buffer,
                                        uint32_t offset = 0, uint32_t size = 0);
+        static DescriptorWrite StorageRange(uint32_t binding, std::shared_ptr<const StorageBuffer> buffer,
+                                            uint32_t offset = 0, uint32_t size = 0);
         static DescriptorWrite Sampled(uint32_t binding, std::shared_ptr<const Texture2D> texture, uint32_t element = 0);
         static DescriptorWrite ColorAttachment(uint32_t binding, std::shared_ptr<const Framebuffer> target, uint32_t element = 0);
         // The shader reads the depth from .r of an ordinary sampler2D, without filtering. The last

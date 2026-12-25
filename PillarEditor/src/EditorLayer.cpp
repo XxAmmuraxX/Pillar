@@ -9,6 +9,8 @@
 #include "Pillar/ECS/SceneSerializer.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/Components/Physics/CharacterComponent.h"
+#include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
@@ -23,6 +25,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 #include "Pillar/Assets/AssetRegistry.h"
+#include "Pillar/Assets/MaterialFile.h"
 #include <ImGuizmo.h>
 #include <filesystem>
 #include <random>
@@ -58,13 +61,15 @@ namespace PillarEditor {
         m_SpriteSheetEditorPanel = std::make_unique<SpriteSheetEditorPanel>();
         m_LayerEditorPanel = std::make_unique<LayerEditorPanel>();
         m_AnimationEditorPanel = std::make_unique<AnimationEditorPanel>();
+        m_CreaturePanel = std::make_unique<CreaturePanel>(this);
 
         // Initialize all game systems (order matters - some systems depend on others)
         m_AnimationSystem = std::make_unique<Pillar::AnimationSystem>();
         m_VelocitySystem = std::make_unique<Pillar::VelocityIntegrationSystem>();
-        m_PhysicsSystem = std::make_unique<Pillar::PhysicsSystem>(glm::vec2(0.0f, -9.81f)); // Gravity
-        m_PhysicsSyncSystem = std::make_unique<Pillar::PhysicsSyncSystem>();
-        m_Physics3DSystem = std::make_unique<Pillar::Physics3DSystem>();
+        m_PhysicsSystem = std::make_unique<Pillar::PhysicsSystem>();
+        m_CreatureSystem = std::make_unique<Pillar::CreatureSystem>(m_PhysicsSystem.get());
+        m_MotionSystem = std::make_unique<Pillar::MotionSystem>();
+        m_PersonSystem = std::make_unique<Pillar::PersonSystem>(m_PhysicsSystem.get());
         m_BulletCollisionSystem = std::make_unique<Pillar::BulletCollisionSystem>(m_PhysicsSystem.get()); // Needs PhysicsSystem
         m_XPCollectionSystem = std::make_unique<Pillar::XPCollectionSystem>(2.0f); // Cell size
         m_AudioSystem = std::make_unique<Pillar::AudioSystem>();
@@ -139,6 +144,8 @@ namespace PillarEditor {
         // Always update viewport panel - it handles its own hover checks internally
         m_ViewportPanel->OnUpdate(deltaTime);
 
+        m_CreaturePanel->OnUpdate(deltaTime);
+
         // Update animation editor panel preview
         if (m_AnimationEditorPanel)
             m_AnimationEditorPanel->Update(deltaTime);
@@ -155,14 +162,14 @@ namespace PillarEditor {
             if (m_VelocitySystem)
                 m_VelocitySystem->OnUpdate(deltaTime);
             
+            if (m_PersonSystem) // Before the physics, to notice what is about to hit somebody
+                m_PersonSystem->OnUpdate(deltaTime);
             if (m_PhysicsSystem)
                 m_PhysicsSystem->OnUpdate(deltaTime);
-            
-            if (m_PhysicsSyncSystem)
-                m_PhysicsSyncSystem->OnUpdate(deltaTime);
-            
-            if (m_Physics3DSystem)
-                m_Physics3DSystem->OnUpdate(deltaTime);
+            if (m_CreatureSystem)
+                m_CreatureSystem->OnUpdate(deltaTime);
+            if (m_MotionSystem) // After the physics, so that feet find the ground where the character is now
+                m_MotionSystem->OnUpdate(deltaTime);
 
             // 3. Collision & Gameplay
             if (m_BulletCollisionSystem)
@@ -196,52 +203,19 @@ namespace PillarEditor {
             if (m_PhysicsSystem)
                 m_PhysicsSystem->OnUpdate(deltaTime);
 
-            if (m_PhysicsSyncSystem)
-                m_PhysicsSyncSystem->OnUpdate(deltaTime);
-
-            // Apply initial lateral velocities once bodies exist
-            if (!m_ThesisMenuAppliedInitialVelocities)
+            // Push the objects off once
+            if (m_PhysicsSystem && !m_ThesisMenuAppliedInitialVelocities)
             {
-                auto rbView = m_ActiveScene->GetRegistry().view<Pillar::TagComponent, Pillar::RigidbodyComponent>();
-                bool allBodiesReady = true;
-                for (auto entity : rbView)
+                m_ThesisMenuAppliedInitialVelocities = true;
+                auto view = m_ActiveScene->GetRegistry().view<Pillar::TagComponent, Pillar::RigidbodyComponent>();
+                for (auto entity : view)
                 {
-                    auto& rb = rbView.get<Pillar::RigidbodyComponent>(entity);
-                    if (!rb.Body)
-                    {
-                        allBodiesReady = false;
-                        break;
-                    }
-                }
-
-                if (allBodiesReady)
-                {
-                    auto rbView2 = m_ActiveScene->GetRegistry().view<Pillar::TagComponent, Pillar::RigidbodyComponent>();
-                    for (auto entity : rbView2)
-                    {
-                        auto& tag = rbView2.get<Pillar::TagComponent>(entity);
-                        auto& rb = rbView2.get<Pillar::RigidbodyComponent>(entity);
-                        if (!rb.Body)
-                            continue;
-
-                        if (tag.Tag.find("ThesisDynamic") != std::string::npos)
-                        {
-                            // Give them a stronger initial kick so the background feels more active.
-                            int lastDigit = -1;
-                            char lastChar = tag.Tag.empty() ? '\0' : tag.Tag.back();
-                            if (lastChar >= '0' && lastChar <= '9')
-                                lastDigit = static_cast<int>(lastChar - '0');
-
-                            bool isBox = (lastDigit >= 0) ? ((lastDigit % 2) == 0) : ((lastChar % 2) == 0);
-                            float speedX = isBox ? 10.0f : 7.0f;
-                            float speedY = isBox ? 4.0f : 2.5f;
-                            float vx = isBox ? speedX : -speedX;
-
-                            rb.Body->SetLinearVelocity(b2Vec2(vx, speedY));
-                            rb.Body->SetAngularVelocity(isBox ? 4.0f : -2.5f);
-                        }
-                    }
-                    m_ThesisMenuAppliedInitialVelocities = true;
+                    const std::string& tag = view.get<Pillar::TagComponent>(entity).Tag;
+                    if (tag.find("ThesisDynamic") == std::string::npos)
+                        continue;
+                    const bool isBox = (tag.back() - '0') % 2 == 0; // See CreateThesisMenuScene
+                    m_PhysicsSystem->SetLinearVelocity(entity, isBox ? glm::vec2(10.0f, 4.0f) : glm::vec2(-7.0f, 2.5f));
+                    m_PhysicsSystem->SetAngularVelocity(entity, isBox ? 4.0f : -2.5f);
                 }
             }
         }
@@ -632,6 +606,71 @@ namespace PillarEditor {
         SetSceneModified(false);
     }
 
+    // Somebody who can walk about: a capsule to look at, until it gets a model
+    Pillar::Entity EditorLayer::CreateCharacterEntity()
+    {
+        Pillar::Entity character = m_ActiveScene->CreateEntity("Character");
+        character.AddComponent<Pillar::Collider3DComponent>(Pillar::Collider3DComponent::Standing(0.3f, 1.8f));
+        character.AddComponent<Pillar::CharacterComponent>().TurnSpeed = 10.0f;
+        const auto add = [&](const char* name, Pillar::AssetID mesh, const glm::vec3& place, const glm::vec3& scale) {
+            Pillar::Entity part = m_ActiveScene->CreateEntity(name);
+            m_ActiveScene->SetParent(part, character, false);
+            auto& transform = part.GetComponent<Pillar::TransformComponent>();
+            transform.Position = place;
+            transform.Scale = scale;
+            part.AddComponent<Pillar::MeshRendererComponent>(mesh, Pillar::BuiltinAssets::DefaultMaterial);
+        };
+        add("Body", Pillar::BuiltinAssets::Capsule, { 0.0f, 0.9f, 0.0f }, { 0.6f, 0.9f, 0.6f });
+        add("Face", Pillar::BuiltinAssets::Cube, { 0.0f, 1.5f, -0.25f }, { 0.35f, 0.12f, 0.2f }); // It looks along -Z.
+        FinishAdding(character);
+        m_ViewportPanel->Set3D(true);
+        m_ViewportPanel->FocusOn(character);
+        return character;
+    }
+
+    void EditorLayer::PushPerson(Pillar::Entity person)
+    {
+        if (m_EditorState != EditorState::Play || !m_PersonSystem)
+            return;
+        const glm::mat4 view = m_ViewportPanel->GetCamera().GetView().View;
+        glm::vec3 way(-view[0][2], 0.0f, -view[2][2]); // Where the camera looks, but level
+        way = glm::length(way) > 0.01f ? glm::normalize(way) : glm::vec3(0.0f, 0.0f, -1.0f);
+        const glm::vec3 chest = m_ActiveScene->GetWorldPosition(person) + glm::vec3(0.0f, 1.35f, 0.0f);
+        m_PersonSystem->Hit(person, way * 90.0f, chest - way * 0.12f);
+    }
+
+    // Its materials are files, so that they can be changed like any others. All creatures share them.
+    Pillar::Entity EditorLayer::CreateCreatureEntity(Pillar::CreatureShape shape)
+    {
+        auto& registry = Pillar::AssetRegistry::Get();
+        const auto getMaterial = [&](const char* name, const glm::vec3& color, float roughness, float glow) {
+            const auto file = registry.GetRoot() / "materials" / (std::string(name) + ".material.json");
+            if (const Pillar::AssetID known = registry.FindByPath(file))
+                return known;
+            Pillar::MaterialData data;
+            data.BaseColor = glm::vec4(color, 1.0f);
+            data.Roughness = roughness;
+            data.Emissive = color;
+            data.EmissiveStrength = glow;
+            std::error_code error;
+            std::filesystem::create_directories(file.parent_path(), error);
+            if (!Pillar::SaveMaterial(file, data))
+                return Pillar::AssetID();
+            registry.Scan();
+            registry.AssignMissingIDs();
+            return registry.FindByPath(file);
+        };
+        Pillar::CreatureLook look;
+        look.Body = getMaterial("Creature body", { 0.86f, 0.36f, 0.27f }, 0.6f, 0.0f);
+        look.Bones = getMaterial("Creature legs", { 0.12f, 0.13f, 0.15f }, 0.4f, 0.0f);
+        look.Eyes = getMaterial("Creature eyes", { 0.2f, 0.85f, 0.3f }, 0.5f, 0.6f);
+        const Pillar::Entity creature = Pillar::MakeCreature(*m_ActiveScene, shape, glm::vec3(0.0f), look);
+        FinishAdding(creature);
+        m_ViewportPanel->Set3D(true);
+        m_ViewportPanel->FocusOn(creature);
+        return creature;
+    }
+
     void EditorLayer::FinishAdding(Pillar::Entity entity)
     {
         m_CommandHistory.ExecuteCommand(std::make_unique<AddEntityCommand>(this, entity));
@@ -793,6 +832,9 @@ namespace PillarEditor {
 
         if (m_LayerEditorPanel)
             m_LayerEditorPanel->OnImGuiRender();
+
+        if (m_CreaturePanel->IsVisible())
+            m_CreaturePanel->OnImGuiRender();
 
         // Draw stats panel
         DrawStatsPanel();
@@ -1187,6 +1229,16 @@ namespace PillarEditor {
                     CreateLampEntity(Pillar::LampShape::Spot);
                 if (ImGui::MenuItem("3D Camera"))
                     Create3DCameraEntity();
+                if (ImGui::MenuItem("Character"))
+                    CreateCharacterEntity();
+                if (ImGui::BeginMenu("Creature"))
+                {
+                    const char* names[] = { "Spider", "Crab", "Dog", "Strider" };
+                    for (int i = 0; i < 4; ++i)
+                        if (ImGui::MenuItem(names[i]))
+                            CreateCreatureEntity(static_cast<Pillar::CreatureShape>(i));
+                    ImGui::EndMenu();
+                }
 
                 ImGui::Separator();
 
@@ -1253,6 +1305,9 @@ namespace PillarEditor {
                 {
                     m_AnimationEditorPanel->SetVisible(!animationEditorVisible);
                 }
+
+                if (ImGui::MenuItem("Creature Workshop", nullptr, m_CreaturePanel->IsVisible()))
+                    m_CreaturePanel->IsVisible() ? m_CreaturePanel->SetVisible(false) : m_CreaturePanel->Open();
                 
                 ImGui::Separator();
                 
@@ -1773,6 +1828,7 @@ namespace PillarEditor {
         m_HierarchyPanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_InspectorPanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_ViewportPanel->SetContext(m_ActiveScene, &m_SelectionContext);
+        m_CreaturePanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_SpriteSheetEditorPanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_TemplateLibraryPanel->SetScene(m_ActiveScene);
         m_LayerEditorPanel->SetScene(m_ActiveScene);
@@ -1800,6 +1856,7 @@ namespace PillarEditor {
         m_HierarchyPanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_InspectorPanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_ViewportPanel->SetContext(m_ActiveScene, &m_SelectionContext);
+        m_CreaturePanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_SpriteSheetEditorPanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_TemplateLibraryPanel->SetScene(m_ActiveScene);
         m_LayerEditorPanel->SetScene(m_ActiveScene);
@@ -1857,7 +1914,7 @@ namespace PillarEditor {
             sprite.Size = { 28.0f, 1.5f };
             sprite.ZIndex = -5.0f;
 
-            auto& rb = ground.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
+            auto& rb = ground.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Static);
             rb.FixedRotation = true;
             auto collider = Pillar::ColliderComponent::Box({ 14.0f, 0.75f });
             collider.Friction = 0.9f;
@@ -1888,7 +1945,7 @@ namespace PillarEditor {
                 s.Size = { 7.0f, 0.8f };
                 s.ZIndex = -4.0f;
 
-                auto& rb = platform.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
+                auto& rb = platform.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Static);
                 rb.FixedRotation = true;
                 auto collider = Pillar::ColliderComponent::Box({ 3.5f, 0.4f });
                 collider.Friction = 0.8f;
@@ -1924,7 +1981,7 @@ namespace PillarEditor {
                 s.Color = { 0.35f + 0.05f * (i % 4), 0.35f, 0.45f + 0.04f * (i % 3), 1.0f };
                 s.ZIndex = -3.0f;
 
-                auto& rb = e.AddComponent<Pillar::RigidbodyComponent>(b2_dynamicBody);
+                auto& rb = e.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Dynamic);
                 rb.GravityScale = 1.0f;
                 rb.LinearDamping = 0.015f;
                 rb.AngularDamping = 0.01f;
@@ -1999,8 +2056,6 @@ namespace PillarEditor {
         // Attach systems to the new active scene so physics can create bodies
         if (m_PhysicsSystem)
             m_PhysicsSystem->OnAttach(m_ActiveScene.get());
-        if (m_PhysicsSyncSystem)
-            m_PhysicsSyncSystem->OnAttach(m_ActiveScene.get());
     }
 
     void EditorLayer::EnterEditorFromThesisMenu()
@@ -2008,8 +2063,6 @@ namespace PillarEditor {
         // Detach menu-attached systems
         if (m_PhysicsSystem)
             m_PhysicsSystem->OnDetach();
-        if (m_PhysicsSyncSystem)
-            m_PhysicsSyncSystem->OnDetach();
 
         // Restore the preserved startup editor scene
         if (m_StartupEditorScene)
@@ -2155,6 +2208,7 @@ namespace PillarEditor {
             m_HierarchyPanel->SetContext(m_ActiveScene, &m_SelectionContext);
             m_InspectorPanel->SetContext(m_ActiveScene, &m_SelectionContext);
             m_ViewportPanel->SetContext(m_ActiveScene, &m_SelectionContext);
+            m_CreaturePanel->SetContext(m_ActiveScene, &m_SelectionContext);
             m_SpriteSheetEditorPanel->SetContext(m_ActiveScene, &m_SelectionContext);
             m_TemplateLibraryPanel->SetScene(m_ActiveScene);
             m_LayerEditorPanel->SetScene(m_ActiveScene);
@@ -2299,10 +2353,12 @@ namespace PillarEditor {
             m_VelocitySystem->OnAttach(m_ActiveScene.get());
         if (m_PhysicsSystem)
             m_PhysicsSystem->OnAttach(m_ActiveScene.get());
-        if (m_PhysicsSyncSystem)
-            m_PhysicsSyncSystem->OnAttach(m_ActiveScene.get());
-        if (m_Physics3DSystem)
-            m_Physics3DSystem->OnAttach(m_ActiveScene.get());
+        if (m_CreatureSystem)
+            m_CreatureSystem->OnAttach(m_ActiveScene.get());
+        if (m_MotionSystem)
+            m_MotionSystem->OnAttach(m_ActiveScene.get());
+        if (m_PersonSystem)
+            m_PersonSystem->OnAttach(m_ActiveScene.get());
         if (m_AudioSystem)
             m_AudioSystem->OnAttach(m_ActiveScene.get());
         if (m_ParticleSystem)
@@ -2343,12 +2399,14 @@ namespace PillarEditor {
             m_AnimationSystem->OnDetach();
         if (m_VelocitySystem)
             m_VelocitySystem->OnDetach();
+        if (m_PersonSystem)
+            m_PersonSystem->OnDetach();
+        if (m_MotionSystem)
+            m_MotionSystem->OnDetach();
+        if (m_CreatureSystem)
+            m_CreatureSystem->OnDetach();
         if (m_PhysicsSystem)
             m_PhysicsSystem->OnDetach();
-        if (m_PhysicsSyncSystem)
-            m_PhysicsSyncSystem->OnDetach();
-        if (m_Physics3DSystem)
-            m_Physics3DSystem->OnDetach();
         if (m_AudioSystem)
             m_AudioSystem->OnDetach();
         if (m_ParticleSystem)
@@ -2374,6 +2432,7 @@ namespace PillarEditor {
         m_HierarchyPanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_InspectorPanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_ViewportPanel->SetContext(m_ActiveScene, &m_SelectionContext);
+        m_CreaturePanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_SpriteSheetEditorPanel->SetContext(m_ActiveScene, &m_SelectionContext);
         m_LayerEditorPanel->SetScene(m_ActiveScene);
 

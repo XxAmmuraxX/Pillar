@@ -10,7 +10,7 @@
 **Tech Stack:**
 - Language: C++17
 - Build System: CMake 3.21+ (using Ninja generator)
-- Dependencies: GLFW 3.4, spdlog 1.15.3, Dear ImGui docking (pinned commit), GLAD2 v2.0.8 (OpenGL 4.6 loader; OpenGL 4.5 runtime minimum), GLM 1.0.1, stb_image (pinned commit), OpenAL-Soft 1.24.3 (shared runtime DLL), EnTT 3.13.2, Box2D 2.4.2, nlohmann/json 3.12.0, ImGuizmo (pinned commit)
+- Dependencies: GLFW 3.4, spdlog 1.15.3, Dear ImGui docking (pinned commit), GLAD2 v2.0.8 (OpenGL 4.6 loader; OpenGL 4.5 runtime minimum), GLM 1.0.1, stb_image (pinned commit), OpenAL-Soft 1.24.3 (shared runtime DLL), EnTT 3.13.2, Jolt Physics 5.7.0, nlohmann/json 3.12.0, ImGuizmo (pinned commit)
 - Testing: Google Test 1.18.0
 - Platform: Windows (with cross-platform foundation via GLFW)
 - Graphics APIs include OpenGL (default) and optional Vulkan 1.3 (PILLAR_ENABLE_VULKAN=ON)
@@ -280,24 +280,28 @@ PILLAR_/
 │   │   │   ├── Scene.h/cpp          # Scene management (entity creation/destruction)
 │   │   │   ├── Components/          # ECS Components
 │   │   │   │   ├── Core/            # Core components (Transform, Tag, UUID, Hierarchy)
-│   │   │   │   ├── Physics/         # Physics components (Rigidbody, Collider, Velocity)
+│   │   │   │   ├── Physics/         # Physics components (Rigidbody, Collider, Joint, Touch, Velocity)
+│   │   │   │   ├── Creatures/       # Creature, Leg and Muscle components
 │   │   │   │   ├── Gameplay/        # Gameplay components (Bullet, XPGem)
 │   │   │   │   └── Audio/           # Audio components
 │   │   │   │       ├── AudioSourceComponent.h    # Audio source attached to entity
 │   │   │   │       └── AudioListenerComponent.h  # Audio listener (camera)
 │   │   │   ├── Systems/             # ECS Systems
 │   │   │   │   ├── System.h         # Base system interface
-│   │   │   │   ├── PhysicsSystem.h/cpp          # Box2D physics integration
+│   │   │   │   ├── PhysicsSystem.h/cpp          # Flat and 3D physics in one world (Jolt)
+│   │   │   │   ├── CreatureSystem.h/cpp         # Walking: feet, springy bodies, muscles
 │   │   │   │   ├── AudioSystem.h/cpp            # Audio source/listener updates
 │   │   │   │   └── ...              # Other systems
-│   │   │   └── Physics/             # Physics subsystem (Box2D integration, spatial hash)
+│   │   │   └── Physics/             # Spatial hash grid
+│   │   ├── Creatures/               # Leg maths, gaits, muscles, ready-made bodies, training
+│   │   ├── Brains/                  # Small neural networks: running, saving and training them (PPO)
 │   │   └── Pillar.h                 # Single include header
 │   └── CMakeLists.txt               # Builds Pillar as STATIC library
 ├── Sandbox/                         # Example application
 │   ├── src/
 │   │   ├── Source.cpp               # Application entry point, defines CreateApplication()
 │   │   ├── ExampleLayer.h           # 2D rendering demo with textures and camera
-│   │   ├── PhysicsDemoLayer.h       # Physics system demo (Box2D)
+│   │   ├── PhysicsDemoLayer.h       # Flat physics demo
 │   │   ├── AudioDemoLayer.h         # Audio system demo with UI controls
 │   │   └── ...                      # Other demo layers
 │   ├── assets/                      # Asset directory
@@ -473,7 +477,7 @@ PILLAR_/
 **CMakeLists.txt (root):**
 - Sets C++17 standard
 - Defines `PIL_WINDOWS` on Windows
-- Uses FetchContent for: spdlog, GLFW, GLAD2 (OpenGL 4.6 core profile), GLM, stb_image, ImGui, OpenAL-Soft, EnTT, Box2D, GoogleTest
+- Uses FetchContent for: spdlog, GLFW, GLAD2 (OpenGL 4.6 core profile), GLM, stb_image, ImGui, OpenAL-Soft, EnTT, Jolt Physics, GoogleTest
 - Configures output directories: `bin/Debug-x64/{Pillar,Sandbox,Tests}/`
 - Custom ImGui library target (static) with GLFW and OpenGL3 backends
 - GLAD2 configured using `glad_add_library()` with reproducible build
@@ -495,7 +499,7 @@ PILLAR_/
   - Renderer: GraphicsDevice, Renderer, Renderer2D, CommandList, Shader, Buffer, Pipeline, Texture, OrthographicCamera, OrthographicCameraController
   - Platform: WindowsWindow, OpenGLSwapchain, OpenGLGraphicsDevice, OpenGLShader, OpenGLBuffer, OpenGLPipeline, OpenGLTexture, OpenALContext, OpenALBuffer, OpenALSource
   - ECS: Scene, ObjectPool, Components (Core, Physics, Gameplay, Audio), Systems (Physics, Audio, etc.)
-- Links PUBLIC: spdlog, glfw, glad_gl_core_46, glm, imgui, EnTT, box2d, OpenAL::OpenAL
+- Links PUBLIC: spdlog, glfw, glad_gl_core_46, glm, imgui, EnTT, OpenAL::OpenAL; PRIVATE: Jolt
 - Includes PUBLIC: Pillar/src, ImGui headers, stb headers
 - Opengl32 linked on Windows
 - Per-configuration output directory overrides for Debug/Release/RelWithDebInfo/MinSizeRel
@@ -881,10 +885,10 @@ Enable by defining `PIL_ENABLE_ASSERTS` (currently not defined)
   - ✅ Entity creation/destruction
   - ✅ Component system (Transform, Tag, UUID, Hierarchy, Physics, Audio)
   - ✅ System architecture (Physics, Audio, etc.)
-- ✅ Physics system (Box2D integration)
+- ✅ Physics system (Jolt), flat and 3D objects in one world
   - ✅ Rigidbody and Collider components
   - ✅ Spatial hash grid for broad-phase collision
-  - ✅ Contact listeners
+  - ✅ Line checks (raycasts)
 - ✅ Unit testing framework (Google Test)
 - ✅ CI/CD pipeline with automated tests
 - ✅ Static Pillar library with OpenAL-Soft shared runtime packaging

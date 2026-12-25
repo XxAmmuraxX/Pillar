@@ -8,7 +8,7 @@
 #include "Pillar/ECS/Entity.h"
 #include "Pillar/ECS/Scene.h"
 #include "Pillar/ECS/SceneSerializer.h"
-#include "Pillar/ECS/Systems/Physics3DSystem.h"
+#include "Pillar/ECS/Systems/PhysicsSystem.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -37,7 +37,7 @@ namespace {
 				Physics.OnDetach();
 		}
 
-		Entity Make(const Collider3DComponent& collider, const glm::vec3& position, BodyType3D type = BodyType3D::Dynamic)
+		Entity Make(const Collider3DComponent& collider, const glm::vec3& position, BodyType type = BodyType::Dynamic)
 		{
 			Entity entity = Level->CreateEntity("Thing");
 			entity.GetComponent<TransformComponent>().Position = position;
@@ -62,7 +62,7 @@ namespace {
 		static glm::vec3& Position(Entity entity) { return entity.GetComponent<TransformComponent>().Position; }
 
 		std::shared_ptr<Scene> Level;
-		Physics3DSystem Physics;
+		PhysicsSystem Physics;
 	};
 
 }
@@ -240,7 +240,7 @@ TEST_F(Physics3DTests, MassComesFromSizeAndDensityUnlessItIsGiven)
 	given.GetComponent<Rigidbody3DComponent>().Mass = 7.0f;
 	Entity bare = Level->CreateEntity("No collider");
 	bare.AddComponent<Rigidbody3DComponent>();
-	Entity lift = Make({}, { 9.0f, 0.0f, 0.0f }, BodyType3D::Kinematic);
+	Entity lift = Make({}, { 9.0f, 0.0f, 0.0f }, BodyType::Kinematic);
 	EXPECT_NEAR(Physics.GetMass(crate), 1000.0f, 0.1f);
 	EXPECT_NEAR(Physics.GetMass(small), 1.0f, 0.001f);
 	EXPECT_NEAR(Physics.GetMass(given), 7.0f, 0.001f);
@@ -299,18 +299,20 @@ TEST_F(Physics3DTests, LockedAxesKeepAFlatCharacterFlat)
 	EXPECT_EQ(Position(nailed), glm::vec3(0.0f, 9.0f, 0.0f));
 }
 
-TEST_F(Physics3DTests, OnlyABulletCannotJumpThroughAThinWall)
+TEST_F(Physics3DTests, FastThingsDoNotJumpThroughThinWalls)
 {
 	Physics.SetGravity(glm::vec3(0.0f));
-	Entity wall = Make(Collider3DComponent::Box({ 0.05f, 5.0f, 5.0f }), glm::vec3(0.0f), BodyType3D::Static);
-	Entity bullet = Make(Collider3DComponent::Sphere(0.1f), { -5.2f, 0.0f, 0.0f });
-	bullet.GetComponent<Rigidbody3DComponent>().IsBullet = true;
-	Entity ordinary = Make(Collider3DComponent::Sphere(0.1f), { -5.2f, 2.0f, 0.0f });
-	Physics.SetLinearVelocity(bullet, { 200.0f, 0.0f, 0.0f });
-	Physics.SetLinearVelocity(ordinary, { 200.0f, 0.0f, 0.0f });
+	Make(Collider3DComponent::Box({ 0.05f, 5.0f, 5.0f }), glm::vec3(0.0f), BodyType::Static);
+	const Collider3DComponent kinds[] = { Collider3DComponent::Sphere(0.1f), Collider3DComponent::Box(glm::vec3(0.1f)), Collider3DComponent::Capsule(0.1f, 0.4f), Collider3DComponent::Cylinder(0.1f, 0.2f) };
+	std::vector<Entity> shots;
+	for (int i = 0; i < 16; ++i)
+	{
+		shots.push_back(Make(kinds[i % 4], { -5.0f - i * 0.2f, i * 0.5f - 4.0f, 0.0f }));
+		Physics.SetLinearVelocity(shots.back(), glm::vec3(200.0f, 0.0f, 0.0f));
+	}
 	Run(0.5f);
-	EXPECT_LT(Position(bullet).x, 0.0f);
-	EXPECT_GT(Position(ordinary).x, 10.0f);
+	for (Entity shot : shots)
+		EXPECT_LT(Position(shot).x, 0.0f);
 }
 
 TEST_F(Physics3DTests, CategoriesAndSensorsDecideWhatTouches)
@@ -380,7 +382,7 @@ TEST_F(Physics3DTests, ALiftCarriesWhatStandsOnIt)
 {
 	for (const float frame : { 1.0f / 30.0f, 1.0f / 144.0f })
 	{
-		Entity lift = Make(Collider3DComponent::Box({ 2.0f, 0.1f, 2.0f }), { 0.0f, 0.0f, 0.0f }, BodyType3D::Kinematic);
+		Entity lift = Make(Collider3DComponent::Box({ 2.0f, 0.1f, 2.0f }), { 0.0f, 0.0f, 0.0f }, BodyType::Kinematic);
 		Entity box = Make({}, { 0.0f, 0.6f, 0.0f });
 		Run(0.5f, frame);
 		for (int i = 0, count = static_cast<int>(std::lround(2.0f / frame)); i < count; ++i)
@@ -402,7 +404,7 @@ TEST_F(Physics3DTests, ALiftCarriesWhatStandsOnIt)
 
 TEST_F(Physics3DTests, AKinematicObjectCanAlsoBeGivenASpeed)
 {
-	Entity belt = Make({}, glm::vec3(0.0f), BodyType3D::Kinematic);
+	Entity belt = Make({}, glm::vec3(0.0f), BodyType::Kinematic);
 	Physics.SetLinearVelocity(belt, { 0.0f, 3.0f, 0.0f });
 	Run(2.0f);
 	EXPECT_NEAR(Position(belt).y, 6.0f, 0.1f);
@@ -435,7 +437,7 @@ TEST_F(Physics3DTests, SettingsCanChangeWhileItRuns)
 	Run(1.0f);
 	EXPECT_GT(Position(box).x, place.x + 2.0f) << "It goes on where it stopped.";
 
-	box.GetComponent<Rigidbody3DComponent>().Type = BodyType3D::Static;
+	box.GetComponent<Rigidbody3DComponent>().Type = BodyType::Static;
 	Run(Frame);
 	const glm::vec3 end = Position(box);
 	Run(1.0f);
@@ -519,6 +521,29 @@ TEST_F(Physics3DTests, ImpossibleNumbersDoNoHarm)
 	Run(1.0f);
 	EXPECT_TRUE(std::isfinite(Position(flat).y));
 	EXPECT_NEAR(Position(weightless).y, 0.5f, 0.03f);
+
+	// A bad number is not a change in every frame: things with one still come to rest.
+	std::vector<Entity> bad;
+	for (int i = 0; i < 12; ++i)
+		bad.push_back(Make({}, { -5.0f * i, 0.5f, 20.0f }));
+	bad[0].GetComponent<Collider3DComponent>() = Collider3DComponent::Sphere(broken);
+	bad[1].GetComponent<Collider3DComponent>().Friction = broken;
+	bad[2].GetComponent<Collider3DComponent>().Density = broken;
+	bad[3].GetComponent<Rigidbody3DComponent>().Mass = broken;
+	bad[4].GetComponent<Rigidbody3DComponent>().LinearDamping = broken;
+	bad[5].GetComponent<TransformComponent>().Scale.x = broken;
+	bad[6].GetComponent<TransformComponent>().Scale.z = endless;
+	bad[7].GetComponent<Rigidbody3DComponent>().AngularDamping = endless;
+	bad[8].GetComponent<Rigidbody3DComponent>().Mass = endless;
+	bad[9].GetComponent<Collider3DComponent>().Friction = -1.0f;
+	bad[10].GetComponent<Collider3DComponent>().RollingResistance = broken;
+	bad[11].GetComponent<Rigidbody3DComponent>().GravityScale = broken;
+	Run(5.0f);
+	for (size_t i = 0; i < bad.size(); ++i)
+	{
+		EXPECT_GT(Position(bad[i]).y, 0.0f) << i;
+		EXPECT_FALSE(Physics.IsAwake(bad[i])) << i;
+	}
 	Physics.AddForce(entt::null, glm::vec3(1.0f));
 	Physics.WakeUp(entt::null);
 	EXPECT_EQ(Physics.GetLinearVelocity(entt::null), glm::vec3(0.0f));
@@ -526,7 +551,7 @@ TEST_F(Physics3DTests, ImpossibleNumbersDoNoHarm)
 
 TEST_F(Physics3DTests, AFullWorldLeavesTheRestAlone)
 {
-	Physics3DSystem small(glm::vec3(0.0f, -9.81f, 0.0f), 3);
+	PhysicsSystem small(glm::vec3(0.0f, -9.81f, 0.0f), 3);
 	Physics.OnDetach();
 	small.OnAttach(Level.get());
 	std::vector<Entity> boxes;
@@ -544,7 +569,7 @@ TEST_F(Physics3DTests, AFullWorldLeavesTheRestAlone)
 
 TEST_F(Physics3DTests, EverythingIsSavedLoadedAndCopied)
 {
-	Entity thing = Make({}, { 1.0f, 2.0f, 3.0f }, BodyType3D::Kinematic);
+	Entity thing = Make({}, { 1.0f, 2.0f, 3.0f }, BodyType::Kinematic);
 	auto& body = thing.GetComponent<Rigidbody3DComponent>();
 	body.Mass = 12.0f;
 	body.GravityScale = 0.5f;
@@ -552,7 +577,6 @@ TEST_F(Physics3DTests, EverythingIsSavedLoadedAndCopied)
 	body.AngularDamping = 0.2f;
 	body.LockPosition = { true, false, true };
 	body.LockRotation = { false, true, false };
-	body.IsBullet = true;
 	body.IsEnabled = false;
 	auto& collider = thing.GetComponent<Collider3DComponent>();
 	collider = Collider3DComponent::Cylinder(0.25f, 1.5f);
@@ -589,7 +613,7 @@ TEST_F(Physics3DTests, ASavedSceneBehavesTheSameAfterLoading)
 	const std::shared_ptr<Scene> copy = Scene::Copy(Level);
 	const auto play = [](Scene& scene)
 	{
-		Physics3DSystem physics;
+		PhysicsSystem physics;
 		physics.OnAttach(&scene);
 		for (int i = 0; i < 240; ++i)
 			physics.OnUpdate(Frame);
@@ -626,11 +650,124 @@ TEST_F(Physics3DTests, LoadingIntoASceneThatIsPlayingStartsAfresh)
 	EXPECT_NEAR(Position(loaded).y, -1.2f, 0.2f);
 }
 
+TEST_F(Physics3DTests, CanPutAnObjectSomewhereAtOnce)
+{
+	for (const bool isAlongside : { false, true })
+	{
+		Physics.SetRunsAlongside(isAlongside);
+		Entity box = Make({}, { 0.0f, 10.0f, 0.0f });
+		Run(0.1f);
+		const glm::quat turn = glm::angleAxis(0.5f, glm::vec3(0.0f, 1.0f, 0.0f));
+		Physics.SetLinearVelocity(box, { 1.0f, 0.0f, 0.0f });
+		Physics.SetPose(box, { { 5.0f, 20.0f, 3.0f }, turn * 2.0f }); // Any length will do for the turn.
+		EXPECT_LT(glm::distance(Physics.GetPose(box).Position, glm::vec3(5.0f, 20.0f, 3.0f)), 1e-4f);
+		Run(0.1f);
+		EXPECT_LT(glm::distance(Position(box), glm::vec3(5.1f, 20.0f, 3.0f)), 0.12f) << isAlongside;
+		EXPECT_GT(std::abs(glm::dot(box.GetComponent<TransformComponent>().Rotation, turn)), 0.9999f);
+
+		// One that sleeps is written as well, and scenery moves by its transform.
+		Entity floor = Make({}, { 50.0f, 0.0f, 0.0f }, BodyType::Static);
+		Physics.SetPose(floor, { { 60.0f, 1.0f, 0.0f } });
+		Run(0.05f);
+		EXPECT_EQ(Position(floor), glm::vec3(60.0f, 1.0f, 0.0f));
+		EXPECT_TRUE(Physics.Raycast(glm::vec3(60.0f, 5.0f, 0.0f), glm::vec3(60.0f, 0.0f, 0.0f)));
+		Physics.SetPose(box, { { std::nanf(""), 0.0f, 0.0f } }); // Ignored
+		EXPECT_TRUE(std::isfinite(Physics.GetPose(box).Position.x));
+		Level->DestroyEntity(box);
+		Level->DestroyEntity(floor);
+	}
+}
+
+// Such as the parts of one body: they must not push each other away, but still touch everything else.
+TEST_F(Physics3DTests, AGroupDecidesBeforeTheCategoriesDo)
+{
+	MakeFloor();
+	const auto drop = [&](float x, float y, int16_t group, uint16_t mask = 0xFFFF)
+	{
+		Collider3DComponent box;
+		box.GroupIndex = group;
+		box.MaskBits = mask;
+		return Make(box, { x, y, 0.0f });
+	};
+	const uint16_t onlyFloor = 0x0002;
+	Level->GetRegistry().view<Collider3DComponent>().each([&](auto, Collider3DComponent& floor) { floor.CategoryBits = 0x0003; });
+	drop(0.0f, 0.55f, -3);
+	Entity same = drop(0.0f, 2.0f, -3);
+	drop(5.0f, 0.55f, -3);
+	Entity other = drop(5.0f, 2.0f, -4);
+	drop(10.0f, 0.55f, 7, onlyFloor);
+	Entity friends = drop(10.0f, 2.0f, 7, onlyFloor);
+	drop(15.0f, 0.55f, 0, onlyFloor);
+	Entity strangers = drop(15.0f, 2.0f, 0, onlyFloor);
+	Run(2.0f);
+	EXPECT_NEAR(Position(same).y, 0.5f, 0.05f);
+	EXPECT_NEAR(Position(other).y, 1.5f, 0.05f);
+	EXPECT_NEAR(Position(friends).y, 1.5f, 0.05f);
+	EXPECT_NEAR(Position(strangers).y, 0.5f, 0.05f);
+
+	// It can change while they are there, is saved, and copied.
+	same.GetComponent<Collider3DComponent>().GroupIndex = 12;
+	Entity copy = Level->DuplicateEntity(same);
+	EXPECT_EQ(copy.GetComponent<Collider3DComponent>().GroupIndex, 12);
+	SceneSerializer serializer(Level.get());
+	const std::string saved = serializer.SerializeToString();
+	Scene again;
+	ASSERT_TRUE(SceneSerializer(&again).DeserializeFromString(saved));
+	int found = 0;
+	again.GetRegistry().view<Collider3DComponent>().each([&](auto, const Collider3DComponent& box) { found += box.GroupIndex == 12; });
+	EXPECT_EQ(found, 2);
+}
+
+// A loose object below another one has its size from there, but goes its own way.
+TEST_F(Physics3DTests, ALooseChildGrowsWithItsParent)
+{
+	MakeFloor();
+	Entity above = Level->CreateEntity("Above");
+	std::vector<Entity> balls;
+	for (int i = 0; i < 300; ++i) // Enough for several threads
+	{
+		Entity ball = Make(Collider3DComponent::Sphere(0.25f), { (i % 20 - 10) * 3.0f, 0.25f, (i / 20 - 7) * 3.0f });
+		ball.SetParent(above, false);
+		balls.push_back(ball);
+	}
+	Run(0.5f);
+	for (Entity ball : balls)
+		ASSERT_NEAR(Level->GetWorldPosition(ball).y, 0.25f, 0.02f);
+	std::vector<glm::vec3> before;
+	for (Entity ball : balls)
+		before.push_back(Level->GetWorldPosition(ball));
+	above.GetComponent<TransformComponent>().Scale = glm::vec3(2.0f);
+	above.GetComponent<TransformComponent>().Position.y = 0.5f;
+	Run(2.0f);
+	for (size_t i = 0; i < balls.size(); ++i)
+	{
+		const glm::vec3 now = Level->GetWorldPosition(balls[i]);
+		ASSERT_NEAR(now.y, 0.5f, 0.03f) << i; // Twice the radius
+		ASSERT_LT(glm::distance(glm::vec2(now.x, now.z), glm::vec2(before[i].x, before[i].z)), 0.2f) << i;
+	}
+}
+
+TEST_F(Physics3DTests, KnowsTheBoxAroundABody)
+{
+	Entity table = Make(Collider3DComponent::Box({ 1.0f, 0.05f, 0.5f }), { 2.0f, 1.0f, 0.0f }, BodyType::Kinematic);
+	Entity leg = Level->CreateEntity("Leg");
+	leg.SetParent(table, false);
+	leg.GetComponent<TransformComponent>().Position = { 0.0f, -0.5f, 0.0f };
+	leg.AddComponent<Collider3DComponent>(Collider3DComponent::Box({ 0.05f, 0.5f, 0.05f }));
+	table.GetComponent<TransformComponent>().Rotation = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
+	Run(0.05f);
+	const BodyBox box = Physics.GetBox(table);
+	EXPECT_LT(glm::distance(box.HalfExtents, glm::vec3(1.0f, 0.525f, 0.5f)), 0.02f);
+	EXPECT_LT(glm::distance(box.Pose.Position, glm::vec3(2.0f, 0.525f, 0.0f)), 0.02f);
+	EXPECT_LT(glm::distance(box.GetClosest({ 2.0f, 0.5f, 5.0f }), glm::vec3(2.0f, 0.5f, 1.0f)), 0.02f); // Its long side now lies along Z.
+	EXPECT_EQ(Physics.GetBox(leg).HalfExtents, glm::vec3(0.0f)); // It is a part of the table.
+}
+
 TEST_F(Physics3DTests, TheSceneMayGoFirst)
 {
 	Make({}, glm::vec3(0.0f));
 	Run(0.1f);
-	EXPECT_EQ(Level->GetPhysics3DSystem(), &Physics);
+	EXPECT_EQ(Level->GetPhysicsSystem(), &Physics);
 	Level.reset();
 	Physics.OnUpdate(Frame);
 	EXPECT_EQ(Physics.GetStats().Bodies, 0u);

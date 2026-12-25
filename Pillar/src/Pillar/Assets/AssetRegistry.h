@@ -14,10 +14,13 @@ namespace Pillar {
 
     class AudioBuffer;
     class BackgroundLoader;
+    class Brain;
     class Material;
     class Mesh;
+    class Motion;
     class Texture2D;
     struct AnimationClip;
+    struct MeshData;
 
     // Knows every asset under one folder by its permanent ID, and loads each one once.
     // The ID lives in a .meta file beside the asset. Use it from the main thread only.
@@ -83,9 +86,15 @@ namespace Pillar {
         const std::shared_ptr<Texture2D>& GetTexture(AssetID id);
         std::shared_ptr<AudioBuffer> GetAudio(AssetID id);
         std::shared_ptr<const AnimationClip> GetAnimation(AssetID id);
+        std::shared_ptr<const Brain> GetBrain(AssetID id);
+        std::shared_ptr<const Motion> GetMotion(AssetID id);
         const std::shared_ptr<Mesh>& GetMesh(AssetID id);
         // A material that can't be loaded gives the default one.
         const std::shared_ptr<Material>& GetMaterial(AssetID id);
+        // The triangles of a mesh, for the physics or your own sums. They are read from the file for
+        // whoever asks, and only stay as long as somebody holds them. Works without a window. Null, with
+        // an error, for a mesh that was made in code and added as a Mesh.
+        std::shared_ptr<const MeshData> GetMeshData(AssetID id);
         // What GetMesh and GetMaterial would give, but without loading anything, so that several
         // threads can ask at once. Null if it takes loading, and a pointer to null if that failed.
         const std::shared_ptr<Mesh>* FindLoadedMesh(AssetID id) const;
@@ -104,7 +113,10 @@ namespace Pillar {
         // registry holds it until Close(). A scene that is saved can't keep it.
         AssetID Add(std::shared_ptr<Texture2D> texture);
         AssetID Add(std::shared_ptr<Mesh> mesh);
+        // Keeps the triangles too, so that the physics can make a solid shape from them.
+        AssetID Add(MeshData mesh);
         AssetID Add(std::shared_ptr<Material> material);
+        AssetID Add(std::shared_ptr<const Motion> motion);
 
         // Forgets the loaded copy, so that the next use reads the file and its settings again.
         void Reload(AssetID id);
@@ -145,7 +157,11 @@ namespace Pillar {
         std::unordered_map<AssetID, std::shared_ptr<Texture2D>> m_Textures;
         std::unordered_map<AssetID, std::shared_ptr<AudioBuffer>> m_Sounds;
         std::unordered_map<AssetID, std::shared_ptr<const AnimationClip>> m_Animations;
+        std::unordered_map<AssetID, std::shared_ptr<const Brain>> m_Brains;
+        std::unordered_map<AssetID, std::shared_ptr<const Motion>> m_Motions;
         std::unordered_map<AssetID, std::shared_ptr<Mesh>> m_Meshes;
+        std::unordered_map<AssetID, std::weak_ptr<const MeshData>> m_MeshData;
+        std::unordered_map<AssetID, std::shared_ptr<const MeshData>> m_MeshDataMadeInCode;
         std::unordered_map<AssetID, std::shared_ptr<Material>> m_Materials;
         std::unique_ptr<BackgroundLoader> m_Background;
         // Given to Add. They have no file to come back from, so nothing releases them early.

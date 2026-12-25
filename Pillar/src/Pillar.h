@@ -35,6 +35,7 @@
 #include "Pillar/Renderer/CommandList.h"
 #include "Pillar/Renderer/Pipeline.h"
 #include "Pillar/Renderer/UniformBuffer.h"
+#include "Pillar/Renderer/StorageBuffer.h"
 #include "Pillar/Renderer/RenderQueue.h"
 #include "Pillar/Renderer/Shader.h"
 #include "Pillar/Renderer/ShaderLibrary.h"

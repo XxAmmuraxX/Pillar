@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <vector>
 
 namespace Pillar {
 
@@ -121,14 +122,20 @@ namespace Pillar {
         {
             DrawMesh(mesh, subMesh, material, Transform(glm::transpose(transform)), object, castsShadow);
         }
+        // A mesh bent by its bones: where each bone of mesh.GetSkin() is in the world, in that order.
+        static void DrawMesh(const Mesh& mesh, uint32_t subMesh, Material& material, const std::vector<Transform>& bones,
+                             uint32_t object = NoObject, bool castsShadow = true);
 
         // For thousands of objects. Calls collect(list, begin, end) for ranges that together cover
         // 0 to count, at the same time on several threads. It draws into the list with BeginObject
-        // and DrawPart, and must not change anything that the other calls use.
-        static void DrawMeshes(size_t count, const std::function<void(MeshList&, size_t, size_t)>& collect);
+        // and DrawPart, and must not change anything that the other calls use. Objects that take
+        // longer than plain ones need shorter ranges, or few of them would all end up on one thread.
+        static void DrawMeshes(size_t count, const std::function<void(MeshList&, size_t, size_t)>& collect, size_t rangeSize = 1024);
         // Returns false if nothing of the object can matter to the picture. Its parts can then be
         // left out, so that nobody has to look for their materials.
         static bool BeginObject(MeshList& list, const Mesh& mesh, uint32_t parts, const Transform& transform, uint32_t object, bool castsShadow);
+        // The same for a mesh that bones bend: one transform for each bone of mesh.GetSkin().
+        static bool BeginBentObject(MeshList& list, const Mesh& mesh, uint32_t parts, const Transform* bones, uint32_t object, bool castsShadow);
         static void DrawPart(MeshList& list, uint32_t subMesh, Material& material);
 
         // Records the render passes that draw everything. The size is that of the final image.

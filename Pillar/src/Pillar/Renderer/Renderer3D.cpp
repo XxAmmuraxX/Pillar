@@ -15,6 +15,7 @@
 #include "Pillar/Renderer/Mesh.h"
 #include "Pillar/Renderer/Pipeline.h"
 #include "Pillar/Renderer/Renderer.h"
+#include "Pillar/Renderer/StorageBuffer.h"
 #include "Pillar/Renderer/Texture.h"
 #include "Pillar/Renderer/UniformBuffer.h"
 
@@ -31,7 +32,7 @@ namespace Pillar {
         // What the vertex shader reads for each object.
         struct ObjectRecord
         {
-            Renderer3D::Transform Rows; // Includes unpacking the mesh.
+            Renderer3D::Transform Rows; // Includes unpacking the mesh. With bones, only the number of the first one.
             uint32_t Object;
         };
         static_assert(sizeof(ObjectRecord) == 52, "Must match the instance layout below");
@@ -73,8 +74,11 @@ namespace Pillar {
             const Mesh* MeshData;
             Material* Look;
             uint16_t SubMesh;
-            uint16_t Pipeline; // Pass * 3 + CullMode
+            uint16_t Pipeline; // Pass * 8 + (4 if it has bones) + CullMode
             bool Visible, CastsShadow;
+
+            uint32_t GetPass() const { return Pipeline >> 3; }
+            bool Bends() const { return (Pipeline & 4) != 0; }
 
             bool operator==(const Draw& other) const
             {
@@ -89,13 +93,15 @@ namespace Pillar {
         std::vector<Draw> Draws;
         std::vector<ObjectRecord> Records;
         std::vector<glm::vec4> Spheres; // Where each draw is and how large, for its detail level
+        std::vector<Renderer3D::Transform> Bones; // Of all objects that have them
+        std::vector<uint32_t> Bent;     // The draws that use them
         uint32_t Meshes = 0, Culled = 0;
 
         // The object of BeginObject
         const Mesh* MeshData = nullptr;
         glm::vec4 Sphere{ 0.0f };
         ObjectRecord Record;
-        bool Visible = false, CastsShadow = false, Mirrored = false;
+        bool Visible = false, CastsShadow = false, Mirrored = false, Bends = false;
 
         // Working memory: the draws in order, for the picture and for the shadow map
         std::vector<SortItem> Order, ShadowOrder;
@@ -106,6 +112,8 @@ namespace Pillar {
             Draws.clear();
             Records.clear();
             Spheres.clear();
+            Bones.clear();
+            Bent.clear();
             Meshes = Culled = 0;
         }
     };
@@ -121,13 +129,21 @@ namespace Pillar {
             Renderer3D::Stats Stats, Finished;
 
             // Made when the first mesh is drawn, so 2D games don't pay for them.
-            std::array<std::array<std::shared_ptr<Pipeline>, 9>, 4> Pipelines; // One set per kind of image
-            std::array<std::shared_ptr<Pipeline>, 3> NumberPipelines;
-            std::array<std::shared_ptr<Pipeline>, 2> ShadowPipelines; // Solid and cut-out
+            std::array<std::array<std::shared_ptr<Pipeline>, 24>, 4> Pipelines; // One set per kind of image
+            std::array<std::shared_ptr<Pipeline>, 8> NumberPipelines;
+            std::array<std::shared_ptr<Pipeline>, 4> ShadowPipelines; // Solid and cut-out, then both with bones
             std::shared_ptr<Framebuffer> ShadowMap, NoShadowMap;
             std::shared_ptr<Texture2D> White;
             std::shared_ptr<VertexBuffer> FullscreenTriangle;
             std::shared_ptr<FrameVertexStream> Instances;
+            // The matrices of all bones of this frame.
+            struct
+            {
+                std::shared_ptr<StorageBuffer> Buffer;
+                std::shared_ptr<const DescriptorSet> Set;
+                uint32_t Capacity = 0, Used = 0;
+                uint64_t Frame = 0;
+            } Bones;
             // One per scene drawn in the same frame.
             struct SceneBuffers
             {
@@ -203,6 +219,8 @@ namespace Pillar {
                                                   { 2, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                   { 3, DescriptorType::SampledTexture, ShaderStage::Fragment } };
 
+        const DescriptorSetLayout BoneLayout{ { 0, DescriptorType::StorageBuffer, ShaderStage::Vertex } };
+
         // What the meshes are drawn into: bit 0 is SmallTarget and bit 1 is 4 samples per pixel.
         constexpr AttachmentFormats ImageFormats[4] = { { RenderFormat::RGBA16F, RenderFormat::Depth },
                                                         { RenderFormat::R11G11B10F, RenderFormat::Depth },
@@ -220,7 +238,7 @@ namespace Pillar {
         }
 
         std::shared_ptr<Pipeline> CreateMeshPipeline(const char* vertex, const char* fragment, const DescriptorSetLayout& scene, CullMode cull,
-                                                     uint32_t pass, const AttachmentFormats& formats, const char* name)
+                                                     uint32_t pass, bool bends, const AttachmentFormats& formats, const char* name)
         {
             PipelineSpecification spec;
             spec.DebugName = name;
@@ -228,6 +246,11 @@ namespace Pillar {
             spec.VertexLayout = Mesh::GetPositionLayout();
             spec.ExtraVertexLayouts = { Mesh::GetAttributeLayout(), GetObjectLayout() };
             spec.Layout.Sets = { scene, MaterialLayout };
+            if (bends)
+            {
+                spec.ExtraVertexLayouts.push_back(Mesh::GetBoneLayout());
+                spec.Layout.Sets.push_back(BoneLayout);
+            }
             spec.Layout.PushConstants = { sizeof(MaterialConstants), ShaderStage::AllGraphics };
             spec.Cull = cull;
             spec.DepthTest = true;
@@ -245,34 +268,45 @@ namespace Pillar {
                 constexpr const char* fragments[] = { EmbeddedShaders::MeshSolidFragment, EmbeddedShaders::MeshCutoutFragment,
                                                       EmbeddedShaders::MeshSeeThroughFragment };
                 constexpr const char* names[] = { "Solid mesh", "Cut-out mesh", "See-through mesh" };
-                pipeline = CreateMeshPipeline(EmbeddedShaders::MeshVertex, fragments[index / 3], SceneLayout, static_cast<CullMode>(index % 3),
-                                              index / 3, ImageFormats[image], names[index / 3]);
+                const uint32_t pass = index >> 3;
+                const bool bends = (index & 4) != 0;
+                pipeline = CreateMeshPipeline(bends ? EmbeddedShaders::BentMeshVertex : EmbeddedShaders::MeshVertex, fragments[pass], SceneLayout,
+                                              static_cast<CullMode>(index & 3), pass, bends, ImageFormats[image], names[pass]);
             }
             return pipeline.get();
         }
 
         const Pipeline* GetNumberPipeline(uint32_t index, uint32_t)
         {
-            auto& pipeline = Get().NumberPipelines[index % 3];
+            auto& pipeline = Get().NumberPipelines[index & 7];
+            const bool bends = (index & 4) != 0;
             if (!pipeline)
-                pipeline = CreateMeshPipeline(EmbeddedShaders::MeshNumberVertex, EmbeddedShaders::MeshNumberFragment, NumberLayout,
-                                              static_cast<CullMode>(index % 3), SolidPass, NumberFormats, "Mesh object number");
+                pipeline = CreateMeshPipeline(bends ? EmbeddedShaders::BentMeshNumberVertex : EmbeddedShaders::MeshNumberVertex,
+                                              EmbeddedShaders::MeshNumberFragment, NumberLayout, static_cast<CullMode>(index & 3), SolidPass,
+                                              bends, NumberFormats, "Mesh object number");
             return pipeline.get();
         }
 
-        const Pipeline* GetShadowPipeline(bool cutout)
+        const Pipeline* GetShadowPipeline(bool cutout, bool bends)
         {
-            auto& pipeline = Get().ShadowPipelines[cutout];
+            auto& pipeline = Get().ShadowPipelines[cutout + 2 * bends];
             if (!pipeline)
             {
                 PipelineSpecification spec;
                 spec.DebugName = cutout ? "Cut-out mesh shadow" : "Mesh shadow";
-                spec.ShaderProgram = cutout ? Shader::Create(EmbeddedShaders::MeshShadowCutoutVertex, EmbeddedShaders::MeshShadowCutoutFragment)
-                                            : Shader::Create(EmbeddedShaders::MeshShadowVertex, EmbeddedShaders::MeshShadowFragment);
+                spec.ShaderProgram = cutout ? Shader::Create(bends ? EmbeddedShaders::BentMeshShadowCutoutVertex : EmbeddedShaders::MeshShadowCutoutVertex,
+                                                             EmbeddedShaders::MeshShadowCutoutFragment)
+                                            : Shader::Create(bends ? EmbeddedShaders::BentMeshShadowVertex : EmbeddedShaders::MeshShadowVertex,
+                                                             EmbeddedShaders::MeshShadowFragment);
                 spec.VertexLayout = Mesh::GetPositionLayout();
                 spec.ExtraVertexLayouts = { cutout ? Mesh::GetAttributeLayout() : BufferLayout(), GetObjectLayout() };
                 if (cutout)
                     spec.Layout.Sets = { MaterialLayout };
+                if (bends)
+                {
+                    spec.ExtraVertexLayouts.push_back(Mesh::GetBoneLayout());
+                    spec.Layout.Sets.push_back(BoneLayout);
+                }
                 spec.Layout.PushConstants = { sizeof(ShadowConstants), cutout ? ShaderStage::AllGraphics : ShaderStage::Vertex };
                 spec.DepthTest = spec.DepthWrite = true;
                 spec.DepthBiasSlope = -1.5f;
@@ -294,6 +328,39 @@ namespace Pillar {
             const glm::vec2 corners[3] = { { -1.0f, -1.0f }, { 3.0f, -1.0f }, { -1.0f, 3.0f } };
             data.FullscreenTriangle = VertexBuffer::Create(corners, sizeof(corners));
             data.Instances = std::make_shared<FrameVertexStream>(static_cast<uint32_t>(sizeof(ObjectRecord)), 1024);
+        }
+
+        // Hands the matrices of all bones to the GPU, and tells the objects where theirs are.
+        void UploadBones(Data& data)
+        {
+            size_t count = 0;
+            for (size_t i = 0; i < data.ListCount; ++i)
+                count += data.Lists[i].Bones.size();
+            if (count == 0)
+                return;
+            auto& bones = data.Bones;
+            if (bones.Frame != Renderer::GetFrameIndex() || !Renderer::IsFrameActive())
+                bones.Used = 0;
+            bones.Frame = Renderer::GetFrameIndex();
+            if (bones.Used + count > bones.Capacity)
+            {
+                // Large enough for the whole frame, so that the next ones fit.
+                bones.Capacity = static_cast<uint32_t>(std::max<size_t>({ 1024, bones.Capacity * size_t(2), bones.Used + count }));
+                bones.Buffer = StorageBuffer::Create(bones.Capacity * static_cast<uint32_t>(sizeof(Renderer3D::Transform)));
+                bones.Set = DescriptorSet::Create(BoneLayout, { DescriptorWrite::StorageRange(0, bones.Buffer) });
+                bones.Used = 0;
+            }
+            for (size_t i = 0; i < data.ListCount; ++i)
+            {
+                MeshList& list = data.Lists[i];
+                if (list.Bones.empty())
+                    continue;
+                constexpr uint32_t size = sizeof(Renderer3D::Transform);
+                bones.Buffer->SetData(list.Bones.data(), static_cast<uint32_t>(list.Bones.size()) * size, bones.Used * size);
+                for (const uint32_t draw : list.Bent)
+                    list.Records[draw].Rows[0].x += static_cast<float>(bones.Used);
+                bones.Used += static_cast<uint32_t>(list.Bones.size());
+            }
         }
 
         // The simplest version whose surface is off by less than the allowed number of pixels.
@@ -334,7 +401,7 @@ namespace Pillar {
                         continue;
                     const float distance = glm::dot(glm::vec3(list.Spheres[i]) - position, forward);
                     const uint16_t level = ChooseLevel(data, *draw.MeshData, list.Spheres[i], distance, height);
-                    const uint64_t pass = draw.Pipeline / 3, material = draw.Look->GetNumber() & 0xffff;
+                    const uint64_t pass = draw.GetPass(), material = draw.Look->GetNumber() & 0xffff;
                     const uint32_t depth = ToOrderedBits(distance);
                     uint64_t key = pass << 60;
                     if (pass == SeeThroughPass) // Far to near, whatever that costs in switches
@@ -436,6 +503,8 @@ namespace Pillar {
                     {
                         commands.BindPipeline(*pipeline);
                         commands.BindDescriptorSet(0, scene);
+                        if (draw.Bends())
+                            commands.BindDescriptorSet(2, data.Bones.Set);
                     }
                 }
                 if (!ready)
@@ -488,7 +557,7 @@ namespace Pillar {
                     if (!draw.CastsShadow)
                         continue;
                     // Only cut-out materials matter here, for the shape that is missing.
-                    const bool cutout = draw.Pipeline / 3 == CutoutPass;
+                    const bool cutout = draw.GetPass() == CutoutPass;
                     const uint64_t material = cutout ? draw.Look->GetNumber() & 0xffff : 0;
                     int visibleLevel = -1; // Not known yet
                     for (uint32_t cascade = 0; cascade < data.Shadows.GetCount(); ++cascade)
@@ -503,7 +572,7 @@ namespace Pillar {
                         const uint16_t level = std::max(static_cast<uint16_t>(visibleLevel),
                             ChooseLevel(data, *draw.MeshData, sphere.w, 1.0f / data.Shadows.GetPixelSize(cascade), 0.5f * data.Options.DetailError));
                         const uint64_t mesh = (draw.MeshData->GetNumber() * 64 + level * 16 + draw.SubMesh) & 0xffffffff;
-                        list.ShadowOrder.push_back({ uint64_t(cascade) << 60 | uint64_t(cutout) << 56 | material << 32 | mesh, i,
+                        list.ShadowOrder.push_back({ uint64_t(cascade) << 60 | uint64_t(cutout) << 56 | uint64_t(draw.Bends()) << 55 | material << 32 | mesh, i,
                                                      static_cast<uint16_t>(listIndex), level });
                     }
                 }
@@ -558,29 +627,31 @@ namespace Pillar {
                 ShadowConstants constants{ data.Shadows.GetMatrix(cascade), glm::vec4(0.0f), glm::vec4(0.0f) };
 
                 const Draw* last = nullptr;
-                bool lastCutout = false;
+                bool lastCutout = false, lastBends = false;
                 for (size_t i = data.CascadeStarts[cascade], end; i < data.CascadeStarts[cascade + 1]; i = end)
                 {
                     const Draw& draw = data.GetDraw(data.ShadowOrder[i]);
                     const uint32_t level = data.ShadowOrder[i].Level;
-                    const bool cutout = draw.Pipeline / 3 == CutoutPass;
+                    const bool cutout = draw.GetPass() == CutoutPass, bends = draw.Bends();
                     const auto isSame = [&](const SortItem& item) {
                         const Draw& other = data.GetDraw(item);
                         return other.MeshData == draw.MeshData && other.SubMesh == draw.SubMesh && item.Level == level &&
-                               (other.Pipeline / 3 == CutoutPass) == cutout && (!cutout || other.Look == draw.Look);
+                               (other.GetPass() == CutoutPass) == cutout && other.Bends() == bends && (!cutout || other.Look == draw.Look);
                     };
                     end = i + 1;
                     while (data.Options.Instancing && end < data.CascadeStarts[cascade + 1] && isSame(data.ShadowOrder[end]))
                         ++end;
 
-                    if (!last || lastCutout != cutout)
+                    if (!last || lastCutout != cutout || lastBends != bends)
                     {
-                        const Pipeline* pipeline = GetShadowPipeline(cutout);
+                        const Pipeline* pipeline = GetShadowPipeline(cutout, bends);
                         if (!pipeline)
                             break;
                         commands.BindPipeline(*pipeline);
                         if (!cutout)
                             commands.SetPushConstants(constants);
+                        if (bends)
+                            commands.BindDescriptorSet(cutout ? 1 : 0, data.Bones.Set);
                         last = nullptr;
                     }
                     if (cutout && (!last || last->Look != draw.Look || last->MeshData != draw.MeshData))
@@ -595,6 +666,7 @@ namespace Pillar {
                         cutout ? draw.MeshData->Bind(commands) : draw.MeshData->BindPositions(commands);
                     last = &draw;
                     lastCutout = cutout;
+                    lastBends = bends;
                     draw.MeshData->Draw(commands, draw.SubMesh, level, static_cast<uint32_t>(end - i), firstRecord + static_cast<uint32_t>(i));
                     ++data.Stats.ShadowDrawCalls;
                 }
@@ -741,19 +813,38 @@ namespace Pillar {
         data.Lamps.push_back(lamp);
     }
 
+    static bool CanDraw(const Mesh& mesh, uint32_t subMesh)
+    {
+        const bool canDraw = Get().InScene && subMesh < mesh.GetLevels()[0].SubMeshes.size();
+        if (!canDraw)
+            PIL_CORE_ERROR("Renderer3D::DrawMesh needs BeginScene and an existing part of the mesh");
+        return canDraw;
+    }
+
+    void Renderer3D::DrawMesh(const Mesh& mesh, uint32_t subMesh, Material& material, const std::vector<Transform>& bones, uint32_t object, bool castsShadow)
+    {
+        auto& data = Get();
+        if (!CanDraw(mesh, subMesh))
+            return;
+        if (!mesh.GetSkin() || mesh.GetSkin()->Bones.size() != bones.size())
+        {
+            PIL_CORE_ERROR("Renderer3D::DrawMesh needs one transform for each bone of the mesh");
+            return;
+        }
+        if (BeginBentObject(data.Lists[0], mesh, 1, bones.data(), object, castsShadow))
+            DrawPart(data.Lists[0], subMesh, material);
+    }
+
     void Renderer3D::DrawMesh(const Mesh& mesh, uint32_t subMesh, Material& material, const Transform& transform, uint32_t object, bool castsShadow)
     {
         auto& data = Get();
-        if (!data.InScene || subMesh >= mesh.GetLevels()[0].SubMeshes.size())
-        {
-            PIL_CORE_ERROR("Renderer3D::DrawMesh needs BeginScene and an existing part of the mesh");
+        if (!CanDraw(mesh, subMesh))
             return;
-        }
         if (BeginObject(data.Lists[0], mesh, 1, transform, object, castsShadow))
             DrawPart(data.Lists[0], subMesh, material);
     }
 
-    void Renderer3D::DrawMeshes(size_t count, const std::function<void(MeshList&, size_t, size_t)>& collect)
+    void Renderer3D::DrawMeshes(size_t count, const std::function<void(MeshList&, size_t, size_t)>& collect, size_t rangeSize)
     {
         auto& data = Get();
         if (!data.InScene)
@@ -762,25 +853,28 @@ namespace Pillar {
             return;
         }
         const size_t first = data.ListCount;
-        const size_t ranges = (count + RangeSize - 1) / RangeSize;
+        rangeSize = std::max({ rangeSize, count / 4096, size_t(1) }); // Each range has a list of its own.
+        const size_t ranges = (count + rangeSize - 1) / rangeSize;
         if (ranges <= 1 || first + ranges > 0xffff)
         {
             collect(data.Lists[0], 0, count);
             return;
         }
         AddLists(data, ranges);
-        ParallelForRanges(count, RangeSize, [&](size_t begin, size_t end) { collect(data.Lists[first + begin / RangeSize], begin, end); });
+        ParallelForRanges(count, rangeSize, [&](size_t begin, size_t end) { collect(data.Lists[first + begin / rangeSize], begin, end); });
     }
 
-    bool Renderer3D::BeginObject(MeshList& list, const Mesh& mesh, uint32_t parts, const Transform& transform, uint32_t object, bool castsShadow)
+#ifdef _MSC_VER
+    #define PIL_ALWAYS_INLINE __forceinline
+#else
+    #define PIL_ALWAYS_INLINE inline __attribute__((always_inline))
+#endif
+
+    // What objects with and without bones share. False if nothing of the object can matter.
+    // Written into both, because with 100,000 objects even the call shows.
+    static PIL_ALWAYS_INLINE bool BeginPlace(MeshList& list, const Data& data, const Mesh& mesh, uint32_t parts, const glm::vec3& center, float radius,
+                           uint32_t object, bool castsShadow)
     {
-        const auto& data = Get();
-        const BoundingSphere& sphere = mesh.GetSphere();
-        const glm::vec3 center = glm::vec4(sphere.Center, 1.0f) * transform;
-        // The columns of the matrix are where the object's axes end up. The longest decides.
-        const glm::vec3 x(transform[0].x, transform[1].x, transform[2].x), y(transform[0].y, transform[1].y, transform[2].y),
-                        z(transform[0].z, transform[1].z, transform[2].z);
-        const float radius = sphere.Radius * std::sqrt(std::max({ glm::dot(x, x), glm::dot(y, y), glm::dot(z, z) }));
         list.Visible = !data.Options.Culling || data.Volume.Touches(center, radius);
         list.CastsShadow = castsShadow && data.Shadows.IsActive();
         // The shadow of something out of sight may still reach into the picture.
@@ -792,6 +886,22 @@ namespace Pillar {
         }
         list.MeshData = &mesh;
         list.Sphere = glm::vec4(center, radius);
+        list.Record.Object = object;
+        return true;
+    }
+
+    bool Renderer3D::BeginObject(MeshList& list, const Mesh& mesh, uint32_t parts, const Transform& transform, uint32_t object, bool castsShadow)
+    {
+        const auto& data = Get();
+        const BoundingSphere& sphere = mesh.GetSphere();
+        const glm::vec3 center = glm::vec4(sphere.Center, 1.0f) * transform;
+        // The columns of the matrix are where the object's axes end up. The longest decides.
+        const glm::vec3 x(transform[0].x, transform[1].x, transform[2].x), y(transform[0].y, transform[1].y, transform[2].y),
+                        z(transform[0].z, transform[1].z, transform[2].z);
+        const float radius = sphere.Radius * std::sqrt(std::max({ glm::dot(x, x), glm::dot(y, y), glm::dot(z, z) }));
+        if (!BeginPlace(list, data, mesh, parts, center, radius, object, castsShadow))
+            return false;
+        list.Bends = false;
         // Mirroring an object turns its triangles around, so its back is what looks like its front.
         list.Mirrored = glm::dot(glm::cross(x, y), z) < 0.0f;
 
@@ -800,7 +910,48 @@ namespace Pillar {
         const float scale = unpack[0][0];
         for (int row = 0; row < 3; ++row)
             list.Record.Rows[row] = glm::vec4(glm::vec3(transform[row]) * scale, glm::dot(transform[row], unpack[3]));
-        list.Record.Object = object;
+        return true;
+    }
+
+    bool Renderer3D::BeginBentObject(MeshList& list, const Mesh& mesh, uint32_t parts, const Transform* bones, uint32_t object, bool castsShadow)
+    {
+        // Each vertex ends up between the places its bones would take it to, and those are inside the
+        // balls of these bones. So the mesh is inside any box or ball that all of them fit into.
+        const std::vector<BoundingSphere>& balls = mesh.GetSkin()->Balls;
+        const size_t count = balls.size();
+        glm::vec4 places[MeshSkin::MaxBones];
+        glm::vec3 low(INFINITY), high(-INFINITY);
+        for (size_t i = 0; i < count; ++i)
+        {
+            const Transform& rows = bones[i];
+            const glm::vec3 center = glm::vec4(balls[i].Center, 1.0f) * rows;
+            const glm::vec3 lengths = glm::vec3(rows[0] * rows[0] + rows[1] * rows[1] + rows[2] * rows[2]); // Of the columns, squared
+            const float radius = balls[i].Radius * std::sqrt(std::max({ lengths.x, lengths.y, lengths.z }));
+            places[i] = glm::vec4(center, radius);
+            low = glm::min(low, center - radius);
+            high = glm::max(high, center + radius);
+        }
+        const glm::vec3 center = (low + high) * 0.5f;
+        float radius = 0.0f;
+        for (size_t i = 0; i < count; ++i)
+            radius = std::max(radius, glm::distance(center, glm::vec3(places[i])) + places[i].w);
+        if (!BeginPlace(list, Get(), mesh, parts, center, radius, object, castsShadow))
+            return false;
+
+        const size_t first = list.Bones.size();
+        const Transform* unpack = mesh.GetBoneUnpackRows().data();
+        list.Bones.resize(first + count);
+        for (size_t i = 0; i < count; ++i)
+            for (int row = 0; row < 3; ++row)
+            {
+                const glm::vec4& bone = bones[i][row];
+                list.Bones[first + i][row] = unpack[i][0] * bone.x + unpack[i][1] * bone.y + unpack[i][2] * bone.z + glm::vec4(0.0f, 0.0f, 0.0f, bone.w);
+            }
+        list.Bends = true;
+        const Transform& one = list.Bones[first];
+        list.Mirrored = glm::dot(glm::cross(glm::vec3(one[0]), glm::vec3(one[1])), glm::vec3(one[2])) < 0.0f;
+        list.Record.Rows = Transform(0.0f);
+        list.Record.Rows[0].x = static_cast<float>(first); // Within the list. UploadBones adds where the list starts.
         return true;
     }
 
@@ -814,9 +965,11 @@ namespace Pillar {
         const bool castsShadow = list.CastsShadow && pass != SeeThroughPass;
         if (!list.Visible && !castsShadow)
             return;
+        if (list.Bends)
+            list.Bent.push_back(static_cast<uint32_t>(list.Draws.size()));
         const CullMode cull = look.TwoSided ? CullMode::None : list.Mirrored ? CullMode::Front : CullMode::Back;
         list.Draws.push_back({ list.MeshData, &material, static_cast<uint16_t>(subMesh),
-                               static_cast<uint16_t>(pass * 3 + static_cast<uint32_t>(cull)), list.Visible, castsShadow });
+                               static_cast<uint16_t>(pass * 8 + list.Bends * 4 + static_cast<uint32_t>(cull)), list.Visible, castsShadow });
         list.Spheres.push_back(list.Sphere);
         list.Records.push_back(list.Record);
     }
@@ -838,6 +991,7 @@ namespace Pillar {
         }
 
         CreateResources();
+        UploadBones(data);
         Sort(data, size.Height);
         PrepareShadows(data, size.Height);
         if (data.Shadows.GetCount())
@@ -904,6 +1058,7 @@ namespace Pillar {
             return;
         CreateResources();
         data.Shadows.Clear();
+        UploadBones(data);
         Sort(data, size.Height);
         DrawSorted(data, commands, 0, GetNumberPipeline, UploadScene(data, size, 1).NumberSet, GetTextures);
     }

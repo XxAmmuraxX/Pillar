@@ -109,7 +109,7 @@ TEST_F(ECSIntegrationTests, VelocitySystem_UpdatesTransform)
 
 TEST_F(ECSIntegrationTests, MultipleSystems_WorkTogether)
 {
-	// Test velocity system with bullet aging (without Box2D physics)
+	// Test velocity system with bullet aging (without physics)
 	VelocityIntegrationSystem velocitySystem;
 	velocitySystem.OnAttach(m_Scene.get());
 
@@ -192,7 +192,7 @@ TEST_F(ECSIntegrationTests, SceneRoundTrip_PreservesAllData)
 
 TEST_F(ECSIntegrationTests, BulletPool_IntegrationWithSystems)
 {
-	// Test bullet pool with velocity system only (no physics/Box2D)
+	// Test bullet pool with velocity system only (no physics)
 	VelocityIntegrationSystem velocitySystem;
 	velocitySystem.OnAttach(m_Scene.get());
 

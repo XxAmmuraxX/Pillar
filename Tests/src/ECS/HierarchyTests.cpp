@@ -9,7 +9,6 @@
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 #include "Pillar/ECS/Components/Physics/VelocityComponent.h"
-#include "Pillar/ECS/Systems/PhysicsSyncSystem.h"
 #include "Pillar/ECS/Systems/PhysicsSystem.h"
 #include "Pillar/ECS/Systems/VelocityIntegrationSystem.h"
 #include "Pillar/ECS/Systems/WorldTransformSystem.h"
@@ -18,6 +17,7 @@
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <random>
+#include <set>
 
 using namespace Pillar;
 
@@ -430,6 +430,60 @@ TEST_F(HierarchyTests, PassAgreesWithExactAnswerAfterRandomChanges)
 	EXPECT_EQ(m_Scene.GetEntityCount(), entities.size());
 }
 
+TEST_F(HierarchyTests, LinkingOnlyWhatIsNewGivesTheSameAsLinkingAll)
+{
+	std::mt19937 random(777);
+	const auto pick = [&](size_t count) { return std::uniform_int_distribution<size_t>(0, count - 1)(random); };
+	std::vector<Entity> entities;
+	for (int step = 0; step < 2000; ++step)
+	{
+		const size_t action = entities.size() < 10 ? 0 : pick(10);
+		if (action <= 2)
+			entities.push_back(Make("E", { 1.0f, 0.0f }));
+		else if (action <= 4)
+			entities[pick(entities.size())].SetParent(entities[pick(entities.size())], false);
+		else if (action <= 6 && entities.size() < 400)
+			m_Scene.DuplicateEntity(entities[pick(entities.size())]);
+		else if (action == 7)
+			m_Scene.DestroyEntity(entities[pick(entities.size())]);
+		else
+		{
+			// By hand, like files do it. A parent can be missing at first, or have come before.
+			Entity child = Make("Child", { 1.0f, 0.0f });
+			Entity grandchild = Make("Grandchild", { 1.0f, 0.0f });
+			grandchild.AddComponent<HierarchyComponent>(child.GetUUID());
+			if (action == 8)
+				m_Scene.GetParent(grandchild);
+			child.AddComponent<HierarchyComponent>(pick(4) ? entities[pick(entities.size())].GetUUID() : 1000000 + pick(1000));
+		}
+		entities.clear();
+		for (const entt::entity entity : m_Scene.GetRegistry().view<TransformComponent>())
+			entities.emplace_back(entity, &m_Scene);
+
+		if (step % 10 != 0)
+			continue;
+		// A copy has nothing but the IDs, and looks all of them up.
+		const auto copy = Scene::Copy(std::shared_ptr<Scene>(&m_Scene, [](Scene*) {}));
+		for (Entity entity : entities)
+		{
+			Entity other = copy->FindEntityByUUID(entity.GetUUID());
+			const auto namesOf = [](std::vector<Entity> list) {
+				std::set<uint64_t> ids;
+				for (Entity& one : list)
+					ids.insert(one.GetUUID());
+				return ids;
+			};
+			Entity parent = m_Scene.GetParent(entity), otherParent = copy->GetParent(other);
+			ASSERT_EQ(bool(parent), bool(otherParent));
+			if (parent)
+				ASSERT_EQ(parent.GetUUID(), otherParent.GetUUID());
+			ASSERT_EQ(namesOf(m_Scene.GetChildren(entity)), namesOf(copy->GetChildren(other)));
+			if (const auto* link = entity.TryGetComponent<HierarchyComponent>())
+				ASSERT_EQ(link->Level, other.GetComponent<HierarchyComponent>().Level);
+		}
+	}
+}
+
 TEST_F(HierarchyTests, VelocityIsInWorldUnits)
 {
 	Entity parent = Make("Parent", { 5.0f, 5.0f }, 90.0f, { 2.0f, 2.0f });
@@ -453,7 +507,7 @@ TEST_F(HierarchyTests, PhysicsBodiesOfChildrenLiveInTheWorld)
 	child.SetParent(parent, false);
 	for (Entity entity : { parent, child, alone })
 	{
-		entity.AddComponent<RigidbodyComponent>(b2_dynamicBody);
+		entity.AddComponent<RigidbodyComponent>(BodyType::Dynamic);
 		entity.AddComponent<ColliderComponent>(ColliderComponent::Circle(0.1f));
 	}
 	const glm::vec3 start = m_Scene.GetWorldPosition(child);
@@ -462,13 +516,8 @@ TEST_F(HierarchyTests, PhysicsBodiesOfChildrenLiveInTheWorld)
 
 	PhysicsSystem physics(glm::vec2(0.0f, -10.0f));
 	physics.OnAttach(&m_Scene);
-	PhysicsSyncSystem sync;
-	sync.OnAttach(&m_Scene);
 	for (int i = 0; i < 30; ++i)
-	{
 		physics.OnUpdate(1.0f / 60.0f);
-		sync.OnUpdate(1.0f / 60.0f);
-	}
 
 	const float fallen = m_Scene.GetWorldPosition(alone).y - 5.0f;
 	ASSERT_LT(fallen, -0.5f);
@@ -483,14 +532,16 @@ TEST_F(HierarchyTests, KinematicChildFollowsItsMovingParent)
 	Entity parent = Make("Parent");
 	Entity child = Make("Child", { 2.0f, 0.0f });
 	child.SetParent(parent, false);
-	auto& body = child.AddComponent<RigidbodyComponent>(b2_kinematicBody);
+	child.AddComponent<RigidbodyComponent>(BodyType::Kinematic);
 	child.AddComponent<ColliderComponent>(ColliderComponent::Circle(0.1f));
 
 	PhysicsSystem physics(glm::vec2(0.0f));
 	physics.OnAttach(&m_Scene);
+	physics.OnUpdate(1.0f / 60.0f);
 	parent.GetComponent<TransformComponent>().SetPosition(0.0f, 1.0f);
 	physics.OnUpdate(1.0f / 60.0f);
-	EXPECT_NEAR(body.Body->GetPosition().x, 2.0f, 1e-4f);
-	EXPECT_NEAR(body.Body->GetPosition().y, 1.0f, 1e-4f);
+	EXPECT_NEAR(physics.GetCenterOfMass(child).x, 2.0f, 1e-4f);
+	EXPECT_NEAR(physics.GetCenterOfMass(child).y, 1.0f, 1e-4f);
+	EXPECT_NEAR(physics.GetLinearVelocity(child).y, 60.0f, 0.01f) << "It travels there, so it pushes what is in its way.";
 	physics.OnDetach();
 }

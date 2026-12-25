@@ -1,9 +1,11 @@
 #pragma once
 
+#include "Pillar/Assets/AssetID.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 namespace Pillar {
 
@@ -12,13 +14,19 @@ namespace Pillar {
 		Box,
 		Sphere,
 		Capsule, // A cylinder with round ends, standing up along Y. Good for characters.
-		Cylinder // Stands up along Y
+		Cylinder, // Stands up along Y
+		Mesh, // The mesh itself, with every hole and dent. For scenery, and for lifts and doors that the
+		      // game moves. What falls needs an inside, so it gets a shrink-wrap instead, as below.
+		Hull  // A shrink-wrap around the mesh: solid, fast, and without holes or dents
 	};
 
 	// The solid shape of an object in the 3D physics. It fits the engine's own cube and sphere as it
 	// is, and grows with the object's scale. A sphere stays round, so it takes the largest of the three.
 	//
-	// With a Rigidbody3DComponent the object moves. Without one it is scenery, fixed in place.
+	// With a Rigidbody3DComponent the object moves. Without one it is scenery, fixed in place, unless
+	// there is an object with a Rigidbody3DComponent above it in the hierarchy. Then it is a part of that
+	// one, and its shape too. So a table can be a plate and four legs that fall as one thing. A sensor
+	// stays on its own and goes along.
 	struct Collider3DComponent
 	{
 		Collider3DType Type = Collider3DType::Box;
@@ -26,6 +34,8 @@ namespace Pillar {
 		float Radius = 0.5f;           // Of everything but a box
 		float Height = 2.0f;           // Of a capsule or cylinder, from end to end
 		glm::vec3 Offset{ 0.0f };      // Moves the shape away from the middle of the object
+		glm::quat Rotation{ 1.0f, 0.0f, 0.0f, 0.0f }; // Turns the shape inside the object, such as a capsule that lies down
+		AssetID MeshID; // Of a mesh or hull. None: the one that the object shows
 
 		float Friction = 0.5f;     // 0 slides like ice, 1 grips like rubber
 		float Restitution = 0.0f;  // 0 doesn't bounce, 1 bounces back as high as it fell from
@@ -34,10 +44,12 @@ namespace Pillar {
 		float RollingResistance = 0.02f;
 		float Density = 1000.0f;   // Kilograms per cubic metre. Water is 1000, wood about 600, steel 7800.
 
-		// Two objects touch if each one's category is in the other one's mask. There are 15 categories:
-		// the highest bit is not used.
+		// Two objects touch if each one's category is in the other one's mask.
 		uint16_t CategoryBits = 0x0001;
 		uint16_t MaskBits = 0xFFFF;
+		// Two colliders with the same number here don't ask for categories: above 0 they always touch,
+		// below 0 they never do. For example for all parts of one machine.
+		int16_t GroupIndex = 0;
 		bool IsSensor = false; // Notices touches, but lets everything through
 
 		Collider3DComponent() = default;
@@ -63,10 +75,30 @@ namespace Pillar {
 			collider.Height = height;
 			return collider;
 		}
+		// A capsule for someone whose object is between the feet, as people usually are modelled
+		static Collider3DComponent Standing(float radius, float height)
+		{
+			Collider3DComponent collider = Capsule(radius, height);
+			collider.Offset.y = height * 0.5f;
+			return collider;
+		}
 		static Collider3DComponent Cylinder(float radius, float height)
 		{
 			Collider3DComponent collider = Capsule(radius, height);
 			collider.Type = Collider3DType::Cylinder;
+			return collider;
+		}
+		static Collider3DComponent Mesh(AssetID mesh = {})
+		{
+			Collider3DComponent collider;
+			collider.Type = Collider3DType::Mesh;
+			collider.MeshID = mesh;
+			return collider;
+		}
+		static Collider3DComponent Hull(AssetID mesh = {})
+		{
+			Collider3DComponent collider = Mesh(mesh);
+			collider.Type = Collider3DType::Hull;
 			return collider;
 		}
 
@@ -86,8 +118,18 @@ namespace Pillar {
 			return collider;
 		}
 
+		// Makes a capsule or cylinder taller or shorter, and leaves its lower end where it is. For crouching.
+		void SetHeight(float height)
+		{
+			Offset += Rotation * glm::vec3(0.0f, (height - Height) * 0.5f, 0.0f);
+			Height = height;
+		}
+
+		bool UsesMesh() const { return Type == Collider3DType::Mesh || Type == Collider3DType::Hull; }
+
 		// The same collider with the scale of its object worked in: the sizes that the physics uses.
-		// Never thinner than a centimetre, and a capsule without a straight part is a sphere.
+		// Never thinner than a centimetre, and a capsule without a straight part is a sphere. Meshes and
+		// hulls have no sizes of their own.
 		Collider3DComponent Scaled(const glm::vec3& scale) const
 		{
 			const auto atLeast = [](float value, float least) { return std::isfinite(value) ? std::max(std::abs(value), least) : least; };
@@ -104,6 +146,8 @@ namespace Pillar {
 			result.Offset = Offset * scale;
 			if (!std::isfinite(result.Offset.x + result.Offset.y + result.Offset.z))
 				result.Offset = glm::vec3(0.0f);
+			const float length = glm::length(Rotation);
+			result.Rotation = std::isfinite(length) && length > 1e-6f ? Rotation / length : glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
 			result.Density = atLeast(Density, 0.001f);
 			return result;
 		}
@@ -111,12 +155,12 @@ namespace Pillar {
 		bool HasSameShape(const Collider3DComponent& other) const
 		{
 			return Type == other.Type && HalfExtents == other.HalfExtents && Radius == other.Radius
-				&& Height == other.Height && Offset == other.Offset && Density == other.Density;
+				&& Height == other.Height && Offset == other.Offset && Rotation == other.Rotation && MeshID == other.MeshID && Density == other.Density;
 		}
 		bool operator==(const Collider3DComponent& other) const
 		{
 			return HasSameShape(other) && Friction == other.Friction && Restitution == other.Restitution && RollingResistance == other.RollingResistance
-				&& CategoryBits == other.CategoryBits && MaskBits == other.MaskBits && IsSensor == other.IsSensor;
+				&& CategoryBits == other.CategoryBits && MaskBits == other.MaskBits && GroupIndex == other.GroupIndex && IsSensor == other.IsSensor;
 		}
 		bool operator!=(const Collider3DComponent& other) const { return !(*this == other); }
 	};

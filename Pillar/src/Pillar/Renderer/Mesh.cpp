@@ -16,6 +16,7 @@ namespace Pillar {
     namespace {
 
         static_assert(sizeof(glm::i16vec4) + sizeof(MeshData::Attributes) == 16, "Mesh vertices take 16 bytes");
+        static_assert(sizeof(BoneWeights) == 8, "Bones take 8 more");
 
         // Indices 0 to 65,534. The last 16-bit value is left out because some APIs reserve it.
         constexpr size_t MaxVerticesFor16BitIndices = 65535;
@@ -112,6 +113,106 @@ namespace Pillar {
         data.Indices = std::move(indices);
         data.Levels.push_back({ std::move(subMeshes), 0.0f });
         return data;
+    }
+
+    BoneWeights BoneWeights::Pick(const std::vector<std::pair<uint32_t, float>>& bones)
+    {
+        std::pair<uint32_t, float> strongest[4]{};
+        for (const auto& [bone, weight] : bones)
+        {
+            if (!(weight > 0.0f) || !std::isfinite(weight) || bone >= MeshSkin::MaxBones)
+                continue;
+            std::pair<uint32_t, float> one(bone, weight);
+            for (auto& place : strongest)
+                if (one.second > place.second)
+                    std::swap(one, place);
+        }
+        float sum = 0.0f;
+        for (const auto& [bone, weight] : strongest)
+            sum += weight;
+        BoneWeights result;
+        if (!(sum > 0.0f) || !std::isfinite(sum))
+            return result;
+
+        // Rounded down first. What is missing to 255 then goes to those that lost the most.
+        float lost[4];
+        int missing = 255;
+        for (int i = 0; i < 4; ++i)
+        {
+            const float exact = strongest[i].second / sum * 255.0f;
+            const int whole = static_cast<int>(exact);
+            result.Bones[i] = static_cast<uint8_t>(strongest[i].first);
+            result.Weights[i] = static_cast<uint8_t>(whole);
+            lost[i] = exact - static_cast<float>(whole);
+            missing -= whole;
+        }
+        for (; missing > 0; --missing)
+        {
+            const auto most = std::max_element(std::begin(lost), std::end(lost)) - std::begin(lost);
+            ++result.Weights[static_cast<int>(most)];
+            lost[most] -= 1.0f;
+        }
+        for (int i = 0; i < 4; ++i)
+            if (result.Weights[i] == 0)
+                result.Bones[i] = 0;
+        return result;
+    }
+
+    bool MeshData::SetSkin(MeshSkin skin)
+    {
+        const size_t bones = skin.Bones.size();
+        const auto fits = [&](const BoneWeights& vertex) {
+            int sum = 0;
+            for (int i = 0; i < 4; ++i)
+            {
+                sum += vertex.Weights[i];
+                if (vertex.Bones[i] >= bones)
+                    return false;
+            }
+            return sum == 255;
+        };
+        const auto isFinite = [](const glm::mat4& matrix) {
+            float sum = 0.0f;
+            for (int column = 0; column < 4; ++column)
+                sum += glm::dot(matrix[column], glm::vec4(1.0f));
+            return std::isfinite(sum);
+        };
+        if (skin.Vertices.size() != PositionStream.size() || bones == 0 || bones > MeshSkin::MaxBones || skin.FromMesh.size() != bones ||
+            !std::all_of(skin.Vertices.begin(), skin.Vertices.end(), fits) || !std::all_of(skin.FromMesh.begin(), skin.FromMesh.end(), isFinite))
+            return false;
+        if (skin.Balls.size() == bones)
+        {
+            Skin = std::move(skin);
+            return true;
+        }
+
+        std::vector<BoundingBox> boxes(bones, { glm::vec3(INFINITY), glm::vec3(-INFINITY) });
+        skin.Balls.assign(bones, {});
+        for (const bool measures : { false, true })
+        {
+            for (uint32_t i = 0; i < skin.Vertices.size(); ++i)
+            {
+                const glm::vec4 place(Unpack(i).Position, 1.0f);
+                for (int k = 0; k < 4; ++k)
+                {
+                    if (skin.Vertices[i].Weights[k] == 0)
+                        continue;
+                    const uint32_t bone = skin.Vertices[i].Bones[k];
+                    const glm::vec3 point = skin.FromMesh[bone] * place;
+                    if (measures)
+                        skin.Balls[bone].Radius = std::max(skin.Balls[bone].Radius, glm::distance(skin.Balls[bone].Center, point));
+                    else
+                        boxes[bone] = { glm::min(boxes[bone].Min, point), glm::max(boxes[bone].Max, point) };
+                }
+            }
+            for (size_t bone = 0; !measures && bone < bones; ++bone)
+                if (boxes[bone].Min.x <= boxes[bone].Max.x)
+                    skin.Balls[bone].Center = (boxes[bone].Min + boxes[bone].Max) * 0.5f;
+        }
+        for (BoundingSphere& ball : skin.Balls)
+            ball.Radius *= 1.0001f; // The GPU rounds a little differently.
+        Skin = std::move(skin);
+        return true;
     }
 
     MeshData MeshData::CreateCube()
@@ -282,6 +383,17 @@ namespace Pillar {
         }
         else
             mesh->m_Indices = IndexBuffer::Create(data.Indices.data(), indexCount);
+        if (!data.Skin.IsEmpty())
+        {
+            mesh->m_Weights = VertexBuffer::Create(data.Skin.Vertices.data(), bytes(data.Skin.Vertices));
+            if (!mesh->m_Weights)
+                return nullptr;
+            mesh->m_Skin.Bones = data.Skin.Bones;
+            mesh->m_Skin.FromMesh = data.Skin.FromMesh;
+            mesh->m_Skin.Balls = data.Skin.Balls;
+            for (const glm::mat4& fromMesh : data.Skin.FromMesh)
+                mesh->m_BoneUnpackRows.emplace_back(glm::transpose(fromMesh * data.GetUnpackTransform()));
+        }
         if (!mesh->m_Positions || !mesh->m_Attributes || !mesh->m_Indices)
             return nullptr;
 
@@ -307,16 +419,25 @@ namespace Pillar {
                  { ShaderDataType::UShort2, "a_TexCoord", true } };
     }
 
+    BufferLayout Mesh::GetBoneLayout()
+    {
+        return { { ShaderDataType::UByte4, "a_Bones" }, { ShaderDataType::UByte4, "a_Weights", true } };
+    }
+
     void Mesh::Bind(CommandList& commands) const
     {
         commands.BindVertexBuffer(*m_Positions, 0);
         commands.BindVertexBuffer(*m_Attributes, 1);
+        if (m_Weights)
+            commands.BindVertexBuffer(*m_Weights, 3);
         commands.BindIndexBuffer(*m_Indices);
     }
 
     void Mesh::BindPositions(CommandList& commands) const
     {
         commands.BindVertexBuffer(*m_Positions, 0);
+        if (m_Weights)
+            commands.BindVertexBuffer(*m_Weights, 3);
         commands.BindIndexBuffer(*m_Indices);
     }
 

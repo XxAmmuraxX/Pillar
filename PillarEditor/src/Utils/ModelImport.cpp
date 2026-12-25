@@ -62,7 +62,7 @@ namespace PillarEditor {
                         textures.push_back(registry.GetRoot() / std::filesystem::u8path(registry.GetPath(id)));
                 ConsolePanel::Log("Imported " + m_Name + ": " + std::to_string(result.Model->Meshes.size()) + " meshes, " +
                                   std::to_string(result.Model->Materials.size()) + " materials, " +
-                                  std::to_string(textures.size()) + " pictures", LogLevel::Info);
+                                  std::to_string(textures.size()) + " pictures, " + std::to_string(result.Model->Motions.size()) + " motions", LogLevel::Info);
                 m_Cooking = std::async(std::launch::async, [textures, folder = registry.GetCookedFolder()] {
                     for (const auto& texture : textures)
                     {

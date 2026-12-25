@@ -15,6 +15,8 @@ namespace Pillar {
         { AssetType::Mesh, "mesh" },
         { AssetType::Material, "material" },
         { AssetType::Prefab, "prefab" },
+        { AssetType::Brain, "brain" },
+        { AssetType::Motion, "motion" },
     })
     NLOHMANN_JSON_SERIALIZE_ENUM(TextureUsage, {
         { TextureUsage::Color, "color" },
@@ -97,6 +99,10 @@ namespace Pillar {
             return AssetType::Material;
         if (endsWith(L".PREFAB.JSON"))
             return AssetType::Prefab;
+        if (endsWith(L".BRAIN"))
+            return AssetType::Brain;
+        if (endsWith(L".MOTION"))
+            return AssetType::Motion;
         return AssetType::Unknown;
     }
 

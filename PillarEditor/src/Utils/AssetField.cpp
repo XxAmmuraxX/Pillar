@@ -17,6 +17,8 @@ namespace PillarEditor {
         case Pillar::AssetType::Mesh:      return "mesh";
         case Pillar::AssetType::Material:  return "material";
         case Pillar::AssetType::Prefab:    return "prefab";
+        case Pillar::AssetType::Brain:     return "brain";
+        case Pillar::AssetType::Motion:    return "motion";
         default:                           return "asset";
         }
     }

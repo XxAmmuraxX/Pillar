@@ -14,7 +14,7 @@ Tests/src/
 ├── Renderer/       # Rendering system tests
 ├── Audio/          # Audio system tests
 ├── Gameplay/       # Gameplay systems tests
-├── Physics/        # Physics system tests (Box2D)
+├── Physics/        # Physics tests, flat and 3D
 └── Integration/    # Integration and E2E tests
 ```
 
@@ -115,9 +115,15 @@ cmake --build out/build/x64-Debug --config Debug --parallel
 
 | File | Description |
 |------|-------------|
-| `Box2DContactListenerTests.cpp` | Collision callbacks |
-| `Box2DBodyFactoryTests.cpp` | Physics body creation |
-| `PhysicsSystemTests.cpp` | Physics system integration |
+| `Physics2DTests.cpp` | Flat bodies, that they move as they did with Box2D, and flat and 3D together |
+| `Physics3DTests.cpp` | 3D bodies from start to end |
+| `Physics3DSpeed.cpp` | Timings. Not part of a normal run |
+| `TouchTests.cpp`, `SmallStepsTests.cpp`, `AlongsideTests.cpp` | Touch messages, small steps, and physics while drawing |
+| `JointTests.cpp` | Joints, their limits and motors |
+| `LegSolverTests.cpp` | Bending legs so that the foot gets where it should |
+| `CreatureTests.cpp` | Creatures on springy feet and with muscles |
+| `BrainTests.cpp` | Brains, and that they learn |
+| `WalkingSchoolTests.cpp` | Teaching a creature to walk |
 
 ### Integration Tests (`src/Integration/`)
 

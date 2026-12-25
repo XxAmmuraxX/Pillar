@@ -10,7 +10,6 @@
 #include <Pillar/Input.h>
 #include <Pillar/KeyCodes.h>
 #include <Pillar/Renderer/OrthographicCamera.h>
-#include <box2d/b2_body.h>
 #include <glm/glm.hpp>
 #include <string>
 #include <cmath>
@@ -51,10 +50,7 @@ namespace Game {
             for (auto entity : view)
             {
                 auto& transform = view.get<Pillar::TransformComponent>(entity);
-                auto& rb = view.get<Pillar::RigidbodyComponent>(entity);
                 auto& player = view.get<PlayerTagComponent>(entity);
-
-                if (!rb.Body) continue;
 
                 auto entityWrapper = Pillar::Entity(entity, m_Scene);
 
@@ -114,10 +110,8 @@ namespace Game {
                 // Also apply perk-based speed boost
                 speedMultiplier *= GameState::Instance().GetPlayerStats().BaseMoveSpeedMultiplier;
 
-                // Apply velocity via Box2D
                 float speed = player.MoveSpeed * speedMultiplier;
-                b2Vec2 velocity(moveDir.x * speed, moveDir.y * speed);
-                rb.Body->SetLinearVelocity(velocity);
+                m_Scene->GetPhysicsSystem()->SetLinearVelocity(entity, moveDir * speed);
 
                 // Determine facing direction based on mouse cursor
                 auto [mouseX, mouseY] = Pillar::Input::GetMousePosition();
@@ -162,9 +156,7 @@ namespace Game {
                     player.DashCooldownTimer = player.DashCooldown;
                     m_DashTrailTimer = 0.0f;
 
-                    b2Vec2 dashVelocity(moveDir.x * player.DashSpeed,
-                                        moveDir.y * player.DashSpeed);
-                    rb.Body->SetLinearVelocity(dashVelocity);
+                    m_Scene->GetPhysicsSystem()->SetLinearVelocity(entity, moveDir * player.DashSpeed);
 
                     // Enable dash trail emitter or create one
                     if (auto* existingEmitter = entityWrapper.TryGetComponent<Pillar::ParticleEmitterComponent>())

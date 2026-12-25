@@ -7,6 +7,7 @@
 #include "Pillar/ECS/Components/Core/HierarchyComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
+#include "Pillar/ECS/Physics/SolidShapes.h"
 #include "Pillar/Logger.h"
 #include "Pillar/Renderer/Material.h"
 #include "Pillar/Utils/AssetManager.h"
@@ -34,6 +35,7 @@ public:
         const Entity creature = add("Matriarch-Static"), street = add("Matriarch-Street");
         if (!creature || !street)
             return false;
+        Models = { creature, street };
 
         for (const entt::entity handle : scene.GetRegistry().view<TransformComponent>())
         {
@@ -49,6 +51,23 @@ public:
         return static_cast<bool>(Sun);
     }
 
+    // Gives everything a shape for the physics, but leaves, what is only painted far away, and the road.
+    // The road goes on forever, so it needs a floor of its own. Returns how many parts are solid now.
+    size_t MakeSolid()
+    {
+        const auto isSolid = [](Pillar::Entity part) {
+            const std::string& name = part.GetComponent<Pillar::TagComponent>().Tag;
+            for (const char* soft : { "Vegetation", "Horizon", "Road" })
+                if (name.rfind(soft, 0) == 0)
+                    return false;
+            return true;
+        };
+        size_t count = 0;
+        for (Pillar::Entity model : Models)
+            count += Pillar::MakeSolid(model, isSolid);
+        return count;
+    }
+
     void ShowStreet(bool visible)
     {
         for (Pillar::Entity entity : m_Street)
@@ -56,6 +75,7 @@ public:
     }
 
     Pillar::Entity Sun; // The one that casts shadows
+    std::vector<Pillar::Entity> Models;
 
 private:
     static bool IsPartOf(Pillar::Entity entity, const Pillar::Entity& parent)

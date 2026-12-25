@@ -5,9 +5,11 @@
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/Renderer/Material.h"
+#include "Pillar/Motions/Motion.h"
 #include "Pillar/Renderer/Mesh.h"
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -42,6 +44,13 @@ namespace Pillar {
         int EmissiveImage = -1;
     };
 
+    // One animation of the file. Its bones are nodes of the model, found by name.
+    struct ImportedMotion
+    {
+        std::string Name;
+        std::shared_ptr<const Motion> Data;
+    };
+
     // A node with a mirrored axis has a negative scale, which turns its triangles inside out.
     struct ImportedNode
     {
@@ -60,7 +69,8 @@ namespace Pillar {
         std::vector<ImportedMesh> Meshes;
         std::vector<ImportedImage> Images;
         std::vector<ImportedMaterial> Materials;
-        std::vector<ImportedNode> Nodes;
+        std::vector<ImportedNode> Nodes; // Those that are bones or that a motion moves have names of their own.
+        std::vector<ImportedMotion> Motions;
         std::vector<std::string> Warnings; // What the model has and Pillar doesn't, for the user.
     };
 

@@ -5,7 +5,7 @@
 
 namespace Pillar {
 
-	// Custom physics for Light Entities (no Box2D)
+	// Moves light objects that are not part of the physics (no RigidbodyComponent)
 	// Simple Euler integration: pos += vel * dt
 	class PIL_API VelocityIntegrationSystem : public System
 	{

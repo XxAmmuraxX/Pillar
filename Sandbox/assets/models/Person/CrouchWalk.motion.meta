@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Person.glb",
+    "part": "CrouchWalk.motion",
+    "hash": "bdb7b0c340a84944"
+  },
+  "formatVersion": 1,
+  "id": "5d5a9db06457f80b",
+  "type": "motion"
+}

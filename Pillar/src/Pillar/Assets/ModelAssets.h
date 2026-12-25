@@ -17,7 +17,8 @@ namespace Pillar {
     };
 
     // Writes everything a model becomes into one folder of the asset directory: meshes, images,
-    // materials, and a prefab with one object per node of the model. Then updates the registry.
+    // materials, motions, and a prefab with one object per node of the model. If there are motions, its
+    // top object has an AnimatorComponent. Then updates the registry.
     // Importing the same model again keeps all IDs, see ImportFolder.
     // If the prefab can't be written, its ID is empty and the log says why.
     WrittenModel WriteModel(const ImportedModel& model, const std::filesystem::path& folder);

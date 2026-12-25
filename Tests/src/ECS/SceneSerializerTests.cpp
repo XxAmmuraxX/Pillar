@@ -226,12 +226,11 @@ TEST_F(SceneSerializerTests, RigidbodySettings_RoundTripAndCopy)
 {
     auto original = std::make_shared<Scene>("RigidbodySettings");
     auto entity = original->CreateEntity("ConfiguredBody");
-    auto& body = entity.AddComponent<RigidbodyComponent>(b2_kinematicBody);
+    auto& body = entity.AddComponent<RigidbodyComponent>(BodyType::Kinematic);
     body.FixedRotation = true;
     body.GravityScale = 0.4f;
     body.LinearDamping = 0.3f;
     body.AngularDamping = 0.7f;
-    body.IsBullet = true;
     body.IsEnabled = false;
 
     SceneSerializer serializer(original.get());
@@ -243,12 +242,11 @@ TEST_F(SceneSerializerTests, RigidbodySettings_RoundTripAndCopy)
     auto loadedEntity = loaded.FindEntityByName("ConfiguredBody");
     ASSERT_TRUE(loadedEntity);
     const auto& loadedBody = loadedEntity.GetComponent<RigidbodyComponent>();
-    EXPECT_EQ(loadedBody.BodyType, b2_kinematicBody);
+    EXPECT_EQ(loadedBody.BodyType, BodyType::Kinematic);
     EXPECT_TRUE(loadedBody.FixedRotation);
     EXPECT_FLOAT_EQ(loadedBody.GravityScale, 0.4f);
     EXPECT_FLOAT_EQ(loadedBody.LinearDamping, 0.3f);
     EXPECT_FLOAT_EQ(loadedBody.AngularDamping, 0.7f);
-    EXPECT_TRUE(loadedBody.IsBullet);
     EXPECT_FALSE(loadedBody.IsEnabled);
 
     auto copied = Scene::Copy(original);
@@ -258,7 +256,6 @@ TEST_F(SceneSerializerTests, RigidbodySettings_RoundTripAndCopy)
     EXPECT_EQ(copiedBody.BodyType, body.BodyType);
     EXPECT_FLOAT_EQ(copiedBody.LinearDamping, body.LinearDamping);
     EXPECT_FLOAT_EQ(copiedBody.AngularDamping, body.AngularDamping);
-    EXPECT_EQ(copiedBody.IsBullet, body.IsBullet);
     EXPECT_EQ(copiedBody.IsEnabled, body.IsEnabled);
 }
 

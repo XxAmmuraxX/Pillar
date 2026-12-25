@@ -39,6 +39,7 @@ namespace Pillar {
         // Without a sampler object, the texture's own settings apply.
         static void BindTexture(uint32_t unit, uint32_t texture, uint32_t sampler = 0);
         static void BindUniforms(uint32_t slot, uint32_t buffer, uint32_t offset, uint32_t size);
+        static void BindStorage(uint32_t slot, uint32_t buffer, uint32_t offset, uint32_t size);
     };
 
 }

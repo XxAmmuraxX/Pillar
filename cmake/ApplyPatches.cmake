@@ -9,6 +9,7 @@ if(NOT head STREQUAL COMMIT)
     message(FATAL_ERROR "The patches in ${PATCHES} are for ${COMMIT}, but ${head} was downloaded")
 endif()
 execute_process(COMMAND git checkout --quiet --force HEAD -- . COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND git clean --quiet --force -d COMMAND_ERROR_IS_FATAL ANY) # Files that a patch added
 
 file(GLOB patches "${PATCHES}/*.patch")
 list(SORT patches)

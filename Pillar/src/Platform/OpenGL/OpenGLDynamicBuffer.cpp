@@ -13,7 +13,7 @@ namespace Pillar {
     OpenGLDynamicBuffer::OpenGLDynamicBuffer(OpenGLGraphicsDevice& device, uint32_t size)
         : m_Device(device), m_Size(size)
     {
-        // Uniforms may only be bound at multiples of this.
+        // Uniforms and storage may only be bound at multiples of this.
         constexpr uint32_t alignment = UniformBuffer::OffsetAlignment;
         m_PartSize = (size + alignment - 1) / alignment * alignment;
         const auto total = static_cast<GLsizeiptr>(m_PartSize) * OpenGLGraphicsDevice::FramesInFlight;

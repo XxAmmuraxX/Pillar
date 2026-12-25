@@ -342,6 +342,17 @@ namespace PillarEditor {
                 m_NewParentID = 0;
             }
 
+            if (ImGui::MenuItem("Make Solid") && m_EditorLayer)
+            {
+                auto command = std::make_unique<MakeSolidCommand>(m_EditorLayer, entity);
+                const MakeSolidCommand& made = *command;
+                const std::string name = entity.GetComponent<Pillar::TagComponent>().Tag;
+                m_EditorLayer->GetCommandHistory().ExecuteCommand(std::move(command));
+                ConsolePanel::Log("'" + name + "': " + std::to_string(made.GetCount()) + " colliders added", LogLevel::Info);
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Gives everything it shows, and all below it, the collider that suits it.\nThose that have one keep it.");
+
             ImGui::Separator();
 
             if (ImGui::MenuItem("Save as Template...") && m_TemplateManager)

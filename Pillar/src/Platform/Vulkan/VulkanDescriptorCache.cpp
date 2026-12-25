@@ -81,11 +81,12 @@ namespace Pillar::VK {
             {
                 VkDescriptorPoolSize capacities[] = {
                     { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4096 },
-                    { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1024 }
+                    { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1024 },
+                    { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 256 }
                 };
                 VkDescriptorPoolCreateInfo info{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
                 info.maxSets = 1024;
-                info.poolSizeCount = 2;
+                info.poolSizeCount = 3;
                 info.pPoolSizes = capacities;
                 VkDescriptorPool pool{};
                 Check(vkCreateDescriptorPool(GPU.Handle, &info, nullptr, &pool), "vkCreateDescriptorPool");
@@ -119,7 +120,8 @@ namespace Pillar::VK {
             write.dstBinding = d.Binding;
             write.dstArrayElement = d.Element;
             write.descriptorCount = 1;
-            write.descriptorType = image ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            write.descriptorType = image ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER :
+                                   d.Storage ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
             write.pImageInfo = image ? &d.Image : nullptr;
             write.pBufferInfo = image ? nullptr : &d.Buffer;
             writes.push_back(write);

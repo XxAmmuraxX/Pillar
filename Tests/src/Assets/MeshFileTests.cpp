@@ -133,7 +133,7 @@ TEST_F(MeshFileTests, EachProblemHasItsOwnMessage)
     EXPECT_EQ(Log.Count("not a mesh file"), 1);
 
     Bytes newer = SerializeMesh(MakeMesh());
-    Put(newer, 4, 2);
+    Put(newer, 4, 3);
     WriteBytes("newer.mesh", newer);
     LoadMesh(File("newer.mesh"));
     EXPECT_EQ(Log.Count("newer version"), 1);

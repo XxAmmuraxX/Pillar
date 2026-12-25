@@ -14,7 +14,6 @@ namespace Pillar {
 	// Forward declarations
 	class Entity;
 	class PhysicsSystem;
-	class Physics3DSystem;
 	class AnimationSystem;
 	class SceneSerializer;
 
@@ -57,6 +56,12 @@ namespace Pillar {
 		bool SetParent(Entity child, Entity parent, bool keepWorldTransform = true);
 		Entity GetParent(Entity entity);
 		std::vector<Entity> GetChildren(Entity entity);
+		// Without bringing the links up to date first, so that several threads can ask at once.
+		size_t GetChildCount(entt::entity entity) const
+		{
+			const auto children = m_Children.find(entity);
+			return children == m_Children.end() ? 0 : children->second.size();
+		}
 		std::vector<Entity> GetEntityAndDescendants(Entity entity); // Parents before their children.
 
 		// Where an object is in the world, through all its parents. Always up to date, at the cost
@@ -75,6 +80,13 @@ namespace Pillar {
 		// Orders the HierarchyComponents so that a loop over them meets every parent before its
 		// children. Does nothing if they already are.
 		void SortParentsFirst();
+		// Changes whenever an object with a parent is added, removed or hung somewhere else. For
+		// noticing cheaply that nothing has.
+		uint64_t GetHierarchyVersion()
+		{
+			LinkParents();
+			return m_HierarchyVersion;
+		}
 
 		// Entity iteration helpers
 		template<typename... Components, typename Func>
@@ -99,8 +111,6 @@ namespace Pillar {
 		// Physics system management
 		void SetPhysicsSystem(PhysicsSystem* physicsSystem) { m_PhysicsSystem = physicsSystem; }
 		PhysicsSystem* GetPhysicsSystem() const { return m_PhysicsSystem; }
-		void SetPhysics3DSystem(Physics3DSystem* physics) { m_Physics3DSystem = physics; }
-		Physics3DSystem* GetPhysics3DSystem() const { return m_Physics3DSystem; }
 
 		// Animation system management
 		void SetAnimationSystem(AnimationSystem* animationSystem) { m_AnimationSystem = animationSystem; }
@@ -119,7 +129,6 @@ namespace Pillar {
 	private:
 		void ConnectSignals();
 		void DisconnectSignals();
-		void OnRigidbodyDestroyed(entt::registry& registry, entt::entity entity);
 		void OnUUIDConstructed(entt::registry& registry, entt::entity entity);
 		void OnUUIDDestroyed(entt::registry& registry, entt::entity entity);
 		void OnHierarchyConstructed(entt::registry& registry, entt::entity entity);
@@ -138,14 +147,15 @@ namespace Pillar {
 		entt::registry m_Registry;
 		std::unordered_map<uint64_t, entt::entity> m_EntitiesByUUID;
 		std::unordered_map<entt::entity, std::vector<entt::entity>> m_Children; // Only for objects that have some.
-		bool m_LinksChanged = false;
+		bool m_LinksChanged = false; // Look every parent up again.
+		std::vector<entt::entity> m_NewLinks; // Got their HierarchyComponent since the last time.
 		bool m_OrderChanged = false;
 		bool m_HasMissingParents = false;
+		uint64_t m_HierarchyVersion = 1;
 		std::string m_Name;
 		std::string m_FilePath;
 		SceneState m_State = SceneState::Edit;
 		PhysicsSystem* m_PhysicsSystem = nullptr;
-		Physics3DSystem* m_Physics3DSystem = nullptr;
 		AnimationSystem* m_AnimationSystem = nullptr;
 
 		friend class Entity;

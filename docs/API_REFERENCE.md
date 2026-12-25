@@ -383,6 +383,10 @@ mesh->Draw(*cmd, 0);                                            // (subMesh, lev
   `Pack()` fills in level 0. An importer can append indices and add more levels.
 - Indices take 2 bytes up to 65,535 vertices and 4 bytes above that.
 
+A mesh that bends has a skin: up to 256 bones by name, and for each vertex the four bones it follows most.
+That takes 8 bytes more per vertex, in slot 3. `MeshData::SetSkin` adds one, and `BoneWeights::Pick` finds
+the four. Import does all of this. `Mesh::GetSkin()` is null for a mesh that is stiff.
+
 ### Materials
 
 **Headers:** `Pillar/Renderer/Material.h`, `Pillar/Assets/MaterialFile.h`
@@ -440,6 +444,8 @@ Pillar::Renderer3D::Composite(commands);
 | `Samples` | 4 | Smooths the edges of meshes. 1 leaves them jagged and is faster |
 | `Shadows` | on | Shadows from the sun |
 | `ShadowMapSize` | 4096 | Pixels on a side, from 256 to 8192. More makes sharper shadows |
+
+A mesh with a skin takes a list instead of one transform: where each of its bones is in the world. All bones of a frame go to the graphics card in one buffer, so people with the same mesh are drawn together even though each of them stands differently.
 
 `DrawMeshes` shares the collecting between the processor's cores. It pays off from a few thousand objects, and SceneRenderer always uses it.
 
@@ -783,6 +789,9 @@ cmd->BindDescriptorSet(1, materialSet);
 - `DescriptorWrite::Uniform(binding, buffer, offset, size)` selects a range. Align offsets to
   `UniformBuffer::OffsetAlignment`. Size zero selects the remaining bytes. The range must
   cover the shader block, including its std140 padding.
+- `DescriptorWrite::StorageRange(binding, buffer, offset, size)` selects a range of a `StorageBuffer`,
+  for long lists that shaders only read. The shader declares it as
+  `PIL_STORAGE_BUFFER(0, 1) Bones { vec4 u_Rows[]; };`, the layout as `DescriptorType::StorageBuffer`.
 - `DescriptorWrite::Sampled(binding, texture, element)` and
   `DescriptorWrite::ColorAttachment(binding, framebuffer, element)` populate the same
   sampled texture type. Array elements start at zero and share one binding. The renderer
@@ -955,7 +964,7 @@ scene.SetWorldPosition(sword, {4.0f, 2.0f});
 |-----------|-------------|
 | `SpriteComponent` | 2D sprite with texture, color, UVs |
 | `AnimationComponent` | Animation playback control |
-| `MeshRendererComponent` | 3D mesh with one material per part |
+| `MeshRendererComponent` | 3D mesh with one material per part. It bends if the mesh has bones |
 | `CameraComponent` | In-game camera, orthographic (2D) or perspective (3D) |
 | `DirectionalLightComponent` | The sun: light from one direction with shadows, plus light from the sky |
 | `LampComponent` | A lamp or spotlight that lights meshes around it |
@@ -988,6 +997,10 @@ crate.GetComponent<Pillar::TransformComponent>().Position = { 0.0f, 0.5f, -3.0f 
 ```
 
 `BuiltinAssets` has `Cube`, `Sphere`, `Plane`, `Capsule`, `Cylinder` and `DefaultMaterial`. `MaterialIDs` holds one material for each part of the mesh; a mesh with more parts uses the last one for the rest.
+
+A mesh with bones looks for them by name: in the smallest group of objects around it that has them all. They
+are ordinary objects, so anything can move them, and whatever hangs below one goes along. When bones are
+missing, the mesh stands as it was modelled.
 
 #### Cameras, the sun and lamps
 
@@ -1037,22 +1050,27 @@ anim.OnAnimationEvent = [](const std::string& event, entt::entity e) { /* ... */
 
 | Component | Description |
 |-----------|-------------|
-| `RigidbodyComponent` | Physics body (Box2D integration) |
-| `ColliderComponent` | Collision shape definition |
+| `RigidbodyComponent` | Makes a flat object fall and get pushed |
+| `ColliderComponent` | The solid shape of a flat object |
 | `Rigidbody3DComponent` | Makes a 3D object fall and get pushed |
 | `Collider3DComponent` | The solid shape of a 3D object. On its own it is scenery |
+| `JointComponent` | Connects an object to another one: hinge, ball, slider, rope or fixed. Can have a motor |
+| `TouchComponent` | Tells an object what touches it |
 | `VelocityComponent` | Simple velocity for lightweight entities |
 
 #### RigidbodyComponent
 
 ```cpp
 auto& rb = entity.AddComponent<Pillar::RigidbodyComponent>();
-rb.BodyType = b2_dynamicBody;  // or b2_kinematicBody, b2_staticBody
+rb.BodyType = Pillar::BodyType::Dynamic;  // or Kinematic, Static
 rb.FixedRotation = true;
 rb.GravityScale = 1.0f;
 rb.LinearDamping = 0.5f;
-rb.IsBullet = true;  // CCD for fast objects
+rb.IsEnabled = true;  // Off: it stays where it is, and nothing touches it
 ```
+
+Settings only. `PhysicsSystem` has the functions that move and push the object. It stays flat: the
+physics changes X, Y and the turn around Z, and leaves the depth and any tilt alone.
 
 #### ColliderComponent
 
@@ -1067,44 +1085,338 @@ auto& col = entity.AddComponent<Pillar::ColliderComponent>(
     Pillar::ColliderComponent::Box({0.5f, 0.5f})
 );
 
+// Polygon collider: 3 to 128 corners, in any order. Dents are filled in.
+auto& col = entity.AddComponent<Pillar::ColliderComponent>(
+    Pillar::ColliderComponent::Polygon({ {0, 0}, {1, 0}, {0, 2} })
+);
+
 // Properties
-col.Density = 1.0f;
+col.Density = 1.0f;      // Kilograms per square metre
 col.Friction = 0.3f;
 col.Restitution = 0.2f;  // Bounciness
 col.IsSensor = false;    // Trigger-only?
+col.CategoryBits = 0x0001;  // Two objects touch if each one's category is in the other one's mask.
+col.MaskBits = 0xFFFF;
+col.GroupIndex = 0;      // The same number: above 0 they always touch, below 0 never. 0 is no group.
 ```
+
+It needs a `RigidbodyComponent` to do anything, and doesn't grow with the object's scale.
 
 #### Rigidbody3DComponent
 
-Settings only. `Physics3DSystem` has the functions that move and push the object.
+Settings only. `PhysicsSystem` has the functions that move and push the object.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `Type` | `BodyType3D::Dynamic` | `Static` never moves, `Kinematic` moves as the game says, `Dynamic` falls |
+| `Type` | `BodyType::Dynamic` | `Static` never moves, `Kinematic` moves as the game says, `Dynamic` falls |
 | `Mass` | 0 | Kilograms. 0 works it out from the collider's size and density |
 | `GravityScale` | 1 | 0 floats, below 0 it falls upwards |
 | `LinearDamping`, `AngularDamping` | 0.05 | How fast it stops moving and turning by itself |
 | `LockPosition`, `LockRotation` | false | For the X, Y and Z axis of the world |
-| `IsBullet` | false | For small, fast things that would otherwise jump through walls |
 | `IsEnabled` | true | Off: it stays where it is, and nothing touches it |
 
 #### Collider3DComponent
 
 `Box(halfExtents)`, `Sphere(radius)`, `Capsule(radius, height)` and `Cylinder(radius, height)` make one.
 The height is from end to end. `Around(type, min, max)` fits one around a box, such as `mesh->GetBox()`.
+`Standing(radius, height)` is a capsule for somebody whose object is between the feet.
 All sizes grow with the object's scale and that of its parents.
+
+Two more take their shape from a mesh:
+
+| Made by | What it is | For |
+|---|---|---|
+| `Mesh(meshID)` | The mesh itself, with every hole and dent | Scenery. One can walk into a house |
+| `Hull(meshID)` | A shrink-wrap around the mesh, without holes and dents | Whatever falls, such as rocks and furniture |
+
+Without an ID they take the mesh that the object shows. A `Mesh` on something that falls becomes a hull by
+itself, because hollow things can't be weighed. See [solid models](#solid-models).
 
 | Field | Default | Meaning |
 |---|---|---|
 | `Offset` | 0 | Moves the shape away from the middle of the object |
+| `Rotation` | none | Turns the shape, for example to lay a capsule on its side |
 | `Friction` | 0.5 | 0 slides like ice, 1 grips like rubber |
 | `Restitution` | 0 | 0 doesn't bounce, 1 bounces back as high as it fell from |
 | `RollingResistance` | 0.02 | How soon a ball comes to rest: 0 never, 0.02 on a hard floor, 0.1 on grass. The higher one of the two that touch counts |
 | `Density` | 1000 | Kilograms per cubic metre |
-| `CategoryBits`, `MaskBits` | 1, all | Two objects touch if each one's category is in the other one's mask. The highest bit is not used |
+| `CategoryBits`, `MaskBits` | 1, all | Two objects touch if each one's category is in the other one's mask |
+| `GroupIndex` | 0 | Comes before the categories. The same number above 0 always touches, the same below 0 never. 0 is no group |
+| `MeshID` | none | For `Mesh` and `Hull` |
 | `IsSensor` | false | Lets everything through |
 
-A collider below an object with a `Rigidbody3DComponent` does nothing yet, and says so in the log.
+Colliders below an object with a `Rigidbody3DComponent` belong to its body: a table is a top and four legs, and
+falls as one piece. A part with a rigidbody of its own is a body of its own.
+
+#### Solid models
+
+**Header:** `Pillar/ECS/Physics/SolidShapes.h`
+
+```cpp
+Pillar::MakeSolid(street);   // Every part of an imported model gets the collider that suits it
+
+Pillar::MakeSolid(cupboard); // With a body above them, all parts fall as one
+cupboard.AddComponent<Pillar::Rigidbody3DComponent>();
+```
+
+| Function | What it does |
+|---|---|
+| `MakeSolid(object, filter)` | Gives everything that is drawn in an object the shape that suits it. The filter can leave parts out, such as leaves. Returns how many got one |
+| `SuggestCollider(mesh)` | The simplest shape that fits: a box, ball, cylinder or capsule if the mesh looks like one, else a hull if it has no dents, else the mesh |
+| `FindColliderMesh(object)`, `IsColliderExact(object)` | Which mesh a collider follows, and whether it is taken as it is |
+| `GetColliderEdges(mesh, type)` | Its edges, for drawing |
+
+The same mesh is only worked out once, however many objects use it.
+
+#### CharacterComponent
+
+**Header:** `Pillar/ECS/Components/Physics/CharacterComponent.h`
+
+Makes an object walk like a person in a game: up stairs and slopes, along walls, on lifts, and it jumps. It
+never falls over. Goes on an object with a collider, best a capsule, and needs no rigidbody. `PhysicsSystem` moves it.
+
+```cpp
+player.AddComponent<Pillar::Collider3DComponent>(Pillar::Collider3DComponent::Standing(0.3f, 1.8f));
+auto& character = player.AddComponent<Pillar::CharacterComponent>();
+character.Move = { 3.0f, 0.0f, 0.0f };  // Metres per second. Change it at any time
+character.Jump = true;                  // Turns itself off
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Move`, `Jump` | 0, false | What the game asks for |
+| `StepHeight` | 0.35 | The highest step that it walks up, in metres |
+| `MaxSlope` | 50 degrees | The steepest slope that it can stand on, in radians. It slides down what is steeper |
+| `Acceleration` | 40 | How quickly it starts, stops and turns round, in metres per second, per second |
+| `TurnSpeed` | 0 | How fast it turns to look where it goes, in radians per second. 0: only the game turns it |
+| `JumpHeight` | 1.1 | Metres |
+| `AirControl` | 0.3 | How well it steers in the air, from 0 to 1 |
+| `GravityScale` | 1 | 2 falls twice as hard |
+| `JumpGrace`, `JumpMemory` | 0.1, 0.12 | It can still jump this many seconds after an edge, and a jump asked for this long before landing counts |
+| `Mass`, `Strength` | 75, 500 | Its weight presses on what it stands on. The strength, in newtons, is how hard it can push |
+| `IsEnabled` | true | Off: nothing touches it, and it stays where the game puts it. On again, it goes on from there |
+
+It also tells what it does right now: `IsOnGround`, `Velocity`, `GroundNormal`, `Ground` (what it stands on),
+`AirTime`, and `HasRoom`. The last one is false while its collider has grown, as after crouching, but something is
+in the way. It then stays small until there is room.
+
+Setting its position puts it there. Rays hit it, a `TouchComponent` tells what it bumps into, and `AddImpulse`
+throws it back.
+
+#### TouchComponent
+
+Put it on an object with a collider, flat or 3D, to hear what touches it. Objects without it cost nothing.
+
+| Field | Meaning |
+|---|---|
+| `OnBegin`, `OnEnd` | Functions that get a `Touch` when something starts or stops touching it |
+| `Touching` | Everything that touches it now. `IsTouching(other)` asks about one object |
+
+A `Touch` says who it was (`Self`, `Other`), where (`Point`, `Normal`), how fast they came together
+(`Speed`, metres per second) and how hard the hit was (`Impulse`, kg m/s). `IsSensor` is true if one of
+the two is a sensor, and then nothing was hit.
+
+`PhysicsSystem::OnUpdate` calls the functions when the physics is done, so they may change, add and
+delete objects. Something that falls asleep still touches what it lies on. The component is not saved
+with the scene, because it belongs to code.
+
+Two solid things only touch if the physics moves at least one of them (`Dynamic`). A sensor also notices
+`Kinematic` ones, such as a player that the game moves itself. It can miss what flies through it within a
+single step, so use `Raycast` for shots.
+
+#### JointComponent
+
+**Header:** `Pillar/ECS/Components/Physics/JointComponent.h`
+
+Connects an object with the closest one above it in the hierarchy that has a body. Without one above it,
+it hangs from the world. `OtherUUID` picks another partner. Works for 3D objects and for flat ones, but
+both partners have to be of the same kind.
+
+```cpp
+// A door that opens by 100 degrees
+door.AddComponent<Pillar::JointComponent>(
+    Pillar::JointComponent::Hinge({ 0, 1, 0 }, { -0.5f, 0, 0 }).Between(0.0f, glm::radians(100.0f)));
+
+// A muscle: goes to its target and stays there, with at most 200 newton metres
+auto& elbow = arm.AddComponent<Pillar::JointComponent>(Pillar::JointComponent::Hinge({ 1, 0, 0 }).Hold(200.0f));
+elbow.Target = 0.8f;  // Radians. Change it at any time
+```
+
+| Made by | Moves |
+|---|---|
+| `Hinge(axis, anchor)` | Turns around one axis: doors, knees, wheels |
+| `Ball(axis, swingLimit, twistLimit, anchor)` | Turns every way within its limits: shoulders, hips |
+| `Slider(axis, anchor)` | Along one axis: lifts, pistons |
+| `Rope(length, anchor)` | Freely, but never further away than its length |
+| `Fixed()` | Not at all |
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Motor` | `Off` | `Holds` goes to `Target` like a muscle, `Runs` keeps going at that speed like a wheel |
+| `Target`, `TargetRotation` | 0 | Radians or metres, or that per second if it runs. Ball joints use the rotation |
+| `Strength` | 100 | The most the motor can do: newton metres when turning, newtons when sliding |
+| `Firmness`, `Damping` | 6, 1 | How quickly it gets there, in swings per second, and how soon it stops swinging |
+| `Stiffness`, `Brake` | 0 | Used instead of the two above if set, for joints that carry a load, such as knees |
+| `Friction` | 0 | Slows a joint down whose motor is off |
+| `Collides` | false | Whether the two partners touch each other |
+
+Angles and distances count from the pose in which the joint started. If that isn't known beforehand, set
+`HasRest` and give the turn that counts as 0 in `Rest`, as the parent sees it. `PhysicsSystem::GetJointPosition`
+and `GetJointRotation` say where it is now.
+
+### Creature Components
+
+| Component | Description |
+|-----------|-------------|
+| `CreatureComponent` | Makes a body walk on the legs below it. Each foot finds its own place |
+| `LegComponent` | Goes on every foot |
+| `MuscleComponent` | Makes it walk with motors in its joints, and a trained brain |
+
+#### CreatureComponent and LegComponent
+
+**Header:** `Pillar/ECS/Components/Creatures/CreatureComponent.h`
+
+Put the first on the body and the second on every foot. The 1 to 8 objects between the two are the leg, and
+each of them turns where it sits. `CreatureSystem` measures the legs and picks a rhythm that fits.
+
+```cpp
+Pillar::Entity spider = Pillar::MakeCreature(scene, Pillar::CreatureShape::Spider, { 0, 0, 0 });
+spider.GetComponent<Pillar::CreatureComponent>().Move = { 2.0f, 0.0f, 0.0f };  // Metres per second
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Move`, `Turn` | 0 | What the game asks for: metres per second in the world, and radians per second |
+| `IsLimp` | false | Lets go of everything and falls. It gets up again when this is false |
+| `MaxSpeed`, `StepTime` | 0 | 0 leaves it to Pillar, which goes by the length of the legs |
+| `StepHeight`, `Height` | 0.2, 1 | How high it lifts its feet, as a share of its legs, and how high it stands |
+| `Firmness`, `Bounce` | 3, 0.35 | How quickly the legs bring the body back to where it belongs, and how much it swings |
+| `Strength` | 2.5 | How many times its own weight the legs can push |
+| `FollowsGround` | 0.7 | 1 leans the way the ground does, 0 stays level |
+| `SeenFromAbove` | false | For flat games without gravity. Every place is good for a foot |
+| `Climbs` | false | Walks up walls and along ceilings. 3D only |
+| `GroundMask` | all | The categories of things it can step on |
+| `LimpAt`, `LimpTime` | 0, 2.5 | A hit that changes its speed by this much knocks it over, for so many seconds. 0: nothing does |
+| `OnStep` | none | A function that gets a `Footstep`, for sounds, dust and footprints. Not saved |
+
+A body with dynamic physics is held up by its feet like by springs: it dips, leans, and catches itself
+when it is pushed. Any other body is moved by the game, and the feet follow. The legs need no physics.
+
+`LegComponent` has `Rhythm` (when in the cycle it steps, below 0 Pillar decides), `LiesFlat` (turns the foot
+the way the ground leans) and `Thickness` (counts when the leg is limp or has muscles).
+
+#### MuscleComponent
+
+Goes beside a `CreatureComponent` on a body with dynamic physics. Each part of the legs then becomes a body
+with a motor in its joint, and nothing else holds the creature up. It stumbles, staggers when it is hit, and
+limps on when it has lost a leg.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `BrainID` | none | A `.brain` file that was trained for this body. It can be changed while it walks |
+| `Strength` | 1 | Of the muscles, compared to those the brain has practised with |
+| `GetsUp` | true | Picks itself up after a fall |
+| `Mind` | none | For code: a brain that isn't an asset. Not saved |
+
+Without a brain it does only what Pillar works out, which is enough for calm walks on six or more legs.
+Muscles take about twenty times as long as springy feet, 0.04 ms each, so use them for a few big creatures.
+
+### Character Components
+
+| Component | Description |
+|-----------|-------------|
+| `AnimatorComponent` | Plays motions on the bones below it, and mixes them |
+| `FeetComponent` | Puts the feet of a character on stairs, slopes and stones |
+| `PersonComponent` | Gives a person real weight and muscles when something hits them |
+
+To let one walk through a level, add a [CharacterComponent](#charactercomponent). `MotionSystem` moves the bones. For flat pictures that change like a flip book, see [AnimationComponent](#animationcomponent).
+
+#### AnimatorComponent
+
+**Header:** `Pillar/ECS/Components/Motion/AnimatorComponent.h`
+
+Import puts it on the top object of a model that has motions. If those are called Idle, Walk and Run, it also
+fills in `BySpeed`.
+
+```cpp
+auto& animator = person.GetComponent<Pillar::AnimatorComponent>();
+animator.MoveSpeed = 2.0f;                 // Between walking and running
+animator.PlayOn("Shoulder.R", waveID);     // Waves with one arm. The legs walk on.
+animator.StopOn("Shoulder.R");
+animator.Play(jumpID, false);              // Once. Then it goes back to walking.
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `MotionID` | none | The motion that plays. Without one, `BySpeed` plays |
+| `Loops`, `StaysAtEnd` | true, false | Whether it begins again at its end, or else keeps its last pose |
+| `IsPlaying`, `Speed` | true, 1 | Off stands still. Below 0 plays backwards |
+| `FadeTime` | 0.25 | Seconds that it takes to go over to another motion |
+| `StartsAt` | 0 | Where in its round it begins, from 0 to 1. Different numbers keep a crowd from marching in step |
+| `BySpeed` | empty | A motion for each speed, from slow to fast. The two around `MoveSpeed` are mixed, with their steps in time |
+| `MoveSpeed` | 0 | How fast the character is now, in metres per second. The game sets this |
+| `Layers` | empty | Motions for one bone and everything below it, on top of the rest. `PlayOn` and `StopOn` fill this in |
+| `MovesObject` | false | When a motion carries the hips along, the object goes that way itself |
+
+- `Play` starts a motion from its beginning, `Stop` goes back to `BySpeed`.
+- Bones are found by name, but not below another animator. A rider keeps their own bones.
+- What a motion says nothing about lies as it did in the scene.
+- Two characters can share motions if their bones have the same names.
+
+#### FeetComponent
+
+**Header:** `Pillar/ECS/Components/Motion/FeetComponent.h`
+
+Goes beside an `AnimatorComponent`. The motion stays as it is, but every foot is as far above the real ground
+as the motion has it above level ground. If one foot has to go lower than its leg can reach, the hips go down.
+The ground is anything with a collider. The game itself keeps the object at the right height.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Feet` | Foot.L, Foot.R | The bones where the ankles are. The two bones above each one are its leg |
+| `Reach` | 0.5 | How far above and below the object it looks for ground, in metres |
+| `SmoothTime` | 0.1 | How long a foot takes to follow the ground while it swings, in seconds |
+| `Tilt` | 0.6 | How far a foot can turn to lie on a slope, in radians |
+| `Share` | 1 | How much of all this it does. Turn it down to 0 for jumping and falling |
+| `GroundMask` | all | The categories of things that are ground |
+
+#### PersonComponent
+
+**Header:** `Pillar/ECS/Components/Creatures/PersonComponent.h`
+
+Goes beside the `AnimatorComponent` of somebody with two arms and two legs. As long as nothing happens, the
+motions move the bones, and this costs nothing. When something is about to hit them, they get a real body with 14
+parts and muscles in every joint. A trained brain keeps the balance: they take a few quick steps in the direction of
+the shove, slow down, and go on, or they fall and get up again. `PersonSystem` does the work.
+
+```cpp
+auto& person = guard.AddComponent<Pillar::PersonComponent>();
+person.BrainID = assets.FindByPath("brains/person.brain");
+person.GetUpFromBackID = assets.FindByPath("models/Person/GetUpFromBack.motion");
+person.GetUpFromFrontID = assets.FindByPath("models/Person/GetUpFromFront.motion");
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `BrainID` | none | Keeps the balance. Without one, they go down like a doll |
+| `HitAt` | 0.35 | What would change their speed by this much, in metres per second, makes the real body take over. 0: only `PersonSystem::Hit` does |
+| `HardLanding` | 7 | Whoever comes down faster than this can't just walk on. 0: never |
+| `IsAlwaysReal` | false | Keeps the real body all the time. Costs more |
+| `IsLimp` | false | Knocked out: goes down, and stays down until this is off again |
+| `GetsUp`, `DownTime` | true, 1 | Whether they get up, and after how many seconds |
+| `GetUpFromBackID`, `GetUpFromFrontID` | none | Motions that begin lying down |
+| `Mass`, `Strength` | 0, 1 | Kilograms, 0 is what is usual for their height. The muscles, compared to those of a fit person |
+| `CategoryBits`, `MaskBits` | 1, all | What the real body touches |
+| `Move` | 0 | Where the real body walks. With a `CharacterComponent`, that one's counts |
+| `State` | `Acting` | Written by the system: `Acting`, `Balancing`, `Fallen` or `GettingUp` |
+
+Pillar finds the parts by the names of the bones and knows those of Mixamo, Unreal and Blender's Rigify. Anybody
+between a child and a giant can use the same brain. With a `CharacterComponent`, that one is switched off while the
+real body walks.
+
+The motions don't have to be perfect. A change that is faster than falling is slowed down, hips that aren't above the
+feet move there, and a foot that has to be somewhere else takes a step. The arms only leave the motion when
+somebody is about to fall.
 
 ### Gameplay Components
 
@@ -1152,8 +1464,10 @@ Systems process entities with specific components. Use the built-in systems or c
 
 | System | Description |
 |--------|-------------|
-| `PhysicsSystem` | Box2D physics simulation |
-| `Physics3DSystem` | 3D physics, by Jolt |
+| `PhysicsSystem` | Physics for flat and 3D objects in one world, by Jolt |
+| `CreatureSystem` | Walks everything with a `CreatureComponent` |
+| `MotionSystem` | Moves the bones of everything with an `AnimatorComponent` |
+| `PersonSystem` | Real bodies for everyone with a `PersonComponent`, when they are hit |
 | `AnimationSystem` | Animation playback |
 | `SpriteRenderSystem` | Sprite batch rendering |
 | `ParticleEmitterSystem` | Particle emission |
@@ -1170,12 +1484,16 @@ physics.OnAttach(&scene);
 physics.OnUpdate(deltaTime);
 ```
 
-#### Physics3DSystem
+#### PhysicsSystem
 
-**Header:** `Pillar/ECS/Systems/Physics3DSystem.h`
+**Header:** `Pillar/ECS/Systems/PhysicsSystem.h`
 
-`Physics3DSystem(gravity = { 0, -9.81, 0 }, maxBodies = 65536)`. It takes 60 steps a second whatever
-the frame rate, and puts what is drawn between the last two, so that movement is smooth on any screen.
+`PhysicsSystem(gravity = { 0, -9.81, 0 }, maxBodies = 65536)`, or `PhysicsSystem({ 0, -9.81 })` for a 2D
+game. Flat and 3D objects live in the same world and can touch. Flat ones are a metre deep, with their
+middle at a depth of 0 whatever Z says, because Z only decides what is drawn in front.
+
+It takes 60 steps a second whatever the frame rate, and puts what is drawn between the last two, so
+that movement is smooth on any screen.
 After a hiccup it catches up on at most a tenth of a second. Each update looks for changes in the
 scene, so components and transforms can be added, changed and removed at any time.
 
@@ -1185,14 +1503,176 @@ scene, so components and transforms can be added, changed and removed at any tim
 | `SetAngularVelocity`, `GetAngularVelocity` | Radians per second, around the axis it points along |
 | `AddForce`, `AddTorque` | A steady push. Call it in every frame |
 | `AddImpulse` | A single kick |
-| `GetMass`, `IsAwake`, `WakeUp` | About one object |
+| `AddVelocity` | Changes the speed at once, however heavy the object is |
+| `GetPose` | Where the last step took an object. Its transform lies a little behind that |
+| `SetPose` | Puts an object somewhere at once. The same as changing its transform, but `GetPose` knows it right away |
+| `GetBox` | The smallest box around all colliders of a body, turned like the object |
+| `GetJointPosition`, `GetJointRotation`, `GetJointPartner` | About an object with a `JointComponent` |
+| `AddStepWork(function)`, `RemoveStepWork` | Calls the function before every step, so 60 times a second at any frame rate. For whatever steers by forces |
+| `GetMass`, `GetCenterOfMass`, `IsAwake`, `WakeUp` | About one object |
+| `Raycast(from, to, mask, ignored)` | The first solid thing on a line: which object, where, and which way its surface faces. Leaves out sensors, one object if you name it, and whatever the line starts inside |
+| `FindInSphere(middle, radius, mask)`, `FindInCircle` | Every solid thing that is at least partly in there. For blasts, or to see who is near |
+| `FindInBox(middle, halfExtents, mask, rotation)` | The same for a box |
+| `GetTouches` | What started and stopped touching in the last update, each pair once. Only pairs with a `TouchComponent` on at least one side |
+| `SetSmallSteps(count)` | Splits each step into this many small ones for whatever touches. 0 (the default) is off, 5 is a good number |
+| `SetRunsAlongside(true)` | Takes each step in the background while the game draws the one before |
 | `SetGravity`, `GetGravity` | For everything |
-| `GetStats` | How many objects there are, how many are awake, and how long the last update took |
+| `GetStats` | How many objects there are, how many are awake, how long the steps took, and how long the game was held up |
+
+Give them `glm::vec2` for flat objects: `SetLinearVelocity(entity, { 5, 0 })`. A flat object turns with
+a single number, `SetAngularVelocity(entity, 2)`.
+
+Nothing flies through a wall, however fast it is.
+
+**Small steps** let a crate of 1,000 kg stand on crates of 10 kg, and keep towers of 30 crates up. 4 cost
+about as much as none, and 5 about 7% more. Bouncing things come up to 4% less high.
+
+**Alongside** means that the game hardly ever waits for the physics. In return, what the game does to an
+object shows one step (1/60 of a second) later, and riders follow their lift that much later. Speeds, forces and
+impulses never wait. `Raycast` and the `Find` functions do if the step isn't done, so call them just before
+`OnUpdate`.
 
 What lies still for half a second falls asleep and costs nothing until something touches it.
-`scene.GetPhysics3DSystem()` gives the system that the scene is attached to.
+`scene.GetPhysicsSystem()` gives the system that the scene is attached to.
 
 No header that a game includes mentions Jolt. How to change Jolt itself is in `patches/jolt/README.md`.
+
+#### CreatureSystem
+
+**Header:** `Pillar/ECS/Systems/CreatureSystem.h`
+
+```cpp
+Pillar::PhysicsSystem physics;
+Pillar::CreatureSystem creatures(&physics);
+physics.OnAttach(&scene);
+creatures.OnAttach(&scene);
+
+// In the game loop, right after the physics
+physics.OnUpdate(deltaTime);
+creatures.OnUpdate(deltaTime);
+```
+
+| Function | What it does |
+|---|---|
+| `GetState(creature)` | How many legs it has and how many of them carry it, whether it is limp or asleep, whether it walks with muscles and a brain, and its top speed |
+| `GetFootPosition(foot)`, `IsPlanted(foot)` | About one foot. Takes the object with the `LegComponent` |
+| `TearOff(foot)` | Tears a leg off. It falls down as a limp chain, and the creature goes on without it |
+| `GetStats` | How many there are, how many stand still, and how long it all took |
+
+Creatures that stand still fall asleep and cost next to nothing. They wake up when they are pushed, when
+they should move, and when their ground moves.
+
+#### MotionSystem
+
+**Header:** `Pillar/ECS/Systems/MotionSystem.h`
+
+```cpp
+Pillar::MotionSystem motions;
+motions.OnAttach(&scene);
+
+// In the game loop, after the physics, so that feet find the ground where the character is now
+physics.OnUpdate(deltaTime);
+motions.OnUpdate(deltaTime);
+```
+
+| Function | What it does |
+|---|---|
+| `GetTime`, `HasEnded` | How far the `MotionID` of an animator has played, and whether it is at its end |
+| `GetTravel` | How far the motion wanted to carry the object in the last update |
+| `GetBones` | The objects that an animator moves, parents before children |
+| `GetWantedPose(scene, bone)` | Where the motion wants a bone, relative to its parent |
+| `Preview` | Plays one animator for a single picture, and tells you how to put everything back. For editors |
+| `GetStats` | How many animators and bones there were, and how long it took |
+
+A bone with a dynamic `Rigidbody3DComponent` belongs to the physics, so the motion doesn't move it.
+`GetWantedPose` still says where it should be, for muscles that pull it there. When the body is gone, the
+bone goes back to its motion from wherever it is.
+
+On a laptop (i5-12450HX, RTX 4050), 1,000 people with 21 bones each take 0.4 ms, or 1.4 ms with their feet on
+the ground. Drawing them with shadows in 1920 x 1080 takes the processor 1.8 ms and the graphics card 1.7 ms;
+the same people without bones take 1.2 and 1.6 ms. `MotionSpeed` in the tests measures it on your computer.
+
+#### PersonSystem
+
+**Header:** `Pillar/ECS/Systems/PersonSystem.h`
+
+```cpp
+Pillar::PersonSystem people(&physics);
+people.OnAttach(&scene);
+
+// In the game loop, in this order
+people.OnUpdate(deltaTime);
+physics.OnUpdate(deltaTime);
+motions.OnUpdate(deltaTime);
+
+people.Hit(guard, direction * 90.0f, point);  // A punch
+```
+
+| Function | What it does |
+|---|---|
+| `Hit(person, impulse, point)` | A punch, a kick or a bullet: mass times speed. 75 changes the speed of a usual person by one metre per second. The part closest to the point feels it |
+| `MakeReal(person)` | Lets the real body take over, even if nothing has happened |
+| `FindClosestPart(person, point)` | The bone that was hit |
+| `GetVelocity(person)`, `HasBrain(person)` | About one of them |
+| `GetStats` | How many there are, how many have a real body right now, and how long it took |
+
+Whatever the physics moves counts as a hit by itself: thrown balls, falling crates, swinging bags, cars and
+people who run into each other. What they walk into themselves doesn't, and neither does what they can step over.
+
+#### Building creatures
+
+**Header:** `Pillar/Creatures/CreatureMaker.h`
+
+| Function | What it does |
+|---|---|
+| `MakeCreature(scene, shape, position, look)` | A complete `Spider`, `Crab`, `Dog` or `Strider` out of ordinary objects, to use or to change |
+| `AddCreatureLeg(body, joints, thickness, look, depth)` | Gives any body a leg with joints at these places. Returns the foot |
+| `FindFeet(creature)` | All of its objects with a `LegComponent`, from front to back and from left to right |
+
+#### Training a brain
+
+**Headers:** `Pillar/Creatures/WalkingSchool.h`, `Pillar/Brains/Brain.h`
+
+```cpp
+Pillar::WalkingSchool school(spider);          // Copies it 512 times, into a world of its own
+if (school.GetProblem().empty())
+    while (school.GetReport().Lessons < 900)
+        school.TeachLesson();                  // About a second each
+school.GetBrain()->Save("assets/brains/spider.brain");
+```
+
+`GetReport` tells the score, how often a pupil falls in a minute, and how far their speed is off. `StartFrom`
+goes on with an older brain. For the first ten lessons it then only looks on (`TrainingSettings::Settling`), so that it
+forgets nothing. `Examine` lets them walk without learning, also without a brain, to compare.
+`SchoolSettings` sets the number of pupils, how many of them miss a leg, the bumps and the pushes.
+
+A brain belongs to one kind of body: the same number of legs, and roughly the same build. `Brain::Purpose`
+says which. One that doesn't fit is refused with a line in the log, and the creature walks without it.
+
+The editor's Creature Workshop and the program `TrainBrain` do the same without any code:
+
+```powershell
+.\scripts\Train-Brain.cmd spider --lessons 900   # Also crab, dog, strider, or a .prefab.json file
+.\scripts\Train-Brain.cmd person                 # Keeps people on their feet. Takes several hours
+.\scripts\View-Training.cmd                      # Watch them get better in the meantime
+```
+
+`PersonSchool` (`Pillar/Creatures/PersonSchool.h`) does the same for people. Its pupils have to copy the motions
+with their muscles while they get pushed from all sides. Each direction has its own difficulty, so they practise most
+what they are bad at. `TryShoves` tells how many catch themselves, for each direction. You rarely need the school,
+because `Sandbox/assets/brains/person.brain` works for people of all sizes and with motions of their own.
+
+If one of your motions is difficult to balance, such as sneaking or a dance, let the brain practise it. It keeps what
+it knows. Give it about half an hour:
+
+```powershell
+.\scripts\Train-Brain.cmd person --from Sandbox/assets/brains/person.brain --hardness 1 --motions models/Person/Crouch.motion+models/Thief/Sneak.motion
+```
+
+In code, they go into `PersonSchoolSettings::Exercises`, each with its speed (`Motion::GetMoveSpeed`).
+
+`BrainTrainer` (`Pillar/Brains/BrainTrainer.h`) is the part that learns. It knows nothing about walking, so
+it can teach a brain other things too: give it what is seen, do what it chooses, and tell it how good that was.
 
 ### SceneRenderer
 
@@ -1457,6 +1937,8 @@ if (assets.Move("textures/hero.png", "characters/knight.png"))
 auto texture = assets.GetTexture(hero);
 auto sound = assets.GetAudio(soundID);
 auto clip = assets.GetAnimation(clipID);
+auto brain = assets.GetBrain(brainID);
+auto motion = assets.GetMotion(motionID);
 
 // After changing scenes
 assets.ReleaseUnused();
@@ -1476,14 +1958,14 @@ if (assets.GetPreloadCount() == 0)
 
 - `Application` hands the finished ones to the GPU, about 8 MB per frame. Without `Application`, call `FinishPreloads()` every frame.
 - Using something that isn't ready yet is safe: the call waits for it.
-- Works for textures and meshes. Materials and animations are small and load at once, and their textures follow in the background. Sounds are not included.
+- Works for textures and meshes. Materials, animations and motions are small and load at once, and their textures follow in the background. Sounds are not included.
 - Opening a scene or a prefab does this by itself for everything in the file.
 
 | Situation | What happens |
 |---|---|
 | ID is none (`AssetID()`) | Null, nothing logged |
 | Texture is missing or broken | Pink checkerboard, logged once with its ID |
-| Sound or animation is missing or broken | Null, logged once with its ID |
+| Sound, animation or motion is missing or broken | Null, logged once with its ID |
 | Two files have the same ID | The file that already had it keeps it, otherwise the one with the shortest path, then the first by name. The other has no ID until `AssignMissingIDs()` |
 | `.meta` file is damaged | Logged and left alone. The asset has no ID until you restore or delete the file |
 | `.meta` file has no asset beside it | Logged and kept, in case the file comes back |
@@ -1537,7 +2019,7 @@ if (auto meta = Pillar::LoadAssetMeta(file))  // Path of the asset, not of its .
 
 **Headers:** `Pillar/Assets/ModelImporter.h`, `Pillar/Assets/ModelAssets.h`
 
-A glTF 2.0 model (`.glb` or `.gltf`, which Blender exports) becomes ordinary assets in a folder of your choice: a `.mesh` file per mesh, the image files as they were, a `.material.json` per material, and a `.prefab.json` with one object per part of the model. The editor does this with **File > Import 3D Model**.
+A glTF 2.0 model (`.glb` or `.gltf`, which Blender exports) becomes ordinary assets in a folder of your choice: a `.mesh` file per mesh, the image files as they were, a `.material.json` per material, a `.motion` file per animation, and a `.prefab.json` with one object per part of the model. The editor does this with **File > Import 3D Model**.
 
 ```cpp
 std::string error;
@@ -1561,7 +2043,9 @@ else
 
 Parts that are gone from the model keep their files, because a scene may still use them.
 
-Skeletons, animations, shape keys, vertex colours, cameras, lights and ambient occlusion textures are left out, with a warning for each. Files that need Draco or meshopt compression are refused: export them without it. A model can only load files from its own folder.
+Bones come along as ordinary objects, and meshes bend with them. A vertex can follow four bones, so of more only the strongest four stay. Motions get evenly spaced times, at least 30 in a second, and import measures how fast a character walks with each of them (`Motion::GetMoveSpeed`).
+
+Shape keys, vertex colours, cameras and ambient occlusion textures are left out, with a warning for each. Files that need Draco or meshopt compression are refused: export them without it. A model can only load files from its own folder.
 
 ### Mesh files
 
@@ -1574,6 +2058,31 @@ Pillar::SaveMesh(path, mesh);
 
 const Pillar::MeshData loaded = Pillar::LoadMesh(path);  // Logged and not IsValid() if damaged
 ```
+
+A mesh with bones takes its `MeshSkin` as the last argument, with one entry for each vertex.
+
+### Motion files
+
+**Headers:** `Pillar/Motions/Motion.h`, `Pillar/Assets/MotionFile.h`
+
+A `Motion` says how bones lie at evenly spaced times. It knows them only by name.
+
+```cpp
+Pillar::MotionSource source;
+source.FrameCount = 31;                     // One second, at 30 frames per second
+source.Bones.push_back({ "Head" });
+for (uint32_t i = 0; i < source.FrameCount; ++i)
+    source.Bones[0].Rotations.push_back(glm::angleAxis(0.3f * std::sin(i * 0.2094f), glm::vec3(0, 1, 0)));
+
+const auto motion = Pillar::Motion::Create(source); // Null if the lists don't fit
+Pillar::MotionFile::Save("assets/motions/LookAround.motion", *motion);
+
+std::vector<Pillar::TransformComponent> pose(motion->GetBones().size());
+motion->Sample(0.5f, pose.data());          // How the bones lie after half a second
+```
+
+A turn takes 6 bytes per frame and is off by less than 0.01 degrees. What never changes is stored once. A
+round of walking with 21 bones takes 4 KB.
 
 ### Cooked files
 
@@ -1654,12 +2163,24 @@ Common 2D math utilities (distance, angle, lerp, etc.).
 | | `HierarchyComponent` | ParentUUID (use `Entity::SetParent`) |
 | **Rendering** | `SpriteComponent` | Texture, Color, Size, ZIndex, Layer |
 | | `AnimationComponent` | CurrentClipName, PlaybackSpeed, Playing |
+| | `MeshRendererComponent` | MeshID, MaterialIDs, CastsShadow |
 | | `CameraComponent` | OrthographicSize, Primary |
 | | `Light2DComponent` | Color, Intensity, Radius, CastShadows |
 | | `ShadowCaster2DComponent` | Points, Closed |
 | **Physics** | `RigidbodyComponent` | BodyType, FixedRotation, GravityScale |
 | | `ColliderComponent` | Type, Radius/HalfExtents, Density, IsSensor |
+| | `TouchComponent` | OnBegin, OnEnd, Touching |
 | | `VelocityComponent` | Velocity, AngularVelocity |
+| | `Rigidbody3DComponent` | Type, Mass, LockPosition, LockRotation |
+| | `Collider3DComponent` | Type, HalfExtents, Radius, Height, MeshID, IsSensor |
+| | `JointComponent` | Type, Motor, Target, Strength |
+| **Characters** | `CharacterComponent` | Move, Jump, StepHeight, MaxSlope, IsOnGround |
+| | `AnimatorComponent` | MotionID, BySpeed, MoveSpeed, Layers |
+| | `FeetComponent` | Feet, Reach, Share |
+| | `PersonComponent` | BrainID, HitAt, IsLimp, State |
+| **Creatures** | `CreatureComponent` | Move, Turn, IsLimp |
+| | `LegComponent` | Rhythm, LiesFlat, Thickness |
+| | `MuscleComponent` | BrainID, Strength |
 | **Gameplay** | `ParticleEmitterComponent` | EmissionRate, Shape, Speed, Lifetime |
 | | `BulletComponent` | Damage, Speed, Lifetime |
 | | `XPGemComponent` | Value |
@@ -1670,11 +2191,13 @@ Common 2D math utilities (distance, angle, lerp, etc.).
 
 | System | Processes | Description |
 |--------|-----------|-------------|
-| `PhysicsSystem` | Rigidbody, Collider | Box2D physics simulation |
-| `PhysicsSyncSystem` | Rigidbody, Transform | Sync Box2D ↔ ECS |
-| `VelocityIntegrationSystem` | Velocity, Transform | Simple physics (no Box2D) |
+| `PhysicsSystem` | Rigidbody, Collider, Transform, and the 3D ones | Physics for flat and 3D objects |
+| `VelocityIntegrationSystem` | Velocity, Transform | Simple movement without physics |
 | `WorldTransformSystem` | Transform, Hierarchy | Work out all world matrices, parents first |
 | `AnimationSystem` | Animation, Sprite | Animation playback |
+| `MotionSystem` | Animator, Feet | Moves the bones of characters |
+| `PersonSystem` | Person, Animator, Character | Real bodies for people who are hit |
+| `CreatureSystem` | Creature, Leg, Muscle | Creatures that find their own steps |
 | `SpriteRenderSystem` | Transform, Sprite | Batched sprite rendering |
 | `ParticleEmitterSystem` | ParticleEmitter | Particle spawning |
 | `ParticleSystem` | Particle | Particle simulation |

@@ -185,6 +185,18 @@ namespace Pillar {
                     OpenGLState::BindUniforms(slot, buffer->GetData().GetID(),
                         buffer->GetData().GetOffset() + write.Offset, write.Size);
                 }
+                else if (resource.Type == DescriptorType::StorageBuffer)
+                {
+                    const auto* buffer = dynamic_cast<const OpenGLStorageBuffer*>(write.Storage.get());
+                    if (!buffer || write.Size < resource.BlockSize)
+                    {
+                        PIL_CORE_ERROR("Invalid storage buffer at set {}, binding {}", set, write.Binding);
+                        return false;
+                    }
+                    // Nothing outside the engine uses these slots, so there is no state to put back.
+                    OpenGLState::BindStorage(slot, buffer->GetData().GetID(),
+                        buffer->GetData().GetOffset() + write.Offset, write.Size);
+                }
                 else
                 {
                     const auto* texture = dynamic_cast<const OpenGLTexture2D*>(write.Texture.get());

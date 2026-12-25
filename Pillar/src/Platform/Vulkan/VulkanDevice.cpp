@@ -91,7 +91,8 @@ namespace Pillar::VK {
             VkPhysicalDeviceProperties props{};
             vkGetPhysicalDeviceProperties(gpu, &props);
             if (props.apiVersion < VK_API_VERSION_1_3 || props.limits.maxPerStageDescriptorSamplers < 32 ||
-                props.limits.maxPerStageDescriptorSampledImages < 32 || props.limits.minUniformBufferOffsetAlignment > 256)
+                props.limits.maxPerStageDescriptorSampledImages < 32 || props.limits.minUniformBufferOffsetAlignment > 256 ||
+                props.limits.minStorageBufferOffsetAlignment > 256)
                 continue;
             VkPhysicalDeviceVulkan13Features f13{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
             VkPhysicalDeviceVulkan12Features f12{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, &f13 };

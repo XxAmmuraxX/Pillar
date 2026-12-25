@@ -2,6 +2,7 @@
 
 #include "VulkanDevice.h"
 #include "Pillar/Renderer/Buffer.h"
+#include "Pillar/Renderer/StorageBuffer.h"
 #include "Pillar/Renderer/UniformBuffer.h"
 #include "Pillar/Renderer/Framebuffer.h"
 #include "Pillar/Renderer/Texture.h"
@@ -85,6 +86,15 @@ namespace Pillar::VK {
     {
     public:
         Uniforms(Device& gpu, uint32_t size) : Data(gpu, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, size) {}
+        void SetData(const void* data, uint32_t size, uint32_t offset) override { Data.Write(data, size, offset); }
+        uint32_t GetSize() const override { return Data.Size; }
+        Buffer Data;
+    };
+
+    class Storage final : public StorageBuffer
+    {
+    public:
+        Storage(Device& gpu, uint32_t size) : Data(gpu, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, size) {}
         void SetData(const void* data, uint32_t size, uint32_t offset) override { Data.Write(data, size, offset); }
         uint32_t GetSize() const override { return Data.Size; }
         Buffer Data;

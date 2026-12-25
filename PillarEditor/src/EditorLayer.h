@@ -6,8 +6,10 @@
 #include "Pillar/ECS/Systems/AnimationSystem.h"
 #include "Pillar/ECS/Systems/VelocityIntegrationSystem.h"
 #include "Pillar/ECS/Systems/PhysicsSystem.h"
-#include "Pillar/ECS/Systems/PhysicsSyncSystem.h"
-#include "Pillar/ECS/Systems/Physics3DSystem.h"
+#include "Pillar/ECS/Systems/CreatureSystem.h"
+#include "Pillar/ECS/Systems/MotionSystem.h"
+#include "Pillar/ECS/Systems/PersonSystem.h"
+#include "Pillar/Creatures/CreatureMaker.h"
 #include "Pillar/ECS/Systems/AudioSystem.h"
 #include "Pillar/ECS/Systems/ParticleSystem.h"
 #include "Pillar/ECS/Systems/ParticleEmitterSystem.h"
@@ -26,6 +28,7 @@
 #include "Panels/AnimationEditorPanel.h"
 #include "Panels/SpriteSheetEditorPanel.h"
 #include "Panels/LayerEditorPanel.h"
+#include "Panels/CreaturePanel.h"
 #include "TemplateManager.h"
 #include "Utils/AnimationLibraryManager.h"
 #include "Utils/ModelImport.h"
@@ -84,6 +87,8 @@ namespace PillarEditor {
         void CreateDefaultEntities();
         void CreateDefault3DEntities();
         // Selects a new entity and makes adding it something that can be undone.
+        Pillar::Entity CreateCharacterEntity();
+        Pillar::Entity CreateCreatureEntity(Pillar::CreatureShape shape);
         void FinishAdding(Pillar::Entity entity);
         void PlacePrefab(const std::filesystem::path& prefab);
         void ImportModel();
@@ -107,6 +112,12 @@ namespace PillarEditor {
         AnimationEditorPanel& GetAnimationEditorPanel() { return *m_AnimationEditorPanel; }
         Pillar::AnimationSystem* GetAnimationSystem() { return m_AnimationSystem.get(); }
         float GetLastFrameTime() const { return m_LastFrameTime; }
+        void OpenCreaturePanel() { m_CreaturePanel->Open(); }
+        // While playing: a push against the chest, from where the camera looks
+        void PushPerson(Pillar::Entity person);
+        // Whether the selected character moves in the viewport while the scene is being edited
+        bool PreviewsMotions() const { return m_PreviewsMotions; }
+        void PreviewMotions(bool previews) { m_PreviewsMotions = previews; }
 
     private:
         // Scene management
@@ -139,6 +150,7 @@ namespace PillarEditor {
         std::unique_ptr<AnimationEditorPanel> m_AnimationEditorPanel;
         std::unique_ptr<SpriteSheetEditorPanel> m_SpriteSheetEditorPanel;
         std::unique_ptr<LayerEditorPanel> m_LayerEditorPanel;
+        std::unique_ptr<CreaturePanel> m_CreaturePanel;
 
         // Template system
         TemplateManager m_TemplateManager;
@@ -150,8 +162,9 @@ namespace PillarEditor {
         std::unique_ptr<Pillar::AnimationSystem> m_AnimationSystem;
         std::unique_ptr<Pillar::VelocityIntegrationSystem> m_VelocitySystem;
         std::unique_ptr<Pillar::PhysicsSystem> m_PhysicsSystem;
-        std::unique_ptr<Pillar::PhysicsSyncSystem> m_PhysicsSyncSystem;
-        std::unique_ptr<Pillar::Physics3DSystem> m_Physics3DSystem;
+        std::unique_ptr<Pillar::CreatureSystem> m_CreatureSystem;
+        std::unique_ptr<Pillar::MotionSystem> m_MotionSystem;
+        std::unique_ptr<Pillar::PersonSystem> m_PersonSystem;
         std::unique_ptr<Pillar::AudioSystem> m_AudioSystem;
         std::unique_ptr<Pillar::ParticleSystem> m_ParticleSystem;
         std::unique_ptr<Pillar::ParticleEmitterSystem> m_ParticleEmitterSystem;
@@ -164,6 +177,7 @@ namespace PillarEditor {
 
         // UI state
         bool m_ShowPreferences = false;
+        bool m_PreviewsMotions = false;
         bool m_LayoutInitialized = false;
 
         // Auto-save state

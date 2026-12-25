@@ -9,7 +9,6 @@
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Systems/PhysicsSystem.h"
-#include "Pillar/ECS/Systems/PhysicsSyncSystem.h"
 #include <imgui.h>
 #include <memory>
 #include <random>
@@ -33,12 +32,8 @@ public:
 
 		// Create systems
 		m_PhysicsSystem = new Pillar::PhysicsSystem(glm::vec2(0.0f, -9.81f)); // With gravity
-		m_PhysicsSyncSystem = new Pillar::PhysicsSyncSystem();
 
 		m_PhysicsSystem->OnAttach(m_Scene.get());
-		m_PhysicsSyncSystem->OnAttach(m_Scene.get());
-
-		m_Scene->SetPhysicsSystem(m_PhysicsSystem);
 
 		// Create boundaries
 		CreateBoundaries();
@@ -52,7 +47,6 @@ public:
 	void OnDetach() override
 	{
 		delete m_PhysicsSystem;
-		delete m_PhysicsSyncSystem;
 
 		Layer::OnDetach();
 	}
@@ -67,7 +61,6 @@ public:
 		// Update physics systems
 		auto sysStart = std::chrono::high_resolution_clock::now();
 		m_PhysicsSystem->OnUpdate(dt);
-		m_PhysicsSyncSystem->OnUpdate(dt);
 		auto sysEnd = std::chrono::high_resolution_clock::now();
 		m_SystemTime = std::chrono::duration<float, std::milli>(sysEnd - sysStart).count();
 
@@ -94,7 +87,7 @@ public:
 		ImGui::Begin("Heavy Entity Performance");
 		
 		DemoUtils::RenderPerformanceStats(
-			"Stress Test: Box2D Physics Bodies",
+			"Stress Test: Physics Bodies",
 			m_EntityCount,
 			m_FrameTime,
 			m_SystemTime,
@@ -137,28 +130,19 @@ public:
 	}
 
 private:
+	void AddWall(const char* name, const glm::vec2& position, const glm::vec2& halfSize)
+	{
+		auto wall = m_Scene->CreateEntity(name);
+		wall.GetComponent<Pillar::TransformComponent>().SetPosition(position);
+		wall.AddComponent<Pillar::RigidbodyComponent>(Pillar::BodyType::Static);
+		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(halfSize));
+	}
+
 	void CreateBoundaries()
 	{
-		// Bottom
-		auto wall = m_Scene->CreateEntity("Ground");
-		auto& transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.SetPosition(0.0f, -10.0f);
-		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
-		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(25.0f, 1.0f)));
-
-		// Left wall
-		wall = m_Scene->CreateEntity("Wall");
-		transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.SetPosition(-25.0f, 0.0f);
-		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
-		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(1.0f, 15.0f)));
-
-		// Right wall
-		wall = m_Scene->CreateEntity("Wall");
-		transform = wall.GetComponent<Pillar::TransformComponent>();
-		transform.SetPosition(25.0f, 0.0f);
-		wall.AddComponent<Pillar::RigidbodyComponent>(b2_staticBody);
-		wall.AddComponent<Pillar::ColliderComponent>(Pillar::ColliderComponent::Box(glm::vec2(1.0f, 15.0f)));
+		AddWall("Ground", { 0.0f, -10.0f }, { 25.0f, 1.0f });
+		AddWall("Wall", { -25.0f, 0.0f }, { 1.0f, 15.0f });
+		AddWall("Wall", { 25.0f, 0.0f }, { 1.0f, 15.0f });
 	}
 
 	void SpawnHeavyEntities(int count)
@@ -172,7 +156,7 @@ private:
 		std::uniform_real_distribution<float> size(0.3f, 0.8f);
 		std::uniform_int_distribution<int> shapeType(0, 1); // 0=circle, 1=box
 
-		b2BodyType bodyType = (m_SpawnType == 0) ? b2_dynamicBody : b2_kinematicBody;
+		const Pillar::BodyType bodyType = (m_SpawnType == 0) ? Pillar::BodyType::Dynamic : Pillar::BodyType::Kinematic;
 
 		for (int i = 0; i < count; ++i)
 		{
@@ -214,9 +198,9 @@ private:
 
 			// Color based on body type
 			glm::vec4 color;
-			if (rb.BodyType == b2_staticBody)
+			if (rb.BodyType == Pillar::BodyType::Static)
 				color = glm::vec4(0.3f, 0.3f, 0.3f, 1.0f); // Gray for static
-			else if (rb.BodyType == b2_kinematicBody)
+			else if (rb.BodyType == Pillar::BodyType::Kinematic)
 				color = glm::vec4(0.3f, 0.5f, 0.8f, 1.0f); // Blue for kinematic
 			else
 				color = glm::vec4(0.8f, 0.3f, 0.3f, 1.0f); // Red for dynamic
@@ -249,7 +233,6 @@ private:
 
 	// Systems
 	Pillar::PhysicsSystem* m_PhysicsSystem = nullptr;
-	Pillar::PhysicsSyncSystem* m_PhysicsSyncSystem = nullptr;
 
 	// UI state
 	int m_SpawnType = 0; // 0=dynamic, 1=kinematic

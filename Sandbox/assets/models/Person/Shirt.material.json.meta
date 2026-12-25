@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Person.glb",
+    "part": "Shirt.material.json",
+    "hash": "7077ab420b8621e6"
+  },
+  "formatVersion": 1,
+  "id": "57bfdea011bbb216",
+  "type": "material"
+}

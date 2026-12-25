@@ -441,6 +441,27 @@ PIL_PUSH_CONSTANTS Material
 };
 )"
 
+    // The matrix that takes a vertex into the world, as three rows. Position * rows is where it ends up.
+    // An object with bones has a matrix for each of them, already unpacking the mesh and leading into
+    // the world. Its instance only says where in the list they start. BENDS is the first free location.
+#define PIL_MESH_ROWS R"(
+#ifdef BENDS
+layout(location = BENDS) in uvec4 a_Bones;
+layout(location = BENDS + 1) in vec4 a_Weights;
+
+PIL_STORAGE_BUFFER(BONES_SET, 0) Bones { mat3x4 u_Bones[]; };
+
+mat3x4 GetRows()
+{
+    uvec4 bones = uint(a_Row0.x) + a_Bones;
+    return u_Bones[bones.x] * a_Weights.x + u_Bones[bones.y] * a_Weights.y +
+           u_Bones[bones.z] * a_Weights.z + u_Bones[bones.w] * a_Weights.w;
+}
+#else
+mat3x4 GetRows() { return mat3x4(a_Row0, a_Row1, a_Row2); }
+#endif
+)"
+
     // One entry of the per-instance buffer is one object: the top three rows of its matrix.
 #define PIL_MESH_VERTEX PIL_MESH_BLOCKS R"(
 layout(location = 0) in vec3 a_Position;
@@ -450,7 +471,7 @@ layout(location = 3) in vec4 a_Row0;
 layout(location = 4) in vec4 a_Row1;
 layout(location = 5) in vec4 a_Row2;
 layout(location = 6) in int a_Object;
-
+)" PIL_MESH_ROWS R"(
 layout(location = 0) out vec2 v_TexCoord;
 #ifdef OBJECT_NUMBERS
 layout(location = 1) flat out int v_Object;
@@ -461,8 +482,8 @@ layout(location = 2) out vec3 v_Normal;
 
 void main()
 {
-    vec4 local = vec4(a_Position, 1.0);
-    vec3 position = vec3(dot(a_Row0, local), dot(a_Row1, local), dot(a_Row2, local));
+    mat3x4 rows = GetRows();
+    vec3 position = vec4(a_Position, 1.0) * rows;
     v_TexCoord = a_TexCoord * u_TexCoord.xy + u_TexCoord.zw;
     gl_Position = u_ViewProjection * vec4(position, 1.0);
 
@@ -472,16 +493,18 @@ void main()
     v_Position = position;
     // Stretching an object must tilt its normals the other way, or they stop pointing away from
     // the surface. These cross products do that. Mirroring flips them, so flip them back.
-    vec3 x = cross(a_Row1.xyz, a_Row2.xyz);
-    vec3 y = cross(a_Row2.xyz, a_Row0.xyz);
-    vec3 z = cross(a_Row0.xyz, a_Row1.xyz);
-    v_Normal = vec3(dot(x, a_Normal), dot(y, a_Normal), dot(z, a_Normal)) * (dot(a_Row0.xyz, x) < 0.0 ? -1.0 : 1.0);
+    vec3 x = cross(rows[1].xyz, rows[2].xyz);
+    vec3 y = cross(rows[2].xyz, rows[0].xyz);
+    vec3 z = cross(rows[0].xyz, rows[1].xyz);
+    v_Normal = vec3(dot(x, a_Normal), dot(y, a_Normal), dot(z, a_Normal)) * (dot(rows[0].xyz, x) < 0.0 ? -1.0 : 1.0);
 #endif
 }
 )"
 
     constexpr const char* MeshVertex = "#version 450 core\n" PIL_MESH_VERTEX;
     constexpr const char* MeshNumberVertex = "#version 450 core\n#define OBJECT_NUMBERS\n" PIL_MESH_VERTEX;
+    constexpr const char* BentMeshVertex = "#version 450 core\n#define BENDS 7\n#define BONES_SET 2\n" PIL_MESH_VERTEX;
+    constexpr const char* BentMeshNumberVertex = "#version 450 core\n#define OBJECT_NUMBERS\n#define BENDS 7\n#define BONES_SET 2\n" PIL_MESH_VERTEX;
 
 #define PIL_MESH_FRAGMENT PIL_MESH_BLOCKS R"(
 layout(location = 0) in vec2 v_TexCoord;
@@ -741,25 +764,27 @@ PIL_PUSH_CONSTANTS Shadow
 };
 )"
 
-    constexpr const char* MeshShadowVertex = "#version 450 core\n" PIL_MESH_SHADOW_CONSTANTS R"(
+#define PIL_MESH_SHADOW_VERTEX PIL_MESH_SHADOW_CONSTANTS R"(
 layout(location = 0) in vec3 a_Position;
 layout(location = 1) in vec4 a_Row0;
 layout(location = 2) in vec4 a_Row1;
 layout(location = 3) in vec4 a_Row2;
 layout(location = 4) in int a_Object;
-
+)" PIL_MESH_ROWS R"(
 void main()
 {
-    vec4 local = vec4(a_Position, 1.0);
-    gl_Position = u_ToMap * vec4(dot(a_Row0, local), dot(a_Row1, local), dot(a_Row2, local), 1.0);
+    gl_Position = u_ToMap * vec4(vec4(a_Position, 1.0) * GetRows(), 1.0);
 }
-)";
+)"
+
+    constexpr const char* MeshShadowVertex = "#version 450 core\n" PIL_MESH_SHADOW_VERTEX;
+    constexpr const char* BentMeshShadowVertex = "#version 450 core\n#define BENDS 5\n#define BONES_SET 0\n" PIL_MESH_SHADOW_VERTEX;
 
     constexpr const char* MeshShadowFragment = R"(#version 450 core
 void main() {}
 )";
 
-    constexpr const char* MeshShadowCutoutVertex = "#version 450 core\n" PIL_MESH_SHADOW_CONSTANTS R"(
+#define PIL_MESH_SHADOW_CUTOUT_VERTEX PIL_MESH_SHADOW_CONSTANTS R"(
 layout(location = 0) in vec3 a_Position;
 layout(location = 1) in vec3 a_Normal;
 layout(location = 2) in vec2 a_TexCoord;
@@ -767,16 +792,18 @@ layout(location = 3) in vec4 a_Row0;
 layout(location = 4) in vec4 a_Row1;
 layout(location = 5) in vec4 a_Row2;
 layout(location = 6) in int a_Object;
-
+)" PIL_MESH_ROWS R"(
 layout(location = 0) out vec2 v_TexCoord;
 
 void main()
 {
-    vec4 local = vec4(a_Position, 1.0);
     v_TexCoord = a_TexCoord * u_TexCoord.xy + u_TexCoord.zw;
-    gl_Position = u_ToMap * vec4(dot(a_Row0, local), dot(a_Row1, local), dot(a_Row2, local), 1.0);
+    gl_Position = u_ToMap * vec4(vec4(a_Position, 1.0) * GetRows(), 1.0);
 }
-)";
+)"
+
+    constexpr const char* MeshShadowCutoutVertex = "#version 450 core\n" PIL_MESH_SHADOW_CUTOUT_VERTEX;
+    constexpr const char* BentMeshShadowCutoutVertex = "#version 450 core\n#define BENDS 7\n#define BONES_SET 1\n" PIL_MESH_SHADOW_CUTOUT_VERTEX;
 
     constexpr const char* MeshShadowCutoutFragment = "#version 450 core\n" PIL_MESH_SHADOW_CONSTANTS R"(
 layout(location = 0) in vec2 v_TexCoord;
@@ -790,9 +817,12 @@ void main()
 }
 )";
 
+#undef PIL_MESH_SHADOW_CUTOUT_VERTEX
+#undef PIL_MESH_SHADOW_VERTEX
 #undef PIL_MESH_SHADOW_CONSTANTS
 #undef PIL_MESH_FRAGMENT
 #undef PIL_MESH_VERTEX
+#undef PIL_MESH_ROWS
 #undef PIL_MESH_BLOCKS
 
     // Puts the image Renderer3D drew into another render pass, depth included.

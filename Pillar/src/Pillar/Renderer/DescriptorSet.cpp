@@ -1,6 +1,7 @@
 #include "Pillar/Renderer/DescriptorSet.h"
 #include "Pillar/Renderer/Framebuffer.h"
 #include "Pillar/Renderer/Renderer.h"
+#include "Pillar/Renderer/StorageBuffer.h"
 #include "Pillar/Renderer/UniformBuffer.h"
 #include "Pillar/Logger.h"
 
@@ -20,7 +21,7 @@ namespace Pillar {
         {
             if (type == DescriptorType::SampledTexture)
             {
-                if (write.Buffer || write.Offset || write.Size)
+                if (write.Buffer || write.Storage || write.Offset || write.Size)
                     return false;
                 if (write.Texture)
                     return !write.FramebufferSource && !write.Depth;
@@ -36,10 +37,12 @@ namespace Pillar {
                 return formats.Color != RenderFormat::None && formats.Color != RenderFormat::R32UInt;
             }
 
-            if (!write.Buffer || write.Texture || write.FramebufferSource || write.Depth ||
-                write.Offset % UniformBuffer::OffsetAlignment != 0 || write.Offset >= write.Buffer->GetSize())
+            const bool isStorage = type == DescriptorType::StorageBuffer;
+            const uint32_t size = isStorage ? (write.Storage ? write.Storage->GetSize() : 0) : (write.Buffer ? write.Buffer->GetSize() : 0);
+            if (!size || (isStorage ? write.Buffer != nullptr : write.Storage != nullptr) || write.Texture || write.FramebufferSource ||
+                write.Depth || write.Offset % UniformBuffer::OffsetAlignment != 0 || write.Offset >= size)
                 return false;
-            const uint32_t remaining = write.Buffer->GetSize() - write.Offset;
+            const uint32_t remaining = size - write.Offset;
             if (write.Size == 0)
                 write.Size = remaining;
             return write.Size <= remaining;
@@ -65,7 +68,7 @@ namespace Pillar {
             const auto& b = m_Bindings[i];
             if (!ValidStages(b.Stages) || !b.Count || (i && b.Binding == m_Bindings[i - 1].Binding))
                 return false;
-            if (b.Type != DescriptorType::SampledTexture && (b.Type != DescriptorType::UniformBuffer || b.Count != 1))
+            if (b.Type != DescriptorType::SampledTexture && (b.Type > DescriptorType::StorageBuffer || b.Count != 1))
                 return false;
         }
         return true;
@@ -94,6 +97,17 @@ namespace Pillar {
         DescriptorWrite write;
         write.Binding = binding;
         write.Buffer = std::move(buffer);
+        write.Offset = offset;
+        write.Size = size;
+        return write;
+    }
+
+    DescriptorWrite DescriptorWrite::StorageRange(uint32_t binding, std::shared_ptr<const StorageBuffer> buffer,
+                                                  uint32_t offset, uint32_t size)
+    {
+        DescriptorWrite write;
+        write.Binding = binding;
+        write.Storage = std::move(buffer);
         write.Offset = offset;
         write.Size = size;
         return write;

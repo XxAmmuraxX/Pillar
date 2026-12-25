@@ -8,6 +8,7 @@ if not exist "%sandbox%" (
     pause
     exit /b 1
 )
-echo Left mouse button shoot    Right mouse button look around    W A S D fly    1 to 5 scenes    Space more shapes    R again    T slow motion    Esc close
+echo Keys 1 to 9 and 0 pick a scene. 6 to 0 each show one ability: thin walls, touches, lines and blasts, small steps, physics while the picture is drawn.
+echo Left mouse button shoot    Right mouse button look around    W A S D fly    B blast    Space more shapes    R again    T slow motion    Esc close
 "%sandbox%"
 exit /b %errorlevel%

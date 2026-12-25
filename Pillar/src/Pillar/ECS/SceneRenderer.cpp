@@ -1,4 +1,5 @@
 #include "SceneRenderer.h"
+#include "BoneFinder.h"
 #include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Components/Core/HierarchyComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
@@ -181,11 +182,15 @@ namespace Pillar {
 		auto& assets = AssetRegistry::Get();
 		const auto& renderers = registry.storage<MeshRendererComponent>();
 		const auto& worlds = registry.storage<WorldTransformComponent>();
+		BoneFinder finder(scene);
+		scene.GetHierarchyVersion(); // Brings the parents up to date, which the other threads must not do.
 		Renderer3D::DrawMeshes(renderers.size(), [&](MeshList& list, size_t begin, size_t end) {
 			// Neighbours often look the same, and then there is no need to search again.
 			AssetID meshID, materialID;
 			const std::shared_ptr<Mesh>* mesh = nullptr;
 			const std::shared_ptr<Material>* material = nullptr;
+			std::vector<Renderer3D::Transform> bones;
+			bool bends = false;
 			for (size_t i = begin; i < end; ++i)
 			{
 				const entt::entity entity = renderers.data()[i];
@@ -196,15 +201,23 @@ namespace Pillar {
 				{
 					meshID = renderer.MeshID;
 					mesh = assets.FindLoadedMesh(meshID);
+					bends = mesh && *mesh && (*mesh)->GetSkin();
 				}
 				if (mesh && !*mesh)
 					continue;
 				const uint32_t parts = mesh ? static_cast<uint32_t>((*mesh)->GetLevels()[0].SubMeshes.size()) : 0;
-				if (mesh && !Renderer3D::BeginObject(list, **mesh, parts, worlds.get(entity).Rows, static_cast<uint32_t>(entity), renderer.CastsShadows))
+				const auto found = bends ? finder.Get(entity, **mesh, bones) : BoneFinder::Result::Missing;
+				if (found == BoneFinder::Result::Found)
+				{
+					if (!Renderer3D::BeginBentObject(list, **mesh, parts, bones.data(), static_cast<uint32_t>(entity), renderer.CastsShadows))
+						continue;
+				}
+				else if (mesh && found == BoneFinder::Result::Missing &&
+				         !Renderer3D::BeginObject(list, **mesh, parts, worlds.get(entity).Rows, static_cast<uint32_t>(entity), renderer.CastsShadows))
 					continue;
 
 				uint32_t part = 0;
-				for (; part < parts; ++part)
+				for (; part < parts && found != BoneFinder::Result::Unknown; ++part)
 				{
 					const AssetID id = renderer.GetMaterial(part);
 					if (!material || id != materialID)
@@ -223,16 +236,30 @@ namespace Pillar {
 					unfinished.push_back({ entity, part });
 				}
 			}
-		});
+		}, finder.HasBones() ? 64 : 1024); // Bones take longer.
 
+		std::vector<Renderer3D::Transform> bones;
 		for (const auto [entity, firstPart] : unfinished)
 		{
 			const auto& renderer = renderers.get(entity);
 			const auto& mesh = assets.GetMesh(renderer.MeshID);
 			const uint32_t parts = mesh ? static_cast<uint32_t>(mesh->GetLevels()[0].SubMeshes.size()) : 0;
+			auto found = BoneFinder::Result::Missing;
+			if (mesh && mesh->GetSkin() && (found = finder.Get(entity, *mesh, bones)) == BoneFinder::Result::Unknown)
+			{
+				finder.Find(entity, *mesh);
+				found = finder.Get(entity, *mesh, bones);
+			}
 			for (uint32_t part = firstPart; part < parts; ++part)
-				if (const auto& material = assets.GetMaterial(renderer.GetMaterial(part)))
+			{
+				const auto& material = assets.GetMaterial(renderer.GetMaterial(part));
+				if (!material)
+					continue;
+				if (found == BoneFinder::Result::Found)
+					Renderer3D::DrawMesh(*mesh, part, *material, bones, static_cast<uint32_t>(entity), renderer.CastsShadows);
+				else
 					Renderer3D::DrawMesh(*mesh, part, *material, worlds.get(entity).Rows, static_cast<uint32_t>(entity), renderer.CastsShadows);
+			}
 		}
 	}
 

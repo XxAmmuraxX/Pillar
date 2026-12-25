@@ -12,6 +12,7 @@ namespace Pillar::VK {
 #define PIL_VULKAN 1
 #define PIL_PUSH_CONSTANTS layout(push_constant, std140) uniform
 #define PIL_UNIFORM_BUFFER(s,b) layout(std140, set=s, binding=b) uniform
+#define PIL_STORAGE_BUFFER(s,b) layout(std430, set=s, binding=b) readonly buffer
 #define PIL_TEXTURE(s,b) layout(set=s, binding=b) uniform
 #define PIL_NONUNIFORM(i) nonuniformEXT(i)
 #define PIL_VERTEX_INDEX gl_VertexIndex

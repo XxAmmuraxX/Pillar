@@ -20,11 +20,12 @@ A comprehensive guide to using the PillarEditor for 2D game development with the
 9. [Animation System](#animation-system)
 10. [Entity Templates](#entity-templates)
 11. [Working with Scenes](#working-with-scenes)
-12. [Play Mode](#play-mode)
-13. [Transform Gizmos](#transform-gizmos)
-14. [Undo/Redo System](#undoredo-system)
-15. [Keyboard Shortcuts](#keyboard-shortcuts)
-16. [Tips & Best Practices](#tips--best-practices)
+12. [Creature Workshop](#creature-workshop)
+13. [Play Mode](#play-mode)
+14. [Transform Gizmos](#transform-gizmos)
+15. [Undo/Redo System](#undoredo-system)
+16. [Keyboard Shortcuts](#keyboard-shortcuts)
+17. [Tips & Best Practices](#tips--best-practices)
 
 ---
 
@@ -135,6 +136,7 @@ If you've rearranged panels and want to restore the default:
 
 #### View Menu
 - Toggle visibility of each panel
+- **Creature Workshop** - Try out a creature and teach it to walk, see [Creature Workshop](#creature-workshop)
 - **3D View** (3) - Switch the viewport between 2D and 3D
 - **Reset Camera** (H)
 - Reset Layout - Restore default panel arrangement
@@ -146,6 +148,7 @@ If you've rearranged panels and want to restore the default:
 - **Lamp** - Light that shines in all directions from one place
 - **Spotlight** - A lamp that only shines the way it faces
 - **3D Camera** - What the player sees in a 3D game
+- **Creature** - A spider, crab, dog or strider that finds its own steps
 - **Create Template** - Create entity from template library
 
 ---
@@ -245,7 +248,8 @@ Adds constant velocity to entity position each frame.
 
 ### Rigidbody Component
 
-Makes entity participate in physics simulation (Box2D integration).
+Makes a flat object fall, bounce and get pushed while the scene plays. For 3D objects there is a
+Rigidbody (3D) of its own. Both live in the same world and can touch.
 
 - **Body Type**
   - **Static** - Immovable, infinite mass (walls, floors)
@@ -290,8 +294,7 @@ collider that fits the mesh.
 - **Own mass** - Off works the weight out from the size and density of the collider
 - **Gravity** - 1 is normal, 0 floats, and below 0 it falls upwards
 - **Air drag**, **Turn drag** - How fast it stops moving and turning by itself
-- **Can't move**, **Can't turn** - Along or around the axes of the world. Lock all three turns for a character that must not fall over
-- **Bullet** - For small, fast things that would otherwise jump through walls
+- **Can't move**, **Can't turn** - Along or around the axes of the world. For a player, use a Character component instead
 - **Switched on** - Off: it stays where it is, and nothing touches it
 
 While the scene plays, the last line shows the weight, the speed, and whether the object is asleep.
@@ -300,17 +303,97 @@ While the scene plays, the last line shows the weight, the speed, and whether th
 
 The solid shape of an object. Without a Rigidbody (3D) it is scenery, fixed in place.
 
-- **Shape** - Box, sphere, capsule or cylinder. Picking one fits it to the mesh
+- **Shape** - Picking one fits it to the mesh
+  - Box, sphere, capsule and cylinder are the fastest
+  - Mesh follows every hole and dent. For scenery only
+  - Shrink-wrap has no holes and dents. For rocks, furniture and whatever else falls
 - **Fit to the mesh** - Sets the size and offset again
+- **Pick the best shape** - Pillar looks at the mesh and decides
 - **Grip** - 0 slides like ice, 1 grips like rubber
 - **Bounce** - 0 doesn't bounce, 1 bounces back as high as it fell from
 - **Rolling** - How soon a ball on it comes to rest: 0 never, 0.02 on a hard floor, 0.1 on grass
 - **Density** - Kilograms per cubic metre. Water is 1000, wood about 600, steel 7800
 - **Sensor** - Lets everything through
-- **What it touches** - Categories, so that some things ignore others
+- **What it touches** - Categories, so that some things ignore others. A group comes before them
+
+Colliders on objects below a Rigidbody (3D) belong to it and move with it as one piece.
 
 The viewport outlines colliders: blue, green when selected, yellow for sensors. **C** hides the
 outlines of what isn't selected.
+
+### Character Component
+
+Makes an object walk like a person in a game: up stairs and slopes, on lifts, and it jumps. It never falls over.
+**Entity → Character** makes a complete one. On an object that has none, the component adds a capsule to stand in.
+
+- **Steer it** - Only while the scene plays: walk with the arrow keys, and jump with the space bar
+- **Step height**, **Steepest** - What it walks up without a jump. It slides down what is steeper
+- **Quickness**, **Turns** - How fast it starts and stops, and how fast it turns to look where it goes
+- **Jump height**, **Air control**, **Gravity** - How it jumps
+- **Late jumps**, **Early jumps** - Small kindnesses at edges and before landing
+- **Mass**, **Strength** - How hard it presses and pushes
+- **Switched on** - Off: nothing touches it, and it stays where it is
+
+### Joint Component
+
+Connects an object to the body above it in the hierarchy, or to another one that you pick. Both need a
+Rigidbody of the same kind. The viewport shows joints as pink lines.
+
+- **Kind** - Hinge for doors, knees and wheels, ball for shoulders, slider for lifts, fixed, or rope
+- **Place**, **Axis** - Where the joint is, and which way it turns or moves
+- **Has limits** - How far it can go, counted from the pose in which it starts
+- **Motor** - Holds goes to its target and stays there, like a muscle. Runs keeps turning, like an engine
+- **They touch** - Off: the two pass through each other, because they usually overlap at the joint
+
+### Creature, Leg and Muscles Components
+
+A **Creature** component on a body makes it walk on the legs below it. The last object of each leg needs a
+**Leg** component. Pillar finds the rest of the leg and measures it. The viewport shows the legs as light blue lines.
+
+- **Walks**, **Turns** - Where to. Usually the game sets these
+- **Fastest**, **Step time** - "Pillar decides" goes by the length of the legs
+- **Step height**, **Height** - How high it lifts its feet, and how high it stands
+- **Firmness**, **Bounce**, **Strength** - How its body swings on its legs
+- **From above** - For flat games that are seen from above
+- **Climbs** - Walks up walls and along ceilings
+- **Try it out** - Opens the Creature Workshop
+
+**Muscles** give the joints motors, and nothing else then holds the creature up. It needs a brain that was trained
+for its body. Give one to a boss or a few big creatures, not to a crowd.
+
+### Animator and Feet Components
+
+An **Animator** component plays motions on the bones below it. Importing a character with motions adds one to
+its top object. While the character is selected, the viewport shows its bones as yellow lines.
+
+- **Preview in the viewport** - Plays while the character is selected, without changing the scene
+- **Motion** - What it plays. Without one, the motions by speed play
+- **Loops**, **Stays at end** - What happens at the end of the motion
+- **Plays**, **Tempo**, **Fade time** - Tempo 1 is as it was made. Fade time is how long it takes to go over to another motion
+- **Starts at** - Give each one in a crowd another number, and they don't march in step
+- **Travels** - When a motion carries the hips along, the object goes that way itself
+- **Motions by speed** - Standing, walking and running. Pull **Moves at** to see how they are mixed. Usually the game sets it
+- **Layers** - Motions for a part of the body, such as an arm that waves while the legs walk
+
+**Feet** puts the feet on stairs, slopes and stones with a collider. This works in play mode. Pillar guesses which
+bones are the feet; the list shows them.
+
+To let a character hold something, drag it onto the hand in the Scene Hierarchy.
+
+### Real Body Component
+
+For people with an Animator: they stumble when something hits them, catch themselves or fall, and get up again.
+Adding it looks for the brain and the motions in the project and fills them in.
+
+- **Brain** - Keeps the balance. Without one, they go down like a doll
+- **Always real** - Moves with muscles all the time, and not only after a hit. Costs more
+- **Minds hits**, **Landing** - How hard a hit or a fall has to be before the real body takes over
+- **Strength**, **Mass** - Of the muscles, and of the whole person
+- **Knocked out** - Goes down, and stays down until this is off again
+- **Gets up**, **After**, **From back**, **From front** - Whether, when and with which motions
+- **Push** - Only while the scene plays: a shove in the direction in which you look
+
+The line above the button tells what they are doing. Pink lines are the joints of the real body.
 
 ### Mesh (3D) Component
 
@@ -386,6 +469,12 @@ Click **"Add Component"** button at bottom of Inspector to open component menu.
 - Rigidbody
 - Rigidbody (3D)
 - Collider (3D)
+- Joint
+- Creature
+- Leg
+- Muscles
+- Animator
+- Feet (beside an Animator)
 - Box Collider
 - Circle Collider
 - Sprite
@@ -495,6 +584,12 @@ Every file gets a small `.meta` file beside it with its permanent ID and import 
 #### Animation Files (.anim.json)
 - **Drag to Entity in hierarchy** - Add to Animation component
 
+#### Motions (.motion)
+- How the bones of a character move, such as walking. The import makes one from each animation of a model. Pick it in the Animator component, or drag it there
+
+#### Brains (.brain)
+- What a creature has learned about walking. Pick it in the Muscles component, or make one in the Creature Workshop
+
 ![Content Browser showing asset folders](screenshots/content-browser-panel.png)
 
 
@@ -503,11 +598,11 @@ Every file gets a small `.meta` file beside it with its permanent ID and import 
 1. In Blender, use **File > Export > glTF 2.0** and keep the default settings. The format **glTF Binary (.glb)** puts everything in one file. Turn **Compression** off.
 2. In the editor, use **File > Import 3D Model** and choose the file.
 
-The model appears in the scene, selected. Its meshes, pictures, materials and a prefab are in `assets/models/<name>`. Double-click the prefab to add the model again.
+The model appears in the scene, selected. Its meshes, pictures, materials, motions and a prefab are in `assets/models/<name>`. Double-click the prefab to add the model again.
 
 After changing the model in Blender, export and import it again. The files are updated in place and everything that uses them keeps working. Files that you changed yourself are left alone, and the Console says so.
 
-The Console also lists what the engine can't use yet and leaves out, such as cameras, skeletons, animations and shape keys. Lamps and suns come along. Pillar turns their strengths into its own units, so check them in the Inspector if the model looks too bright or too dark.
+The Console also lists what the engine can't use yet and leaves out, such as cameras and shape keys. Skeletons and animations come along: the bones become objects, and each animation a `.motion` file. Name the animations Idle, Walk and Run, and the character stands, walks and runs without any more work. Lamps and suns come along. Pillar turns their strengths into its own units, so check them in the Inspector if the model looks too bright or too dark.
 
 ### Asset Operations
 
@@ -727,6 +822,33 @@ Scenes are saved as JSON files (`.scene.json`) containing:
 
 ---
 
+## Creature Workshop
+
+Open it with **View → Creature Workshop** or **Try it out** in the Inspector, and select a creature. A copy of it
+walks on the spot, so that you see at once what a setting does. Drag the picture to look around.
+
+- **Speed**, **Turn** - What the copy should do
+- **Push**, **Knock over**, **Tear off a leg**, **Bumps** - How well it copes
+
+### Your First Creature
+
+1. **Entity → Creature → Spider** puts one in the scene.
+2. Change its settings in the Inspector while you watch it in the workshop.
+3. Move its hips, knees and feet, make the legs longer, or duplicate one. The workshop starts again with the new body.
+4. Drag it into the Content Browser to keep it as a prefab.
+
+### Teaching It to Walk With Muscles
+
+1. Click **Give it muscles**.
+2. Click **Train**. Hundreds of copies practise at the same time, while you go on working. It takes 10 to 20 minutes and uses the whole processor.
+3. Watch the curves: the score goes up, and the number of falls goes down. The copy in the window always has the newest brain.
+4. **Keep this brain** writes a `.brain` file and gives it to the creature. **Throw it away** changes nothing.
+
+A brain belongs to one body. Small changes are fine. After adding or removing a leg, or making the legs much
+longer, train it again.
+
+---
+
 ## Play Mode
 
 Play Mode allows you to test your game directly in the editor without building.
@@ -747,7 +869,7 @@ Play Mode allows you to test your game directly in the editor without building.
 
 ### Play Mode Features
 
-- **Full Physics Simulation** - Box2D runs normally
+- **Full Physics Simulation** - Things fall, bounce and get pushed, in 2D and 3D
 - **Input Handling** - WASD, mouse, etc. work as in game
 - **Audio Playback** - Sounds play with 3D positioning
 - **Animation Playback** - Sprite animations play

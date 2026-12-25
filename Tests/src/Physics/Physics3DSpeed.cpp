@@ -1,19 +1,31 @@
 #include <gtest/gtest.h>
-// Physics3DSpeed: how long the 3D physics takes, for comparing before and after a change. Not part of
+// Physics3DSpeed: how long the physics takes, for comparing before and after a change. Not part of
 // a normal run, because the numbers depend on the computer. Use a Release build, and nothing else
 // running:
 //
 //   PillarTests --gtest_filter=Physics3DSpeed.* --gtest_also_run_disabled_tests
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "PhysicsFixture.h"
+#include "Pillar/ECS/Components/Physics/CharacterComponent.h"
 #include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
+#include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
+#include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
+#include "Pillar/ECS/Components/Physics/TouchComponent.h"
+#include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Entity.h"
+#include "Pillar/ECS/Physics/SolidShapes.h"
+#include "Pillar/ECS/PrefabSerializer.h"
 #include "Pillar/ECS/Scene.h"
-#include "Pillar/ECS/Systems/Physics3DSystem.h"
+#include "Pillar/ECS/Systems/PhysicsSystem.h"
+#include "Pillar/Utils/AssetManager.h"
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <random>
+#include <thread>
 #include <vector>
 
 using namespace Pillar;
@@ -37,7 +49,7 @@ namespace {
 		// Prints the usual update (the middle one of all) and a slow one (only 1 in 100 is slower).
 		void Measure(const char* name, int updates, int skip = 0)
 		{
-			Physics3DSystem physics;
+			PhysicsSystem physics;
 			physics.OnAttach(&Level);
 			std::vector<float> steps, rest;
 			uint32_t awake = 0;
@@ -74,6 +86,49 @@ TEST_F(Physics3DSpeed, DISABLED_APileOfMixedShapes)
 	Measure("A pile of mixed shapes", 300, 60);
 }
 
+// The same pile, with everything that can be switched on
+TEST_F(Physics3DSpeed, DISABLED_APileInOtherWays)
+{
+	enum class Way { Usual, FourSmallSteps, FiveSmallSteps, AllListen, Alongside };
+	const char* names[] = { "as usual", "4 small steps", "5 small steps", "all listen for touches", "alongside" };
+	const Collider3DComponent shapes[] = { {}, Collider3DComponent::Sphere(0.5f), Collider3DComponent::Capsule(0.3f, 1.2f), Collider3DComponent::Cylinder(0.4f, 0.8f) };
+	MakeFloor();
+	for (int round = 0; round < 2; ++round)
+	{
+		for (int way = 0; way < 5; ++way)
+		{
+			std::vector<Entity> pile;
+			for (int i = 0; i < 5000; ++i)
+			{
+				pile.push_back(Make(shapes[i % 4], { (i % 16) * 1.3f + (i / 256 % 2) * 0.4f, 1.0f + (i / 256) * 1.3f, (i / 16 % 16) * 1.3f + (i / 256 % 3) * 0.3f }, true));
+				if (Way(way) == Way::AllListen)
+					pile.back().AddComponent<TouchComponent>();
+			}
+			PhysicsSystem physics;
+			physics.SetSmallSteps(Way(way) == Way::FourSmallSteps ? 4 : Way(way) == Way::FiveSmallSteps ? 5 : 0);
+			physics.SetRunsAlongside(Way(way) == Way::Alongside);
+			physics.OnAttach(&Level);
+			std::vector<float> steps, held;
+			for (int i = 0; i < 260; ++i)
+			{
+				physics.OnUpdate(1.0f / 60.0f);
+				if (Way(way) == Way::Alongside && i >= 60)
+					std::this_thread::sleep_for(std::chrono::duration<float, std::milli>(physics.GetStats().StepMilliseconds * 1.2f)); // The game draws.
+				if (i < 60)
+					continue;
+				steps.push_back(physics.GetStats().StepMilliseconds);
+				held.push_back(physics.GetStats().TotalMilliseconds);
+			}
+			std::sort(steps.begin(), steps.end());
+			std::sort(held.begin(), held.end());
+			std::printf("A pile, %-24s step %6.2f ms, holds the game up for %6.2f ms (slow %6.2f)\n", names[way], steps[100], held[100], held[198]);
+			physics.OnDetach();
+			for (const Entity thing : pile)
+				Level.DestroyEntity(thing);
+		}
+	}
+}
+
 TEST_F(Physics3DSpeed, DISABLED_AWallOfBoxes)
 {
 	MakeFloor();
@@ -97,6 +152,41 @@ TEST_F(Physics3DSpeed, DISABLED_ABigLevelAtRest)
 	Measure("A big level at rest", 200, 5);
 }
 
+// Seen from above: everyone walks to the middle and pushes, like the enemies of a 2D shooter.
+TEST_F(Physics3DSpeed, DISABLED_AFlatCrowdThatPushes)
+{
+	PhysicsSystem physics(glm::vec2(0.0f));
+	physics.OnAttach(&Level);
+	std::vector<Entity> crowd;
+	for (const int count : { 200, 1000, 3000 })
+	{
+		while (crowd.size() < static_cast<size_t>(count))
+		{
+			const float angle = crowd.size() * 2.4f, distance = 5.0f + std::sqrt(static_cast<float>(crowd.size())) * 0.8f;
+			Entity enemy = Level.CreateEntity("Enemy");
+			enemy.GetComponent<TransformComponent>().SetPosition(distance * std::cos(angle), distance * std::sin(angle));
+			enemy.AddComponent<ColliderComponent>(ColliderComponent::Circle(0.4f));
+			enemy.AddComponent<RigidbodyComponent>().FixedRotation = true;
+			crowd.push_back(enemy);
+		}
+		std::vector<float> times;
+		for (int i = 0; i < 600; ++i)
+		{
+			for (Entity enemy : crowd)
+			{
+				const glm::vec2 way = -enemy.GetComponent<TransformComponent>().GetPosition2D();
+				physics.SetLinearVelocity(enemy, 3.0f * way / std::max(glm::length(way), 0.01f));
+			}
+			physics.OnUpdate(1.0f / 60.0f);
+			if (i >= 300)
+				times.push_back(physics.GetStats().TotalMilliseconds);
+		}
+		std::sort(times.begin(), times.end());
+		std::printf("A flat crowd of %4d: %5.2f ms (slow %5.2f)\n", count, times[150], times[297]);
+	}
+	physics.OnDetach();
+}
+
 // Something that lies still should cost nothing. Prints how many are still being worked on.
 TEST_F(Physics3DSpeed, DISABLED_ABoxFullOfThingsComesToRest)
 {
@@ -118,7 +208,7 @@ TEST_F(Physics3DSpeed, DISABLED_ABoxFullOfThingsComesToRest)
 		things.back().GetComponent<TransformComponent>().Rotation = glm::normalize(glm::quat(between(-1, 1), between(-1, 1), between(-1, 1), between(0.1f, 1)));
 	}
 
-	Physics3DSystem physics;
+	PhysicsSystem physics;
 	physics.OnAttach(&Level);
 	for (int second = 1; second <= 60; ++second)
 	{
@@ -156,7 +246,7 @@ TEST_F(Physics3DSpeed, DISABLED_TowersOfCratesComeToRest)
 				tops.push_back(Make({}, { kind * 50.0f + between(-crooked, crooked), 0.5f + gap + i * (1.0f + gap), tower * 20.0f - 230.0f + between(-crooked, crooked) }, true));
 		}
 
-	Physics3DSystem physics;
+	PhysicsSystem physics;
 	physics.OnAttach(&Level);
 	float milliseconds = 0.0f;
 	for (int second = 1; second <= 60; ++second)
@@ -188,4 +278,63 @@ TEST_F(Physics3DSpeed, DISABLED_TowersOfCratesComeToRest)
 		}
 		std::printf("  (%.0f ms so far)\n", milliseconds);
 	}
+}
+
+// What characters cost that walk about between boxes
+TEST_F(Physics3DSpeed, DISABLED_Characters)
+{
+	for (const int count : { 1, 50, 500 })
+	{
+		PhysicsWorld world;
+		world.MakeFloor();
+		for (int i = 0; i < 1600; ++i)
+			world.Make(Collider3DComponent::Box({ 0.4f, 0.1f + i % 5 * 0.1f, 0.4f }), { (i % 40 - 20) * 2.5f, 0.1f, (i / 40 - 20) * 2.5f }, BodyType::Static);
+		std::vector<Entity> people;
+		for (int i = 0; i < count; ++i)
+		{
+			people.push_back(world.Level->CreateEntity("Somebody"));
+			people.back().GetComponent<TransformComponent>().Position = { (i % 25 - 12) * 2.5f + 1.2f, 0.0f, (i / 25 - 10) * 2.5f + 1.2f };
+			people.back().AddComponent<Collider3DComponent>(Collider3DComponent::Standing(0.3f, 1.8f));
+			people.back().AddComponent<CharacterComponent>();
+		}
+		float sum = 0.0f;
+		for (int frame = 0; frame < 360; ++frame)
+		{
+			for (int i = 0; i < count; ++i)
+				people[i].GetComponent<CharacterComponent>().Move = glm::vec3(std::cos(i + frame / 90), 0.0f, std::sin(i + frame / 90)) * 3.0f;
+			world.Physics.OnUpdate(PhysicsWorld::Frame);
+			if (frame >= 60)
+				sum += world.Physics.GetStats().TotalMilliseconds;
+		}
+		std::printf("%d characters: %.3f ms a frame, %.1f microseconds each\n", count, sum / 300.0f, sum / 300.0f / count * 1000.0f);
+	}
+}
+
+// How long it takes to make the street and the Matriarch solid, and which shapes they get
+TEST_F(Physics3DSpeed, DISABLED_SolidModels)
+{
+	auto& assets = AssetRegistry::Get();
+	ASSERT_TRUE(assets.Open(AssetManager::GetAssetsDirectory()));
+	for (const char* name : { "Matriarch-Street", "Matriarch-Static" })
+	{
+		Scene level;
+		PhysicsSystem physics;
+		physics.OnAttach(&level);
+		Entity model = PrefabSerializer(&level).DeserializeFromFile(AssetManager::GetAssetPath(std::string("models/") + name + "/" + name + ".prefab.json"));
+		ASSERT_TRUE(model);
+		const auto start = std::chrono::steady_clock::now();
+		const size_t count = MakeSolid(model);
+		const auto suggested = std::chrono::steady_clock::now();
+		physics.OnUpdate(1.0f / 60.0f);
+		const auto built = std::chrono::steady_clock::now();
+		size_t kinds[6] = {};
+		for (Entity part : level.GetEntityAndDescendants(model))
+			if (const auto* collider = part.TryGetComponent<Collider3DComponent>())
+				++kinds[static_cast<int>(collider->Type)];
+		const auto ms = [](auto from, auto to) { return std::chrono::duration<double, std::milli>(to - from).count(); };
+		std::printf("%s: %zu solid (%zu boxes, %zu balls, %zu capsules, %zu cylinders, %zu meshes, %zu hulls), choosing %.0f ms, building %.0f ms\n",
+			name, count, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4], kinds[5], ms(start, suggested), ms(suggested, built));
+		physics.OnDetach();
+	}
+	assets.Close();
 }

@@ -178,7 +178,12 @@ namespace Pillar {
                 std::vector<MeshVertex> Vertices;
                 std::vector<uint32_t> Indices;
                 std::vector<SubMesh> SubMeshes;
+                // For each vertex, if the mesh has bones: which joints of the skin pull at it, and how much
+                struct Pull { uint32_t Joint; float Weight; };
+                std::vector<std::array<Pull, 4>> Pulls;
             };
+            // A mesh as it is used with one skin. Another skin has other bones, so it needs another mesh.
+            using MeshUse = std::pair<const cgltf_mesh*, const cgltf_skin*>;
 
             void Warn(const std::string& what, const std::string& where = {});
             void CheckFeatures();
@@ -188,8 +193,13 @@ namespace Pillar {
             int AddImage(const cgltf_texture* texture, TextureUsage usage);
             std::vector<uint8_t> LoadImage(const cgltf_image& image) const;
             void AddMeshes();
-            void AddPrimitive(const cgltf_primitive& primitive, const std::string& meshName, PlainMesh& mesh);
+            void AddPrimitive(const cgltf_primitive& primitive, const std::string& meshName, const cgltf_skin* skin, PlainMesh& mesh);
+            MeshSkin MakeSkin(const cgltf_skin& skin, const std::string& meshName, const PlainMesh& mesh);
+            void NameNodes();
             void AddNodes();
+            void AddMotions();
+            MotionSource ReadMotion(const cgltf_animation& animation, const std::string& name);
+            float MeasureMoveSpeed(const Motion& motion) const;
             TransformComponent GetTransform(const cgltf_node& node, const std::string& name);
             void AddLight(const cgltf_light& light, ImportedNode& node) const;
 
@@ -200,7 +210,8 @@ namespace Pillar {
             std::unique_ptr<cgltf_data, decltype(&cgltf_free)> m_Data{ nullptr, &cgltf_free };
 
             std::vector<int> m_TexCoordSets; // The one that each material uses
-            std::vector<int> m_MeshNumbers;  // Place in m_Model of each mesh in the file, or -1
+            std::vector<std::string> m_NodeNames;
+            std::map<MeshUse, int> m_MeshNumbers; // Place in m_Model, or -1
             std::map<std::tuple<const cgltf_image*, TextureUsage, TextureStyle>, int> m_ImageNumbers;
 
             ImportedModel m_Model;
@@ -230,8 +241,10 @@ namespace Pillar {
             CheckFeatures();
             LoadBuffers();
             AddMaterials();
+            NameNodes();
             AddMeshes();
             AddNodes();
+            AddMotions();
 
             for (const auto& [what, names] : m_Warnings)
             {
@@ -286,10 +299,6 @@ namespace Pillar {
                     Warn("What these glTF extensions add is left out", extension);
             }
 
-            if (m_Data->animations_count)
-                Warn("Animations are not supported and are left out");
-            if (m_Data->skins_count)
-                Warn("Skeletons are not supported. Meshes stay in the pose they were modelled in");
             if (m_Data->cameras_count)
                 Warn("Cameras are not imported");
         }
@@ -497,10 +506,26 @@ namespace Pillar {
 
         void Importer::AddMeshes()
         {
+            // Almost always, each mesh of the file is used with one skin or with none.
+            std::vector<MeshUse> uses;
+            for (size_t i = 0; i < m_Data->meshes_count; ++i)
+            {
+                const size_t first = uses.size();
+                for (size_t k = 0; k < m_Data->nodes_count; ++k)
+                {
+                    const MeshUse use(m_Data->nodes[k].mesh, m_Data->nodes[k].skin);
+                    if (use.first == &m_Data->meshes[i] && std::find(uses.begin() + first, uses.end(), use) == uses.end())
+                        uses.push_back(use);
+                }
+                if (uses.size() == first)
+                    uses.emplace_back(&m_Data->meshes[i], nullptr);
+            }
+
             // Ordering the triangles and making levels of detail takes most of the time of an import.
-            std::vector<ImportedMesh> meshes(m_Data->meshes_count);
+            std::vector<ImportedMesh> meshes(uses.size());
             ParallelFor(meshes.size(), [&](size_t i) {
-                const cgltf_mesh& source = m_Data->meshes[i];
+                const cgltf_mesh& source = *uses[i].first;
+                const cgltf_skin* skin = uses[i].second;
                 ImportedMesh& mesh = meshes[i];
                 mesh.Name = Decode(source.name);
                 if (mesh.Name.empty())
@@ -511,7 +536,7 @@ namespace Pillar {
                 {
                     const cgltf_primitive& primitive = source.primitives[k];
                     const auto first = static_cast<uint32_t>(plain.Indices.size());
-                    AddPrimitive(primitive, mesh.Name, plain);
+                    AddPrimitive(primitive, mesh.Name, skin, plain);
                     const auto count = static_cast<uint32_t>(plain.Indices.size()) - first;
                     if (count == 0)
                         continue;
@@ -519,20 +544,68 @@ namespace Pillar {
                     mesh.Materials.push_back(primitive.material ? static_cast<int>(primitive.material - m_Data->materials) : -1);
                 }
                 if (!plain.SubMeshes.empty())
-                    mesh.Data = OptimizeMesh(plain.Vertices, plain.Indices, plain.SubMeshes);
+                    mesh.Data = OptimizeMesh(plain.Vertices, plain.Indices, plain.SubMeshes, skin ? MakeSkin(*skin, mesh.Name, plain) : MeshSkin());
                 if (!mesh.Data.IsValid())
                     Warn("Meshes without usable triangles are left out", mesh.Name);
             });
 
-            for (ImportedMesh& mesh : meshes)
+            for (size_t i = 0; i < meshes.size(); ++i)
             {
-                m_MeshNumbers.push_back(mesh.Data.IsValid() ? static_cast<int>(m_Model.Meshes.size()) : -1);
-                if (mesh.Data.IsValid())
-                    m_Model.Meshes.push_back(std::move(mesh));
+                m_MeshNumbers[uses[i]] = meshes[i].Data.IsValid() ? static_cast<int>(m_Model.Meshes.size()) : -1;
+                if (meshes[i].Data.IsValid())
+                    m_Model.Meshes.push_back(std::move(meshes[i]));
             }
         }
 
-        void Importer::AddPrimitive(const cgltf_primitive& primitive, const std::string& meshName, PlainMesh& mesh)
+        // Keeps only the joints that pull at some vertex, so that no matrices are made for nothing.
+        MeshSkin Importer::MakeSkin(const cgltf_skin& source, const std::string& meshName, const PlainMesh& mesh)
+        {
+            std::vector<int> bones(source.joints_count, -1);
+            MeshSkin skin;
+            for (const auto& pulls : mesh.Pulls)
+            {
+                std::vector<std::pair<uint32_t, float>> strongest;
+                for (const PlainMesh::Pull& pull : pulls)
+                {
+                    if (!(pull.Weight > 0.0f) && (&pull != &pulls[0]))
+                        continue;
+                    int& bone = bones[pull.Joint];
+                    if (bone < 0)
+                    {
+                        bone = static_cast<int>(skin.Bones.size());
+                        skin.Bones.push_back(m_NodeNames[source.joints[pull.Joint] - m_Data->nodes]);
+                    }
+                    strongest.emplace_back(bone, pull.Weight);
+                }
+                if (skin.Bones.size() > MeshSkin::MaxBones)
+                {
+                    Warn("Meshes that hang on more than 256 bones are not supported. They stay in the pose they were modelled in", meshName);
+                    return {};
+                }
+                BoneWeights weights = BoneWeights::Pick(strongest);
+                if (!(pulls[0].Weight > 0.0f)) // Nothing pulls at it, so it follows one joint.
+                    weights.Bones = glm::u8vec4(strongest[0].first, 0, 0, 0);
+                skin.Vertices.push_back(weights);
+            }
+
+            skin.FromMesh.assign(skin.Bones.size(), glm::mat4(1.0f));
+            if (const cgltf_accessor* matrices = source.inverse_bind_matrices)
+            {
+                if (matrices->type != cgltf_type_mat4 || matrices->component_type != cgltf_component_type_r_32f || matrices->count < source.joints_count)
+                    throw ImportError("the skeleton of mesh " + Quote(meshName) + " has data that does not fit together");
+                ForEachElement(*matrices, [&](size_t i, const uint8_t* bytes) {
+                    if (i < bones.size() && bones[i] >= 0)
+                        std::memcpy(&skin.FromMesh[bones[i]], bytes, sizeof(glm::mat4));
+                });
+            }
+            for (const glm::mat4& matrix : skin.FromMesh)
+                for (int column = 0; column < 4; ++column)
+                    if (!std::isfinite(glm::dot(matrix[column], glm::vec4(1.0f))))
+                        throw ImportError("the skeleton of mesh " + Quote(meshName) + " has a number that is out of range");
+            return skin;
+        }
+
+        void Importer::AddPrimitive(const cgltf_primitive& primitive, const std::string& meshName, const cgltf_skin* skin, PlainMesh& mesh)
         {
             if (primitive.type != cgltf_primitive_type_triangles && primitive.type != cgltf_primitive_type_triangle_strip &&
                 primitive.type != cgltf_primitive_type_triangle_fan)
@@ -543,6 +616,7 @@ namespace Pillar {
 
             const int texCoordSet = primitive.material ? m_TexCoordSets[primitive.material - m_Data->materials] : 0;
             const cgltf_accessor *positions = nullptr, *normals = nullptr, *texCoords = nullptr;
+            std::map<int, std::array<const cgltf_accessor*, 2>> pullSets; // Joints and weights, four to a set
             for (size_t i = 0; i < primitive.attributes_count; ++i)
             {
                 const cgltf_attribute& attribute = primitive.attributes[i];
@@ -554,6 +628,8 @@ namespace Pillar {
                     texCoords = attribute.data;
                 else if (attribute.type == cgltf_attribute_type_texcoord)
                     Warn("Extra sets of texture coordinates are left out", meshName);
+                else if (attribute.type == cgltf_attribute_type_joints || attribute.type == cgltf_attribute_type_weights)
+                    pullSets[attribute.index][attribute.type == cgltf_attribute_type_weights] = attribute.data;
                 else if (attribute.type == cgltf_attribute_type_color)
                     Warn("Vertex colours are not supported and are left out", meshName);
             }
@@ -571,26 +647,61 @@ namespace Pillar {
 
             std::vector<MeshVertex> vertices(checkCount(*positions));
             bool valid = true;
-            const auto read = [&](const cgltf_accessor& accessor, cgltf_type type, const auto& store) {
+            const auto readFor = [&](const cgltf_accessor& accessor, cgltf_type type, const auto& store) {
                 if (accessor.type != type || accessor.count != vertices.size())
                     throw damaged;
                 const size_t size = cgltf_component_size(accessor.component_type);
                 ForEachElement(accessor, [&](size_t i, const uint8_t* bytes) {
-                    float values[3] = {};
+                    float values[4] = {};
                     for (size_t k = 0; k < cgltf_num_components(type); ++k)
                     {
                         const float value = ReadFloat(bytes + k * size, accessor.component_type, accessor.normalized);
                         valid = valid && std::isfinite(value);
                         values[k] = std::isfinite(value) ? value : 0.0f;
                     }
-                    store(vertices[i], values);
+                    store(i, values);
                 });
+            };
+            const auto read = [&](const cgltf_accessor& accessor, cgltf_type type, const auto& store) {
+                readFor(accessor, type, [&](size_t i, const float* values) { store(vertices[i], values); });
             };
             read(*positions, cgltf_type_vec3, [](MeshVertex& v, const float* p) { v.Position = { p[0], p[1], p[2] }; });
             if (normals)
                 read(*normals, cgltf_type_vec3, [](MeshVertex& v, const float* n) { v.Normal = { n[0], n[1], n[2] }; });
             if (texCoords) // The file measures from the top of the texture, the engine from the bottom.
                 read(*texCoords, cgltf_type_vec2, [](MeshVertex& v, const float* uv) { v.TexCoord = { uv[0], 1.0f - uv[1] }; });
+
+            std::vector<std::array<PlainMesh::Pull, 4>> pulls;
+            if (skin)
+            {
+                // Files can have more than four joints per vertex. The strongest four stay.
+                pulls.resize(vertices.size());
+                for (const auto& [index, set] : pullSets)
+                {
+                    if (!set[0] || !set[1])
+                        throw damaged;
+                    std::vector<std::array<PlainMesh::Pull, 4>> four(vertices.size());
+                    readFor(*set[0], cgltf_type_vec4, [&](size_t i, const float* joints) {
+                        for (int k = 0; k < 4; ++k)
+                            four[i][k].Joint = static_cast<uint32_t>(std::max(joints[k], 0.0f));
+                    });
+                    readFor(*set[1], cgltf_type_vec4, [&](size_t i, const float* weights) {
+                        for (int k = 0; k < 4; ++k)
+                            four[i][k].Weight = weights[k];
+                    });
+                    for (size_t i = 0; i < vertices.size(); ++i)
+                        for (PlainMesh::Pull pull : four[i])
+                        {
+                            if (pull.Weight > 0.0f && pull.Joint >= skin->joints_count)
+                                throw damaged;
+                            for (PlainMesh::Pull& stronger : pulls[i])
+                                if (pull.Weight > stronger.Weight)
+                                    std::swap(pull, stronger);
+                        }
+                }
+                if (pullSets.size() > 1)
+                    Warn("Vertices follow at most four bones. The weakest of the others are left out", meshName);
+            }
             if (!valid) // Some programs write such normals for triangles without area.
                 Warn("Meshes with invalid numbers, which were replaced by 0", meshName);
 
@@ -619,6 +730,8 @@ namespace Pillar {
                     {
                         moved[index] = static_cast<uint32_t>(mesh.Vertices.size());
                         mesh.Vertices.push_back(vertices[index]);
+                        if (skin)
+                            mesh.Pulls.push_back(pulls[index]);
                     }
                     mesh.Indices.push_back(moved[index]);
                 }
@@ -636,6 +749,47 @@ namespace Pillar {
                     mesh.Indices.push_back(static_cast<uint32_t>(mesh.Vertices.size()));
                     mesh.Vertices.push_back({ corner.Position, length > 0.0f ? face / length : glm::vec3(0.0f), corner.TexCoord });
                 }
+                for (size_t k = 0; skin && k < 3; ++k)
+                    mesh.Pulls.push_back(pulls[indices[i + k]]);
+            }
+        }
+
+        void Importer::NameNodes()
+        {
+            for (size_t i = 0; i < m_Data->nodes_count; ++i)
+            {
+                const cgltf_node& node = m_Data->nodes[i];
+                std::string name = Decode(node.name);
+                if (name.empty() && node.mesh)
+                    name = Decode(node.mesh->name);
+                if (name.empty() && node.light)
+                    name = Decode(node.light->name);
+                m_NodeNames.push_back(name.empty() ? "Node" : name);
+            }
+
+            // Meshes and motions find their bones by name, so nothing else in the model can have the same.
+            std::vector<bool> isBone(m_Data->nodes_count);
+            for (size_t i = 0; i < m_Data->skins_count; ++i)
+                for (size_t k = 0; k < m_Data->skins[i].joints_count; ++k)
+                    isBone[m_Data->skins[i].joints[k] - m_Data->nodes] = true;
+            for (size_t i = 0; i < m_Data->animations_count; ++i)
+                for (size_t k = 0; k < m_Data->animations[i].channels_count; ++k)
+                    if (const cgltf_node* node = m_Data->animations[i].channels[k].target_node)
+                        isBone[node - m_Data->nodes] = true;
+            std::map<std::string, int> counts;
+            for (const std::string& name : m_NodeNames)
+                ++counts[name];
+            for (size_t i = m_NodeNames.size(); i-- > 0;) // The first one keeps its name.
+            {
+                std::string& name = m_NodeNames[i];
+                if (!isBone[i] || counts[name] == 1)
+                    continue;
+                int number = 2;
+                while (counts.count(name + " " + std::to_string(number)))
+                    ++number;
+                --counts[name];
+                name += " " + std::to_string(number);
+                counts[name] = 1;
             }
         }
 
@@ -677,16 +831,10 @@ namespace Pillar {
                 done[number] = true;
 
                 ImportedNode node;
-                node.Name = Decode(source->name);
-                if (node.Name.empty() && source->mesh)
-                    node.Name = Decode(source->mesh->name);
-                if (node.Name.empty() && source->light)
-                    node.Name = Decode(source->light->name);
-                if (node.Name.empty())
-                    node.Name = "Node";
+                node.Name = m_NodeNames[number];
                 node.Transform = GetTransform(*source, node.Name);
                 node.Parent = parent;
-                node.Mesh = source->mesh ? m_MeshNumbers[source->mesh - m_Data->meshes] : -1;
+                node.Mesh = source->mesh ? m_MeshNumbers[{ source->mesh, source->skin }] : -1;
                 if (source->light)
                     AddLight(*source->light, node);
 
@@ -695,6 +843,253 @@ namespace Pillar {
                 for (size_t i = source->children_count; i-- > 0;)
                     open.push_back({ source->children[i], place });
             }
+        }
+
+        void Importer::AddMotions()
+        {
+            std::vector<ImportedMotion> motions(m_Data->animations_count);
+            ParallelFor(motions.size(), [&](size_t i) {
+                std::string& name = motions[i].Name;
+                name = Decode(m_Data->animations[i].name);
+                if (name.empty())
+                    name = "Motion";
+                MotionSource source = ReadMotion(m_Data->animations[i], name);
+                if (source.Bones.empty())
+                {
+                    Warn("Animations that move no nodes are left out", name);
+                    return;
+                }
+                motions[i].Data = Motion::Create(source);
+                if (!motions[i].Data)
+                    throw ImportError("animation " + Quote(name) + " has data that does not fit together");
+                source.MoveSpeed = MeasureMoveSpeed(*motions[i].Data);
+                if (source.MoveSpeed > 0.0f)
+                    motions[i].Data = Motion::Create(source);
+            });
+            for (ImportedMotion& motion : motions)
+                if (motion.Data)
+                    m_Model.Motions.push_back(std::move(motion));
+        }
+
+        // The file has a few key moments for each node, at any times. Pillar's motions have evenly spaced
+        // frames. If the keys are evenly spaced too, each of them becomes a frame, and nothing is lost.
+        MotionSource Importer::ReadMotion(const cgltf_animation& animation, const std::string& name)
+        {
+            const ImportError damaged("animation " + Quote(name) + " has data that does not fit together");
+            struct Channel
+            {
+                size_t Node; // In m_Model
+                cgltf_animation_path_type Path;
+                cgltf_interpolation_type Between;
+                std::vector<float> Times;
+                std::vector<glm::vec4> Values; // With CUBICSPLINE, three for each time
+            };
+            std::vector<Channel> channels;
+            std::map<std::string, size_t> nodes;
+            for (size_t i = 0; i < m_Model.Nodes.size(); ++i)
+                nodes.emplace(m_Model.Nodes[i].Name, i);
+
+            float start = INFINITY, end = -INFINITY;
+            for (size_t i = 0; i < animation.channels_count; ++i)
+            {
+                const cgltf_animation_channel& source = animation.channels[i];
+                if (source.target_path == cgltf_animation_path_type_weights)
+                {
+                    Warn("Shape keys (morph targets) are not supported and are left out", name);
+                    continue;
+                }
+                if (!source.target_node || source.target_path == cgltf_animation_path_type_invalid)
+                    continue;
+                const auto node = nodes.find(m_NodeNames[source.target_node - m_Data->nodes]);
+                if (node == nodes.end()) // It isn't in the scene.
+                    continue;
+
+                const cgltf_accessor &times = *source.sampler->input, &values = *source.sampler->output;
+                const bool turns = source.target_path == cgltf_animation_path_type_rotation;
+                const size_t perTime = source.sampler->interpolation == cgltf_interpolation_type_cubic_spline ? 3 : 1;
+                if (times.count == 0 || times.count > m_DataSize || times.type != cgltf_type_scalar || values.count != times.count * perTime ||
+                    values.type != (turns ? cgltf_type_vec4 : cgltf_type_vec3))
+                    throw damaged;
+                Channel channel{ node->second, source.target_path, source.sampler->interpolation, std::vector<float>(times.count), std::vector<glm::vec4>(values.count) };
+                bool valid = true;
+                ForEachElement(times, [&](size_t k, const uint8_t* bytes) { channel.Times[k] = ReadFloat(bytes, times.component_type, times.normalized); });
+                ForEachElement(values, [&](size_t k, const uint8_t* bytes) {
+                    for (int part = 0; part < (turns ? 4 : 3); ++part)
+                    {
+                        channel.Values[k][part] = ReadFloat(bytes + part * cgltf_component_size(values.component_type), values.component_type, values.normalized);
+                        valid = valid && std::isfinite(channel.Values[k][part]);
+                    }
+                });
+                for (size_t k = 0; k < channel.Times.size(); ++k)
+                    valid = valid && std::isfinite(channel.Times[k]) && (k == 0 || channel.Times[k] >= channel.Times[k - 1]);
+                if (!valid)
+                    throw damaged;
+                start = std::min(start, channel.Times.front());
+                end = std::max(end, channel.Times.back());
+                channels.push_back(std::move(channel));
+            }
+            MotionSource motion;
+            if (channels.empty())
+                return motion;
+
+            // The rate at which every key falls on a frame, if there is one
+            const float duration = end - start;
+            float gap = INFINITY;
+            for (const Channel& channel : channels)
+                for (size_t k = 1; k < channel.Times.size(); ++k)
+                    if (channel.Times[k] - channel.Times[k - 1] > 1e-4f)
+                        gap = std::min(gap, channel.Times[k] - channel.Times[k - 1]);
+            float rate = gap < INFINITY ? 1.0f / gap : 30.0f;
+            if (std::abs(rate - std::round(rate)) < 0.01f * rate) // Times in files are rounded.
+                rate = std::max(std::round(rate), 1.0f);
+            const bool isEven = std::all_of(channels.begin(), channels.end(), [&](const Channel& channel) {
+                return std::all_of(channel.Times.begin(), channel.Times.end(), [&](float time) {
+                    const float frame = (time - start) * rate;
+                    return std::abs(frame - std::round(frame)) < 0.05f;
+                });
+            });
+            constexpr float fewest = 30.0f, most = 120.0f;
+            if (!isEven || rate > most)
+                rate = 60.0f;
+            else if (rate < fewest) // Between far keys, turns go along an arc. More frames follow it.
+                rate *= std::ceil(fewest / rate);
+            // A file can claim to go on for years.
+            const double limit = std::min(65536.0, 4.0e7 / static_cast<double>(channels.size()));
+            motion.FrameCount = static_cast<uint32_t>(std::clamp(std::round(static_cast<double>(duration) * rate), 0.0, limit - 1.0)) + 1;
+            motion.FramesPerSecond = duration > 0.0f && motion.FrameCount > 1 ? (motion.FrameCount - 1) / duration : rate;
+
+            std::vector<int> bones(m_Model.Nodes.size(), -1);
+            for (const Channel& channel : channels)
+                bones[channel.Node] = 0;
+            for (size_t i = 0; i < bones.size(); ++i) // Parents come first in the list of nodes.
+                if (bones[i] == 0)
+                {
+                    bones[i] = static_cast<int>(motion.Bones.size());
+                    motion.Bones.push_back({ m_Model.Nodes[i].Name, {}, {}, {} });
+                }
+
+            for (const Channel& channel : channels)
+            {
+                MotionSource::Bone& bone = motion.Bones[bones[channel.Node]];
+                const TransformComponent& rest = m_Model.Nodes[channel.Node].Transform;
+                const bool turns = channel.Path == cgltf_animation_path_type_rotation;
+                const auto toTurn = [](const glm::vec4& v) {
+                    const glm::quat turn(v.w, v.x, v.y, v.z);
+                    return glm::length(turn) > 1e-6f ? glm::normalize(turn) : glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+                };
+                std::vector<glm::vec4> frames(motion.FrameCount);
+                size_t key = 0;
+                for (uint32_t frame = 0; frame < motion.FrameCount; ++frame)
+                {
+                    // A hair later than the frame, so that rounding can't make it miss a key that STEP jumps at.
+                    const float time = start + frame / motion.FramesPerSecond;
+                    while (key + 1 < channel.Times.size() && channel.Times[key + 1] <= time + 1e-4f)
+                        ++key;
+                    const size_t next = std::min(key + 1, channel.Times.size() - 1);
+                    const float length = channel.Times[next] - channel.Times[key];
+                    const float share = length > 0.0f ? std::clamp((time - channel.Times[key]) / length, 0.0f, 1.0f) : 0.0f;
+                    if (channel.Between == cgltf_interpolation_type_cubic_spline)
+                    {
+                        // Each key has the slope before it, its value, and the slope after it.
+                        const float t = share, t2 = t * t, t3 = t2 * t;
+                        frames[frame] = channel.Values[key * 3 + 1] * (2.0f * t3 - 3.0f * t2 + 1.0f) + channel.Values[key * 3 + 2] * (length * (t3 - 2.0f * t2 + t)) +
+                                        channel.Values[next * 3 + 1] * (3.0f * t2 - 2.0f * t3) + channel.Values[next * 3] * (length * (t3 - t2));
+                    }
+                    else if (channel.Between == cgltf_interpolation_type_step)
+                        frames[frame] = channel.Values[key];
+                    else if (turns)
+                    {
+                        const glm::quat turn = glm::slerp(toTurn(channel.Values[key]), toTurn(channel.Values[next]), share);
+                        frames[frame] = { turn.x, turn.y, turn.z, turn.w };
+                    }
+                    else
+                        frames[frame] = glm::mix(channel.Values[key], channel.Values[next], share);
+                }
+
+                if (turns)
+                {
+                    bone.Rotations.clear();
+                    for (const glm::vec4& value : frames)
+                        bone.Rotations.push_back(toTurn(value));
+                    continue;
+                }
+                // Many programs write down everything, even what the motion doesn't change. Leaving that out
+                // lets others with longer arms use the motion.
+                const glm::vec3 usual = channel.Path == cgltf_animation_path_type_translation ? rest.Position : rest.Scale;
+                const float tolerance = 1e-4f * std::max({ std::abs(usual.x), std::abs(usual.y), std::abs(usual.z), 0.01f });
+                if (std::all_of(frames.begin(), frames.end(), [&](const glm::vec4& value) { return glm::distance(glm::vec3(value), usual) <= tolerance; }))
+                    continue;
+                auto& list = channel.Path == cgltf_animation_path_type_translation ? bone.Positions : bone.Scales;
+                list.assign(frames.begin(), frames.end());
+            }
+            return motion;
+        }
+
+        // How fast the feet go backwards while they are on the ground is how fast the character walks.
+        // Which nodes are feet doesn't matter: whatever is lowest carries the weight.
+        float Importer::MeasureMoveSpeed(const Motion& motion) const
+        {
+            const auto& nodes = m_Model.Nodes;
+            std::vector<uint16_t> places;
+            for (const Motion::Bone& bone : motion.GetBones())
+                places.push_back(static_cast<uint16_t>(std::find_if(nodes.begin(), nodes.end(), [&](const ImportedNode& node) { return node.Name == bone.Name; }) - nodes.begin()));
+            if (motion.GetFrameCount() < 3 || nodes.size() >= Motion::Nowhere)
+                return 0.0f;
+
+            // Only what the motion moves, with what hangs from it
+            std::vector<bool> moves(nodes.size());
+            for (size_t i = 0; i < nodes.size(); ++i)
+                moves[i] = std::find(places.begin(), places.end(), i) != places.end() || (nodes[i].Parent >= 0 && moves[nodes[i].Parent]);
+
+            const uint32_t frames = std::min(motion.GetFrameCount(), 240u);
+            const float step = motion.GetDuration() / (frames - 1);
+            std::vector<std::vector<glm::vec3>> points(frames, std::vector<glm::vec3>(nodes.size(), glm::vec3(INFINITY)));
+            glm::vec3 low(INFINITY), high(-INFINITY);
+            std::vector<TransformComponent> pose(nodes.size());
+            std::vector<glm::mat4> matrices(nodes.size());
+            for (uint32_t frame = 0; frame < frames; ++frame)
+            {
+                for (size_t i = 0; i < nodes.size(); ++i)
+                    pose[i] = nodes[i].Transform;
+                motion.Sample(frame * step, pose.data(), places.data());
+                for (size_t i = 0; i < nodes.size(); ++i)
+                {
+                    matrices[i] = nodes[i].Parent >= 0 ? matrices[nodes[i].Parent] * pose[i].GetTransform() : pose[i].GetTransform();
+                    if (!moves[i] || nodes[i].Mesh >= 0)
+                        continue;
+                    points[frame][i] = matrices[i][3];
+                    low = glm::min(low, points[frame][i]);
+                    high = glm::max(high, points[frame][i]);
+                }
+            }
+            const float height = high.y - low.y;
+            if (!(height > 0.0f))
+                return 0.0f;
+
+            // Walking ends the way it begins, only farther along.
+            glm::vec3 travel(0.0f);
+            if (motion.GetTravellingBone() >= 0)
+                travel = points.back()[places[motion.GetTravellingBone()]] - points.front()[places[motion.GetTravellingBone()]];
+            for (size_t i = 0; i < nodes.size(); ++i)
+                if (points[0][i].x < INFINITY && glm::distance(points.back()[i], points.front()[i] + travel) > 0.05f * height)
+                    return 0.0f;
+
+            std::vector<float> speeds;
+            for (uint32_t frame = 1; frame < frames; ++frame)
+            {
+                const auto isLower = [](const glm::vec3& a, const glm::vec3& b) { return a.y < b.y; };
+                const auto& now = points[frame];
+                const size_t lowest = std::min_element(now.begin(), now.end(), isLower) - now.begin();
+                if (now[lowest].y > low.y + 0.03f * height) // Both feet are in the air.
+                    continue;
+                const glm::vec3 moved = now[lowest] - points[frame - 1][lowest] - travel / static_cast<float>(frames - 1);
+                speeds.push_back(glm::length(glm::vec2(moved.x, moved.z)) / step);
+            }
+            if (speeds.size() < 2)
+                return 0.0f;
+            std::nth_element(speeds.begin(), speeds.begin() + speeds.size() / 2, speeds.end());
+            const float speed = speeds[speeds.size() / 2];
+            return speed > 0.05f * height ? speed : 0.0f; // Slower than this, it is shifting its weight.
         }
 
         void Importer::AddLight(const cgltf_light& light, ImportedNode& node) const

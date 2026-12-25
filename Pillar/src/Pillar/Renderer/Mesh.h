@@ -6,6 +6,8 @@
 #include <glm/glm.hpp>
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace Pillar {
@@ -48,7 +50,35 @@ namespace Pillar {
         float Error = 0.0f;
     };
 
-    // A mesh on the CPU, in the exact form the GPU reads: 16 bytes per vertex in two streams.
+    // Which bones a vertex follows, and how much. The weights add up to 255.
+    struct BoneWeights
+    {
+        glm::u8vec4 Bones{ 0 };
+        glm::u8vec4 Weights{ 255, 0, 0, 0 };
+
+        // From any number of bones. Keeps the four that pull the most. Without any, the vertex
+        // follows the first bone.
+        static PIL_API BoneWeights Pick(const std::vector<std::pair<uint32_t, float>>& bones);
+        bool operator==(const BoneWeights& other) const { return Bones == other.Bones && Weights == other.Weights; }
+    };
+
+    // Lets a mesh bend with bones. The bones themselves are objects in the scene, found by name.
+    struct MeshSkin
+    {
+        static constexpr uint32_t MaxBones = 256;
+
+        std::vector<BoneWeights> Vertices; // One per vertex. Empty: the mesh doesn't bend.
+        std::vector<std::string> Bones;    // Their names. BoneWeights counts in this list.
+        std::vector<glm::mat4> FromMesh;   // For each bone: from the mesh as it was modelled to the bone's own space.
+        // For each bone, a ball in its space around everything that follows it. Wherever the bones
+        // are, the bent mesh lies inside the smallest shape around these balls.
+        std::vector<BoundingSphere> Balls;
+
+        bool IsEmpty() const { return Vertices.empty(); }
+    };
+
+    // A mesh on the CPU, in the exact form the GPU reads: 16 bytes per vertex in two streams, and 8
+    // more in a third one if it has bones.
     //
     // Positions are 16-bit values from -1 to 1 around the mesh's centre, with one scale for all
     // axes so that normals keep their direction. Multiply an object's matrix by
@@ -76,6 +106,11 @@ namespace Pillar {
 
         BoundingBox Box;
         BoundingSphere Sphere;
+        MeshSkin Skin;
+
+        // Adds bones, and works out their balls if they are not there yet. False, and nothing
+        // changes, if the skin doesn't fit.
+        bool SetSkin(MeshSkin skin);
 
         // Packs plain triangles into one level of detail. Without submeshes, one covers everything.
         // Returns empty data (IsValid() is false) if an index or a number is out of range.
@@ -117,7 +152,11 @@ namespace Pillar {
         // `in vec3 a_Normal` at location 1 and `in vec2 a_TexCoord` at location 2.
         static BufferLayout GetAttributeLayout();
 
-        // Binds vertex buffer slots 0 and 1 and the index buffer. Per-instance data can use slot 2.
+        // `in uvec4 a_Bones` and `in vec4 a_Weights`, for slot 3.
+        static BufferLayout GetBoneLayout();
+
+        // Binds vertex buffer slots 0 and 1 and the index buffer, and slot 3 if the mesh has bones.
+        // Per-instance data can use slot 2.
         void Bind(CommandList& commands) const;
         // Without the attributes, for shaders that only need to know where the surface is.
         void BindPositions(CommandList& commands) const;
@@ -132,6 +171,10 @@ namespace Pillar {
         const glm::vec2& GetTexCoordOffset() const { return m_TexCoordOffset; }
         const glm::vec2& GetTexCoordScale() const { return m_TexCoordScale; }
         const IndexBuffer& GetIndexBuffer() const { return *m_Indices; }
+        // The bones that bend it, without the list for each vertex. Null if it is stiff.
+        const MeshSkin* GetSkin() const { return m_Weights ? &m_Skin : nullptr; }
+        // From the numbers in the vertex buffer to the space of a bone, as the top three rows.
+        const std::vector<glm::mat3x4>& GetBoneUnpackRows() const { return m_BoneUnpackRows; }
         // Different for every mesh, so that draws can be sorted by it.
         uint32_t GetNumber() const { return m_Number; }
 
@@ -140,6 +183,7 @@ namespace Pillar {
 
         std::shared_ptr<VertexBuffer> m_Positions;
         std::shared_ptr<VertexBuffer> m_Attributes;
+        std::shared_ptr<VertexBuffer> m_Weights; // Null without bones
         std::shared_ptr<IndexBuffer> m_Indices;
         std::vector<MeshLevel> m_Levels;
         BoundingBox m_Box;
@@ -147,6 +191,8 @@ namespace Pillar {
         glm::mat4 m_UnpackTransform{ 1.0f };
         glm::vec2 m_TexCoordOffset{ 0.0f };
         glm::vec2 m_TexCoordScale{ 1.0f };
+        MeshSkin m_Skin;
+        std::vector<glm::mat3x4> m_BoneUnpackRows;
         uint32_t m_Number = 0;
     };
 

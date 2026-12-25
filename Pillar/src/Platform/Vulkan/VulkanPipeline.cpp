@@ -20,7 +20,8 @@ namespace Pillar::VK {
     VkDescriptorType DescriptorKind(DescriptorType type)
     {
         return type == DescriptorType::UniformBuffer ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER :
-                                                      VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+               type == DescriptorType::StorageBuffer ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER :
+                                                       VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     }
 
     bool Program::Compile(const std::string& code, ShaderStage stage)
@@ -110,12 +111,14 @@ namespace Pillar::VK {
     {
         struct Counts
         {
-            uint64_t Textures = 0, Buffers = 0;
+            uint64_t Textures = 0, Buffers = 0, Lists = 0;
 
             void Add(const DescriptorBinding& b)
             {
                 if (b.Type == DescriptorType::UniformBuffer)
                     Buffers += b.Count;
+                else if (b.Type == DescriptorType::StorageBuffer)
+                    Lists += b.Count;
                 else
                     Textures += b.Count;
             }
@@ -136,11 +139,13 @@ namespace Pillar::VK {
             return stage.Textures <= limits.maxPerStageDescriptorSamplers &&
                    stage.Textures <= limits.maxPerStageDescriptorSampledImages &&
                    stage.Buffers <= limits.maxPerStageDescriptorUniformBuffers &&
-                   stage.Textures + stage.Buffers <= limits.maxPerStageResources;
+                   stage.Lists <= limits.maxPerStageDescriptorStorageBuffers &&
+                   stage.Textures + stage.Buffers + stage.Lists <= limits.maxPerStageResources;
         };
         return total.Textures <= limits.maxDescriptorSetSamplers &&
                total.Textures <= limits.maxDescriptorSetSampledImages &&
                total.Buffers <= limits.maxDescriptorSetUniformBuffers &&
+               total.Lists <= limits.maxDescriptorSetStorageBuffers &&
                fitsStage(vertex) && fitsStage(fragment);
     }
 

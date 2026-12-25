@@ -10,6 +10,7 @@ namespace Pillar::ShaderSource {
     //
     //   PIL_PUSH_CONSTANTS Name { ... };             // CommandList::SetPushConstants data (std140, <= 128 bytes)
     //   PIL_UNIFORM_BUFFER(set, binding) Name { ... };  // UniformBuffer bound at (set, binding)
+    //   PIL_STORAGE_BUFFER(set, binding) Name { vec4 u_List[]; }; // StorageBuffer, read only (std430)
     //   PIL_TEXTURE(set, binding) sampler2D u_Name;     // combined image sampler at (set, binding)
     //   PIL_NONUNIFORM(index)                           // index into a sampler array that varies per draw/fragment
     //                                                // (OpenGL: per draw only; use constant indices to vary per fragment)

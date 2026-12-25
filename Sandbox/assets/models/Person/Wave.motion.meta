@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Person.glb",
+    "part": "Wave.motion",
+    "hash": "f382975f8e75f661"
+  },
+  "formatVersion": 1,
+  "id": "339284d2fe7fb679",
+  "type": "motion"
+}

@@ -4,6 +4,8 @@
 #include "../EditorCamera.h"
 #include "../EditorGrid.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
+#include "Pillar/ECS/Systems/MotionSystem.h"
 #include "Pillar/Renderer/Framebuffer.h"
 #include "Pillar/Renderer/Lighting2D.h"
 #include "Pillar/Renderer/PixelReadback.h"
@@ -11,9 +13,12 @@
 #include "Pillar/Application.h"
 #include <glm/glm.hpp>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 struct ImVec2;  // Forward declaration
 
@@ -83,6 +88,16 @@ namespace PillarEditor {
         void DrawWorldCircle(const glm::vec3& center, const glm::vec3& right, const glm::vec3& up, uint32_t color, float turn = 6.2831853f);
         void DrawLampShape(entt::entity entity, uint32_t color);
         void DrawCollider3DShape(entt::entity entity, uint32_t color);
+        const std::vector<glm::vec3>& GetColliderOutline(Pillar::AssetID mesh, Pillar::Collider3DType type);
+        void DrawSkeletons();
+        // A character that is selected plays its motions while it is drawn, if the user wants that.
+        void StartMotionPreview();
+        // Notes where the bones are in the picture, then puts everything back as it was.
+        void FinishMotionPreview();
+        // The object with the AnimatorComponent that this one belongs to, or none
+        Pillar::Entity GetCharacter(Pillar::Entity entity) const;
+        // Bones look like nothing, and there are many. Only the selected character shows them.
+        bool IsQuietBone(entt::entity entity) const;
         void DrawGizmoToolbar();
         void DrawEntityLabels();
         void DrawEntityNameLabel(entt::entity entity, const std::string& name);
@@ -129,8 +144,31 @@ namespace PillarEditor {
         // Display options
         bool m_ShowEntityLabels = true;
         bool m_ShowColliderGizmos = true;
+        struct ColliderOutline
+        {
+            std::weak_ptr<Pillar::Mesh> Mesh; // It was made from this one.
+            std::vector<glm::vec3> Lines;
+        };
+        std::map<std::pair<uint64_t, Pillar::Collider3DType>, ColliderOutline> m_ColliderOutlines;
         bool m_ShowRigidbodyGizmos = true;
         bool m_ShowStats = true;
+
+        // The bones of the selected character, where they are in the picture
+        struct BoneLine
+        {
+            entt::entity Bone;
+            glm::vec3 From, To; // The same for one that hangs from no other bone
+        };
+        std::vector<BoneLine> m_BoneLines;
+        struct BentBox
+        {
+            entt::entity Mesh;
+            glm::vec3 Min, Max;
+        };
+        std::vector<BentBox> m_BentBoxes; // Around meshes that are bent, in the world
+        Pillar::MotionSystem::Transforms m_BeforePreview;
+        Pillar::Entity m_SelectedCharacter;
+        bool m_IsPreviewing = false;
 
         // A click that waits for the GPU to say which object is under it
         struct Pick

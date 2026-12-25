@@ -6,7 +6,6 @@ respective authors. The SDK includes the upstream license texts under
 
 | Dependency | Pinned version | License notice |
 |---|---:|---|
-| Box2D | 2.4.2 | `box2d/LICENSE` |
 | cgltf | 1.15 | `cgltf/LICENSE` |
 | Dear ImGui | pinned docking snapshot | `imgui/LICENSE.txt` |
 | EnTT | 3.13.2 | `entt/LICENSE` |

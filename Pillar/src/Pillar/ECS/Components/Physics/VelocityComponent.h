@@ -4,7 +4,7 @@
 
 namespace Pillar {
 
-	// For Light Entities (no b2Body)
+	// For light objects that are not part of the physics (no RigidbodyComponent)
 	// Movement is simple: pos += vel * dt
 	struct VelocityComponent
 	{

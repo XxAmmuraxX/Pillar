@@ -18,7 +18,9 @@ namespace Pillar {
         Animation,
         Mesh,
         Material,
-        Prefab
+        Prefab,
+        Brain,
+        Motion
     };
 
     // Permanent name of an asset, stored in the .meta file beside it. Zero means no asset.

@@ -19,6 +19,7 @@ namespace Pillar {
                 "#define PIL_TAG(s,b) (((s) >= 0 && (s) < PIL_SET_COUNT && (b) >= 0) ? ((b)*PIL_SET_COUNT+(s)) : -2)\n"
                 "#define PIL_PUSH_CONSTANTS layout(std140, binding = " + std::to_string(OpenGLShader::PushConstantBinding) + ") uniform\n"
                 "#define PIL_UNIFORM_BUFFER(s,b) layout(std140, binding = 1+PIL_TAG(s,b)) uniform\n"
+                "#define PIL_STORAGE_BUFFER(s,b) layout(std430, binding = PIL_TAG(s,b)) readonly buffer\n"
                 "#define PIL_TEXTURE(s,b) layout(binding = PIL_TAG(s,b)) uniform\n"
                 "#define PIL_NONUNIFORM(index_) (index_)\n"
                 "#define PIL_VERTEX_INDEX gl_VertexID\n";
@@ -66,6 +67,20 @@ namespace Pillar {
             const auto tag = static_cast<uint32_t>(values[0] - 1);
             m_Resources.push_back({ tag % sets, tag / sets, DescriptorType::UniformBuffer, stages, bufferSlot, 1, size });
             glUniformBlockBinding(m_RendererID, i, bufferSlot++);
+        }
+
+        GLint lists = 0;
+        glGetProgramInterfaceiv(m_RendererID, GL_SHADER_STORAGE_BLOCK, GL_ACTIVE_RESOURCES, &lists);
+        for (GLint i = 0; i < lists; ++i)
+        {
+            constexpr GLenum props[] = { GL_BUFFER_BINDING, GL_BUFFER_DATA_SIZE,
+                GL_REFERENCED_BY_VERTEX_SHADER, GL_REFERENCED_BY_FRAGMENT_SHADER };
+            GLint values[4]{};
+            glGetProgramResourceiv(m_RendererID, GL_SHADER_STORAGE_BLOCK, i, 4, props, 4, nullptr, values);
+            const auto tag = static_cast<uint32_t>(values[0]);
+            m_Resources.push_back({ tag % sets, tag / sets, DescriptorType::StorageBuffer, Stages(values[2], values[3]),
+                                    static_cast<uint32_t>(i), 1, static_cast<uint32_t>(values[1]) });
+            glShaderStorageBlockBinding(m_RendererID, i, i);
         }
 
         GLint uniforms = 0;

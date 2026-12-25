@@ -15,6 +15,9 @@ add_executable(PillarEditor
     src/Panels/SceneHierarchyPanel.cpp
     src/Panels/InspectorPanel.cpp
     src/Panels/InspectorPanel3D.cpp
+    src/Panels/InspectorPanelCreatures.cpp
+    src/Panels/InspectorPanelMotions.cpp
+    src/Panels/CreaturePanel.cpp
     src/Panels/ViewportPanel.cpp
     src/Panels/ViewportPanel3D.cpp
     src/Panels/ContentBrowserPanel.cpp

@@ -164,6 +164,11 @@ namespace Pillar {
         return std::make_shared<OpenGLUniformBuffer>(*this, size);
     }
 
+    std::shared_ptr<StorageBuffer> OpenGLGraphicsDevice::CreateStorageBuffer(uint32_t size)
+    {
+        return size ? std::make_shared<OpenGLStorageBuffer>(*this, size) : nullptr;
+    }
+
     std::shared_ptr<Texture2D> OpenGLGraphicsDevice::CreateTexture2D(uint32_t width, uint32_t height, const TextureSettings& settings)
     {
         return std::make_shared<OpenGLTexture2D>(width, height, settings);

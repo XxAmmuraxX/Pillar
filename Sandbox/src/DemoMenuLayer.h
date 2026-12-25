@@ -50,7 +50,7 @@ public:
 			{
 				m_SwitchCallback(2);
 			}
-			ImGui::TextWrapped("Stress test for Box2D physics. Spawn hundreds of physics bodies with collision detection.");
+			ImGui::TextWrapped("Stress test for the 2D physics. Spawn hundreds of physics bodies with collision detection.");
 		}
 		else
 		{

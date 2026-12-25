@@ -27,7 +27,7 @@ namespace Pillar {
         };
         Memory s_Known;
         std::vector<Values<2>> s_Textures;
-        std::vector<Values<3>> s_Uniforms;
+        std::vector<Values<3>> s_Uniforms, s_Storage;
 
         // True if OpenGL has to be told.
         template<size_t Count>
@@ -67,6 +67,7 @@ namespace Pillar {
         s_Known = {};
         s_Textures.clear();
         s_Uniforms.clear();
+        s_Storage.clear();
     }
 
     void OpenGLState::BindFramebuffer(uint32_t framebuffer)
@@ -190,6 +191,12 @@ namespace Pillar {
     {
         if (Changes(At(s_Uniforms, slot), { buffer, offset, size }))
             glBindBufferRange(GL_UNIFORM_BUFFER, slot, buffer, offset, size);
+    }
+
+    void OpenGLState::BindStorage(uint32_t slot, uint32_t buffer, uint32_t offset, uint32_t size)
+    {
+        if (Changes(At(s_Storage, slot), { buffer, offset, size }))
+            glBindBufferRange(GL_SHADER_STORAGE_BUFFER, slot, buffer, offset, size);
     }
 
 }

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Person.glb",
+    "part": "PersonColours.png",
+    "hash": "76ca131e05429ea0"
+  },
+  "formatVersion": 1,
+  "id": "fb7b151792e77a07",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "pixelArt",
+    "compress": false
+  }
+}

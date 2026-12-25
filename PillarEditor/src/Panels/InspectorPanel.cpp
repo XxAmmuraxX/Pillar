@@ -21,8 +21,14 @@
 #include "Pillar/ECS/Components/Rendering/ShadowCaster2DComponent.h"
 #include "Pillar/ECS/Components/Physics/VelocityComponent.h"
 #include "Pillar/ECS/Components/Physics/RigidbodyComponent.h"
+#include "Pillar/ECS/Components/Creatures/PersonComponent.h"
+#include "Pillar/ECS/Components/Physics/CharacterComponent.h"
 #include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
 #include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
+#include "Pillar/ECS/Components/Physics/JointComponent.h"
+#include "Pillar/ECS/Components/Creatures/CreatureComponent.h"
+#include "Pillar/ECS/Components/Motion/AnimatorComponent.h"
+#include "Pillar/ECS/Components/Motion/FeetComponent.h"
 #include "Pillar/ECS/Components/Physics/ColliderComponent.h"
 #include "Pillar/ECS/Components/Gameplay/BulletComponent.h"
 #include "Pillar/ECS/Components/Gameplay/XPGemComponent.h"
@@ -251,6 +257,22 @@ namespace PillarEditor {
             DrawRigidbody3DComponent(entity);
         if (entity.HasComponent<Pillar::Collider3DComponent>())
             DrawCollider3DComponent(entity);
+        if (entity.HasComponent<Pillar::CharacterComponent>())
+            DrawCharacterComponent(entity);
+        if (entity.HasComponent<Pillar::JointComponent>())
+            DrawJointComponent(entity);
+        if (entity.HasComponent<Pillar::CreatureComponent>())
+            DrawCreatureComponent(entity);
+        if (entity.HasComponent<Pillar::MuscleComponent>())
+            DrawMuscleComponent(entity);
+        if (entity.HasComponent<Pillar::LegComponent>())
+            DrawLegComponent(entity);
+        if (entity.HasComponent<Pillar::AnimatorComponent>())
+            DrawAnimatorComponent(entity);
+        if (entity.HasComponent<Pillar::FeetComponent>())
+            DrawFeetComponent(entity);
+        if (entity.HasComponent<Pillar::PersonComponent>())
+            DrawPersonComponent(entity);
 
         // Bullet Component
         if (entity.HasComponent<Pillar::BulletComponent>())
@@ -1802,6 +1824,7 @@ namespace PillarEditor {
         {
             auto& rb = entity.GetComponent<Pillar::RigidbodyComponent>();
             bool isPlaying = m_EditorLayer && m_EditorLayer->GetEditorState() == EditorState::Play;
+            Pillar::PhysicsSystem* physics = isPlaying ? entity.GetScene()->GetPhysicsSystem() : nullptr;
 
             // === HELP BUTTON ===
             ImGui::SameLine();
@@ -1829,7 +1852,6 @@ namespace PillarEditor {
                 
                 ImGui::TextColored(ImVec4(1.0f, 0.9f, 0.3f, 1.0f), "Common Issues:");
                 ImGui::BulletText("No collision? Add a Collider component");
-                ImGui::BulletText("Objects fall through? Enable Bullet Mode");
                 ImGui::BulletText("Too bouncy? Increase damping values");
                 ImGui::BulletText("Won't rotate? Disable Fixed Rotation");
                 ImGui::Spacing();
@@ -1844,7 +1866,7 @@ namespace PillarEditor {
             }
 
             // === PERFORMANCE INDICATORS (Play Mode Only) ===
-            if (isPlaying)
+            if (physics)
             {
                 ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.15f, 0.1f, 0.25f, 0.7f));
                 if (ImGui::BeginChild("PerfIndicators", ImVec2(0, 60), true))
@@ -1852,48 +1874,13 @@ namespace PillarEditor {
                     ImGui::TextDisabled("Performance Metrics");
                     ImGui::Spacing();
                     
-                    // Count bodies in scene
-                    auto scene = m_EditorLayer->GetActiveScene();
-                    auto view = scene->GetRegistry().view<Pillar::RigidbodyComponent>();
-                    int totalBodies = 0;
-                    int awakeBodies = 0;
-                    int sleepingBodies = 0;
-                    int inactiveBodies = 0;
-                    
-                    for (auto entityID : view)
-                    {
-                        auto& component = view.get<Pillar::RigidbodyComponent>(entityID);
-                        if (component.Body)
-                        {
-                            totalBodies++;
-                            if (!component.Body->IsEnabled())
-                                inactiveBodies++;
-                            else if (component.Body->IsAwake())
-                                awakeBodies++;
-                            else
-                                sleepingBodies++;
-                        }
-                    }
-                    
-                    ImGui::Columns(3);
-                    ImGui::Text("Total Bodies: %d", totalBodies);
-                    ImGui::NextColumn();
-                    ImGui::TextColored(ImVec4(0.3f, 0.9f, 0.3f, 1.0f), "Awake: %d", awakeBodies);
-                    ImGui::NextColumn();
-                    ImGui::TextColored(ImVec4(0.6f, 0.6f, 0.6f, 1.0f), "Sleeping: %d", sleepingBodies);
-                    ImGui::Columns(1);
-                    
-                    if (inactiveBodies > 0)
-                    {
-                        ImGui::TextColored(ImVec4(0.9f, 0.4f, 0.4f, 1.0f), "Inactive: %d", inactiveBodies);
-                    }
-                    
-                    // Performance tip
-                    if (sleepingBodies > 0)
-                    {
-                        ImGui::SameLine();
-                        ImGui::TextDisabled("(✓ Sleeping bodies save CPU)");
-                    }
+                    // Flat and 3D objects are in the same physics, so this counts both.
+                    const auto& stats = physics->GetStats();
+                    ImGui::Text("Total Bodies: %u", stats.Bodies);
+                    ImGui::SameLine();
+                    ImGui::TextColored(ImVec4(0.3f, 0.9f, 0.3f, 1.0f), "Awake: %u", stats.AwakeBodies);
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("%.2f ms", stats.TotalMilliseconds);
                 }
                 ImGui::EndChild();
                 ImGui::PopStyleColor();
@@ -1904,10 +1891,10 @@ namespace PillarEditor {
             }
 
             // === BODY STATE INDICATOR (Play Mode Only) ===
-            if (isPlaying && rb.Body)
+            if (physics)
             {
-                bool isAwake = rb.Body->IsAwake();
-                bool isEnabled = rb.Body->IsEnabled();
+                bool isAwake = physics->IsAwake(entity);
+                bool isEnabled = rb.IsEnabled;
                 
                 ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.1f, 0.12f, 0.15f, 0.8f));
                 if (ImGui::BeginChild("BodyState", ImVec2(0, 50), true))
@@ -1939,24 +1926,19 @@ namespace PillarEditor {
                     ImGui::Spacing();
                     if (isEnabled)
                     {
-                        if (isAwake)
-                        {
-                            if (ImGui::SmallButton("Allow Sleep"))
-                                rb.Body->SetSleepingAllowed(true);
-                        }
-                        else
+                        if (!isAwake && rb.BodyType != Pillar::BodyType::Static)
                         {
                             if (ImGui::SmallButton("Wake Up"))
-                                rb.Body->SetAwake(true);
+                                physics->WakeUp(entity);
+                            ImGui::SameLine();
                         }
-                        ImGui::SameLine();
                         if (ImGui::SmallButton("Disable"))
-                            rb.Body->SetEnabled(false);
+                            rb.IsEnabled = false;
                     }
                     else
                     {
                         if (ImGui::SmallButton("Enable"))
-                            rb.Body->SetEnabled(true);
+                            rb.IsEnabled = true;
                     }
                 }
                 ImGui::EndChild();
@@ -1984,18 +1966,12 @@ namespace PillarEditor {
 
                 if (ImGui::Button("Player", ImVec2(buttonWidth, 0)))
                 {
-                    rb.BodyType = b2_dynamicBody;
+                    rb.BodyType = Pillar::BodyType::Dynamic;
                     rb.FixedRotation = true;
                     rb.GravityScale = 1.0f;
                     rb.LinearDamping = 0.5f;
                     rb.AngularDamping = 0.5f;
-                    rb.IsBullet = false;
                     rb.IsEnabled = true;
-                    if (rb.Body) {
-                        rb.Body->SetLinearDamping(0.5f);
-                        rb.Body->SetAngularDamping(0.5f);
-                        rb.Body->SetBullet(false);
-                    }
                 }
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("Dynamic body for player characters\nFixed rotation, moderate damping");
@@ -2003,18 +1979,12 @@ namespace PillarEditor {
                 ImGui::SameLine();
                 if (ImGui::Button("Enemy", ImVec2(buttonWidth, 0)))
                 {
-                    rb.BodyType = b2_dynamicBody;
+                    rb.BodyType = Pillar::BodyType::Dynamic;
                     rb.FixedRotation = false;
                     rb.GravityScale = 1.0f;
                     rb.LinearDamping = 0.3f;
                     rb.AngularDamping = 0.3f;
-                    rb.IsBullet = false;
                     rb.IsEnabled = true;
-                    if (rb.Body) {
-                        rb.Body->SetLinearDamping(0.3f);
-                        rb.Body->SetAngularDamping(0.3f);
-                        rb.Body->SetBullet(false);
-                    }
                 }
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("Dynamic body for enemies\nCan rotate, light damping");
@@ -2022,37 +1992,25 @@ namespace PillarEditor {
                 ImGui::SameLine();
                 if (ImGui::Button("Projectile", ImVec2(buttonWidth, 0)))
                 {
-                    rb.BodyType = b2_dynamicBody;
+                    rb.BodyType = Pillar::BodyType::Dynamic;
                     rb.FixedRotation = false;
                     rb.GravityScale = 0.0f;
                     rb.LinearDamping = 0.0f;
                     rb.AngularDamping = 0.0f;
-                    rb.IsBullet = true;
                     rb.IsEnabled = true;
-                    if (rb.Body) {
-                        rb.Body->SetLinearDamping(0.0f);
-                        rb.Body->SetAngularDamping(0.0f);
-                        rb.Body->SetBullet(true);
-                    }
                 }
                 if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Fast-moving projectile\nNo gravity, bullet mode enabled");
+                    ImGui::SetTooltip("Fast-moving projectile\nNo gravity");
 
                 // Row 2: Crate, Platform, Wall
                 if (ImGui::Button("Crate", ImVec2(buttonWidth, 0)))
                 {
-                    rb.BodyType = b2_dynamicBody;
+                    rb.BodyType = Pillar::BodyType::Dynamic;
                     rb.FixedRotation = false;
                     rb.GravityScale = 1.0f;
                     rb.LinearDamping = 0.1f;
                     rb.AngularDamping = 0.1f;
-                    rb.IsBullet = false;
                     rb.IsEnabled = true;
-                    if (rb.Body) {
-                        rb.Body->SetLinearDamping(0.1f);
-                        rb.Body->SetAngularDamping(0.1f);
-                        rb.Body->SetBullet(false);
-                    }
                 }
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("Physics object like boxes/barrels\nFully simulated with slight damping");
@@ -2060,18 +2018,12 @@ namespace PillarEditor {
                 ImGui::SameLine();
                 if (ImGui::Button("Platform", ImVec2(buttonWidth, 0)))
                 {
-                    rb.BodyType = b2_kinematicBody;
+                    rb.BodyType = Pillar::BodyType::Kinematic;
                     rb.FixedRotation = true;
                     rb.GravityScale = 0.0f;
                     rb.LinearDamping = 0.0f;
                     rb.AngularDamping = 0.0f;
-                    rb.IsBullet = false;
                     rb.IsEnabled = true;
-                    if (rb.Body) {
-                        rb.Body->SetLinearDamping(0.0f);
-                        rb.Body->SetAngularDamping(0.0f);
-                        rb.Body->SetBullet(false);
-                    }
                 }
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("Moving platform\nKinematic body, script-controlled");
@@ -2079,18 +2031,12 @@ namespace PillarEditor {
                 ImGui::SameLine();
                 if (ImGui::Button("Wall", ImVec2(buttonWidth, 0)))
                 {
-                    rb.BodyType = b2_staticBody;
+                    rb.BodyType = Pillar::BodyType::Static;
                     rb.FixedRotation = true;
                     rb.GravityScale = 1.0f;
                     rb.LinearDamping = 0.0f;
                     rb.AngularDamping = 0.0f;
-                    rb.IsBullet = false;
                     rb.IsEnabled = true;
-                    if (rb.Body) {
-                        rb.Body->SetLinearDamping(0.0f);
-                        rb.Body->SetAngularDamping(0.0f);
-                        rb.Body->SetBullet(false);
-                    }
                 }
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("Static immovable object\nWalls, floors, terrain");
@@ -2119,8 +2065,7 @@ namespace PillarEditor {
             ImGui::PushItemWidth(-1);
             if (ImGui::Combo("##BodyType", &currentType, bodyTypes, 3))
             {
-                rb.BodyType = static_cast<b2BodyType>(currentType);
-                // Body recreation needed - will happen automatically in physics system
+                rb.BodyType = static_cast<Pillar::BodyType>(currentType);
             }
             ImGui::PopItemWidth();
             ImGui::Columns(1);
@@ -2128,9 +2073,9 @@ namespace PillarEditor {
             // Body type description
             ImGui::Indent();
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.6f, 0.6f, 0.6f, 1.0f));
-            if (rb.BodyType == b2_staticBody)
+            if (rb.BodyType == Pillar::BodyType::Static)
                 ImGui::TextWrapped("🧱 Static: Zero velocity, infinite mass, doesn't move");
-            else if (rb.BodyType == b2_kinematicBody)
+            else if (rb.BodyType == Pillar::BodyType::Kinematic)
                 ImGui::TextWrapped("🎮 Kinematic: Can be moved via velocity, not affected by forces");
             else
                 ImGui::TextWrapped("⚙ Dynamic: Fully physics-simulated, affected by forces and gravity");
@@ -2143,7 +2088,7 @@ namespace PillarEditor {
             bool hasWarnings = false;
             
             // Check if dynamic body has no collider
-            if (rb.BodyType == b2_dynamicBody && !entity.HasComponent<Pillar::ColliderComponent>())
+            if (rb.BodyType == Pillar::BodyType::Dynamic && !entity.HasComponent<Pillar::ColliderComponent>())
             {
                 hasWarnings = true;
                 ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.3f, 0.2f, 0.0f, 0.6f));
@@ -2160,7 +2105,7 @@ namespace PillarEditor {
             }
             
             // Check if kinematic body has collider with density (unnecessary)
-            if (isPlaying && rb.BodyType == b2_kinematicBody && entity.HasComponent<Pillar::ColliderComponent>())
+            if (isPlaying && rb.BodyType == Pillar::BodyType::Kinematic && entity.HasComponent<Pillar::ColliderComponent>())
             {
                 auto& collider = entity.GetComponent<Pillar::ColliderComponent>();
                 if (collider.Density > 0.0f)
@@ -2181,7 +2126,7 @@ namespace PillarEditor {
             }
             
             // Info tooltip if body is sleeping
-            if (isPlaying && rb.Body && !rb.Body->IsAwake() && rb.Body->IsEnabled())
+            if (physics && rb.IsEnabled && rb.BodyType != Pillar::BodyType::Static && !physics->IsAwake(entity))
             {
                 ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.1f, 0.25f, 0.15f, 0.6f));
                 if (ImGui::BeginChild("Info_Sleeping", ImVec2(0, 50), true))
@@ -2251,9 +2196,7 @@ namespace PillarEditor {
                 ImGui::SetTooltip("Reduces linear velocity over time\n0 = no damping, higher = more resistance");
             ImGui::NextColumn();
             ImGui::PushItemWidth(-1);
-            bool linearDampingChanged = ImGui::DragFloat("##LinearDamping", &rb.LinearDamping, 0.01f, 0.0f, 5.0f, "%.2f");
-            if (linearDampingChanged && rb.Body)
-                rb.Body->SetLinearDamping(rb.LinearDamping);
+            ImGui::DragFloat("##LinearDamping", &rb.LinearDamping, 0.01f, 0.0f, 5.0f, "%.2f");
             ImGui::PopItemWidth();
             ImGui::Columns(1);
 
@@ -2262,22 +2205,18 @@ namespace PillarEditor {
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2, 2));
             if (ImGui::SmallButton("None (0)")) { 
                 rb.LinearDamping = 0.0f;
-                if (rb.Body) rb.Body->SetLinearDamping(0.0f);
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Light (0.5)")) { 
                 rb.LinearDamping = 0.5f;
-                if (rb.Body) rb.Body->SetLinearDamping(0.5f);
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Heavy (2.0)")) { 
                 rb.LinearDamping = 2.0f;
-                if (rb.Body) rb.Body->SetLinearDamping(2.0f);
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Water (5.0)")) { 
                 rb.LinearDamping = 5.0f;
-                if (rb.Body) rb.Body->SetLinearDamping(5.0f);
             }
             ImGui::PopStyleVar();
             ImGui::Unindent();
@@ -2292,9 +2231,7 @@ namespace PillarEditor {
                 ImGui::SetTooltip("Reduces rotational velocity over time\n0 = no damping, higher = more resistance");
             ImGui::NextColumn();
             ImGui::PushItemWidth(-1);
-            bool angularDampingChanged = ImGui::DragFloat("##AngularDamping", &rb.AngularDamping, 0.01f, 0.0f, 5.0f, "%.2f");
-            if (angularDampingChanged && rb.Body)
-                rb.Body->SetAngularDamping(rb.AngularDamping);
+            ImGui::DragFloat("##AngularDamping", &rb.AngularDamping, 0.01f, 0.0f, 5.0f, "%.2f");
             ImGui::PopItemWidth();
             ImGui::Columns(1);
 
@@ -2303,22 +2240,18 @@ namespace PillarEditor {
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2, 2));
             if (ImGui::SmallButton("None##Ang (0)")) { 
                 rb.AngularDamping = 0.0f;
-                if (rb.Body) rb.Body->SetAngularDamping(0.0f);
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Light##Ang (0.5)")) { 
                 rb.AngularDamping = 0.5f;
-                if (rb.Body) rb.Body->SetAngularDamping(0.5f);
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Heavy##Ang (2.0)")) { 
                 rb.AngularDamping = 2.0f;
-                if (rb.Body) rb.Body->SetAngularDamping(2.0f);
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Water##Ang (5.0)")) { 
                 rb.AngularDamping = 5.0f;
-                if (rb.Body) rb.Body->SetAngularDamping(5.0f);
             }
             ImGui::PopStyleVar();
             ImGui::Unindent();
@@ -2333,73 +2266,34 @@ namespace PillarEditor {
             ImGui::Columns(2);
             ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL);
             
-            ImGui::Text("Bullet Mode");
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("🚀 Enable continuous collision detection\nPrevents fast objects from tunneling through thin walls\nUse for bullets, projectiles, or high-speed objects");
-            ImGui::NextColumn();
-            bool bulletChanged = ImGui::Checkbox("##IsBullet", &rb.IsBullet);
-            if (bulletChanged && rb.Body)
-                rb.Body->SetBullet(rb.IsBullet);
-            ImGui::Columns(1);
-
-            // Velocity warning for bullet mode
-            if (!rb.IsBullet && isPlaying && rb.Body && rb.BodyType == b2_dynamicBody)
-            {
-                b2Vec2 linearVel = rb.Body->GetLinearVelocity();
-                float speed = linearVel.Length();
-                if (speed > 20.0f) // Threshold for "fast" objects
-                {
-                    ImGui::Indent();
-                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.8f, 0.0f, 1.0f));
-                    ImGui::TextWrapped("⚠ High velocity detected! Consider enabling Bullet Mode.");
-                    ImGui::PopStyleColor();
-                    ImGui::Unindent();
-                }
-            }
-
-            ImGui::Spacing();
-
-            ImGui::Columns(2);
-            ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL);
-            
             ImGui::Text("Enabled");
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Temporarily disable physics simulation\nUseful for cutscenes or special states");
             ImGui::NextColumn();
-            bool enabledChanged = ImGui::Checkbox("##IsEnabled", &rb.IsEnabled);
-            if (enabledChanged && rb.Body)
-                rb.Body->SetEnabled(rb.IsEnabled);
+            ImGui::Checkbox("##IsEnabled", &rb.IsEnabled);
             ImGui::Columns(1);
 
-            // === MASS & INERTIA INFO (Play Mode Only) ===
-            if (isPlaying && rb.Body)
+            // === MASS INFO (Play Mode Only) ===
+            if (physics)
             {
                 ImGui::Spacing();
                 ImGui::Separator();
                 ImGui::Spacing();
 
-                ImGui::TextDisabled("Mass & Inertia");
+                ImGui::TextDisabled("Mass");
                 
                 ImGui::Indent();
-                float mass = rb.Body->GetMass();
-                float inertia = rb.Body->GetInertia();
-                b2Vec2 centerOfMass = rb.Body->GetWorldCenter();
+                const float mass = physics->GetMass(entity);
+                const glm::vec3 centerOfMass = physics->GetCenterOfMass(entity);
 
                 ImGui::Columns(2);
                 ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL);
                 
                 ImGui::Text("Mass");
                 if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Computed from fixture densities");
+                    ImGui::SetTooltip("Computed from the size and density of the collider");
                 ImGui::NextColumn();
                 ImGui::TextDisabled("%.2f kg", mass);
-                
-                ImGui::NextColumn();
-                ImGui::Text("Inertia");
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Rotational mass");
-                ImGui::NextColumn();
-                ImGui::TextDisabled("%.2f", inertia);
                 
                 ImGui::NextColumn();
                 ImGui::Text("Center of Mass");
@@ -2411,7 +2305,7 @@ namespace PillarEditor {
             }
 
             // === VELOCITY CONTROLS (Play Mode Only) ===
-            if (isPlaying && rb.Body && rb.BodyType == b2_dynamicBody)
+            if (physics && rb.BodyType == Pillar::BodyType::Dynamic)
             {
                 ImGui::Spacing();
                 ImGui::Separator();
@@ -2422,9 +2316,8 @@ namespace PillarEditor {
                 ImGui::Indent();
                 
                 // Linear velocity
-                b2Vec2 linearVel = rb.Body->GetLinearVelocity();
-                glm::vec2 linearVelGlm(linearVel.x, linearVel.y);
-                float linearSpeed = glm::length(linearVelGlm);
+                const glm::vec2 linearVel(physics->GetLinearVelocity(entity));
+                const float linearSpeed = glm::length(linearVel);
 
                 ImGui::Columns(2);
                 ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL);
@@ -2444,7 +2337,7 @@ namespace PillarEditor {
                 ImGui::Columns(1);
 
                 // Angular velocity
-                float angularVel = rb.Body->GetAngularVelocity();
+                const float angularVel = physics->GetAngularVelocity(entity).z;
 
                 ImGui::Columns(2);
                 ImGui::SetColumnWidth(0, Inspector::COLUMN_WIDTH_LABEL);
@@ -2462,8 +2355,8 @@ namespace PillarEditor {
                 
                 if (ImGui::SmallButton("Reset Velocity"))
                 {
-                    rb.Body->SetLinearVelocity(b2Vec2(0.0f, 0.0f));
-                    rb.Body->SetAngularVelocity(0.0f);
+                    physics->SetLinearVelocity(entity, glm::vec2(0.0f));
+                    physics->SetAngularVelocity(entity, 0.0f);
                 }
                 ImGui::SameLine();
                 
@@ -2482,7 +2375,7 @@ namespace PillarEditor {
                 
                 if (ImGui::SmallButton("Apply"))
                 {
-                    rb.Body->ApplyLinearImpulseToCenter(b2Vec2(impulseX, impulseY), true);
+                    physics->AddImpulse(entity, glm::vec2(impulseX, impulseY));
                 }
                 
                 if (ImGui::IsItemHovered())
@@ -2495,7 +2388,7 @@ namespace PillarEditor {
             ImGui::Spacing();
 
             // Info box
-            if (rb.Body)
+            if (physics)
             {
                 ImGui::Spacing();
                 ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.1f, 0.15f, 0.1f, 0.8f));
@@ -2724,7 +2617,7 @@ namespace PillarEditor {
                 ImGui::Spacing();
 
                 // Add vertex button
-                if (collider.Vertices.size() < 8)
+                if (collider.Vertices.size() < Pillar::ColliderComponent::MaxVertices)
                 {
                     if (ImGui::Button("+ Add Vertex", ImVec2(-1, 0)))
                     {
@@ -2734,7 +2627,7 @@ namespace PillarEditor {
                 }
                 else
                 {
-                    ImGui::TextDisabled("⚠ Max 8 vertices (Box2D limit)");
+                    ImGui::TextDisabled("⚠ Max %d vertices", static_cast<int>(Pillar::ColliderComponent::MaxVertices));
                 }
 
                 // Validation warnings
@@ -2993,6 +2886,9 @@ namespace PillarEditor {
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("Solid, but fixed in place: floors, walls and scenery");
             }
+
+            DrawAddCreatureParts(entity);
+            DrawAddMotionParts(entity);
 
             if (!entity.HasComponent<Pillar::BulletComponent>())
             {
@@ -3849,7 +3745,15 @@ namespace PillarEditor {
     template bool InspectorPanel::DrawComponentHeader<Pillar::RigidbodyComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::ColliderComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::Rigidbody3DComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::CharacterComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::Collider3DComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::JointComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::CreatureComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::LegComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::MuscleComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::PersonComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::AnimatorComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::FeetComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::Light2DComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::ShadowCaster2DComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::BulletComponent>(const char*, Pillar::Entity, bool);

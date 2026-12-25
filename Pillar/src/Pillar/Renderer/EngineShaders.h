@@ -32,6 +32,8 @@ namespace Pillar {
         { "LightCompositeFragment", ShaderStage::Fragment, EmbeddedShaders::LightCompositeFragment },
         { "MeshVertex", ShaderStage::Vertex, EmbeddedShaders::MeshVertex },
         { "MeshNumberVertex", ShaderStage::Vertex, EmbeddedShaders::MeshNumberVertex },
+        { "BentMeshVertex", ShaderStage::Vertex, EmbeddedShaders::BentMeshVertex },
+        { "BentMeshNumberVertex", ShaderStage::Vertex, EmbeddedShaders::BentMeshNumberVertex },
         { "MeshSolidFragment", ShaderStage::Fragment, EmbeddedShaders::MeshSolidFragment },
         { "MeshCutoutFragment", ShaderStage::Fragment, EmbeddedShaders::MeshCutoutFragment },
         { "MeshSeeThroughFragment", ShaderStage::Fragment, EmbeddedShaders::MeshSeeThroughFragment },
@@ -42,6 +44,8 @@ namespace Pillar {
         { "MeshShadowVertex", ShaderStage::Vertex, EmbeddedShaders::MeshShadowVertex },
         { "MeshShadowFragment", ShaderStage::Fragment, EmbeddedShaders::MeshShadowFragment },
         { "MeshShadowCutoutVertex", ShaderStage::Vertex, EmbeddedShaders::MeshShadowCutoutVertex },
+        { "BentMeshShadowVertex", ShaderStage::Vertex, EmbeddedShaders::BentMeshShadowVertex },
+        { "BentMeshShadowCutoutVertex", ShaderStage::Vertex, EmbeddedShaders::BentMeshShadowCutoutVertex },
         { "MeshShadowCutoutFragment", ShaderStage::Fragment, EmbeddedShaders::MeshShadowCutoutFragment },
     };
 
