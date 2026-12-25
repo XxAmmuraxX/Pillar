@@ -1,6 +1,7 @@
 # The Brood: a demo of two kinds of creatures and of everything that moves them. See README.md.
 # Everything but the program itself is a library, so that the tests can use it as well.
 add_library(BroodParts STATIC
+    src/Anchors.cpp
     src/Birth.cpp
     src/BroodBody.cpp
     src/BroodVoices.cpp

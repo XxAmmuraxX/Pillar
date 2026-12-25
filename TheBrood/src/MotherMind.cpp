@@ -20,7 +20,7 @@ const MotherMind::Gait& MotherMind::GetGait(MotherMode mode)
 {
 	static const std::array<Gait, 7> gaits{ {
 		// Height spread speed step  lift  firm  turn  breaths depth still
-		{ 0.40f, 0.50f, 0.0f, 1.20f, 0.06f, 0.7f, 0.20f, 4.5f, 1.60f, 1.0f },
+		{ 0.40f, 0.55f, 0.0f, 1.20f, 0.06f, 0.7f, 0.20f, 4.5f, 1.60f, 1.0f },
 		{ 0.88f, 1.00f, 1.8f, 1.05f, 0.13f, 0.9f, 0.30f, 8.0f, 1.00f, 1.0f },
 		{ 0.50f, 1.12f, 1.3f, 1.10f, 0.08f, 0.9f, 0.25f, 7.0f, 0.80f, 1.0f },
 		{ 0.80f, 1.08f, 1.2f, 1.05f, 0.12f, 0.8f, 0.30f, 5.0f, 0.60f, 1.0f },
@@ -35,6 +35,7 @@ void MotherMind::Wake(Stage& stage, MotherBody& body)
 {
 	m_Stage = &stage;
 	m_Body = &body;
+	m_Anchors.Wake(stage, body);
 	m_Now = GetGait(m_Mode);
 	LookAhead();
 }
@@ -146,11 +147,33 @@ void MotherMind::Update(float dt)
 	if (!m_Body || !m_Body->Walker)
 		return;
 	m_ModeTime += dt;
+	HoldOn();
 	UpdateGait(dt);
 	UpdateWay(dt);
 	UpdateEyes(dt);
 	UpdateHands(dt);
 	Sleep(dt);
+}
+
+// Her limbs take hold of the roofs on both sides when she wants to hang, and of the wall before which she stands when she
+// looks into a window.
+void MotherMind::HoldOn()
+{
+	const bool looksIn = m_Mode == MotherMode::Investigate && ((m_Close && !m_Close->IsSomebody && m_CloseTime > 0.0f) || m_Reaching);
+	if (m_Mode == MotherMode::Birth && m_IsThere && m_ModeTime > 0.4f)
+		m_Anchors.HangBetweenRoofs();
+	else if (looksIn)
+	{
+		const Window& at = m_Reaching ? m_Reaching->At : m_Close->At;
+		m_Anchors.LeanOn(at.Place, at.Normal);
+	}
+	else
+		m_Anchors.LetGo();
+	m_Anchors.Update();
+	if (m_Mode != MotherMode::Birth)
+		m_Hangs = false;
+	else if (m_ModeTime > 1.5f && !m_Anchors.IsLooking() && (m_Anchors.GetWanted() < 5 || m_Anchors.GetHeld() + 1 >= m_Anchors.GetWanted()))
+		m_Hangs = true; // If there is nothing to hold on to, she kneels down.
 }
 
 // Her head lies on the ground beside her, with a hand on its cheek and shut eyes. From far away nobody would think that
@@ -197,7 +220,7 @@ void MotherMind::UpdateGait(float dt)
 	auto& walk = m_Body->Walk();
 	float height = m_Now.Height;
 	if (m_Mode == MotherMode::Birth)
-		height = glm::mix(0.66f, 0.47f, Lowers) - 0.05f * Strains;
+		height = m_Hangs ? glm::mix(0.66f, 0.47f, Lowers) - 0.05f * Strains : 0.88f;
 	if (m_Close) // Low enough for her neck to get there. Its root is 14 metres up when she stands.
 	{
 		// Upside down, her neck has to come up from below.

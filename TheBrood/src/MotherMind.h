@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Anchors.h"
 #include "MotherBody.h"
 #include "Stage.h"
 
@@ -16,7 +17,7 @@ enum class MotherMode
 	Investigate, // Stands in front of something, lowers her head to it and feels it with her long hands
 	Climb,       // Over houses
 	Hunt,        // Low, and terribly fast
-	Birth        // Hangs between what her limbs hold on to
+	Birth        // Hangs between the houses that her limbs hold on to
 };
 const char* GetName(MotherMode mode);
 
@@ -92,6 +93,7 @@ private:
 	void UpdateEyes(float dt);
 	void UpdateHands(float dt);
 	void Sleep(float dt); // Curls up while she rests
+	void HoldOn();
 
 	Stage* m_Stage = nullptr;
 	MotherBody* m_Body = nullptr;
@@ -100,6 +102,8 @@ private:
 	Gait m_Now{};
 	float m_Speed = 0.0f;
 	float m_Sleep = 0.0f; // 0 is awake, 1 fast asleep
+	Anchors m_Anchors;
+	bool m_Hangs = false; // Enough of her limbs have a hold, so she can let herself down.
 
 	std::optional<glm::vec3> m_Goal;
 	glm::vec3 m_Facing{ 0.0f };
