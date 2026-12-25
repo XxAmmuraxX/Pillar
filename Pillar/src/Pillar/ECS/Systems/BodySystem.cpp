@@ -727,15 +727,21 @@ namespace Pillar {
 		// A hand without fingers points the way the lower arm does.
 		const glm::vec3 last = NormalOr(arm.BuiltTurns[arm.Count - 1] * arm.BuiltLocal, NormalOr(arm.BuiltPlace - arm.Shoulder, BuiltUp));
 		arm.Way = NormalOr(arm.Bones.GuessWay(), toHand * last);
-		glm::vec3 palm = wish.Palm;
-		if (glm::length(palm) < 1e-4f)
-			palm = arm.Bones.GuessPalm();
-		if (glm::length(palm) < 1e-4f)
-			palm = toHand * glm::vec3(0.0f, -1.0f, 0.0f);
-		palm = Across(palm, arm.Way);
-		if (glm::length(palm) < 0.1f)
-			palm = Across(toHand * BuiltAhead, arm.Way);
-		arm.Palm = NormalOr(palm, glm::normalize(glm::cross(arm.Way, std::abs(arm.Way.x) < 0.9f ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 1.0f, 0.0f))));
+		const auto sideOf = [](const glm::vec3& way) { return glm::normalize(glm::cross(way, std::abs(way.x) < 0.9f ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 1.0f, 0.0f))); };
+		if (glm::length(wish.Palm) > 1e-4f)
+		{
+			arm.Palm = glm::normalize(wish.Palm);
+			arm.Way = NormalOr(Across(arm.Way, arm.Palm), sideOf(arm.Palm));
+		}
+		else
+		{
+			// Fingers bend towards the palm. Those that are straight don't say anything, but most palms look down.
+			glm::vec3 palm = Across(arm.Bones.GuessPalm(), arm.Way);
+			for (const glm::vec3& other : { glm::vec3(0.0f, -1.0f, 0.0f), BuiltAhead })
+				if (glm::length(palm) < 0.1f)
+					palm = Across(toHand * other, arm.Way);
+			arm.Palm = NormalOr(palm, sideOf(arm.Way));
+		}
 		arm.Bones.SetPalm(arm.Palm);
 
 		float knuckles = 0.0f, tips = 0.0f;

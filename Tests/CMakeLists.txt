@@ -138,6 +138,8 @@ add_executable(PillarTests
     src/Physics/WalkingSchoolTests.cpp
     src/Physics/NeckSolverTests.cpp
     src/Physics/NeckTests.cpp
+    src/Physics/ArmTests.cpp
+    src/Physics/SoftTests.cpp
     src/Physics/BodyLegTests.cpp
     src/Physics/BodySpeed.cpp
     src/Physics/Physics3DSpeed.cpp
