@@ -157,6 +157,7 @@ add_library(Pillar STATIC
     src/Pillar/Creatures/PersonSchool.cpp
     src/Pillar/Creatures/PersonSchool.h
     src/Pillar/Creatures/WalkingSchool.cpp
+    src/Pillar/Ways/WayMap.cpp
     src/Pillar/Creatures/WalkingSchool.h
     src/Pillar/Creatures/WalkPlan.cpp
     src/Pillar/Creatures/WalkPlan.h

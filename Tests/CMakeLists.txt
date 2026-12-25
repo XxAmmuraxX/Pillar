@@ -137,6 +137,7 @@ add_executable(PillarTests
     src/Physics/LegSolverTests.cpp
     src/Physics/CreatureTests.cpp
     src/Physics/WalkingSchoolTests.cpp
+    src/Physics/WayMapTests.cpp
     src/Physics/Physics3DSpeed.cpp
 
     # ===================
