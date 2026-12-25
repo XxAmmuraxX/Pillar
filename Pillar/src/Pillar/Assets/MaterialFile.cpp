@@ -89,6 +89,7 @@ namespace Pillar {
         Read(json, "thinness", material.Thinness);
         Read(json, "alphaCutoff", material.AlphaCutoff);
         Read(json, "glassy", material.Glassy);
+        Read(json, "solidDepth", material.SolidDepth);
         Read(json, "texCoordScale", material.TexCoordScale);
         Read(json, "texCoordOffset", material.TexCoordOffset);
     }
@@ -120,6 +121,7 @@ namespace Pillar {
         json["thinness"] = material.Thinness;
         json["alphaCutoff"] = material.AlphaCutoff;
         json["glassy"] = material.Glassy;
+        json["solidDepth"] = material.SolidDepth;
         json["texCoordScale"] = ToJson(material.TexCoordScale);
         json["texCoordOffset"] = ToJson(material.TexCoordOffset);
 

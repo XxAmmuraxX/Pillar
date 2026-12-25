@@ -335,6 +335,8 @@ stack.Process(sceneFramebuffer);
 | `GrayscaleEffect` | Takes the colours away. |
 | `VignetteEffect` | Darkens the corners. |
 | `ChromaticAberrationEffect` | Coloured fringes towards the edges. |
+| `InkLinesEffect` | Draws dark lines around things and in deep folds, a little uneven, as if with a pen: `SetView`, `SetThickness`, `SetHalfDistance`, `SetFolds`, `SetUnevenness`, `SetColor`. |
+| `StippleEffect` | A print in evenly spread, worm-like dots and a few inks: `SetLook`. |
 | `GrainGradientEffect` | A grainy print in seven inks, from dark to bright: `SetPalette`, `SetGrain`, `SetGrainSize`, `SetExposure`. |
 | `ThresholdEffect` | Three colours only: `SetPalette`, and `SetThresholds(low, high)` for where the middle one starts and ends. |
 
@@ -342,10 +344,57 @@ All have `SetEnabled` and `SetIntensity`. With every effect off, the picture rea
 is. The stack follows the size of the picture, so only the framebuffer has to be resized.
 The sandbox shows them on a real scene: set `PILLAR_DEMO=matriarch`.
 
+To make a scene look like an ink drawing in a print, use these two in this order:
+
+```cpp
+auto lines = std::make_shared<Pillar::InkLinesEffect>();
+auto dots = std::make_shared<Pillar::StippleEffect>(); // Starts with StippleLook::Sundown()
+stack.AddEffect(lines);
+stack.AddEffect(dots);
+
+// For every picture: the camera it was drawn with
+lines->SetView(view);
+stack.Process(sceneFramebuffer);
+
+// Another look
+Pillar::StippleLook look = Pillar::StippleLook::Sundown();
+look.Exposure = 0.8f; // Darker
+look.DotSize = 1.5f;  // Coarser
+dots->SetLook(look);
+```
+
+| `InkLinesEffect` | Default | Meaning |
+|---|---|---|
+| `SetView(view)` | | What the picture was drawn with. Needed for every picture. |
+| `SetThickness` | 3.2 | Of lines right in front of the camera, in pixels of a picture that is 1080 high. Up to 10. |
+| `SetHalfDistance` | 80 | How many metres away lines are half as thick. |
+| `SetFolds` | 0.6 | 0 only goes around things. The closer to 1, the shallower the folds that get a line. |
+| `SetUnevenness` | 0.35 | 0 is as even as a machine draws, 1 very uneven. |
+| `SetColor` | almost black | |
+
+The lines come from the depth of the picture, so the framebuffer needs a depth image, as it has by
+default. Flat ground never gets lines, however flat the angle. See-through parts have none either,
+unless their material has `SolidDepth`.
+
+| `StippleLook` | `Sundown()` | Meaning |
+|---|---|---|
+| `Inks[7]` | | From dark to bright: `Brightness`, and the ink for `Cool`, `Neutral` and `Warm` colours that are this bright. |
+| `Exposure` | 1 | Makes the picture brighter or darker before it is printed. |
+| `Contrast` | 0.7 | More makes what is dark darker. |
+| `Dots` | 1 | How much the dots differ from what is around them. |
+| `DotSize` | 1 | 1 makes them about 3 pixels wide in a picture that is 1080 high. |
+| `Cool`, `Warm` | -0.6, 0.5 | Which colours get the cool and the warm inks: (red - blue) / strongest channel. |
+
+`Sundown()` needs light with both kinds of colour: a low orange sun from one side, blue light from
+behind on the other side, and violet ambient light. `MatriarchStreet::SetSundownLight` in the sandbox
+has numbers that work.
+
 The stack takes a shared framebuffer and binds the fullscreen quad buffers. Custom effects
 implement `Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)`.
 Bind the effect pipeline, call `cmd.BindDescriptorSet(0, input)`, set any push constants
-and call `DrawFullscreen(cmd)`. The input is a fragment texture at set 0, binding 0.
+and call `DrawFullscreen(cmd)`. The input is a fragment texture at set 0, binding 0. If `UsesDepth()`
+returns true, the depth of the picture is at binding 1, also when other effects came before. The
+effect is left out if the picture has no depth.
 
 ### Meshes
 
@@ -418,6 +467,7 @@ const Pillar::AssetID id = assets.Add(Pillar::Material::Create(brick));
 | `Emissive`, `EmissiveStrength`, `EmissiveTexture` | Light the surface gives off by itself. It doesn't light other objects |
 | `AlphaCutoff` | `Cutout` pixels with less alpha than this are missing |
 | `Glassy` | For `SeeThrough`. 0 fades everything with alpha. 1 keeps highlights strong and hides more at the edges, like glass and wet skin |
+| `SolidDepth` | For `SeeThrough`. Counts as solid for ink lines and for sprites drawn later: the outline goes around it, and what is inside gets no lines |
 | `TexCoordScale`, `TexCoordOffset` | Repeats and shifts all textures of the material |
 
 **Skin.** With `Translucency`, light spreads inside the surface. The edge between light and shadow gets soft, and light from behind shines through thin parts. On its way it fades, and what is left takes on `TranslucencyColor`. After `TranslucencyDepth` metres about a third is left: 0.02 suits people, and a giant of 17 metres needs about 0.4.

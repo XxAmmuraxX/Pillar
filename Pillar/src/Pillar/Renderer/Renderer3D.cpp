@@ -69,7 +69,8 @@ namespace Pillar {
             glm::vec4 Cutout;
         };
 
-        enum Pass : uint64_t { SolidPass, CutoutPass, SeeThroughPass };
+        // The last one only leaves the depth of see-through parts behind (MaterialData::SolidDepth).
+        enum Pass : uint64_t { SolidPass, CutoutPass, SeeThroughPass, LateDepthPass };
 
         // One part of one object.
         struct Draw
@@ -134,7 +135,7 @@ namespace Pillar {
             Renderer3D::Stats Stats, Finished;
 
             // Made when the first mesh is drawn, so 2D games don't pay for them.
-            std::array<std::array<std::shared_ptr<Pipeline>, 48>, 4> Pipelines; // One set per kind of image
+            std::array<std::array<std::shared_ptr<Pipeline>, 64>, 4> Pipelines; // One set per kind of image
             std::array<std::shared_ptr<Pipeline>, 8> NumberPipelines;
             std::array<std::shared_ptr<Pipeline>, 4> ShadowPipelines; // Solid and cut-out, then both with bones
             std::shared_ptr<Framebuffer> ShadowMap, NoShadowMap;
@@ -263,6 +264,7 @@ namespace Pillar {
             spec.Cull = cull;
             spec.DepthTest = true;
             spec.DepthWrite = pass != SeeThroughPass;
+            spec.ColorWrite = pass != LateDepthPass;
             spec.Blend = pass == SeeThroughPass ? BlendMode::Premultiplied : BlendMode::None;
             spec.Attachments = formats;
             return spec.ShaderProgram ? Pipeline::Create(spec) : nullptr;
@@ -275,8 +277,9 @@ namespace Pillar {
             {
                 constexpr const char* fragments[][2] = { { EmbeddedShaders::MeshSolidFragment, EmbeddedShaders::SkinSolidFragment },
                                                          { EmbeddedShaders::MeshCutoutFragment, EmbeddedShaders::SkinCutoutFragment },
-                                                         { EmbeddedShaders::MeshSeeThroughFragment, EmbeddedShaders::SkinSeeThroughFragment } };
-                constexpr const char* names[] = { "Solid mesh", "Cut-out mesh", "See-through mesh" };
+                                                         { EmbeddedShaders::MeshSeeThroughFragment, EmbeddedShaders::SkinSeeThroughFragment },
+                                                         { EmbeddedShaders::MeshShadowFragment, EmbeddedShaders::MeshShadowFragment } };
+                constexpr const char* names[] = { "Solid mesh", "Cut-out mesh", "See-through mesh", "See-through mesh depth" };
                 const uint32_t pass = index >> 4;
                 const bool skin = (index & 8) != 0, bends = (index & 4) != 0;
                 pipeline = CreateMeshPipeline(bends ? EmbeddedShaders::BentMeshVertex : EmbeddedShaders::MeshVertex, fragments[pass][skin], SceneLayout,
@@ -739,7 +742,7 @@ namespace Pillar {
         }
 
         // Draws the finished image into the current render pass. Light is for another shader to read.
-        bool DrawImage(Data& data, CommandList& commands, bool asLight)
+        bool DrawImage(Data& data, CommandList& commands, bool asLight, bool isSmaller)
         {
             const AttachmentFormats formats = commands.GetTargetFormats();
             const bool samples = data.Image->GetSpecification().Attachments.Samples > 1;
@@ -771,7 +774,7 @@ namespace Pillar {
             commands.BindPipeline(*pipeline);
             commands.BindDescriptorSet(0, DescriptorSet::Create(pipeline->GetSpecification().Layout.Sets[0], {
                 DescriptorWrite::ColorAttachment(0, data.Image), DescriptorWrite::DepthAttachment(1, data.Image) }));
-            commands.SetPushConstants(glm::vec4(data.ImageHasAlpha, data.ImageIsToneMapped, asLight, 0.0f));
+            commands.SetPushConstants(glm::vec4(data.ImageHasAlpha, data.ImageIsToneMapped, asLight, isSmaller));
             commands.BindVertexBuffer(*data.FullscreenTriangle);
             commands.Draw(3);
             return true;
@@ -1009,7 +1012,7 @@ namespace Pillar {
         const bool castsShadow = list.CastsShadow && pass != SeeThroughPass;
         if (!list.Visible && !castsShadow)
             return;
-        const auto add = [&](CullMode cull) {
+        const auto add = [&](CullMode cull, uint32_t pass) {
             if (list.Bends)
                 list.Bent.push_back(static_cast<uint32_t>(list.Draws.size()));
             list.Draws.push_back({ list.MeshData, &material, static_cast<uint16_t>(subMesh),
@@ -1020,16 +1023,18 @@ namespace Pillar {
         const CullMode front = list.Mirrored ? CullMode::Front : CullMode::Back;
         if (pass != SeeThroughPass)
         {
-            add(look.TwoSided ? CullMode::None : front);
+            add(look.TwoSided ? CullMode::None : front, pass);
             return;
         }
         if (look.TwoSided) // The hidden side first, so that the side in front of it is blended over it.
         {
             list.Distances.push_back(GetSeeThroughDistance(Get(), list, subMesh, true));
-            add(list.Mirrored ? CullMode::Back : CullMode::Front);
+            add(list.Mirrored ? CullMode::Back : CullMode::Front, pass);
         }
         list.Distances.push_back(GetSeeThroughDistance(Get(), list, subMesh, false));
-        add(front);
+        add(front, pass);
+        if (look.SolidDepth)
+            add(look.TwoSided ? CullMode::None : front, LateDepthPass);
     }
 
     void Renderer3D::EndScene(CommandList& commands, Extent2D size)
@@ -1061,7 +1066,7 @@ namespace Pillar {
                 data.Shadows.Clear();
         }
         DrawShadows(data, commands, GetTextures);
-        const bool seeThrough = data.Order.back().Key >> 60 == SeeThroughPass; // They sort last.
+        const bool seeThrough = data.Order.back().Key >> 60 >= SeeThroughPass; // They sort last.
         const bool smallTarget = data.Options.SmallTarget && !seeThrough;
         const uint32_t samples = data.Options.Samples > 1 ? 4 : 1;
         const uint32_t image = (smallTarget ? 1 : 0) | (samples > 1 ? 2 : 0);
@@ -1094,7 +1099,7 @@ namespace Pillar {
             pass.Name = "Smooth edges";
             pass.Target = smooth.get();
             commands.BeginRenderPass(pass);
-            const bool drawn = DrawImage(data, commands, true);
+            const bool drawn = DrawImage(data, commands, true, false);
             commands.EndRenderPass();
             data.Image = drawn ? smooth : nullptr;
             data.ImageHasAlpha = data.ImageIsToneMapped = true;
@@ -1124,7 +1129,7 @@ namespace Pillar {
     bool Renderer3D::Composite(CommandList& commands)
     {
         auto& data = Get();
-        return data.Image && DrawImage(data, commands, false);
+        return data.Image && DrawImage(data, commands, false, data.Options.Resolution < 1.0f);
     }
 
     const std::shared_ptr<const DescriptorSet>& Renderer3D::GetTextures(Material& material)

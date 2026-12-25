@@ -207,6 +207,180 @@ void main()
 }
 )";
 
+    // ========================================================================
+    // Post-Processing: Stipples and ink lines
+    // ========================================================================
+
+    constexpr const char* StippleFragment = R"(#version 450 core
+
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 0) out vec4 o_Color;
+PIL_TEXTURE(0, 0) sampler2D u_Texture;
+PIL_TEXTURE(1, 0) sampler2D u_Dots; // Each value from 0 to 1 is equally common.
+PIL_TEXTURE(1, 1) sampler2D u_Inks; // From dark to bright, in rows from cool to warm
+PIL_PUSH_CONSTANTS StippleParams
+{
+    float u_Intensity;
+    float u_Exposure;
+    float u_Contrast;
+    float u_Strength;
+    float u_DotSize;
+    float u_Cool; // Up to here a colour is cool, and from u_Warm on it is warm: red minus blue,
+    float u_Warm; // compared to the strongest of its three parts.
+};
+
+void main()
+{
+    vec4 source = texture(u_Texture, v_TexCoord);
+    // The picture already holds what the screen shows, so this is brightness as people see it.
+    float value = min(dot(source.rgb, vec3(0.2126, 0.7152, 0.0722)) * u_Exposure, 1.0);
+    // More contrast mostly makes dark parts darker. Bright ones have little room above them.
+    value = value < 0.35 ? 0.35 * pow(value / 0.35, 1.0 + u_Contrast)
+                         : 1.0 - 0.65 * pow((1.0 - value) / 0.65, 1.0 + 0.4 * u_Contrast);
+
+    vec2 pixels = vec2(textureSize(u_Texture, 0));
+    // Smaller than in the texture, they would only be noise.
+    float dotSize = max(u_DotSize * pixels.y / 1080.0, 1.0);
+    float dots = texture(u_Dots, v_TexCoord * pixels / (vec2(textureSize(u_Dots, 0)) * dotSize)).r;
+    // In the middle tones, dots and gaps are about as large. In the lights and in the dark there are
+    // only a few bright dots, which stand out more in the lights.
+    float few = 1.3 + 1.9 * (smoothstep(0.45, 0.62, value) + 1.0 - smoothstep(0.04, 0.15, value));
+    float strength = min(0.07 + 1.23 * value, 0.18) + 0.13 * smoothstep(0.45, 0.66, value);
+    value += (pow(dots, few) - 1.0 / (few + 1.0)) * strength * u_Strength; // Leaves the average as it is
+
+    float warmth = (source.r - source.b) / max(max(source.r, max(source.g, source.b)), 0.001);
+    vec2 place = vec2(clamp(value, 0.0, 1.0), clamp((warmth - u_Cool) / (u_Warm - u_Cool), 0.0, 1.0));
+    vec2 size = vec2(textureSize(u_Inks, 0));
+    vec3 ink = texture(u_Inks, (place * (size - 1.0) + 0.5) / size).rgb;
+    o_Color = vec4(mix(source.rgb, ink * source.a, u_Intensity), source.a);
+}
+)";
+
+    constexpr const char* InkLinesFragment = R"(#version 450 core
+
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 0) out vec4 o_Color;
+PIL_TEXTURE(0, 0) sampler2D u_Texture;
+PIL_TEXTURE(0, 1) sampler2D u_Depth;
+PIL_PUSH_CONSTANTS InkLinesParams
+{
+    mat4 u_ToWorld; // From the picture and its depth
+    // Nearness is 1 / distance, or the depth itself without perspective. Either one changes evenly
+    // across a flat surface in the picture, however steeply it is seen.
+    vec4 u_Camera;  // Nearness = depth * x + y. A pixel is (nearness * z + w) / height wide in it.
+    vec4 u_Lines;   // Thickness, 1 / distance at which it is half, folds, unevenness
+    vec4 u_Ink;     // Its colour and strength
+    vec4 u_World;   // x: how wide the picture is at a distance of 1, times height / width. y: 1 with perspective.
+};
+
+// Eight blocks of 2 by 2 pixels lie around this one like the sails of a pinwheel. These are the
+// middles of four of them. The others are opposite.
+const vec2 Blocks[4] = vec2[](vec2(1.5, 0.5), vec2(-0.5, 1.5), vec2(1.5, 2.5), vec2(-2.5, 1.5));
+
+vec4 Nearness(vec2 place)
+{
+    return max(textureGather(u_Depth, place) * u_Camera.x + u_Camera.y, 1e-6);
+}
+
+float Highest(vec4 values)
+{
+    return max(max(values.x, values.y), max(values.z, values.w));
+}
+
+float Random(ivec3 cell)
+{
+    uint h = uint(cell.x) * 1597334677u ^ uint(cell.y) * 3812015801u ^ uint(cell.z) * 2798796415u;
+    h = (h ^ (h >> 15u)) * 2246822519u;
+    h = (h ^ (h >> 13u)) * 3266489917u;
+    return float(h ^ (h >> 16u)) * (1.0 / 4294967296.0);
+}
+
+float Noise(vec3 place)
+{
+    ivec3 cell = ivec3(floor(place));
+    vec3 f = fract(place);
+    f = f * f * (3.0 - 2.0 * f);
+    vec4 far = vec4(Random(cell), Random(cell + ivec3(1, 0, 0)), Random(cell + ivec3(0, 1, 0)), Random(cell + ivec3(1, 1, 0)));
+    vec4 near = vec4(Random(cell + ivec3(0, 0, 1)), Random(cell + ivec3(1, 0, 1)), Random(cell + ivec3(0, 1, 1)), Random(cell + ivec3(1, 1, 1)));
+    vec4 between = mix(far, near, f.z);
+    return mix(mix(between.x, between.y, f.x), mix(between.z, between.w, f.x), f.y);
+}
+
+void main()
+{
+    vec4 source = texture(u_Texture, v_TexCoord);
+    o_Color = source;
+    vec2 size = vec2(textureSize(u_Depth, 0));
+    float here = max(texture(u_Depth, v_TexCoord).r * u_Camera.x + u_Camera.y, 1e-6);
+    float pixel = (here * u_Camera.z + u_Camera.w) / size.y;
+    // Thick lines need to look farther. Whole pixels keep both sides equally far away.
+    float thickness = u_Lines.x * size.y / 1080.0, reach = max(1.0, thickness / 1.9);
+
+    // How deep this pixel lies behind the line from a neighbour to the opposite one, in pixels. That
+    // is 0 on flat surfaces, large next to an edge, and small in a shallow fold.
+    vec2 middles[4];
+    vec4 depths[4], leans[4];
+    vec2 border = size * (0.5 - abs(v_TexCoord - 0.5)); // How far away it is
+    float deepest = 0.0, front = here;
+    vec2 toFront = vec2(0.0);
+    for (int i = 0; i < 4; ++i)
+    {
+        vec2 middle = reach > 1.0 ? floor(Blocks[i] * reach) + 0.5 : Blocks[i];
+        vec4 a = Nearness(v_TexCoord + middle / size), b = Nearness(v_TexCoord - middle / size).zwxy;
+        vec4 x = middle.x + vec4(-0.5, 0.5, 0.5, -0.5), y = middle.y + vec4(0.5, 0.5, -0.5, -0.5);
+        vec4 square = x * x + y * y, behind = max(a + b - 2.0 * here, 0.0) * pixel * square;
+        behind *= step(abs(x), vec4(border.x)) * step(abs(y), vec4(border.y)); // There is nothing outside the picture.
+        // Measured at a right angle to the surface. Seen from the side, every bump would be deep.
+        depths[i] = min(behind / max(pixel * pixel * square - (here - a) * (here - b), behind * 0.05 + 1e-20), 20.0);
+        leans[i] = (a - b) / max(abs(a - b), a + b - 2.0 * here + 1e-9);
+        middles[i] = middle;
+        deepest = max(deepest, Highest(depths[i]));
+        float nearest = Highest(max(a, b));
+        if (nearest > front)
+        {
+            front = nearest;
+            toFront = dot(a - b, vec4(1.0)) > 0.0 ? middle : -middle;
+        }
+    }
+    float strength = smoothstep(mix(12.0, 0.6, u_Lines.z), mix(20.0, 3.0, u_Lines.z), deepest);
+    if (strength <= 0.0)
+        return;
+
+    // The share of neighbours beyond the edge tells how far away it is, more precisely than whole pixels.
+    float all = 0.0, beyond = 0.0;
+    vec2 side = vec2(0.0);
+    for (int i = 0; i < 4; ++i)
+    {
+        vec4 x = middles[i].x + vec4(-0.5, 0.5, 0.5, -0.5), y = middles[i].y + vec4(0.5, 0.5, -0.5, -0.5), square = x * x + y * y;
+        vec4 weights = (1.0 - square / (17.6 * reach * reach)) * step(abs(x), vec4(border.x)) * step(abs(y), vec4(border.y));
+        vec4 counts = smoothstep(0.25, 0.75, depths[i] / deepest) * weights;
+        all += dot(weights, vec4(1.0));
+        beyond += dot(counts, vec4(1.0));
+        leans[i] *= counts * inversesqrt(square);
+        side += vec2(dot(leans[i], x), dot(leans[i], y));
+    }
+    float share = beyond / all, open = 1.0 - share;
+    float distance = reach * open * (2.2 + 0.6 * open * open * open * open) - 0.26;
+
+    float width = thickness / (1.0 + u_Lines.y / front);
+    if (u_Lines.w > 0.0)
+    {
+        // Thicker and thinner, as if drawn by hand. The pattern is fixed to the world, or it would
+        // crawl along the lines when the camera moves. Far away it is larger, in steps that blend.
+        vec4 world = u_ToWorld * vec4((v_TexCoord + toFront / size) * 2.0 - 1.0, (front - u_Camera.y) / u_Camera.x, 1.0);
+        float scale = log2(u_World.x * 0.09 / (u_World.y > 0.0 ? front : 1.0)), step = floor(scale);
+        vec3 place = world.xyz / world.w * exp2(-step);
+        width *= 1.0 + 3.2 * u_Lines.w * (mix(Noise(place), Noise(place * 0.5 + 17.0), scale - step) - 0.5);
+    }
+    width *= 0.5 + 0.5 * strength;
+    float line = clamp(width - distance + 0.5, 0.0, 1.0) * clamp(width, 0.0, 1.0) * smoothstep(0.0, 0.1, share) * strength;
+    // Next to an edge, part of the pixel still shows what is in front. Folds have no such side.
+    float oneSided = clamp(1.9 * length(side) / beyond - 0.2, 0.0, 1.0);
+    line *= mix(1.0, clamp(distance + 0.5, 0.0, 1.0), oneSided) * u_Ink.a;
+    o_Color = vec4(mix(source.rgb, u_Ink.rgb, line), mix(source.a, 1.0, line));
+}
+)";
+
     constexpr const char* ThresholdFragment = R"(#version 450 core
 
 layout(location = 0) in vec2 v_TexCoord;
@@ -992,6 +1166,7 @@ PIL_PUSH_CONSTANTS Composite
     // x: 0 when the colour has no alpha. Then depth says where there is a mesh.
     // y: 1 when the tone curve has been applied already.
     // z: 1 to write amounts of light, for another shader, and not what a screen expects.
+    // w: 1 when the image is smaller than the target.
     vec4 u_Image;
 };
 
@@ -1047,6 +1222,24 @@ vec4 Average(ivec2 pixel, out float farthest)
 }
 #endif
 
+#ifndef SAMPLES
+// The depth between the pixels of a smaller image. It follows the surface, where the nearest pixel
+// alone would give a staircase. It never leads from one surface over to another.
+float DepthBetween()
+{
+    vec2 size = vec2(textureSize(u_Depth, 0)), pixel = floor(v_TexCoord * size) + 0.5, middle = pixel / size;
+    float depth = texture(u_Depth, middle).r;
+    vec2 before = depth - vec2(texture(u_Depth, middle - vec2(1.0 / size.x, 0.0)).r, texture(u_Depth, middle - vec2(0.0, 1.0 / size.y)).r);
+    vec2 after = vec2(texture(u_Depth, middle + vec2(1.0 / size.x, 0.0)).r, texture(u_Depth, middle + vec2(0.0, 1.0 / size.y)).r) - depth;
+    // At the border of the image and at the edge of a surface, only one of the two is its slope.
+    before = mix(before, after, lessThan(pixel, vec2(1.0)));
+    after = mix(after, before, greaterThan(pixel, size - 1.0));
+    vec2 smaller = mix(after, before, lessThan(abs(before), abs(after)));
+    vec2 slope = mix(0.5 * (before + after), smaller, greaterThan(max(abs(before), abs(after)), 4.0 * abs(smaller)));
+    return depth > 0.0 ? max(depth + dot(slope, v_TexCoord * size - pixel), depth * 0.5) : 0.0;
+}
+#endif
+
 void main()
 {
 #ifdef SAMPLES
@@ -1054,7 +1247,7 @@ void main()
     vec4 color = Average(ivec2(v_TexCoord * vec2(textureSize(u_Color))), depth);
 #else
     vec4 color = texture(u_Color, v_TexCoord);
-    float depth = texture(u_Depth, v_TexCoord).r;
+    float depth = u_Image.w > 0.0 ? DepthBetween() : texture(u_Depth, v_TexCoord).r;
     if (u_Image.x == 0.0)
         color.a = depth > 0.0 ? 1.0 : 0.0;
     if (u_Image.y == 0.0)

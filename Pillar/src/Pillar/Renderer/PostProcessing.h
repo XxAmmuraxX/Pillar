@@ -15,6 +15,9 @@
 
 namespace Pillar {
 
+    struct SceneView;
+    class Texture2D;
+
     /**
      * @brief Post-processing effect base class
      * 
@@ -39,6 +42,11 @@ namespace Pillar {
          */
         virtual void Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input) = 0;
 
+        // Whether the shader also reads how far things are away, from a sampler2D at binding 1 of set
+        // 0. It is the depth of the picture that the stack was given, also after other effects. The
+        // stack leaves the effect out if that picture has none.
+        virtual bool UsesDepth() const { return false; }
+
         /**
          * @brief Enable/disable this effect
          */
@@ -52,9 +60,11 @@ namespace Pillar {
         float GetIntensity() const { return m_Intensity; }
 
     protected:
-        // Pipeline matching the stack's fullscreen quad (vec2 position, vec2 uv).
+        // Pipeline matching the stack's fullscreen quad (vec2 position, vec2 uv). Set 0 is what the
+        // stack gives to Apply. Set 1 is for textures and buffers of the effect's own.
         static std::shared_ptr<Pipeline> CreateFullscreenPipeline(const std::shared_ptr<Shader>& shader, const std::string& debugName,
-                                                                  uint32_t pushConstantSize = 0);
+                                                                  uint32_t pushConstantSize = 0, bool usesDepth = false,
+                                                                  const DescriptorSetLayout& own = {});
         static void DrawFullscreen(CommandList& cmd) { cmd.DrawIndexed(6); }
 
     private:
@@ -113,6 +123,97 @@ namespace Pillar {
         float m_GrainSize = 1.0f;
         float m_Exposure = 1.0f;
         GrainGradientPalette m_Palette;
+    };
+
+    // Draws dark lines as if with a pen: around everything that stands in front of something else, and in
+    // deep folds. They come from the depth of the picture. Put this effect before those that change the
+    // colours, so that the lines become part of the print.
+    class PIL_API InkLinesEffect : public PostProcessEffect
+    {
+    public:
+        ~InkLinesEffect() override;
+        void Init() override;
+        void Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input) override;
+        bool UsesDepth() const override { return true; }
+
+        // What the picture was drawn with. Call this for every picture.
+        void SetView(const SceneView& view);
+
+        // Of the lines right in front of the camera, in pixels of a picture that is 1080 high.
+        void SetThickness(float pixels) { m_Thickness = glm::clamp(pixels, 0.0f, 10.0f); }
+        float GetThickness() const { return m_Thickness; }
+        // How far away lines are half as thick, in metres.
+        void SetHalfDistance(float distance) { m_HalfDistance = glm::max(distance, 0.01f); }
+        float GetHalfDistance() const { return m_HalfDistance; }
+        // 0 only goes around things. The closer to 1, the shallower the folds and steps that get a line.
+        void SetFolds(float amount) { m_Folds = glm::clamp(amount, 0.0f, 1.0f); }
+        float GetFolds() const { return m_Folds; }
+        // 0 is as even as a machine draws. More makes lines thicker and thinner, like a hand does.
+        void SetUnevenness(float amount) { m_Unevenness = glm::clamp(amount, 0.0f, 1.0f); }
+        float GetUnevenness() const { return m_Unevenness; }
+        void SetColor(const glm::vec3& color) { m_Color = color; }
+        const glm::vec3& GetColor() const { return m_Color; }
+
+    private:
+        std::shared_ptr<Pipeline> m_Pipeline;
+        glm::mat4 m_ToWorld{ 1.0f };
+        glm::vec4 m_Camera{ 1.0f, 0.0f, 0.0f, 2.0f }, m_World{ 2.0f, 0.0f, 0.0f, 0.0f }; // See the shader
+        float m_Thickness = 3.2f;
+        float m_HalfDistance = 80.0f;
+        float m_Folds = 0.6f;
+        float m_Unevenness = 0.35f;
+        glm::vec3 m_Color = glm::vec3(10, 6, 28) / 255.0f;
+    };
+
+    // How StippleEffect prints.
+    struct PIL_API StippleLook
+    {
+        // What a part of the picture turns into that is this bright: one ink for cool colours such as
+        // the light of the sky, one for greys, and one for warm colours. In between, they mix.
+        struct Ink
+        {
+            float Brightness;
+            glm::vec3 Cool, Neutral, Warm; // 0 to 1, as a colour picker gives them
+        };
+        std::array<Ink, 7> Inks; // From dark to bright
+        // Makes the picture brighter or darker before it is printed.
+        float Exposure = 1.0f;
+        // 0 leaves the brightness as it is. More makes what is dark darker, and what is bright a little
+        // brighter.
+        float Contrast = 0.0f;
+        // How much the dots differ from what is around them.
+        float Dots = 1.0f;
+        // 1 makes them about 3 pixels wide in a picture that is 1080 high.
+        float DotSize = 1.0f;
+        // Which colours are cool and which are warm: red minus blue, divided by the strongest of red,
+        // green and blue. -1 is pure blue, 0 grey, and 1 pure red, orange or yellow. The neutral inks are
+        // for the middle between the two.
+        float Cool = -0.6f, Warm = 0.5f;
+
+        // After a hot day: deep indigo shadows, blue and violet halftones, orange, and cream highlights.
+        static StippleLook Sundown();
+    };
+
+    // Looks like a drawing in dots, printed with a few inks. The dots are short and curved like worms, and
+    // evenly spread. In the lights there are bright ones on orange, and in the dark a few on indigo. They
+    // are part of the paper, so they stay still when the camera moves.
+    class PIL_API StippleEffect : public PostProcessEffect
+    {
+    public:
+        ~StippleEffect() override;
+        void Init() override;
+        void Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input) override;
+
+        void SetLook(const StippleLook& look);
+        const StippleLook& GetLook() const { return m_Look; }
+
+    private:
+        void MixInks();
+
+        std::shared_ptr<Pipeline> m_Pipeline;
+        std::shared_ptr<Texture2D> m_Dots;
+        std::shared_ptr<const DescriptorSet> m_Textures;
+        StippleLook m_Look = StippleLook::Sundown();
     };
 
     struct ThresholdPalette
