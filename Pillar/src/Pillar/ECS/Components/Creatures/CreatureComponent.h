@@ -48,6 +48,11 @@ namespace Pillar {
 		float Bounce = 0.35f;      // 0 settles at once, 1 goes on swinging for ever.
 		float Strength = 2.5f;     // How many times its own weight the legs can push
 		float FollowsGround = 0.7f; // 1 leans the way the ground does, 0 stays level.
+		// How far something hangs down below the middle of the body, such as a belly, in metres. The body then never comes
+		// closer to the ground than this. It feels what is below it and ahead of it, rises calmly and in good time, and sinks
+		// again when it is past. How high it stands no longer depends on which feet are down, so it glides over roofs
+		// while its legs fold on them. 0: it goes by the average of its feet. For bodies with dynamic physics that don't climb
+		float Clearance = 0.0f;
 
 		// What it walks on
 		bool SeenFromAbove = false; // For flat games: there is no ground to look for, every place is good.

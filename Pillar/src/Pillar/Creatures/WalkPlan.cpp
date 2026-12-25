@@ -81,13 +81,14 @@ namespace Pillar {
 			return;
 		PickRhythm();
 		const float size = Kind == WalkKind::Solid ? (std::abs(scale.x) + std::abs(scale.y) + std::abs(scale.z)) / 3.0f : (std::abs(scale.x) + std::abs(scale.y)) * 0.5f;
-		m_Length = m_Stand = m_Radius = 0.0f;
+		m_Length = m_Stand = m_Built = m_Radius = 0.0f;
 		m_HalfStride = 1e9f;
 		for (Leg& leg : Legs)
 		{
 			leg.Home = ToPlan(leg.GetFoot() * scale);
 			leg.Hip = ToPlan(leg.Solver.GetHip() * scale);
 			leg.Length = std::max(leg.Solver.GetLength() * size, 1e-3f);
+			m_Built -= leg.Home.z;
 			leg.Home.z = leg.Hip.z + (leg.Home.z - leg.Hip.z) * glm::clamp(height, 0.2f, 1.5f);
 			const glm::vec3 end = leg.Home - ToPlan(leg.Sole * scale); // Of what bends. The rest of the foot stays stiff.
 			const float drop = std::min(std::abs(leg.Hip.z - end.z), leg.Length * 0.9f);
@@ -101,6 +102,7 @@ namespace Pillar {
 		const float share = 1.0f / Legs.size();
 		m_Length *= share;
 		m_Stand *= share;
+		m_Built *= share;
 		m_Radius *= share;
 
 		// A leg swings like a pendulum: the longer, the slower. That is why big animals look heavy.

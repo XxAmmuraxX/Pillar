@@ -64,6 +64,7 @@ void MotherBody::Wake()
 	walk.Bounce = 0.30f;
 	walk.StepHeight = 0.13f;
 	walk.FollowsGround = 0.45f;
+	walk.Clearance = BellyDepth; // Up in good time, and never with her belly in a roof
 
 	// The two huge limbs carry most of her, and are slow. The thin ones step lightly in between.
 	auto& hand = AddLeg("Giant.Hand", 1.3f, 5, 0.6f); // Hip, thigh, two parts below the knee, and the foot itself

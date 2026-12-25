@@ -1365,6 +1365,7 @@ spider.GetComponent<Pillar::CreatureComponent>().Move = { 2.0f, 0.0f, 0.0f };  /
 | `Firmness`, `Bounce` | 3, 0.35 | How quickly the legs bring the body back to where it belongs, and how much it swings |
 | `Strength` | 2.5 | How many times its own weight the legs can push |
 | `FollowsGround` | 0.7 | 1 leans the way the ground does, 0 stays level |
+| `Clearance` | 0 | How far something hangs down below its middle, such as a belly. It glides over everything with it. 0: nothing does |
 | `SeenFromAbove` | false | For flat games without gravity. Every place is good for a foot |
 | `Climbs` | false | Walks up walls and along ceilings. 3D only |
 | `GroundMask` | all | The categories of things it can step on |
@@ -1373,6 +1374,18 @@ spider.GetComponent<Pillar::CreatureComponent>().Move = { 2.0f, 0.0f, 0.0f };  /
 
 A body with dynamic physics is held up by its feet like by springs: it dips, leans, and catches itself
 when it is pushed. Any other body is moved by the game, and the feet follow. The legs need no physics.
+
+How high it stands is the average of its feet, where a foot with twice the `Share` counts twice: with half
+of its legs on a roof that is 7 metres high, it rises by 3.5 metres. That suits animals, but not something
+huge that carries its belly over a house. For that there is `Clearance`, in metres that grow with the scale
+of the object. Its body then follows a calm line instead, and doesn't jump when a heavy foot finds a roof:
+
+- It feels what lies below its belly now and in the next seconds, also wires and posts, and rises in good time.
+  Something as large as a house rises by about half a metre in a second. If that is too slow, it walks slower.
+- It keeps a tenth of the clearance as extra room, as long as its legs stay comfortable. For the belly itself
+  they stretch as far as they can, up to 1.2 times as high as it was built. It walks up to whatever is
+  higher than that as if it wasn't there.
+- When it is past, it sinks back to `Height` just as calmly. Over open ground, `Height` counts as always.
 
 | `LegComponent` | Default | Meaning |
 |---|---|---|

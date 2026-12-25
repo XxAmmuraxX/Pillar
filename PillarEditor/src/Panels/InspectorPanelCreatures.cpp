@@ -325,6 +325,18 @@ namespace PillarEditor {
             {
                 Label("Climbs", "Walks up walls and along ceilings, like a spider. For 3D");
                 ImGui::Checkbox("##Climbs", &creature.Climbs);
+                if (!creature.Climbs)
+                {
+                    bool hangs = creature.Clearance > 0.0f;
+                    Label("Has a belly", "Something hangs down below its body. It then glides over roofs, wires and other things in its way, and never lets the belly touch them.");
+                    if (ImGui::Checkbox("##Hangs", &hangs))
+                        creature.Clearance = hangs ? 1.0f : 0.0f;
+                    if (hangs)
+                    {
+                        Label("How far down", "From the middle of its body to the lowest point of the belly, in metres. It grows with the object's scale.");
+                        ImGui::DragFloat("##Clearance", &creature.Clearance, 0.02f, 0.01f, 100.0f, "%.2f m", flags);
+                    }
+                }
                 Mask("Ground", "The categories of things it can step on, as a hexadecimal number. Usually everything but creatures.", creature.GroundMask);
                 bool falls = creature.LimpAt > 0.0f;
                 Label("Falls over", "A hard hit knocks it over. It gets up again by itself.");
