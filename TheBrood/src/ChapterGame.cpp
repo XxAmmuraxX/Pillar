@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <sstream>
 
 using namespace Pillar;
 
@@ -15,6 +17,14 @@ ChapterGame::ChapterGame()
 	Stage& stage = *World.Level;
 	stage.LoadStreet();
 	m_You.Load(stage, s_Bed, 0.0f);
+	if (const char* from = std::getenv("BROOD_FROM")) // "x z": begins there, for trying out something at the other end
+	{
+		glm::vec3 place{ 0.0f, 0.05f, 0.0f };
+		std::istringstream(from) >> place.x >> place.z;
+		m_You.PutAt(place, 0.0f);
+		m_Beds = 1;
+		Next(Part::Free);
+	}
 	if (m_Mother.Load(stage.Level, { 0.0f, 0.0f, -34.0f }))
 	{
 		m_Mother.Wake();
@@ -25,6 +35,9 @@ ChapterGame::ChapterGame()
 	}
 	AddChild({ -5.0f, 0.0f, -22.0f }, 1.0f, 1.0f, 7.0f);
 	AddChild({ 4.0f, 0.0f, -74.0f }, -0.6f, 0.86f, 9.0f);
+	if (m_Mother && m_Finale.Load(stage, m_Mother, m_Mind, m_Voice, { 1.0f, 0.0f, -126.0f }, { -1.0f, 0.0f, 0.0f }))
+		for (const auto& child : m_Children)
+			m_Finale.Invite(child->Body, child->Mind);
 
 	// What is between your ears and a sound: a wall, or nothing
 	stage.Sounds.Between = [this](const glm::vec3& place) {
@@ -165,8 +178,12 @@ void ChapterGame::OnUpdate(float dt)
 	case Part::Free:
 		if (m_Will.HasYou())
 			Next(Part::Taken);
-		else if (m_You.GetFeet().z < s_Goal)
-			Next(Part::Ends);
+		else if (m_You.GetFeet().z < s_Birth && m_Will.GetWish() != MotherWish::Hunts && m_Will.GetWish() != MotherWish::Notices)
+		{
+			m_Finale.Begin();
+			Say("She has stopped looking for you.", 6.0f);
+			Next(Part::Birth);
+		}
 		break;
 	case Part::Taken: // There is nothing to do but to look at her.
 	{
@@ -179,41 +196,95 @@ void ChapterGame::OnUpdate(float dt)
 			PutToBed();
 		break;
 	}
-	case Part::Ends:
-		dark = Smooth((m_Time - 2.0f) / 5.0f);
-		if (m_Time < dt * 1.5f)
-			Say("You have made it. For now.", 8.0f);
+	case Part::Birth:
+	{
+		const glm::vec3 feet = m_You.GetFeet();
+		if (m_Finale.GetPart() == Finale::Part::Sings && m_Finale.GetTime() < dt * 1.5f)
+			Say("Don't make a sound.", 5.0f);
+		// Whoever is loud, comes too close, or shines at them
+		for (const Noise& noise : stage.GetNoises())
+			if (noise.Who == Noise::By::You && glm::distance(noise.Place, m_Finale.GetBirth().GetPlace()) < noise.Reach)
+				m_Finale.Disturb();
+		if (glm::distance(feet, m_Finale.GetBirth().GetPlace()) < 5.0f || (m_You.HasLight() && glm::distance(feet, m_Finale.GetBirth().GetPlace()) < 16.0f))
+			m_Finale.Disturb();
+		if (feet.z < s_Goal)
+			Next(Part::Gone);
+		else if (m_Finale.GetPart() == Finale::Part::Over)
+			Next(Part::Seen);
+		break;
+	}
+	case Part::Seen:
+	case Part::Gone:
+		dark = m_Part == Part::Seen ? 1.0f : Smooth((m_Time - 1.0f) / 5.0f); // The picture is gone from one moment to the next.
+		End(dt);
 		break;
 	}
 	if (m_Part != Part::Taken || m_Will.HasYou())
 		m_Dark = dark;
 	stage.SetDarkness(m_Dark);
 
-	m_You.IsFree = m_Part == Part::Free || (m_Part == Part::Wakes && m_Time > 2.5f);
-	m_You.Fear = m_Will.GetFear();
+	m_You.IsFree = m_Part == Part::Free || (m_Part == Part::Birth && m_Finale.GetPart() < Finale::Part::Turns) || (m_Part == Part::Wakes && m_Time > 2.5f);
+	m_You.Fear = GetFear();
 	m_You.Update(dt);
 	const Senses::Sight sight = GetSight();
 	const glm::vec3 ahead = m_You.GetAhead();
-	m_Will.Update(dt, { sight, m_You.GetVelocity(), stage.IsInside(sight.Head) });
+	const bool isFinale = m_Finale.IsRunning();
+	if (isFinale)
+		m_Finale.Update(dt, sight.Head);
+	else
+		m_Will.Update(dt, { sight, m_You.GetVelocity(), stage.IsInside(sight.Head) });
 	m_Mind.Update(dt);
 	m_Mother.Update(dt);
 	for (const auto& child : m_Children)
 	{
-		child->Will.Update(dt, { sight, ahead, m_You.GetLean(), &m_You.GetDiary() });
+		if (!isFinale)
+			child->Will.Update(dt, { sight, ahead, m_You.GetLean(), &m_You.GetDiary() });
 		child->Mind.Update(dt);
 		child->Body.Update(dt);
 	}
 	stage.Update(dt);
 	m_You.Follow(dt);
+	if (isFinale)
+		m_Finale.Follow(dt);
+	if (m_Part == Part::Seen)
+		return; // Not a sound
 	m_Voice.Update(dt, m_Mind);
-	for (const auto& child : m_Children)
-		child->Voice.Update(dt, child->Mind);
+	if (!isFinale) // They are silent now.
+		for (const auto& child : m_Children)
+			child->Voice.Update(dt, child->Mind);
+}
+
+// Everything is dark. Then you hear something that you know: your own cough, the way a child does it.
+void ChapterGame::End(float dt)
+{
+	const auto passes = [&](float second) { return m_Time >= second && m_Time - dt < second; };
+	Stage& stage = *World.Level;
+	if (m_Part == Part::Seen)
+	{
+		if (passes(3.5f))
+			stage.Sounds.PlayInside("child_cough", 0.8f, 1.25f);
+		if (passes(5.5f))
+			stage.Sounds.PlayInside("child_giggle", 0.35f, 1.2f);
+	}
+	const float title = m_Part == Part::Seen ? 7.5f : 8.0f;
+	if (passes(title))
+	{
+		m_Title = "THE BROOD";
+		if (m_Part == Part::Seen)
+			Say("Now there is one more to put to bed.", 1e6f);
+		else
+			Say("You are out. You can still hear her humming.", 1e6f);
+	}
+	if (m_Time > title + 4.0f && (Input::IsMouseButtonJustPressed(PIL_MOUSE_BUTTON_LEFT) || Keys::JustPressed(PIL_KEY_SPACE) || Keys::JustPressed(PIL_KEY_ENTER)))
+		m_IsOver = true;
 }
 
 void ChapterGame::DrawOver()
 {
 	const ImGuiViewport* window = ImGui::GetMainViewport();
 	ImDrawList* list = ImGui::GetBackgroundDrawList();
+	if (!m_Title.empty())
+		Write(list, m_Title, { window->Pos.x + window->Size.x * 0.5f, window->Pos.y + window->Size.y * 0.45f }, window->Size.y * 0.09f, Smooth(m_TextTime / 2.0f));
 	const float alpha = Smooth(m_TextTime / 1.2f) * Smooth((m_TextFor - m_TextTime) / 1.5f);
 	if (alpha > 0.0f && !m_Text.empty())
 		Write(list, m_Text, { window->Pos.x + window->Size.x * 0.5f, window->Pos.y + window->Size.y * 0.80f }, window->Size.y * 0.034f, alpha);
@@ -223,7 +294,10 @@ void ChapterGame::OnGui()
 {
 	if (!m_Mother)
 		return;
-	ImGui::Text("She %s (%.1f s). She is %.0f%% sure about you.", GetName(m_Will.GetWish()), m_Will.GetTime(), m_Will.GetSenses().GetCertainty() * 100.0f);
+	if (m_Finale.IsRunning())
+		ImGui::Text("%s (%.1f s)", m_Finale.GetName(), m_Finale.GetTime());
+	else
+		ImGui::Text("She %s (%.1f s). She is %.0f%% sure about you.", GetName(m_Will.GetWish()), m_Will.GetTime(), m_Will.GetSenses().GetCertainty() * 100.0f);
 	for (size_t i = 0; i < m_Children.size(); ++i)
 	{
 		const ChildWill& will = m_Children[i]->Will;

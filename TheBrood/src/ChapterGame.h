@@ -2,6 +2,7 @@
 
 #include "Chapter.h"
 #include "ChildWill.h"
+#include "Finale.h"
 #include "MotherWill.h"
 #include "Player.h"
 
@@ -24,7 +25,8 @@ public:
 	void DrawOver() override;
 	Pillar::SceneView GetView() const override { return m_You.GetView(); }
 	glm::vec3 GetSunlight() const override { return { 0.62f, -0.34f, 0.52f }; }
-	float GetFear() const override { return m_Will.GetFear(); }
+	float GetFear() const override { return m_Finale.IsRunning() ? (m_Finale.HasNoticed() ? 0.8f : 0.0f) : m_Will.GetFear(); }
+	int GetNext() const override { return m_IsOver ? 0 : -1; }
 	bool NeedsLetters() const override { return true; }
 	const char* GetHint() const override { return "W A S D walk, SHIFT run, CTRL crouch, Q and E lean, SPACE jump, F use, T torch, G cough.  Mouse: look around (click into the picture)"; }
 
@@ -40,6 +42,7 @@ private:
 	void MakeRound();
 	void Say(const std::string& text, float seconds);
 	void PutToBed();
+	void End(float dt);
 	Senses::Sight GetSight() const; // What there is to see of you
 
 	Player m_You;
@@ -47,17 +50,20 @@ private:
 	MotherMind m_Mind;
 	MotherVoice m_Voice;
 	MotherWill m_Will;
+	Finale m_Finale;
 	std::vector<std::unique_ptr<Child>> m_Children; // Their voices know where they are, so they mustn't move.
 	Pillar::WayMap m_Ways;
 	bool m_HasWays = false;
 
-	enum class Part { Wakes, Free, Taken, Ends } m_Part = Part::Wakes;
+	enum class Part { Wakes, Free, Taken, Birth, Seen, Gone } m_Part = Part::Wakes; // Seen and Gone are the two ends.
 	void Next(Part part) { m_Part = part, m_Time = 0.0f; }
 	float m_Time = 0.0f, m_Dark = 1.0f; // 1 is completely dark.
 	uint32_t m_Beds = 0;                // How often she has put you to bed
 	std::string m_Text;
 	float m_TextTime = 0.0f, m_TextFor = 0.0f;
+	std::string m_Title;
 	bool m_IsLocked = false; // The mouse looks around.
-	static constexpr glm::vec3 s_Bed{ 9.6f, 0.05f, 6.0f };
-	static constexpr float s_Goal = -128.0f; // Behind this Z you have made it.
+	bool m_IsOver = false;
+	static constexpr glm::vec3 s_Bed{ 6.4f, 0.05f, 9.0f };
+	static constexpr float s_Birth = -88.0f, s_Goal = -141.0f; // Z: from here on she looks for her place, and behind this you are out.
 };

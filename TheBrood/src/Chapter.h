@@ -32,6 +32,10 @@ public:
 	// From 0 to 1, for the sounds in your head
 	virtual float GetFear() const { return 0.0f; }
 
+	// The number of the chapter that comes after this one, as soon as it is over. -1: not yet
+	virtual int GetNext() const { return -1; }
+	static constexpr int Leaves = 1000; // The game is over.
+
 	// If letters on the keyboard belong to the player here, they can't switch the look of the picture.
 	virtual bool NeedsLetters() const { return false; }
 
@@ -83,6 +87,11 @@ protected:
 		for (const ImVec2& off : { ImVec2(-1.5f, 0.0f), ImVec2(1.5f, 0.0f), ImVec2(0.0f, -1.5f), ImVec2(0.0f, 1.5f), ImVec2(2.0f, 2.5f) })
 			list->AddText(font, size, { at.x + off.x, at.y + off.y }, color(14, 8, 40, alpha * 0.8f), text.c_str());
 		list->AddText(font, size, at, color(255, 236, 200, alpha), text.c_str());
+	}
+	static void WriteFrom(ImDrawList* list, const std::string& text, const ImVec2& corner, float size, float alpha)
+	{
+		const ImVec2 extent = (Letters ? Letters : ImGui::GetFont())->CalcTextSizeA(size, 1e6f, 0.0f, text.c_str());
+		Write(list, text, { corner.x + extent.x * 0.5f, corner.y + extent.y * 0.5f }, size, alpha);
 	}
 
 	// Turns the camera to look from one place to another.

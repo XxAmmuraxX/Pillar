@@ -42,6 +42,42 @@ void Finale::Begin()
 	Next(Part::Comes);
 }
 
+void Finale::Disturb()
+{
+	if (m_IsRunning && m_Part >= Part::Helps && m_Part < Part::Notices)
+		Next(Part::Notices);
+}
+
+// The others come as well. They don't run, and they don't make a sound. They stand next to you, because you know how
+// one watches something like this.
+void Finale::Gather(const glm::vec3& you)
+{
+	const glm::vec3 child = m_Birth.IsBorn() ? m_Birth.Child.GetPlace() : m_Birth.HasBegun() ? m_Birth.GetPlace() : m_Mother->GetPlace();
+	const glm::vec3 way = glm::normalize(glm::vec3(child.x - you.x, 0.0f, child.z - you.z) + glm::vec3(0.0f, 0.0f, -1e-3f)), side(-way.z, 0.0f, way.x);
+	for (size_t i = 0; i < m_Guests.size(); ++i)
+	{
+		ChildMind& mind = *m_Guests[i].Mind;
+		const glm::vec3 place = m_Guests[i].Body->GetPlace();
+		mind.Hold({});
+		if (HasNoticed())
+		{
+			// All at once
+			mind.Watch(you);
+			mind.SetMode(ChildMode::Stares);
+			continue;
+		}
+		const float where = (i % 2 == 0 ? 1.0f : -1.0f) * (2.7f + 1.3f * static_cast<float>(i / 2));
+		glm::vec3 seat = you + side * where + way * 0.9f;
+		seat.y = 0.0f;
+		mind.Watch(child);
+		const float away = glm::distance(glm::vec2(place.x, place.z), glm::vec2(seat.x, seat.z));
+		if (m_Part >= Part::Presses && (away > 3.5f || (mind.GetMode() == ChildMode::Goes && !mind.IsThere())))
+			mind.GoTo(seat, away > 12.0f ? 2.2f : 0.8f);
+		else
+			mind.SetMode(ChildMode::Stares);
+	}
+}
+
 glm::vec3 Finale::GetFocus() const
 {
 	const glm::vec3 body = m_Mother->GetPlace();
@@ -60,6 +96,14 @@ void Finale::Update(float dt, const glm::vec3& you)
 	m_Time += dt;
 	ChildBody& child = m_Birth.Child;
 	const glm::vec3 ahead = m_Mother->GetForward(), right(-ahead.z, 0.0f, ahead.x);
+	Gather(you);
+	// Her song stops in the moment when they see you.
+	if (m_Part >= Part::Sings && m_Part < Part::Notices)
+		m_Song = std::min(m_Song + dt / 14.0f, 1.0f);
+	else
+		m_Song = 0.0f;
+	if (m_Song > 0.0f)
+		m_Stage->Sounds.KeepInside("birth_theme", 0.75f * m_Song);
 	m_Mother->EyesOpen += ((m_Part >= Part::Sings && m_Part < Part::Born ? 0.35f : 1.0f) - m_Mother->EyesOpen) * (1.0f - std::exp(-dt * 0.8f));
 
 	switch (m_Part)
@@ -221,9 +265,11 @@ void Finale::LayHands(float dt)
 	stroking.Mode = m_Part <= Part::Teaches ? ArmMode::Reaches : ArmMode::Rests;
 	stroking.Target = place - ahead * (0.25f * std::sin(m_Time * 1.1f)) + glm::vec3(0.0f, 0.45f, 0.0f);
 	stroking.TargetNormal = glm::vec3(0.0f, 1.0f, 0.0f);
-	// It has one arm that it always holds up. As if it had known.
+	// It has one arm that it always holds up. As if it had known. It stretches it now, up to her and a little to her side.
 	auto& raised = child.Arm("Hold");
-	raised.Mode = m_Part < Part::Notices ? ArmMode::Rests : ArmMode::Feels;
+	const glm::vec3 right(-ahead.z, 0.0f, ahead.x);
+	raised.Mode = m_Part < Part::Helps ? ArmMode::Rests : m_Part < Part::Notices ? ArmMode::Reaches : ArmMode::Feels;
+	raised.Target = place + glm::vec3(0.0f, 2.75f * child.GetSize(), 0.0f) + (right * 0.35f + ahead * 0.15f) * child.GetSize();
 	raised.Restless = 0.35f;
 	const bool holds = m_Part == Part::Teaches || m_Part == Part::Walks || (m_Part == Part::Helps && m_Time > 9.0f);
 	holding.Mode = holds ? ArmMode::Holds : m_Part < Part::Notices ? ArmMode::Reaches : ArmMode::Rests;

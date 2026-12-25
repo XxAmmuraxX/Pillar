@@ -6,6 +6,8 @@
 
 #include <glm/gtc/constants.hpp>
 
+#include <array>
+
 // At the end of the street. You have made it, and there she is.
 class ChapterBirth final : public Chapter
 {
@@ -20,7 +22,18 @@ public:
 			m_Mind.Wake(stage, m_Mother);
 			m_Voice.Wake(stage, m_Mother);
 			if (m_Finale.Load(stage, m_Mother, m_Mind, m_Voice, s_Place, { -1.0f, 0.0f, 0.0f }))
+			{
+				for (size_t i = 0; i < m_Guests.size(); ++i)
+				{
+					Guest& guest = m_Guests[i];
+					if (!guest.Body.Load(stage.Level, s_You + glm::vec3(i == 0 ? 5.5f : -6.5f, -1.62f, 9.0f), 0.0f, i == 0 ? 0.92f : 0.78f))
+						continue;
+					guest.Body.Wake();
+					guest.Mind.Wake(stage, guest.Body, 40 + static_cast<uint32_t>(i));
+					m_Finale.Invite(guest.Body, guest.Mind);
+				}
 				m_Finale.Begin();
+			}
 		}
 		m_Target = s_Place + glm::vec3(0.0f, 6.0f, 0.0f);
 		LookFrom(s_You, m_Target);
@@ -53,6 +66,11 @@ public:
 		m_Finale.Update(dt, World.Camera.Eye);
 		m_Mind.Update(dt);
 		m_Mother.Update(dt);
+		for (Guest& guest : m_Guests)
+		{
+			guest.Mind.Update(dt);
+			guest.Body.Update(dt);
+		}
 		stage.Update(dt);
 		m_Finale.Follow(dt);
 		m_Voice.Update(dt, m_Mind);
@@ -70,6 +88,12 @@ private:
 	MotherMind m_Mind;
 	MotherVoice m_Voice;
 	Finale m_Finale;
+	struct Guest
+	{
+		ChildBody Body;
+		ChildMind Mind;
+	};
+	std::array<Guest, 2> m_Guests;
 	MotherLog m_Log;
 	bool m_LooksYourself = false;
 	float m_Steps = 0.0f;
