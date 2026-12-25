@@ -83,14 +83,17 @@ void MotherBody::Wake()
 	hand.StepTime = 1.55f;
 	hand.StepHeight = 0.10f;
 	hand.Share = 3.5f;
+	hand.LeastSpread = 0.7f; // These two stand right beside her belly.
 	auto& foot = AddLeg("Giant.Foot", 0.25f, 5, 1.0f);
 	foot.StepTime = 1.80f;
 	foot.StepHeight = 0.09f;
 	foot.Share = 4.5f;
+	foot.LeastSpread = 0.93f;
 	for (int i = 1; i <= 6; ++i)
 		AddLeg("Stilt" + std::to_string(i) + ".Foot", 0.0f, 5, 0.16f);
 
 	auto& neck = Head.AddComponent<NeckComponent>();
+	neck.Face = { 0.0f, 0.0f, 1.0f }; // The back of its bone. The face was built looking up a little.
 	neck.Parts = 12;
 	neck.HeadSize = 1.5f;
 	neck.GroundMask = Stage::GroundBit;

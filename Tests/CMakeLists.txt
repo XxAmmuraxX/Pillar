@@ -27,6 +27,7 @@ add_executable(PillarTests
     # The parts of The Brood
     src/Brood/ChildrenTests.cpp
     src/Brood/HouseTests.cpp
+    src/Brood/MatriarchTests.cpp
     src/Brood/MeshPiecesTests.cpp
     src/Brood/SensesTests.cpp
     src/Brood/StandingTests.cpp

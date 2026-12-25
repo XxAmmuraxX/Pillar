@@ -60,6 +60,20 @@ TEST(SensesTests, WallsHideYouAndLowOnesHideHalfOfYou)
 	EXPECT_LT(half, 100.0f);
 }
 
+// The Matriarch once stood before a window and saw nobody, because its bar was exactly between her and them.
+TEST(SensesTests, TwoEyesSeePastAThinBar)
+{
+	const Senses::Sight you = Standing({ 0.0f, 0.0f, -4.0f });
+	const auto bar = [](const glm::vec3& from, const glm::vec3& to) { return std::abs(glm::mix(from.x, to.x, 0.5f)) > 0.03f; }; // Half way, 6 centimetres wide
+	const auto look = [&](const glm::vec3& apart) {
+		Senses senses;
+		senses.Look(0.1f, Eyes, Ahead, you, bar, apart);
+		return senses.GetSeen();
+	};
+	EXPECT_EQ(look(glm::vec3(0.0f)), 0.0f);
+	EXPECT_GT(look({ 0.3f, 0.0f, 0.0f }), 0.3f);
+}
+
 TEST(SensesTests, LeavesAndDarknessHelpAndATorchGivesYouAway)
 {
 	Senses::Sight you = Standing({ 0.0f, 0.0f, -12.0f });

@@ -99,11 +99,12 @@ void MotherWill::Update(float dt, const You& you)
 	const float distance = glm::distance(face, you.Sight.Head);
 	if (m_Peace <= 0.0f && !HasYou())
 	{
-		m_Senses.Look(dt, eyes, m_Body->GetGaze(), you.Sight, [this](const glm::vec3& from, const glm::vec3& to) {
+		const bool isAsleep = m_Body->EyesOpen < 0.3f && distance > 5.0f; // Then she only hears.
+		m_Senses.Look(dt, eyes, m_Body->GetGaze(), you.Sight, [&](const glm::vec3& from, const glm::vec3& to) {
 			// Not from inside her own face, and not into what you stand behind
 			const glm::vec3 way = glm::normalize(to - from);
-			return !m_Stage->Physics.Raycast(from + way * 0.4f, to - way * 0.05f, SightMask);
-		});
+			return !isAsleep && !m_Stage->Physics.Raycast(from + way * 0.4f, to - way * 0.05f, SightMask);
+		}, m_Body->GetEyesApart());
 		m_Senses.Listen(face, m_Stage->GetNoises(), m_Stage->Sounds.Between);
 	}
 	const bool isSure = m_Senses.IsSure(), sees = m_Senses.GetTimeSince() < 0.4f;
@@ -349,7 +350,7 @@ void MotherWill::Update(float dt, const You& you)
 		out = glm::length(out) > 0.1f ? glm::normalize(out) : m_Body->GetForward();
 		const glm::vec3 high = place + out * 12.6f + glm::vec3(0.0f, -place.y + 8.2f, 0.0f);
 		m_Hold = glm::mix(m_HoldFrom, high, Smooth((m_Time - (m_IsPulled ? 1.6f : 0.7f)) / 4.5f)) + glm::vec3(0.0f, 0.10f * std::sin(m_Time * 0.9f), 0.0f);
-		m_Mind->PoseHead(m_Hold - out * 2.5f + glm::vec3(0.0f, 0.35f, 0.0f), m_Hold, 0.12f * std::sin(m_Time * 0.45f));
+		m_Mind->PoseEyes(m_Hold - out * 2.1f + glm::vec3(0.0f, 0.12f, 0.0f), m_Hold, 0.12f * std::sin(m_Time * 0.45f));
 		if (m_Time > (m_IsPulled ? 8.0f : 7.0f))
 			Want(MotherWish::Soothes);
 		break;
@@ -360,7 +361,7 @@ void MotherWill::Update(float dt, const You& you)
 		const glm::vec3 ahead = m_Body->GetForward(), right(-ahead.z, 0.0f, ahead.x);
 		const float rock = std::sin(m_Time * 1.1f) * Smooth(m_Time / 3.0f);
 		const glm::vec3 held = m_Hold + right * (0.45f * rock);
-		m_Mind->PoseHead(held - ahead * 2.5f + glm::vec3(0.0f, 0.35f, 0.0f), held, 0.10f * rock);
+		m_Mind->PoseEyes(held - ahead * 2.1f + glm::vec3(0.0f, 0.12f, 0.0f), held, 0.10f * rock);
 		m_Voice->Hum = 1.0f;
 		break;
 	}

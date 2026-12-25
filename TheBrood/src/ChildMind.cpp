@@ -220,20 +220,16 @@ void ChildMind::HoldHead(float dt)
 	glm::vec3 eyes = place + ahead * (1.7f * size);
 	const auto ground = m_Stage->Physics.Raycast(eyes, eyes - glm::vec3(0.0f, 4.0f, 0.0f), Stage::GroundBit);
 	eyes.y = (ground ? ground.Point.y : place.y - 1.6f * size) + std::max(m_Posture->EyeHeight, 0.42f * size);
-	// The neck is asked for the top of the head. The eyes are below that, and a little in front of it.
-	const glm::vec3 top = eyes + glm::vec3(0.0f, 0.39f * size, 0.0f) - ahead * (0.13f * size);
 	if (!m_HeldAt)
-		m_HeldAt = m_Body->Root.GetScene()->GetWorldPosition(m_Body->Head);
+		m_HeldAt = m_Body->GetEyes();
 	// Up and down with you, slowly and thoroughly. To the sides it stays where it is, until its body has gone on.
-	const glm::vec3 off = top - *m_HeldAt;
+	const glm::vec3 off = eyes - *m_HeldAt;
 	const float aside = glm::length(glm::vec2(off.x, off.z));
 	m_Shifts = aside > (m_Shifts ? 0.05f : 0.28f) * size;
 	const float follow = 1.0f - std::exp(-dt * 4.0f);
 	*m_HeldAt += glm::vec3(m_Shifts ? off.x : 0.0f, off.y, m_Shifts ? off.z : 0.0f) * follow;
-	neck.LookFrom = *m_HeldAt - *m_Watched;
-	neck.Distance = glm::length(neck.LookFrom);
+	m_Body->PlaceEyes(*m_HeldAt, *m_Watched, neck.Roll + (m_Posture->Tilt + 0.3f * m_Tilt - neck.Roll) * follow);
 	neck.Reach += (1.0f - neck.Reach) * (1.0f - std::exp(-dt * 5.0f));
-	neck.Roll += (m_Posture->Tilt + 0.3f * m_Tilt - neck.Roll) * follow;
 	neck.Stillness = 0.0f; // It is exactly there in every picture.
 	neck.GlideTime = 0.0f;
 }
@@ -432,11 +428,10 @@ void ChildMind::UpdateHead(float dt)
 		m_Tilt = Pick(0.0f, 1.0f) < 0.4f ? 0.0f : Pick(-1.15f, 1.15f);
 		m_NextLook = Pick(0.8f, 3.5f);
 	}
-	neck.Looks = true;
-	neck.LookAt = glm::mix(m_LooksAt, place + ahead * 1.6f + right * m_Swing.x * 1.6f + glm::vec3(0.0f, -1.3f + m_Swing.y * 0.6f, 0.0f), m_Loose);
-	if (IsHolding()) // Then the rest is up to HoldHead.
+	if (IsHolding()) // Then all of it is up to HoldHead.
 		return;
-	neck.Roll += (glm::mix(m_Tilt, -m_Swing.x * 1.5f, m_Loose) - neck.Roll) * follow;
+	const glm::vec3 looksAt = glm::mix(m_LooksAt, place + ahead * 1.6f + right * m_Swing.x * 1.6f + glm::vec3(0.0f, -1.3f + m_Swing.y * 0.6f, 0.0f), m_Loose);
+	m_Body->AimEyes(looksAt, neck.Roll + (glm::mix(m_Tilt, -m_Swing.x * 1.5f, m_Loose) - neck.Roll) * follow);
 	neck.Stillness = 1.0f - 0.85f * m_Loose;
 	neck.GlideTime = runs ? 0.0f : 0.16f / Energy;
 	neck.Reach += ((m_Mode == ChildMode::Creeps ? 0.35f : 0.0f) - neck.Reach) * (1.0f - std::exp(-dt * 2.0f));

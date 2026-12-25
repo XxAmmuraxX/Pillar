@@ -88,7 +88,7 @@ public:
 			}
 			break;
 		case Part::Caught: // She has known all along that you are there.
-			m_Mind.PoseHead({ -9.0f, 5.3f, -37.6f }, you, 0.35f);
+			m_Mind.PoseEyes({ -9.0f, 3.9f, -37.0f }, you, 0.35f);
 			if (m_Time > 9.0f)
 			{
 				m_Mind.LookAhead();

@@ -72,7 +72,48 @@ bool BroodBody::LoadModel(Scene& scene, const std::string& name, const glm::vec3
 	for (int i = 0; i < 4; ++i)
 		m_Lids[i] = Remember(lids[i]);
 	m_Breath = Random::Float(0.0f, 1.0f);
+	// The head hangs from the end of the neck: its bone points down, and its back is the face.
+	const glm::mat4 head = scene.ComputeWorldTransform(Head);
+	const glm::vec3 eyes = GetEyes() - glm::vec3(head[3]);
+	m_EyesDown = glm::dot(eyes, glm::normalize(glm::vec3(head[1])));
+	m_EyesAhead = glm::dot(eyes, glm::normalize(glm::vec3(head[2])));
 	return true;
+}
+
+namespace
+{
+	// Which way the top of a head points that looks this way
+	glm::vec3 GetTop(const glm::vec3& way, float roll)
+	{
+		const glm::vec3 up = std::abs(way.y) < 0.999f ? glm::vec3(0.0f, 1.0f, 0.0f) : glm::vec3(0.0f, 0.0f, 1.0f);
+		const glm::vec3 level = glm::normalize(up - way * glm::dot(way, up));
+		return level * std::cos(roll) + glm::cross(way, level) * std::sin(roll);
+	}
+}
+
+void BroodBody::AimEyes(const glm::vec3& target, float roll) const
+{
+	auto& neck = Neck();
+	const glm::vec3 head = Root.GetScene()->GetWorldPosition(Head);
+	neck.Looks = true;
+	neck.LookAt = target;
+	neck.LookFrom = glm::vec3(0.0f);
+	neck.Roll = roll;
+	for (int i = 0; i < 3; ++i) // The way depends a little on where that ends up.
+		if (const glm::vec3 way = neck.LookAt - head; glm::length(way) > 0.1f)
+			neck.LookAt = target + GetTop(glm::normalize(way), roll) * m_EyesDown;
+}
+
+void BroodBody::PlaceEyes(const glm::vec3& eyes, const glm::vec3& target, float roll) const
+{
+	auto& neck = Neck();
+	const float distance = std::max(glm::distance(target, eyes), 0.01f);
+	const glm::vec3 way = (target - eyes) / distance;
+	neck.Looks = true;
+	neck.LookAt = target + GetTop(way, roll) * m_EyesDown;
+	neck.LookFrom = -way;
+	neck.Distance = distance + m_EyesAhead;
+	neck.Roll = roll;
 }
 
 void BroodBody::Show(bool visible) const
@@ -206,6 +247,12 @@ glm::vec3 BroodBody::GetEyes() const
 	// The bones of the lids turn around the eyes.
 	Scene& scene = *Root.GetScene();
 	return (scene.GetWorldPosition(m_Lids[0].Entity) + scene.GetWorldPosition(m_Lids[1].Entity)) * 0.5f;
+}
+
+glm::vec3 BroodBody::GetEyesApart() const
+{
+	Scene& scene = *Root.GetScene();
+	return (scene.GetWorldPosition(m_Lids[0].Entity) - scene.GetWorldPosition(m_Lids[1].Entity)) * 0.5f;
 }
 
 glm::vec3 BroodBody::GetGaze() const

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-void Senses::Look(float dt, const glm::vec3& eyes, const glm::vec3& gaze, const Sight& you, const IsFree& isFree)
+void Senses::Look(float dt, const glm::vec3& eyes, const glm::vec3& gaze, const Sight& you, const IsFree& isFree, const glm::vec3& apart)
 {
 	m_Since += dt;
 	m_Seen = 0.0f;
@@ -17,7 +17,7 @@ void Senses::Look(float dt, const glm::vec3& eyes, const glm::vec3& gaze, const 
 		// A head behind a car is enough, but it takes longer than a whole person.
 		float shown = 0.0f;
 		for (const auto& [part, share] : { std::pair{ you.Head, 0.5f }, std::pair{ you.Chest, 0.3f }, std::pair{ you.Feet, 0.2f } })
-			if (isFree(eyes, part))
+			if (isFree(eyes + apart, part) || (apart != glm::vec3(0.0f) && isFree(eyes - apart, part)))
 				shown += share;
 		if (shown > 0.0f)
 		{

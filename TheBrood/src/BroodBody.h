@@ -29,6 +29,11 @@ public:
 	Pillar::CreatureComponent& Walk() const { return Pillar::Entity(Walker).GetComponent<Pillar::CreatureComponent>(); }
 	Pillar::NeckComponent& Neck() const { return Pillar::Entity(Head).GetComponent<Pillar::NeckComponent>(); }
 	Pillar::ArmComponent& Arm(const std::string& name) const { return Bone(name + ".Hand").GetComponent<Pillar::ArmComponent>(); }
+	// A neck only knows where the head begins: at the top of the skull. What counts is where the eyes are, and they are well
+	// below that. These two aim the eyes, turned by roll around the way they look. Whoever calls them sets the rest of the
+	// neck, such as its Reach. PlaceEyes also puts them there, exactly when Reach is 1.
+	void AimEyes(const glm::vec3& target, float roll) const;
+	void PlaceEyes(const glm::vec3& eyes, const glm::vec3& target, float roll) const;
 	// Walks this way and turns to look there. Metres per second, and radians per second
 	void Steer(glm::vec3 way, float speed, float turnSpeed) const;
 	// Turns on the spot.
@@ -37,6 +42,7 @@ public:
 	glm::vec3 GetForward() const;
 	glm::vec3 GetPlace() const; // Of the middle of the body
 	glm::vec3 GetEyes() const;  // The place between them
+	glm::vec3 GetEyesApart() const; // From there to one of them. The other one is on the other side.
 	glm::vec3 GetFace() const;  // Its middle, between the eyes and the mouth
 	glm::vec3 GetGaze() const;  // Which way the face looks
 
@@ -83,6 +89,7 @@ protected:
 	float m_LidUp = -0.95f, m_LidDown = 0.42f;         // How far they turn until the eye is shut
 	float m_JawShut = 0.070f, m_JawOpen = 0.64f;
 	float m_BlinkSeconds = 0.55f;
+	float m_EyesDown = 0.0f, m_EyesAhead = 0.0f; // Where they are, seen from the top of the skull, in metres
 
 private:
 	std::unordered_map<std::string, Pillar::Entity> m_Bones;

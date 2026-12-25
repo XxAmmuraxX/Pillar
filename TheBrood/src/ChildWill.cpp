@@ -94,7 +94,7 @@ void ChildWill::Update(float dt, const You& you)
 		const glm::vec3 along = glm::normalize(to - from);
 		return !m_Stage->Physics.Raycast(from + along * 0.15f, to - along * 0.05f, Stage::GroundBit | Stage::LooseBit | HouseBody::DoorBit);
 	};
-	m_Senses.Look(dt, eyes, m_Body->GetGaze(), you.Sight, isFree);
+	m_Senses.Look(dt, eyes, m_Body->GetGaze(), you.Sight, isFree, m_Body->GetEyesApart());
 	m_Senses.Listen(m_Body->GetFace(), m_Stage->GetNoises(), m_Stage->Sounds.Between);
 	ReadDiary(you);
 	OpenWay(dt);

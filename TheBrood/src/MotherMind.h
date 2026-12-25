@@ -53,8 +53,9 @@ public:
 	// Her eyes. Only one of these counts, the last one.
 	void LookAhead();                        // Looks around a little by herself
 	void LookAt(const glm::vec3& place, float reach = 0.0f, float distance = 0.0f, float roll = 0.0f); // reach: 1 puts her head right in front of it
-	// Puts her head in one place, and looks at another one from there.
-	void PoseHead(const glm::vec3& head, const glm::vec3& target, float roll = 0.0f);
+	// Puts her eyes in one place, and looks at another one from there. Her chin is 1.2 metres below them, and the top of her
+	// head 1.5 metres above.
+	void PoseEyes(const glm::vec3& eyes, const glm::vec3& target, float roll = 0.0f);
 	// Walks there, lowers her head to it, looks in, and after a while turns her head upside down
 	void LookInto(const Window& window);
 	// Whom she looks at through that window. Nobody: she only looks in.
@@ -83,13 +84,14 @@ public:
 private:
 	struct Gait
 	{
-		float Height, Speed, StepTime, StepHeight, Firmness, Turn, Breaths, Depth, Stillness;
+		float Height, Spread, Speed, StepTime, StepHeight, Firmness, Turn, Breaths, Depth, Stillness;
 	};
 	static const Gait& GetGait(MotherMode mode);
 	void UpdateGait(float dt);
 	void UpdateWay(float dt);
 	void UpdateEyes(float dt);
 	void UpdateHands(float dt);
+	void Sleep(float dt); // Curls up while she rests
 
 	Stage* m_Stage = nullptr;
 	MotherBody* m_Body = nullptr;
@@ -97,13 +99,14 @@ private:
 	float m_ModeTime = 0.0f; // Seconds since she began to move like that
 	Gait m_Now{};
 	float m_Speed = 0.0f;
+	float m_Sleep = 0.0f; // 0 is awake, 1 fast asleep
 
 	std::optional<glm::vec3> m_Goal;
 	glm::vec3 m_Facing{ 0.0f };
 	bool m_IsThere = true;
 
 	enum class Eyes { Ahead, Place, Posed, Close } m_Eyes = Eyes::Ahead;
-	glm::vec3 m_HeadPlace{ 0.0f };
+	glm::vec3 m_PosedEyes{ 0.0f };
 	glm::vec3 m_Place{ 0.0f };
 	float m_Reach = 0.0f, m_Distance = 0.0f, m_Roll = 0.0f;
 	float m_GlanceTime = 3.0f;

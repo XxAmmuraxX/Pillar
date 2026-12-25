@@ -125,8 +125,8 @@ TEST_P(ChildrenTests, HoldTheirEyesAsHighAsYours)
 		child.Mind.Watch(glm::vec3(0.0f, height, -5.0f));
 		child.Mind.Hold(ChildMind::Posture{ height, 0.0f });
 		Play(4.0f);
-		EXPECT_NEAR(child.Body.GetEyes().y, height, 0.12f);
-		EXPECT_GT(glm::dot(child.Body.GetGaze(), glm::normalize(glm::vec3(0.0f, height, -5.0f) - child.Body.GetEyes())), 0.85f);
+		EXPECT_NEAR(child.Body.GetEyes().y, height, 0.06f);
+		EXPECT_GT(glm::dot(child.Body.GetGaze(), glm::normalize(glm::vec3(0.0f, height, -5.0f) - child.Body.GetEyes())), 0.99f);
 	}
 }
 

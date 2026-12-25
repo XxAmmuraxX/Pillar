@@ -57,6 +57,7 @@ void ChildBody::Wake()
 	}
 
 	auto& neck = Head.AddComponent<NeckComponent>();
+	neck.Face = { 0.0f, 0.0f, 1.0f }; // The back of its bone. The face was built looking up a little.
 	neck.Parts = 10;
 	neck.HeadSize = 0.34f;
 	neck.GroundMask = Stage::GroundBit | HouseBody::DoorBit;

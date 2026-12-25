@@ -45,7 +45,9 @@ public:
 	// Whether nothing is between two places
 	using IsFree = std::function<bool(const glm::vec3& from, const glm::vec3& to)>;
 
-	void Look(float dt, const glm::vec3& eyes, const glm::vec3& gaze, const Sight& you, const IsFree& isFree);
+	// eyes is the place between both of them, and apart is how far each one is from there. Two eyes see past a thin bar of
+	// a window, which would hide you completely from a single one.
+	void Look(float dt, const glm::vec3& eyes, const glm::vec3& gaze, const Sight& you, const IsFree& isFree, const glm::vec3& apart = glm::vec3(0.0f));
 	// Says how much there is between its ears and a place: 0 is nothing, 1 a thick wall. That lets it hear half as far.
 	using Between = std::function<float(const glm::vec3& place)>;
 	void Listen(const glm::vec3& ears, const std::vector<Noise>& noises, const Between& between = {});

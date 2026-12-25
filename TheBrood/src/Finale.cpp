@@ -219,14 +219,13 @@ void Finale::Update(float dt, const glm::vec3& you)
 		const glm::vec3 place = child.GetPlace(), way = glm::normalize(glm::vec3(you.x - place.x, 0.0f, you.z - place.z)), side(way.z, 0.0f, -way.x);
 		const float over = m_Part == Part::Over ? 1.0f : Smooth((m_Time - 3.0f) / 6.0f);
 		if (m_Time > 0.8f || m_Part == Part::Over)
-			m_Mind->PoseHead(place - side * 2.9f + way * 0.8f + glm::vec3(0.0f, 3.2f - place.y, 0.0f), you, 0.42f * over);
+			m_Mind->PoseEyes(place - side * 2.9f + way * 1.4f + glm::vec3(0.0f, 1.8f - place.y, 0.0f), you, 0.42f * over);
 	}
 	else if (m_Part >= Part::Born)
 	{
 		const glm::vec3 place = child.GetPlace();
-		// From in front of it, with her head turned as if she listened to it. Her chin hangs 2.6 metres below the top of it.
-		const glm::vec3 head = place + ahead * 2.6f + glm::vec3(0.0f, 2.95f - place.y, 0.0f);
-		m_Mind->PoseHead(head, place + glm::vec3(0.0f, 1.5f - place.y, 0.0f), 0.16f * std::sin(m_Time * 0.35f));
+		// From in front of it, with her head turned as if she listened to it
+		m_Mind->PoseEyes(place + ahead * 2.4f + glm::vec3(0.0f, 1.65f - place.y, 0.0f), place + glm::vec3(0.0f, 1.2f - place.y, 0.0f), 0.16f * std::sin(m_Time * 0.35f));
 	}
 	else if (m_Part >= Part::Presses)
 		m_Mind->LookAt(m_Birth.GetPlace());

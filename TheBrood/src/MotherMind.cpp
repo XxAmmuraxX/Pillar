@@ -19,14 +19,14 @@ const char* GetName(MotherMode mode)
 const MotherMind::Gait& MotherMind::GetGait(MotherMode mode)
 {
 	static const std::array<Gait, 7> gaits{ {
-		// Height speed step  lift  firm  turn  breaths depth still
-		{ 0.46f, 0.0f, 1.20f, 0.05f, 0.7f, 0.20f, 5.0f, 1.25f, 1.0f },
-		{ 0.88f, 1.8f, 1.05f, 0.13f, 0.9f, 0.30f, 8.0f, 1.00f, 1.0f },
-		{ 0.50f, 1.3f, 1.10f, 0.08f, 0.9f, 0.25f, 7.0f, 0.80f, 1.0f },
-		{ 0.80f, 1.2f, 1.05f, 0.12f, 0.8f, 0.30f, 5.0f, 0.60f, 1.0f },
-		{ 0.85f, 1.3f, 1.25f, 0.16f, 0.8f, 0.25f, 12.0f, 1.40f, 1.0f },
-		{ 0.62f, 7.0f, 0.46f, 0.11f, 1.7f, 0.95f, 26.0f, 2.00f, 0.55f },
-		{ 0.90f, 0.0f, 1.20f, 0.12f, 0.7f, 0.20f, 9.0f, 1.90f, 1.0f },
+		// Height spread speed step  lift  firm  turn  breaths depth still
+		{ 0.40f, 0.50f, 0.0f, 1.20f, 0.06f, 0.7f, 0.20f, 4.5f, 1.60f, 1.0f },
+		{ 0.88f, 1.00f, 1.8f, 1.05f, 0.13f, 0.9f, 0.30f, 8.0f, 1.00f, 1.0f },
+		{ 0.50f, 1.12f, 1.3f, 1.10f, 0.08f, 0.9f, 0.25f, 7.0f, 0.80f, 1.0f },
+		{ 0.80f, 1.08f, 1.2f, 1.05f, 0.12f, 0.8f, 0.30f, 5.0f, 0.60f, 1.0f },
+		{ 0.85f, 1.00f, 1.3f, 1.25f, 0.16f, 0.8f, 0.25f, 12.0f, 1.40f, 1.0f },
+		{ 0.62f, 1.10f, 7.0f, 0.46f, 0.11f, 1.7f, 0.95f, 26.0f, 2.00f, 0.55f },
+		{ 0.90f, 1.12f, 0.0f, 1.20f, 0.12f, 0.7f, 0.20f, 9.0f, 1.90f, 1.0f },
 	} };
 	return gaits[static_cast<size_t>(mode)];
 }
@@ -73,11 +73,11 @@ void MotherMind::LookAt(const glm::vec3& place, float reach, float distance, flo
 	m_Roll = roll;
 }
 
-void MotherMind::PoseHead(const glm::vec3& head, const glm::vec3& target, float roll)
+void MotherMind::PoseEyes(const glm::vec3& eyes, const glm::vec3& target, float roll)
 {
 	LookAt(target, 1.0f, 0.0f, roll);
 	m_Eyes = Eyes::Posed;
-	m_HeadPlace = head;
+	m_PosedEyes = eyes;
 }
 
 void MotherMind::LookInto(const Window& window)
@@ -95,7 +95,7 @@ void MotherMind::ReachInto(const Window& window, const glm::vec2& size, const gl
 	const glm::vec3 out = glm::normalize(glm::vec3(window.Normal.x, 0.0f, window.Normal.z)), side = glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), out);
 	// Her head is above the window meanwhile, tilted, and listens.
 	const float sways = 0.35f * std::sin(m_ModeTime * 0.7f);
-	PoseHead(window.Place + out * 3.4f + side * (2.2f + sways) + glm::vec3(0.0f, 4.0f, 0.0f), window.Place - out * 0.5f, 0.5f);
+	PoseEyes(window.Place + out * 2.8f + side * (2.2f + sways) + glm::vec3(0.0f, 2.7f, 0.0f), window.Place - out * 0.5f, 0.5f);
 	m_Reaching = ReachingIn{ window, size, place };
 	// She comes closer the further her hand goes in, so that her arm is nearly straight and fits through.
 	const float shoulder = m_Body->Root.GetScene()->GetWorldPosition(m_Body->Bone("Feeler.Upper")).y, high = shoulder - place.y;
@@ -150,6 +150,38 @@ void MotherMind::Update(float dt)
 	UpdateWay(dt);
 	UpdateEyes(dt);
 	UpdateHands(dt);
+	Sleep(dt);
+}
+
+// Her head lies on the ground beside her, with a hand on its cheek and shut eyes. From far away nobody would think that
+// this is somebody.
+void MotherMind::Sleep(float dt)
+{
+	const float before = m_Sleep;
+	const bool sleeps = m_Mode == MotherMode::Rest && m_Eyes == Eyes::Ahead;
+	m_Sleep = std::clamp(m_Sleep + (sleeps ? dt / 9.0f : -dt / 2.5f), 0.0f, 1.0f);
+	if (before <= 0.0f && m_Sleep <= 0.0f)
+		return;
+	const float share = Smooth(m_Sleep);
+	m_Body->EyesOpen = 1.0f - 0.97f * Smooth(m_Sleep * 1.6f - 0.4f);
+	if (!sleeps)
+		return;
+	const glm::vec3 place = m_Body->GetPlace(), ahead = m_Body->GetForward(), right(-ahead.z, 0.0f, ahead.x), up(0.0f, 1.0f, 0.0f);
+	const float ground = place.y - MotherBody::BuiltHeight * m_Body->Walk().Height;
+	auto& neck = m_Body->Neck();
+	glm::vec3 eyes = place + ahead * 7.4f + right * 4.0f;
+	eyes.y = ground + glm::mix(5.0f, 1.7f, share);
+	m_Body->PlaceEyes(eyes, place + right * 9.0f + ahead * 1.0f - up * (place.y - ground - 1.0f), 0.5f * share);
+	neck.Reach = share;
+	// Both long arms are folded as well.
+	auto& feeler = m_Body->Arm("Feeler");
+	feeler.Mode = ArmMode::Reaches;
+	feeler.TargetNormal = glm::vec3(0.0f);
+	feeler.Target = eyes + right * 1.2f - up * 0.4f + ahead * 0.6f;
+	auto& eave = m_Body->Arm("Eave");
+	eave.Mode = ArmMode::Reaches;
+	eave.TargetNormal = glm::vec3(0.0f);
+	eave.Target = place + up * 2.6f + ahead * 1.5f - right * 1.2f;
 }
 
 void MotherMind::UpdateGait(float dt)
@@ -159,7 +191,7 @@ void MotherMind::UpdateGait(float dt)
 	const bool hurries = want.Speed > m_Now.Speed + 0.5f;
 	const float share = 1.0f - std::exp(-dt * (hurries ? 3.5f : 0.9f));
 	const auto blend = [&](float Gait::* value) { m_Now.*value += (want.*value - m_Now.*value) * share; };
-	for (float Gait::* value : { &Gait::Height, &Gait::Speed, &Gait::StepTime, &Gait::StepHeight, &Gait::Firmness, &Gait::Turn, &Gait::Breaths, &Gait::Depth, &Gait::Stillness })
+	for (float Gait::* value : { &Gait::Height, &Gait::Spread, &Gait::Speed, &Gait::StepTime, &Gait::StepHeight, &Gait::Firmness, &Gait::Turn, &Gait::Breaths, &Gait::Depth, &Gait::Stillness })
 		blend(value);
 
 	auto& walk = m_Body->Walk();
@@ -179,6 +211,7 @@ void MotherMind::UpdateGait(float dt)
 	// Twenty tons don't get up in a second, unless there is something to hunt.
 	const float rises = (height - walk.Height) * (1.0f - std::exp(-dt * (height > walk.Height ? 1.6f : 0.9f))), most = dt * (m_Mode == MotherMode::Hunt ? 0.40f : 0.12f);
 	walk.Height += std::clamp(rises, -most, most);
+	walk.Spread = m_Now.Spread;
 	walk.StepTime = m_Now.StepTime;
 	walk.StepHeight = m_Now.StepHeight;
 	walk.Firmness = m_Now.Firmness;
@@ -247,32 +280,28 @@ void MotherMind::UpdateEyes(float dt)
 			}
 			m_GlanceTime = m_Glance ? Random::Float(3.0f, 6.0f) : Random::Float(4.0f, 9.0f);
 		}
-		neck.Looks = m_Glance.has_value();
+		const float roll = neck.Roll * (1.0f - follow);
 		if (m_Glance)
-			neck.LookAt = *m_Glance;
+			m_Body->AimEyes(*m_Glance, roll);
+		neck.Looks = m_Glance.has_value();
 		neck.Reach += (0.0f - neck.Reach) * follow;
-		neck.Roll += (0.0f - neck.Roll) * follow;
+		neck.Roll = roll;
 		neck.Distance = 0.0f;
 		return;
 	}
 
-	neck.Looks = true;
 	if (m_Eyes == Eyes::Place)
 	{
-		neck.LookAt = m_Place;
+		m_Body->AimEyes(m_Place, neck.Roll + (m_Roll - neck.Roll) * follow);
 		neck.Reach = m_Reach;
 		neck.Distance = m_Distance;
-		neck.Roll += (m_Roll - neck.Roll) * follow;
 		return;
 	}
 
 	if (m_Eyes == Eyes::Posed)
 	{
-		neck.LookAt = m_Place;
-		neck.LookFrom = m_HeadPlace - m_Place;
-		neck.Distance = glm::length(neck.LookFrom);
+		m_Body->PlaceEyes(m_PosedEyes, m_Place, neck.Roll + (m_Roll - neck.Roll) * follow);
 		neck.Reach = 1.0f;
-		neck.Roll += (m_Roll - neck.Roll) * follow;
 		return;
 	}
 
@@ -284,23 +313,19 @@ void MotherMind::UpdateEyes(float dt)
 		LookThrough(dt, turned);
 		return;
 	}
-	neck.LookAt = at.Place;
 	// She keeps her chin above the ground, and has to have room for her neck below it when she hangs upside down.
-	// Her head begins at its top: her chin is 2.6 metres further down.
-	const float above = std::clamp(glm::mix(2.85f, 3.0f, turned) - at.Place.y, 0.24f * m_Close->Distance, 0.8f * m_Close->Distance);
-	neck.LookFrom = glm::normalize(at.Normal) * std::sqrt(m_Close->Distance * m_Close->Distance - above * above) + glm::vec3(0.0f, above, 0.0f);
-	neck.Distance = m_Close->Distance;
+	const float away = m_Close->Distance, ground = m_Body->GetPlace().y - MotherBody::BuiltHeight * m_Body->Walk().Height;
+	const float above = std::clamp(ground + glm::mix(1.7f, 2.9f, turned) - at.Place.y, -0.1f * away, 0.8f * away);
+	const glm::vec3 eyes = at.Place + glm::normalize(at.Normal) * std::sqrt(away * away - above * above) + glm::vec3(0.0f, above, 0.0f);
+	m_Body->PlaceEyes(eyes, at.Place, glm::pi<float>() * 0.96f * turned);
 	neck.Reach = m_IsThere ? 1.0f : 0.0f;
 	if (m_IsThere && (m_CloseTime > 0.0f || m_Stage->Bodies.GetNeck(m_Body->Head).HasArrived))
 		m_CloseTime += dt;
-	neck.Roll = glm::pi<float>() * 0.96f * turned;
 }
 
-// Through a window everything has to fit: she, the opening, and whoever is behind it are on one line. So what counts is
-// where her eyes are. The object that is her head is the top of her skull. It goes around her eyes when she turns it.
+// Through a window everything has to fit: she, the opening, and whoever is behind it are on one line.
 void MotherMind::LookThrough(float dt, float turned)
 {
-	constexpr float down = 1.45f, forward = 0.67f; // Her eyes, seen from the top of her head
 	const Window& at = m_Close->At;
 	const glm::vec3 up(0.0f, 1.0f, 0.0f), out = glm::normalize(glm::vec3(at.Normal.x, 0.0f, at.Normal.z));
 	glm::vec3 along = out; // From the window to her eyes
@@ -315,14 +340,8 @@ void MotherMind::LookThrough(float dt, float turned)
 	m_EyesAt += (eyes - m_EyesAt) * follow;
 	m_LooksAt += (target - m_LooksAt) * follow;
 
+	m_Body->PlaceEyes(m_EyesAt, m_LooksAt, glm::pi<float>() * 0.96f * turned);
 	auto& neck = m_Body->Neck();
-	neck.Roll = glm::pi<float>() * 0.96f * turned;
-	const glm::vec3 way = glm::normalize(m_LooksAt - m_EyesAt);
-	const glm::vec3 level = glm::normalize(up - way * glm::dot(way, up)), top = level * std::cos(neck.Roll) + glm::cross(way, level) * std::sin(neck.Roll);
-	constexpr float ahead = 4.0f;
-	neck.LookAt = m_EyesAt + top * down + way * (ahead - forward);
-	neck.LookFrom = -way;
-	neck.Distance = ahead;
 	neck.Reach = m_IsThere ? 1.0f : 0.0f;
 	if (m_IsThere && (m_CloseTime > 0.0f || m_Stage->Bodies.GetNeck(m_Body->Head).HasArrived))
 		m_CloseTime += dt;
@@ -330,7 +349,7 @@ void MotherMind::LookThrough(float dt, float turned)
 	{
 		neck.Stillness = 0.0f; // This place is as still as it gets, whatever her body does. There is nothing to catch up with.
 		if (at.Number >= 0)
-			m_Stage->LightFace(at.Place + out * 0.15f - up * 0.8f, m_EyesAt - top * 0.2f);
+			m_Stage->LightFace(at.Place + out * 0.15f - up * 0.8f, m_EyesAt - up * (0.2f - 0.4f * turned));
 	}
 }
 

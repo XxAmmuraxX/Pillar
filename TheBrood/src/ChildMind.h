@@ -106,7 +106,7 @@ private:
 	float m_WayAge = 0.0f, m_GoesAt = 1.0f, m_StuckFor = 0.0f;
 	bool m_IsThere = true;
 	std::optional<Posture> m_Posture;
-	std::optional<glm::vec3> m_HeldAt; // Where its head is in the air
+	std::optional<glm::vec3> m_HeldAt; // Where its eyes are in the air
 	bool m_Shifts = false;
 	float m_Jerk = 0.0f;
 	glm::vec2 m_Pushed{ 0.0f }; // To its right, and ahead
