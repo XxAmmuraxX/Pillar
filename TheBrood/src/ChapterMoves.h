@@ -46,6 +46,8 @@ public:
 			m_Order = m_Order == Order::Stands ? Order::Strolls : Order::Stands;
 		if (Keys::JustPressed(PIL_KEY_C))
 			ShowChildren(!m_HasChildren);
+		if (Keys::JustPressed(PIL_KEY_B))
+			Push();
 		if (const auto click = Keys::Clicked())
 			if (const auto hit = FindAt(*click, Stage::GroundBit))
 			{
@@ -115,6 +117,9 @@ public:
 		ImGui::Checkbox("Her arms feel around", &m_Mind.FeelsAround);
 		ImGui::SameLine();
 		ImGui::Checkbox("Soft parts swing", &m_Swings);
+		if (ImGui::Button("Push her (B)"))
+			Push();
+		ImGui::SameLine();
 		bool hasChildren = m_HasChildren;
 		if (ImGui::Checkbox("Two of her children play around her", &hasChildren))
 			ShowChildren(hasChildren);
@@ -125,7 +130,7 @@ public:
 		ImGui::Text("Legs %.2f ms, neck, arms and soft parts %.2f ms", stage.Creatures.GetStats().ThinkMilliseconds + stage.Creatures.GetStats().PoseMilliseconds,
 		            stage.Bodies.GetStats().ThinkMilliseconds + stage.Bodies.GetStats().PoseMilliseconds);
 	}
-	const char* GetHint() const override { return "F2 to F8: how she moves.  Space: stand still.  C: children.  1 to 7: go along with her"; }
+	const char* GetHint() const override { return "F2 to F8: how she moves.  Space: stand still.  B: push her.  C: children.  1 to 7: go along with her"; }
 
 	void AddToXRay(XRay& xray) const override
 	{
@@ -149,6 +154,13 @@ private:
 		                                            { MotherMode::Investigate, "Look closely", "lowers her head to what you have clicked on, or to you" },
 		                                            { MotherMode::Rest, "Rest", "folds her limbs around herself, like something that grew there" },
 		                                            { MotherMode::Birth, "Hang", "between what her limbs hold on to" } } };
+
+	// Away from the camera, as if a truck had hit her
+	void Push()
+	{
+		const glm::vec3 eye = glm::inverse(GetView().View)[3], way = m_Mother.GetPlace() - eye;
+		World.Level->Push(m_Mother.Walker, glm::normalize(glm::vec3(way.x, 0.0f, way.z)) * 7.0f + glm::vec3(0.0f, -1.5f, 0.0f));
+	}
 
 	// Where she goes
 	void Go()

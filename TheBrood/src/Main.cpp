@@ -89,6 +89,8 @@ public:
 			ShowAsDrawing(!effects.Stipple->IsEnabled());
 		if (m_Number != Menu && Keys::JustPressed(PIL_KEY_X))
 			m_HasXRay = !m_HasXRay;
+		if (m_HasXRay && Keys::JustPressed(PIL_KEY_V))
+			m_HasSkin = !m_HasSkin;
 		if (Keys::JustPressed(PIL_KEY_Z))
 			m_Pace = m_Pace < 0.99f ? 1.0f : 0.2f;
 		dt *= m_Pace;
@@ -98,6 +100,11 @@ public:
 		{
 			m_XRay.AddCreatures(*m_Chapter->World.Level, dt);
 			m_Chapter->AddToXRay(m_XRay);
+		}
+		if (const bool hasSkin = m_HasSkin || !m_HasXRay; !hasSkin || !m_HadSkin)
+		{
+			XRay::ShowSkins(*m_Chapter->World.Level, hasSkin);
+			m_HadSkin = hasSkin;
 		}
 		if (std::getenv("BROOD_TELL") && std::floor(m_Time) > std::floor(m_Time - dt / m_Pace))
 			PIL_INFO("{:.0f} s: {}", std::floor(m_Time), m_Chapter->Tell());
@@ -147,8 +154,11 @@ public:
 		ImGui::SetNextItemWidth(110.0f);
 		ImGui::SliderFloat("Time (Z)", &m_Pace, 0.1f, 1.0f, "%.2f");
 		if (m_HasXRay)
-			for (const XRay::Ink& ink : { XRay::Carries, XRay::Moves, XRay::IsStill, XRay::Feels, XRay::Wants, XRay::Goes, XRay::You })
+		{
+			ImGui::Checkbox("With their skin (V)", &m_HasSkin);
+			for (const XRay::Ink& ink : { XRay::Carries, XRay::Moves, XRay::IsStill, XRay::Feels, XRay::Wants, XRay::Goes, XRay::You, XRay::Noises })
 				ImGui::TextColored({ ink.Color.r, ink.Color.g, ink.Color.b, 1.0f }, "%s", ink.Meaning);
+		}
 		ImGui::TextDisabled("%s\nF1: hide this.  Esc: back to the menu", m_Chapter->GetHint());
 		ImGui::End();
 	}
@@ -190,6 +200,7 @@ private:
 	bool m_ShowsText = true;  // F1
 	float m_Pace = 1.0f;      // Z: slow motion
 	bool m_HasXRay = false;   // X
+	bool m_HasSkin = true, m_HadSkin = true; // V
 	XRay m_XRay;
 	Film m_Film;
 	DemoCamera m_FilmCamera; // Instead of the chapter's

@@ -83,6 +83,30 @@ namespace {
         EXPECT_GT(high - low, 100);
     }
 
+    // For a film or a window inside the picture. With effects and without them.
+    TEST_P(ScreenEffectTest, TheFinishedPictureCanGoSomewhereElse)
+    {
+        auto source = Framebuffer::Create({ 32, 32 });
+        auto target = Framebuffer::Create({ 32, 32 });
+        auto elsewhere = Framebuffer::Create({ 32, 32 });
+        auto effect = std::make_shared<ThresholdEffect>();
+        PostProcessStack stack;
+        stack.Init(32, 32);
+        stack.AddEffect(effect);
+        for (const bool isOn : { true, false })
+        {
+            effect->SetEnabled(isOn);
+            EXPECT_EQ(Renderer::BeginFrame({ target.get() }), FrameResult::Success);
+            ClearSource(*target, 0.0f);
+            ClearSource(*source, 0.6f);
+            stack.Process(source, elsewhere);
+            const auto image = Finish(*elsewhere);
+            ASSERT_TRUE(image && image->IsReady());
+            EXPECT_EQ(image->At<Color>(5, 5), (isOn ? Color{ 255, 181, 43, 102 } : Color{ 153, 153, 153, 102 }));
+            EXPECT_EQ(ReadPixel(*target, 5, 5), (Color{ 0, 0, 0, 102 })) << "the frame's own target stays as it was";
+        }
+    }
+
     TEST_P(ScreenEffectTest, ThresholdUsesBothCutoffsAndItsOwnPalette)
     {
         auto source = Framebuffer::Create({ 32, 32 });

@@ -60,6 +60,7 @@ public:
 	bool OnlyHead = false; // While it stares, its body doesn't turn along.
 	std::vector<const ChildBody*> Others; // It leaves some room between itself and them. They have to live as long as it.
 	void Jerk(float strength) { m_Jerk = strength; } // Its body jumps, such as when it coughs.
+	void Push(const glm::vec3& change); // Somebody pushes it, in metres per second. While it stands, that is hard to bear.
 
 	float Energy = 1.0f; // How quickly everything happens
 
@@ -79,6 +80,7 @@ private:
 	void Play(float dt);
 	// Along the map, around corners. Returns whether it is there.
 	bool Follow(const glm::vec3& target, float speed, float turnSpeed, float dt);
+	bool IsHolding() const { return m_Mode == ChildMode::Stares && m_Posture && m_Watched; }
 	void HoldHead(float dt);
 	void MakeRoom();
 	void UpdateHead(float dt);
@@ -104,7 +106,10 @@ private:
 	float m_WayAge = 0.0f, m_GoesAt = 1.0f, m_StuckFor = 0.0f;
 	bool m_IsThere = true;
 	std::optional<Posture> m_Posture;
+	std::optional<glm::vec3> m_HeldAt; // Where its head is in the air
+	bool m_Shifts = false;
 	float m_Jerk = 0.0f;
+	glm::vec2 m_Pushed{ 0.0f }; // To its right, and ahead
 	// Its head
 	glm::vec3 m_LooksAt{ 0.0f };
 	float m_NextLook = 0.0f, m_Tilt = 0.0f, m_Loose = 0.0f;

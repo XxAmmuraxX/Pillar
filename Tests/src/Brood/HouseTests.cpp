@@ -1,5 +1,6 @@
 #include "../Physics/PhysicsFixture.h"
 #include "HouseBody.h"
+#include "HouseWays.h"
 #include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Physics/CharacterComponent.h"
@@ -355,6 +356,71 @@ TEST_F(HouseWayTests, WaysLeadToEveryRoom)
 		const HouseBody::Door& door = House.GetDoors()[House.FindDoor(name)];
 		EXPECT_FALSE(circle.Find(door.Behind, door.Front, 0.6f).empty()) << name;
 	}
+}
+
+// Children have two maps: one with the doors as they are, and one as if there were none.
+TEST_F(HouseWayTests, ChildrenGetThroughEveryDoorwayOnTheirFloor)
+{
+	HouseWays ways;
+	EXPECT_TRUE(ways.IsEmpty());
+	ASSERT_TRUE(ways.Build(Physics, House, 0x0001, At(-4.6f, 3.0f, -4.8f), At(4.6f, 6.1f, 4.8f)));
+	const glm::vec3 hall = At(-1.0f, 3.5f, -2.0f);
+	for (const char* name : { "Child's room", "Bedroom", "Bathroom" })
+	{
+		const HouseBody::Door& door = House.GetDoors()[House.FindDoor(name)];
+		const glm::vec3 front = glm::distance(door.Front, hall) < glm::distance(door.Behind, hall) ? door.Front : door.Behind, inside = front == door.Front ? door.Behind : door.Front;
+		const auto through = ways.GetThroughDoors().Find(front, inside, 0.8f);
+		ASSERT_FALSE(through.empty()) << name;
+		float length = 0.0f;
+		for (size_t i = 1; i < through.size(); ++i)
+			length += glm::distance(through[i - 1], through[i]);
+		EXPECT_LT(length, glm::distance(front, inside) + 1.5f) << name << ": the way leads around, not through it";
+	}
+
+	// Everything is shut. The first map ends at the doors, until one of them opens.
+	const glm::vec3 bed = House.GetRooms()[House.FindRoom("Bedroom")].Open;
+	EXPECT_TRUE(ways.Get().Find(hall, bed, 0.6f).empty());
+	EXPECT_FALSE(ways.GetThroughDoors().Find(hall, bed, 0.6f).empty());
+	House.SetDoor(House.FindDoor("Bedroom"), 1.0f);
+	ways.Update(House);
+	EXPECT_FALSE(ways.Get().Find(hall, bed, 0.6f).empty());
+	House.SetDoor(House.FindDoor("Bedroom"), 0.0f);
+	ways.Update(House);
+	EXPECT_TRUE(ways.Get().Find(hall, bed, 0.6f).empty());
+}
+
+TEST_F(HouseTests, ABrokenWindowIsAHole)
+{
+	const int number = House.FindWindow("Child's room");
+	ASSERT_GE(number, 0);
+	const HouseBody::Window& window = House.GetWindows()[number];
+	// Whether something that is thrown gets out, at four places of the pane. That way, the thin bars don't matter. From
+	// outside, a pane is only a picture: it has one side.
+	const auto isFree = [&](const HouseBody::Window& it) {
+		int free = 0;
+		const glm::vec3 along = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), it.Normal));
+		for (const float x : { -0.2f, 0.2f })
+			for (const float y : { -0.2f, 0.2f })
+			{
+				const glm::vec3 place = it.Middle + along * (x * it.Size.x) + glm::vec3(0.0f, y * it.Size.y, 0.0f);
+				free += Physics.Raycast(place - it.Normal * 0.5f, place + it.Normal * 0.5f, HouseBody::GlassBit | 0x0001).Entity == entt::null;
+			}
+		return free;
+	};
+	EXPECT_FALSE(window.IsBroken);
+	for (const HouseBody::Window& it : House.GetWindows())
+		EXPECT_EQ(isFree(it), 0) << it.Name << ", before anything is broken";
+	House.BreakWindow(number);
+	PlayHouse(0.05f);
+	EXPECT_TRUE(window.IsBroken);
+	EXPECT_EQ(isFree(window), 4);
+	House.BreakWindow(number); // Twice doesn't matter.
+	for (size_t i = 0; i < House.GetWindows().size(); ++i)
+		if (static_cast<int>(i) != number)
+		{
+			EXPECT_FALSE(House.GetWindows()[i].IsBroken);
+			EXPECT_EQ(isFree(House.GetWindows()[i]), 0) << House.GetWindows()[i].Name;
+		}
 }
 
 TEST_F(HouseTests, SomebodyWalksFromTheStreetToTheBathroom)

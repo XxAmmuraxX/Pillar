@@ -1,6 +1,6 @@
 # The Brood: a demo of two kinds of creatures and of everything that moves them. See README.md.
-add_executable(TheBrood
-    src/Main.cpp
+# Everything but the program itself is a library, so that the tests can use it as well.
+add_library(BroodParts STATIC
     src/Birth.cpp
     src/BroodBody.cpp
     src/BroodVoices.cpp
@@ -26,11 +26,17 @@ add_executable(TheBrood
     src/Voices.cpp
     src/XRay.cpp
 )
-set_target_properties(TheBrood PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${BINARY_OUTPUT_DIR}/TheBrood")
-target_link_libraries(TheBrood PRIVATE Pillar)
-target_compile_definitions(TheBrood PRIVATE PIL_STATIC_LIB)
+target_link_libraries(BroodParts PUBLIC Pillar)
+target_compile_definitions(BroodParts PUBLIC PIL_STATIC_LIB)
 # The street, its sky and the free camera are shared with the demos.
-target_include_directories(TheBrood PRIVATE src ../Sandbox/src)
+target_include_directories(BroodParts PUBLIC src ../Sandbox/src)
+if(MSVC)
+    target_compile_options(BroodParts PRIVATE /bigobj)
+endif()
+
+add_executable(TheBrood src/Main.cpp)
+set_target_properties(TheBrood PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${BINARY_OUTPUT_DIR}/TheBrood")
+target_link_libraries(TheBrood PRIVATE BroodParts)
 if(MSVC)
     target_compile_options(TheBrood PRIVATE /bigobj)
 endif()

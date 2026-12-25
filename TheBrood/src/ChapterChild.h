@@ -65,6 +65,13 @@ public:
 		const Child& first = *m_Children.front();
 		m_Cameras.Update(World.Camera, stage, first.Body.GetPlace() - glm::vec3(0.0f, 1.5f * first.Body.GetSize(), 0.0f), first.Body.GetForward(), dt);
 
+		if (Keys::JustPressed(PIL_KEY_B)) // Whoever is before you, or both
+			for (const auto& child : m_Children)
+			{
+				const glm::vec3 way = child->Body.GetPlace() - m_You.GetEyes(), flat = glm::normalize(glm::vec3(way.x, 0.0f, way.z));
+				if (glm::length(way) < 7.0f && glm::dot(flat, m_You.GetAhead()) > 0.5f)
+					child->Mind.Push(flat * 3.2f);
+			}
 		m_Hands.Update(dt, true);
 		m_You.Update(dt);
 		for (const auto& child : m_Children)
@@ -151,7 +158,7 @@ public:
 	const char* GetHint() const override
 	{
 		return "F2 to F7: what it does.  F8: another place.  1 to 4: look at it from outside, and any step brings you back.\n"
-		       "You: W A S D walk, SHIFT run, CTRL crouch, Q and E lean, SPACE jump, F use, T torch, G cough.\n"
+		       "You: W A S D walk, SHIFT run, CTRL crouch, Q and E lean, SPACE jump, F use, T torch, G cough, B push them.\n"
 		       "Mouse: look around (click into the picture, TAB lets go of it)";
 	}
 

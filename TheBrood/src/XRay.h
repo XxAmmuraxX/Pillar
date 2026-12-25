@@ -30,14 +30,17 @@ public:
 	static constexpr Ink Wants{ { 1.0f, 0.95f, 0.25f }, "an arm that reaches for a place or holds on to it" };
 	static constexpr Ink Goes{ { 0.72f, 0.60f, 1.0f }, "the way that somebody takes, and where the body has been" };
 	static constexpr Ink You{ { 1.0f, 0.36f, 0.30f }, "you, and who sees you" };
+	static constexpr Ink Noises{ { 1.0f, 0.72f, 0.35f }, "a noise. Whoever is inside of its ring hears it" };
 
-	// What to show in this picture. Creatures first: that begins a new one.
+	// What to show in this picture. Creatures first: that begins a new one. Noises are shown along with them.
 	void AddCreatures(Stage& stage, float dt);
+	// Without their skin, only the lines are left of them.
+	static void ShowSkins(Stage& stage, bool visible);
 	void AddLine(const glm::vec3& from, const glm::vec3& to, const Ink& ink, float pixels = 2.0f, float alpha = 1.0f);
 	void AddDashes(const glm::vec3& from, const glm::vec3& to, const Ink& ink, float length);
 	void AddDot(const glm::vec3& place, const Ink& ink, float pixels = 8.0f, float alpha = 1.0f);
 	void AddWay(const std::vector<glm::vec3>& corners);
-	void Forget() { m_Trails.clear(); } // Everybody has gone.
+	void Forget() { m_Trails.clear(), m_Rings.clear(); } // Everybody has gone.
 
 	// Over what is in the target by now. Null: over the window
 	void Draw(const Pillar::SceneView& view, Pillar::Framebuffer* target) const;
@@ -65,4 +68,10 @@ private:
 	void Follow(entt::entity who, const glm::vec3& place, float dt, float seconds);
 	void AddTrail(entt::entity who, const Ink& ink, float seconds);
 	std::unordered_map<entt::entity, Trail> m_Trails;
+	struct Ring
+	{
+		glm::vec3 Middle{ 0.0f };
+		float Reach = 1.0f, Age = 0.0f;
+	};
+	std::vector<Ring> m_Rings;
 };

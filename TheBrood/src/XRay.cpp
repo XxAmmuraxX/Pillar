@@ -1,15 +1,19 @@
 #include "XRay.h"
 
+#include "BroodBody.h"
 #include "Stage.h"
 
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Creatures/BodyPartComponents.h"
 #include "Pillar/ECS/Components/Creatures/CreatureComponent.h"
+#include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Entity.h"
 #include "Pillar/Renderer/Framebuffer.h"
 #include "Pillar/Renderer/Projection.h"
 #include "Pillar/Renderer/Renderer.h"
 #include "Pillar/Renderer/Renderer2D.h"
+
+#include <glm/gtc/constants.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -126,11 +130,40 @@ void XRay::AddTrail(entt::entity who, const Ink& ink, float seconds)
 		AddLine(trail[i - 1].Place, trail[i].Place, ink, 2.4f, 0.9f * (1.0f - trail[i].Age / seconds));
 }
 
+void XRay::ShowSkins(Stage& stage, bool visible)
+{
+	for (const entt::entity head : stage.Level.GetRegistry().view<NeckComponent>())
+	{
+		Entity top(head, &stage.Level);
+		while (Entity parent = top.GetParent())
+			top = parent;
+		for (Entity part : stage.Level.GetEntityAndDescendants(top))
+			if (part.HasComponent<MeshRendererComponent>())
+				part.GetComponent<MeshRendererComponent>().Visible = visible;
+	}
+}
+
 void XRay::AddCreatures(Stage& stage, float dt)
 {
 	m_Marks.clear();
 	Scene& scene = stage.Level;
 	entt::registry& registry = scene.GetRegistry();
+
+	// A noise spreads out until nobody can hear it any more.
+	constexpr float spreads = 0.9f;
+	for (Ring& ring : m_Rings)
+		ring.Age += dt;
+	m_Rings.erase(std::remove_if(m_Rings.begin(), m_Rings.end(), [&](const Ring& ring) { return ring.Age > 1.4f * spreads; }), m_Rings.end());
+	for (const Noise& noise : stage.GetNoises())
+		m_Rings.push_back({ noise.Place, noise.Reach, 0.0f });
+	for (const Ring& ring : m_Rings)
+	{
+		const float radius = ring.Reach * Smooth(ring.Age / spreads), alpha = 1.0f - Smooth((ring.Age - 0.6f * spreads) / (0.8f * spreads));
+		constexpr int parts = 56;
+		const auto at = [&](int i) { const float angle = glm::two_pi<float>() * i / parts; return ring.Middle + glm::vec3(std::cos(angle) * radius, 0.06f, std::sin(angle) * radius); };
+		for (int i = 0; i < parts; ++i)
+			AddLine(at(i), at(i + 1), Noises, 3.0f, 0.9f * alpha);
+	}
 
 	struct Stand
 	{

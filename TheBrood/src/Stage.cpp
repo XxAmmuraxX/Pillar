@@ -37,6 +37,12 @@ Stage::~Stage()
 	Physics.OnDetach();
 }
 
+void Stage::Push(Entity walker, const glm::vec3& change)
+{
+	if (walker && walker.HasComponent<Rigidbody3DComponent>())
+		Physics.SetLinearVelocity(walker, Physics.GetLinearVelocity(walker) + change);
+}
+
 Entity Stage::AddBlock(const glm::vec3& middle, const glm::vec3& halfSize)
 {
 	Entity block = Level.CreateEntity("Block");

@@ -24,15 +24,13 @@ enable_testing()
 
 # Create test executable
 add_executable(PillarTests
-    # The parts of The Brood that need no window
+    # The parts of The Brood
+    src/Brood/ChildrenTests.cpp
     src/Brood/HouseTests.cpp
+    src/Brood/MeshPiecesTests.cpp
     src/Brood/SensesTests.cpp
     src/Brood/StandingTests.cpp
-    ${PROJECT_SOURCE_DIR}/TheBrood/src/Copycat.cpp
-    ${PROJECT_SOURCE_DIR}/TheBrood/src/HouseBody.cpp
-    ${PROJECT_SOURCE_DIR}/TheBrood/src/MeshPieces.cpp
-    ${PROJECT_SOURCE_DIR}/TheBrood/src/Senses.cpp
-    ${PROJECT_SOURCE_DIR}/TheBrood/src/Standing.cpp
+    src/Brood/XRayTests.cpp
 
     # ===================
     # Core Engine Tests
@@ -206,6 +204,7 @@ add_custom_command(TARGET PillarTests POST_BUILD
 # Link libraries
 target_link_libraries(PillarTests
     PRIVATE
+        BroodParts
         Pillar
         GTest::gtest_main
         GTest::gmock

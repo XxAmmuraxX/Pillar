@@ -41,6 +41,13 @@ void ChildMind::GoTo(const glm::vec3& place, float speed)
 	m_GoesAt = speed;
 }
 
+void ChildMind::Push(const glm::vec3& change)
+{
+	m_Stage->Push(m_Body->Walker, change);
+	const glm::vec3 ahead = m_Body->GetForward(), right(-ahead.z, 0.0f, ahead.x);
+	m_Pushed += glm::vec2(glm::dot(change, right), glm::dot(change, ahead)) * 0.09f;
+}
+
 bool ChildMind::Follow(const glm::vec3& target, float speed, float turnSpeed, float dt)
 {
 	const glm::vec3 place = m_Body->GetPlace(), ground = place - glm::vec3(0.0f, 1.3f * m_Body->GetSize(), 0.0f);
@@ -171,13 +178,14 @@ void ChildMind::Update(float dt)
 		m_Jerk = std::max(m_Jerk - dt * 6.0f, 0.0f);
 	}
 	UpdateHead(dt);
-	if (m_Mode == ChildMode::Stares && m_Posture && m_Watched)
+	if (IsHolding())
 		HoldHead(dt);
 	else
 	{
 		auto& neck = m_Body->Neck();
 		neck.LookFrom = glm::vec3(0.0f);
 		neck.Distance = 0.0f;
+		m_HeldAt.reset();
 	}
 }
 
@@ -212,11 +220,22 @@ void ChildMind::HoldHead(float dt)
 	glm::vec3 eyes = place + ahead * (1.7f * size);
 	const auto ground = m_Stage->Physics.Raycast(eyes, eyes - glm::vec3(0.0f, 4.0f, 0.0f), Stage::GroundBit);
 	eyes.y = (ground ? ground.Point.y : place.y - 1.6f * size) + std::max(m_Posture->EyeHeight, 0.42f * size);
-	neck.LookFrom = eyes - *m_Watched;
+	// The neck is asked for the top of the head. The eyes are below that, and a little in front of it.
+	const glm::vec3 top = eyes + glm::vec3(0.0f, 0.39f * size, 0.0f) - ahead * (0.13f * size);
+	if (!m_HeldAt)
+		m_HeldAt = m_Body->Root.GetScene()->GetWorldPosition(m_Body->Head);
+	// Up and down with you, slowly and thoroughly. To the sides it stays where it is, until its body has gone on.
+	const glm::vec3 off = top - *m_HeldAt;
+	const float aside = glm::length(glm::vec2(off.x, off.z));
+	m_Shifts = aside > (m_Shifts ? 0.05f : 0.28f) * size;
+	const float follow = 1.0f - std::exp(-dt * 4.0f);
+	*m_HeldAt += glm::vec3(m_Shifts ? off.x : 0.0f, off.y, m_Shifts ? off.z : 0.0f) * follow;
+	neck.LookFrom = *m_HeldAt - *m_Watched;
 	neck.Distance = glm::length(neck.LookFrom);
-	neck.Reach += (1.0f - neck.Reach) * (1.0f - std::exp(-dt * 3.0f));
-	neck.Roll += (m_Posture->Tilt - neck.Roll) * (1.0f - std::exp(-dt * 4.0f));
-	neck.GlideTime = 0.55f; // It is slow about it, and thorough.
+	neck.Reach += (1.0f - neck.Reach) * (1.0f - std::exp(-dt * 5.0f));
+	neck.Roll += (m_Posture->Tilt + 0.3f * m_Tilt - neck.Roll) * follow;
+	neck.Stillness = 0.0f; // It is exactly there in every picture.
+	neck.GlideTime = 0.0f;
 }
 
 void ChildMind::TryToStand(float dt)
@@ -251,6 +270,7 @@ void ChildMind::TryToStand(float dt)
 		m_Upright = std::min(m_Upright + dt / 0.9f, 1.0f);
 		// Its own breath and its heart are enough to push it a little.
 		glm::vec2 push = glm::vec2(Pick(-1.0f, 1.0f), Pick(-1.0f, 1.0f)) * 0.012f;
+		push += m_Pushed;
 		if (IsHeld) // The hand pulls it back, the more it leans.
 			push -= (m_Standing.Lean * 14.0f + m_Standing.LeanSpeed * 2.5f) * dt;
 		m_Balance.Update(m_Standing, push, dt);
@@ -277,6 +297,7 @@ void ChildMind::TryToStand(float dt)
 			Next(Part::OnAllFours);
 		break;
 	}
+	m_Pushed = glm::vec2(0.0f);
 	const float share = Smooth(m_Upright);
 	m_Body->Straighten(share, m_Standing.Lean, m_Standing.Hips);
 	Row(share);
@@ -413,6 +434,8 @@ void ChildMind::UpdateHead(float dt)
 	}
 	neck.Looks = true;
 	neck.LookAt = glm::mix(m_LooksAt, place + ahead * 1.6f + right * m_Swing.x * 1.6f + glm::vec3(0.0f, -1.3f + m_Swing.y * 0.6f, 0.0f), m_Loose);
+	if (IsHolding()) // Then the rest is up to HoldHead.
+		return;
 	neck.Roll += (glm::mix(m_Tilt, -m_Swing.x * 1.5f, m_Loose) - neck.Roll) * follow;
 	neck.Stillness = 1.0f - 0.85f * m_Loose;
 	neck.GlideTime = runs ? 0.0f : 0.16f / Energy;

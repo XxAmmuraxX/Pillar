@@ -70,6 +70,9 @@ public:
 	void SetOffAlarm() { m_Alarm = 14.0f; }
 	bool HasAlarm() const { return m_Alarm > 0.0f; }
 
+	// As if something heavy had hit somebody: changes how fast their body goes, in metres per second.
+	void Push(Pillar::Entity walker, const glm::vec3& change);
+
 	// Something solid without a picture
 	Pillar::Entity AddBlock(const glm::vec3& middle, const glm::vec3& halfSize);
 
