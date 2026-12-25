@@ -43,7 +43,7 @@ void Anchors::Update()
 	if (!IsLooking())
 		return;
 	Entity sole = m_Body->Soles[m_Next];
-	if (const auto found = m_What == What::Roofs ? FindRoof(sole) : FindWall(m_Next))
+	if (const auto found = m_What == What::Roofs ? FindRoof(GetSpot(), GetFoot(sole), m_Places) : FindWall(m_Next))
 	{
 		auto& leg = sole.GetComponent<LegComponent>();
 		leg.Holds = true;
@@ -54,13 +54,36 @@ void Anchors::Update()
 	++m_Next;
 }
 
-// The nearest one beside the foot, a little further in than its edge
-std::optional<Anchors::Place> Anchors::FindRoof(Entity sole) const
+Anchors::Spot Anchors::GetSpot() const
 {
-	const glm::vec3 middle = m_Body->GetPlace(), ahead = m_Body->GetForward(), right(-ahead.z, 0.0f, ahead.x);
+	return { m_Body->GetPlace(), m_Body->GetForward() };
+}
+
+glm::vec2 Anchors::GetFoot(Entity sole) const
+{
+	const Spot now = GetSpot();
+	const glm::vec3 foot = m_Stage->Level.GetWorldPosition(sole) - now.Middle;
+	return { glm::dot(foot, glm::vec3(-now.Ahead.z, 0.0f, now.Ahead.x)), glm::dot(foot, now.Ahead) };
+}
+
+size_t Anchors::CountRoofs(const Spot& spot, size_t mostWithout) const
+{
+	std::vector<glm::vec3> places;
+	size_t without = 0;
+	for (const Entity& sole : m_Body->Soles)
+		if (const auto roof = FindRoof(spot, GetFoot(sole), places))
+			places.push_back(roof->At);
+		else if (++without > mostWithout)
+			break;
+	return places.size();
+}
+
+// The nearest one beside the foot, a little further in than its edge
+std::optional<Anchors::Place> Anchors::FindRoof(const Spot& spot, const glm::vec2& foot, const std::vector<glm::vec3>& taken) const
+{
+	const glm::vec3 middle = spot.Middle, ahead = spot.Ahead, right(-ahead.z, 0.0f, ahead.x);
 	const float ground = middle.y - MotherBody::BuiltHeight * m_Body->Walk().Height;
-	const glm::vec3 foot = m_Stage->Level.GetWorldPosition(sole) - middle;
-	const float side = glm::dot(foot, right) > 0.0f ? 1.0f : -1.0f, along = glm::dot(foot, ahead);
+	const float side = foot.x > 0.0f ? 1.0f : -1.0f, along = foot.y;
 	const auto below = [&](float away, float forward) -> std::optional<Place> {
 		glm::vec3 from = middle + right * (side * away) + ahead * forward;
 		from.y = ground + 24.0f;
@@ -75,7 +98,7 @@ std::optional<Anchors::Place> Anchors::FindRoof(Entity sole) const
 			const auto place = below(away + 0.7f, along + shift);
 			if (!place || place->At.y > middle.y + 1.0f)
 				continue;
-			if (std::any_of(m_Places.begin(), m_Places.end(), [&](const glm::vec3& other) { return glm::distance(other, place->At) < 1.8f; }))
+			if (std::any_of(taken.begin(), taken.end(), [&](const glm::vec3& other) { return glm::distance(other, place->At) < 1.8f; }))
 				break;
 			return place;
 		}

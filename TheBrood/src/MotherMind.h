@@ -50,6 +50,10 @@ public:
 	void GoTo(const glm::vec3& place, const glm::vec3& facing = glm::vec3(0.0f));
 	void Stand(); // Where she is
 	bool IsThere() const { return m_IsThere; }
+	const std::optional<glm::vec3>& GetGoal() const { return m_Goal; }
+	// Goes along the street to where all of her limbs find a roof, and hangs herself up there. Call it in every picture,
+	// and neither SetMode nor GoTo.
+	void HangUp();
 
 	// Her eyes. Only one of these counts, the last one.
 	void LookAhead();                        // Looks around a little by herself
@@ -105,6 +109,15 @@ private:
 	Anchors m_Anchors;
 	bool m_Hangs = false; // Enough of her limbs have a hold, so she can let herself down.
 	bool PullsUp() const { return m_Hangs && m_Mode != MotherMode::Birth; } // Before she lets go of the roofs and walks on
+	struct Try // A place to hang, and how far away it is. A limb that finds no roof there counts as another 15 metres.
+	{
+		Anchors::Spot At;
+		float Effort = 0.0f;
+	};
+	std::vector<Try> m_Tries; // Where she hasn't looked yet. The nearest one comes last.
+	std::optional<Try> m_Best;
+	bool m_HangsUp = false, m_HasLooked = false; // Whether that is what she is after, and whether she knows where
+	void LookForRoofs();
 
 	std::optional<glm::vec3> m_Goal;
 	glm::vec3 m_Facing{ 0.0f };

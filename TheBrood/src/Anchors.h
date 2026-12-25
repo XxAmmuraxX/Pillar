@@ -18,6 +18,14 @@ public:
 	void LetGo();
 	void Update(); // In every picture. One limb after the other looks for a place.
 
+	// Where the middle of her body would be, and which way it would look
+	struct Spot
+	{
+		glm::vec3 Middle{ 0.0f }, Ahead{ 0.0f, 0.0f, -1.0f };
+	};
+	// How many of her limbs would find a roof there. It gives up as soon as more than this many have found none.
+	size_t CountRoofs(const Spot& spot, size_t mostWithout) const;
+
 	bool IsLooking() const { return m_What != What::Nothing && m_Next < m_Body->Soles.size(); }
 	size_t GetWanted() const { return m_Places.size(); } // How many have found one
 	size_t GetHeld() const;                              // How many have got there
@@ -28,7 +36,9 @@ private:
 	{
 		glm::vec3 At{ 0.0f }, Normal{ 0.0f, 1.0f, 0.0f };
 	};
-	std::optional<Place> FindRoof(Pillar::Entity sole) const;
+	Spot GetSpot() const; // Where she is now
+	glm::vec2 GetFoot(Pillar::Entity sole) const; // To her right, and ahead of her middle
+	std::optional<Place> FindRoof(const Spot& spot, const glm::vec2& foot, const std::vector<glm::vec3>& taken) const;
 	std::optional<Place> FindWall(size_t limb) const;
 
 	Stage* m_Stage = nullptr;

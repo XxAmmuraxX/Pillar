@@ -126,17 +126,23 @@ public:
 
 		const auto state = stage.Creatures.GetState(m_Mother.Walker);
 		ImGui::Separator();
-		ImGui::Text("%u of %u feet on the ground, her head %s", state.Planted, state.Legs, stage.Bodies.GetNeck(m_Mother.Head).IsGliding ? "is on its way" : "is perfectly still");
+		if (m_Mode == MotherMode::Birth && m_Mind.GetMode() != MotherMode::Birth)
+			ImGui::TextUnformatted("She goes to where all of her limbs find a roof.");
+		else
+			ImGui::Text("%u of %u feet on the ground, her head %s", state.Planted, state.Legs, stage.Bodies.GetNeck(m_Mother.Head).IsGliding ? "is on its way" : "is perfectly still");
 	}
 	const char* GetHint() const override { return "F2 to F8: how she moves.  Space: stand still.  B: push her.  C: children.  1 to 7: go along with her"; }
 
 	void AddToXRay(XRay& xray) const override
 	{
-		if (m_Order != Order::Goes)
+		glm::vec3 goal = m_Goal;
+		if (m_Mode == MotherMode::Birth && m_Mind.GetGoal())
+			goal = { m_Mind.GetGoal()->x, 0.0f, m_Mind.GetGoal()->z };
+		else if (m_Mode == MotherMode::Birth || m_Order != Order::Goes)
 			return;
 		const glm::vec3 place = m_Mother.GetPlace();
-		xray.AddDashes({ place.x, m_Goal.y + 0.1f, place.z }, m_Goal + glm::vec3(0.0f, 0.1f, 0.0f), XRay::Goes, 0.4f);
-		xray.AddDot(m_Goal, XRay::Goes, 14.0f);
+		xray.AddDashes({ place.x, goal.y + 0.1f, place.z }, goal + glm::vec3(0.0f, 0.1f, 0.0f), XRay::Goes, 0.4f);
+		xray.AddDot(goal, XRay::Goes, 14.0f);
 	}
 
 private:
@@ -151,7 +157,7 @@ private:
 		                                            { MotherMode::Hunt, "Hunt", "low, and terribly fast" },
 		                                            { MotherMode::Investigate, "Look closely", "lowers her head to what you have clicked on, or to you" },
 		                                            { MotherMode::Rest, "Rest", "folds her limbs around herself, like something that grew there" },
-		                                            { MotherMode::Birth, "Hang", "between what her limbs hold on to" } } };
+		                                            { MotherMode::Birth, "Hang", "between the houses. First she goes to where all of her limbs find a roof" } } };
 
 	// Away from the camera, as if a truck had hit her
 	void Push()
@@ -170,10 +176,15 @@ private:
 			m_Mind.LookClosely(m_Order == Order::Goes ? m_Goal + glm::vec3(0.0f, 0.6f, 0.0f) : World.Camera.Eye, 3.0f);
 			return;
 		}
+		if (m_Mode == MotherMode::Birth)
+		{
+			m_Mind.HangUp();
+			return;
+		}
 		// Over a house she takes other steps by herself.
 		const bool isHigh = m_Order == Order::Goes && (m_Goal.y > 1.2f || std::abs(place.x) > 9.0f);
 		m_Mind.SetMode(m_Mode == MotherMode::Walk && isHigh ? MotherMode::Climb : m_Mode);
-		if (m_Order == Order::Stands || m_Mode == MotherMode::Rest || m_Mode == MotherMode::Birth)
+		if (m_Order == Order::Stands || m_Mode == MotherMode::Rest)
 			m_Mind.Stand();
 		else if (m_Order == Order::Goes)
 			m_Mind.GoTo(m_Goal);

@@ -255,6 +255,33 @@ TEST_P(MatriarchTests, HangsBetweenHouses)
 	EXPECT_LT(tilt, glm::radians(20.0f));
 }
 
+// Where she is, there is nothing to hold on to. She goes to where there is, and first turns around if that is behind her.
+TEST_P(MatriarchTests, LooksForAPlaceToHang)
+{
+	for (const float side : { -1.0f, 1.0f })
+		for (int i = -2; i <= 2; ++i)
+			World->AddBlock({ side * 14.5f, 2.1f, -28.0f + 9.0f * static_cast<float>(i) }, { 3.4f, 2.1f, 3.6f });
+	const auto holding = [&] { return std::count_if(Body.Soles.begin(), Body.Soles.end(), [&](const Entity& sole) { return World->Creatures.IsHolding(sole); }); };
+	for (const float yaw : { 0.0f, 180.0f })
+	{
+		if (Body)
+			World->Level.DestroyEntity(Body.Root);
+		Body = MotherBody();
+		Mind = MotherMind();
+		AddHer({ 0.0f, 0.0f, 4.0f }, glm::radians(yaw));
+		float walked = 0.0f;
+		const bool hangs = Play(60.0f, [&] {
+			Mind.HangUp();
+			walked += Frame;
+			return holding() == 8 && Body.GetPlace().y < 8.8f;
+		});
+		std::printf("From %.0f degrees: after %.0f s %d feet hold on at %.1f, and her middle is %.1f m high\n", yaw, walked, static_cast<int>(holding()), Body.GetPlace().z, Body.GetPlace().y);
+		EXPECT_TRUE(hangs);
+		EXPECT_LT(Body.GetPlace().z, -8.0f) << "there are no houses before that";
+		EXPECT_NEAR(Body.GetPlace().x, 0.0f, 1.0f);
+	}
+}
+
 // Her huge hand lies on the wall beside the window while she looks in.
 TEST_P(MatriarchTests, LeansOnAHouseWhileSheLooksIn)
 {

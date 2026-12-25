@@ -45,7 +45,7 @@ Use headphones if you have some. You hear where they are.
 
 | Key | What it does |
 |---|---|
-| **F2** to **F8** | Walk, crawl, climb, hunt, look closely, rest, hang between houses |
+| **F2** to **F8** | Walk, crawl, climb, hunt, look closely, rest, hang between houses (first she goes to where all of her limbs find a roof) |
 | Left mouse button | She goes to that place. Click on a roof, and she climbs onto the house |
 | **Space** | She stands still, or goes on |
 | **B** | Pushes her, as if a truck had hit her. She catches herself |

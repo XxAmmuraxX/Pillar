@@ -147,12 +147,71 @@ void MotherMind::Update(float dt)
 	if (!m_Body || !m_Body->Walker)
 		return;
 	m_ModeTime += dt;
+	if (!std::exchange(m_HangsUp, false)) // She wants something else by now.
+	{
+		m_Tries.clear();
+		m_Best.reset();
+		m_HasLooked = false;
+	}
 	HoldOn();
 	UpdateGait(dt);
 	UpdateWay(dt);
 	UpdateEyes(dt);
 	UpdateHands(dt);
 	Sleep(dt);
+}
+
+void MotherMind::HangUp()
+{
+	m_HangsUp = true;
+	if (m_Mode == MotherMode::Birth)
+		return;
+	const glm::vec3 place = m_Body->GetPlace();
+	SetMode(std::abs(place.x) > 9.0f ? MotherMode::Climb : MotherMode::Walk);
+	LookForRoofs();
+	if (!m_HasLooked)
+		return;
+	if (m_Best)
+		GoTo(m_Best->At.Middle, m_Best->At.Ahead);
+	if (!m_Best || (m_IsThere && glm::dot(m_Body->GetForward(), m_Best->At.Ahead) > 0.98f))
+	{
+		SetMode(MotherMode::Birth);
+		Stand();
+	}
+}
+
+// One place in every picture, from the nearest to the farthest one. The street runs along Z, and its middle is at 0.
+void MotherMind::LookForRoofs()
+{
+	if (m_HasLooked)
+		return;
+	const glm::vec3 place = m_Body->GetPlace();
+	const float ahead = m_Body->GetForward().z > 0.0f ? 1.0f : -1.0f;
+	if (m_Tries.empty() && !m_Best)
+	{
+		for (float z = -112.0f; z <= 12.0f; z += 2.0f)
+		{
+			// A few steps back are fine. For more than that she turns around, which takes her a while.
+			const float away = (z - place.z) * ahead;
+			const bool turns = away < -6.0f;
+			m_Tries.push_back({ { { 0.0f, place.y, z }, { 0.0f, 0.0f, turns ? -ahead : ahead } }, std::abs(away) + (turns ? 15.0f : 0.0f) });
+		}
+		std::sort(m_Tries.begin(), m_Tries.end(), [](const Try& a, const Try& b) { return a.Effort > b.Effort; });
+	}
+	if (m_Tries.empty() || (m_Best && m_Best->Effort <= m_Tries.back().Effort))
+	{
+		m_HasLooked = true;
+		return;
+	}
+	Try next = m_Tries.back();
+	m_Tries.pop_back();
+	const auto hit = m_Stage->Physics.Raycast(next.At.Middle + glm::vec3(0.0f, 20.0f, 0.0f), next.At.Middle - glm::vec3(0.0f, 60.0f, 0.0f), Stage::GroundBit);
+	next.At.Middle.y = (hit ? hit.Point.y : 0.0f) + MotherBody::BuiltHeight * m_Body->Walk().Height;
+	const size_t limbs = m_Body->Soles.size(), most = limbs - 5; // With fewer than five, she would only kneel down.
+	const size_t without = limbs - m_Anchors.CountRoofs(next.At, most);
+	next.Effort += 15.0f * static_cast<float>(without);
+	if (without <= most && (!m_Best || next.Effort < m_Best->Effort))
+		m_Best = next;
 }
 
 // Her limbs take hold of the roofs on both sides when she wants to hang, and of the wall before which she stands when she
