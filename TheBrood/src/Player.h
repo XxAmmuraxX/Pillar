@@ -27,6 +27,7 @@ public:
 	float GetCrouch() const { return m_Crouch; } // 0 stands, 1 crouches
 	float GetLean() const { return m_Lean; }     // -1 to the left, 1 to the right
 	bool HasLight() const { return m_HasLight; }
+	void SetLight(bool on) { m_HasLight = on; }
 
 	// The diary. It only grows.
 	struct Note
@@ -40,7 +41,9 @@ public:
 	void Write(Deed what, int thing = -1) { m_Diary.push_back({ what, m_Eyes, m_Time, thing }); }
 	float GetTime() const { return m_Time; }
 
-	void PutAt(const glm::vec3& feet, float yaw);
+	// eyeHeight: how high your eyes are at first, for somebody who gets up. 0: as before
+	void PutAt(const glm::vec3& feet, float yaw, float eyeHeight = 0.0f);
+	void PutBody(const glm::vec3& feet); // Only that. Your eyes are somewhere else for now.
 	// Turns the head by this share of the way until it looks there.
 	void LookTo(const glm::vec3& place, float share);
 	void Cough();
@@ -49,18 +52,23 @@ public:
 	bool IsFree = true;    // If not, only the head moves.
 	bool HasHands = true;  // If not, somebody else moves you, and nothing is asked of the keys.
 	glm::vec3 Carried{ 0.0f }; // Where your eyes are then
+	// How far you can turn your head from this way meanwhile, in radians. 0: as far as you like
+	float Turns = 0.0f;
+	glm::vec3 Toward{ 0.0f, 0.0f, -1.0f };
+	bool HasTorch = true;
 
 private:
 	void Step(); // One foot comes down.
 
 	Stage* m_Stage = nullptr;
-	Pillar::Entity m_Body, m_Torch;
+	Pillar::Entity m_Body, m_Torch, m_SideLight, m_Bounce; // The last two only matter in small rooms.
 	glm::vec3 m_Eyes{ 0.0f };
 	float m_Yaw = 0.0f, m_Pitch = 0.0f;
 	float m_Speed = 0.0f, m_Crouch = 0.0f, m_Lean = 0.0f, m_EyeHeight = s_Standing;
 	bool m_WantsLow = false, m_HasLight = false, m_WasRunning = false;
 	float m_Breath = 0.0f; // 0 is rested, 1 can't run any more
 	float m_Walked = 0.0f, m_Swing = 0.0f, m_Time = 0.0f, m_Quiet = 0.0f;
+	float m_Blinded = 1.0f; // How strong the torch is, for eyes that look at something pale
 	glm::vec3 m_Beam{ 0.0f, 0.0f, -1.0f }; // The torch follows the eyes a little late.
 	std::vector<Note> m_Diary;
 

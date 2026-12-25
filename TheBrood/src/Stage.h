@@ -26,6 +26,7 @@ public:
 	static constexpr uint16_t PlayerBit = 0x0004;
 	static constexpr uint16_t LooseBit = 0x0008;  // What can be pushed around
 	static constexpr uint16_t ChildBit = 0x0010;
+	static constexpr uint16_t WireBit = 0x0020;   // Poles and power lines. Hands feel them, but no foot stands on a wire.
 
 	Stage();
 	~Stage();
@@ -58,6 +59,16 @@ public:
 	const Pane* FindPane(const glm::vec3& place) const; // The nearest one. Null: there are none.
 	// Somebody is at home: this window shines, and its light falls on whatever is in front of it.
 	void LightWindow(const Pane& window);
+	// Of the house that one can enter. Everybody hears it, and the glass flies into the room.
+	void BreakWindow(size_t window);
+	// Something large is before the window of the room where you are: 0 nothing, 1 no light comes in any more
+	void SetShade(float share) { m_Shade = share; }
+	// A little light falls out of a room on a face that looks in. Call it in every picture in which there is one.
+	void LightFace(const glm::vec3& from, const glm::vec3& face);
+
+	// Somebody has shaken the car. It cries for a while, and she wants to know why.
+	void SetOffAlarm() { m_Alarm = 14.0f; }
+	bool HasAlarm() const { return m_Alarm > 0.0f; }
 
 	// Something solid without a picture
 	Pillar::Entity AddBlock(const glm::vec3& middle, const glm::vec3& halfSize);
@@ -98,8 +109,17 @@ private:
 	float m_Dark = 0.0f, m_Inside = 0.0f, m_SkyLight = -1.0f, m_RimLight = 0.0f;
 	std::vector<std::pair<Pillar::Entity, float>> m_LampsOutside; // They don't know that walls are in their way.
 	size_t m_NextWindow = 0;
+	float m_Shade = 0.0f, m_Alarm = 0.0f, m_NextCry = 0.0f;
+	Pillar::Entity m_FaceLight;
+	float m_FaceShare = 0.0f; // How bright it is
+	bool m_HasFace = false;
+	std::vector<Pillar::Entity> m_Blinkers; // Of the car
+	std::vector<std::pair<Pillar::Entity, float>> m_Shards; // How long they still lie there, in seconds
+	std::vector<std::pair<Pillar::Entity, glm::vec3>> m_NewShards; // And how fast they will fly in a moment
+	int m_FlyIn = 1;
+	void UpdateCar(float dt);
 	std::vector<float> m_Shaded; // How much of the sun each window of the house gets
 	std::vector<Noise> m_Noises, m_NewNoises;
 
-	Pillar::AssetID m_WarmGlass;
+	Pillar::AssetID m_WarmGlass, m_Splinter;
 };

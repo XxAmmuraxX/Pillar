@@ -1,18 +1,21 @@
-# The Brood: a horror game made with Pillar. See README.md.
+# The Brood: a demo of two kinds of creatures and of everything that moves them. See README.md.
 add_executable(TheBrood
     src/Main.cpp
     src/Birth.cpp
     src/BroodBody.cpp
     src/BroodVoices.cpp
     src/Copycat.cpp
-    src/ChapterGame.cpp
+    src/ChapterStreet.cpp
     src/ChildBody.cpp
     src/ChildMind.cpp
     src/ChildWill.cpp
     src/Fences.cpp
     src/Film.cpp
     src/Finale.cpp
+    src/Grip.cpp
     src/HouseBody.cpp
+    src/HouseWays.cpp
+    src/MeshPieces.cpp
     src/MotherBody.cpp
     src/MotherMind.cpp
     src/MotherWill.cpp
@@ -21,6 +24,7 @@ add_executable(TheBrood
     src/Stage.cpp
     src/Standing.cpp
     src/Voices.cpp
+    src/XRay.cpp
 )
 set_target_properties(TheBrood PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${BINARY_OUTPUT_DIR}/TheBrood")
 target_link_libraries(TheBrood PRIVATE Pillar)

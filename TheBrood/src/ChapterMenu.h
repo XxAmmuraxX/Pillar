@@ -81,7 +81,7 @@ private:
 		const char* Text;
 		int Chapter;
 	};
-	static constexpr std::array<Line, 8> s_Lines{ { { "Play", 5 }, { "She walks down the street", 1 }, { "She looks at you", 2 }, { "She climbs over a house, and hunts", 3 }, { "A child tries to stand", 4 }, { "A birth", 6 },
+	static constexpr std::array<Line, 8> s_Lines{ { { "Move her yourself", 1 }, { "She looks at you", 2 }, { "She climbs onto a house, and hunts", 3 }, { "One of her children", 4 }, { "Walk around among them", 5 }, { "A birth", 6 },
 		                                            { "Look at them from all sides", 7 }, { "Leave", Leaves } } };
 	MotherBody m_Mother;
 	MotherMind m_Mind;

@@ -967,6 +967,23 @@ def door_rattle(length, i, rng):
     return within(parts, chamber(rng, 0.38), 0.32)
 
 
+def thing_hit(length, i, rng):
+    """Something small falls onto floorboards, jumps, and rolls until it lies still: a block of wood, a mug, and a ball"""
+    t = clock(length)
+    # How it jumps (seconds, strength), how hard it is, its own lowest tone, how many tones it has and how long they ring
+    jumps, hard, tone, count, rings = (
+        (((0, 1), (0.150, 0.50), (0.235, 0.32), (0.290, 0.20), (0.325, 0.12)), 0.0009, 520, 7, 7),
+        (((0, 1), (0.110, 0.45), (0.180, 0.30), (0.225, 0.22), (0.260, 0.15), (0.290, 0.10)), 0.0005, 1150, 9, 26),
+        (((0, 1), (0.260, 0.62), (0.450, 0.38), (0.585, 0.22), (0.680, 0.12)), 0.0032, 210, 5, 5))[i]
+    hits = [(0.004 + a, hard * rng.uniform(0.85, 1.3), s) for a, s in jumps]
+    floor = knocks(t, hits, rng, lowest=(128, 150, 96)[i], quality=4.0, fall=0.40)
+    own = np.zeros(len(t))
+    for a, w, s in hits:            # It lands on another corner each time.
+        own += s * peak(convolve(push(t, a, 0.6 * w), ring(*thing(count, tone * rng.uniform(0.94, 1.07), 7200, rings, rng, fall=0.2))))
+    rolls = grit(t, 70, swell(t, hits[-1][0], 0.06, 0.18), (300, 2600), rng, (0.0004, 0.0016))
+    return within(mix((floor, 0), (own, (-5, -3, -9)[i]), (rolls, -20)), chamber(rng), 0.30)
+
+
 def torch_click(length, i, rng):
     """The switch of a torch: down, and it locks"""
     t = clock(length)
@@ -1594,6 +1611,7 @@ TABLE = {
     "door_shut":         (door_shut,  (0.60, 0.80),                 -20, 22050),
     "door_rattle":       (door_rattle, (1.00, 1.20),                -23, 22050),
     "torch_click":       (torch_click, 0.10,                        -33, 44100),
+    "thing_hit":         (thing_hit,  (0.60, 0.70, 1.00),           -23, 22050),
     "board_creak":       (board_creak, (0.60, 0.50, 0.70, 0.44, 0.80), -27, 22050),
     "house_groan":       (house_groan, (2.20, 2.60, 2.40),          -18, 22050),
     "wardrobe":          (wardrobe,   (1.00, 0.90),                 -26, 22050),

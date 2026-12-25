@@ -5,16 +5,17 @@
 
 #include "ChapterBirth.h"
 #include "ChapterChild.h"
-#include "ChapterGame.h"
 #include "ChapterHunt.h"
 #include "ChapterLook.h"
 #include "ChapterMenu.h"
 #include "ChapterModels.h"
-#include "ChapterWalk.h"
+#include "ChapterStreet.h"
+#include "ChapterMoves.h"
 
 #include <imgui.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <sstream>
@@ -86,15 +87,30 @@ public:
 			effects.SwitchPrint(*effects.Gradient);
 		if (canSwitch && Keys::JustPressed(PIL_KEY_P))
 			ShowAsDrawing(!effects.Stipple->IsEnabled());
+		if (m_Number != Menu && Keys::JustPressed(PIL_KEY_X))
+			m_HasXRay = !m_HasXRay;
+		if (Keys::JustPressed(PIL_KEY_Z))
+			m_Pace = m_Pace < 0.99f ? 1.0f : 0.2f;
+		dt *= m_Pace;
 		m_Chapter->OnUpdate(std::min(dt, 0.1f));
 		m_Chapter->Finish(std::min(dt, 0.1f));
+		if (m_HasXRay)
+		{
+			m_XRay.AddCreatures(*m_Chapter->World.Level, dt);
+			m_Chapter->AddToXRay(m_XRay);
+		}
+		if (std::getenv("BROOD_TELL") && std::floor(m_Time) > std::floor(m_Time - dt / m_Pace))
+			PIL_INFO("{:.0f} s: {}", std::floor(m_Time), m_Chapter->Tell());
 		if (const int next = m_Chapter->GetNext(); next == Chapter::Leaves)
 			Application::Get().Close();
 		else if (next >= 0)
 			Play(next);
 		if (!m_Film.IsRunning())
 		{
-			m_Chapter->World.Level->Render(m_Chapter->Look());
+			const Pillar::SceneView view = m_Chapter->Look();
+			m_Chapter->World.Level->Render(view);
+			if (m_HasXRay)
+				m_XRay.Draw(view, nullptr);
 			return;
 		}
 		if (m_Time < m_FilmFrom) // Time only has to pass.
@@ -102,7 +118,10 @@ public:
 		if (!m_FilmHasSound)
 			m_FilmHasSound = m_Chapter->World.Level->Sounds.StartTrack(m_Film.GetSoundFile());
 		effects.Output = m_Film.GetPicture();
-		m_Chapter->World.Level->Render(m_FilmFromHere ? m_FilmCamera.GetView() : m_Chapter->Look());
+		const Pillar::SceneView view = m_FilmFromHere ? m_FilmCamera.GetView() : m_Chapter->Look();
+		m_Chapter->World.Level->Render(view);
+		if (m_HasXRay)
+			m_XRay.Draw(view, m_Film.GetPicture().get());
 		m_Film.Add();
 		if (m_Film.GetTime() >= m_FilmFor)
 			Application::Get().Close();
@@ -118,7 +137,19 @@ public:
 		ImGui::SetNextWindowPos({ 16.0f, 16.0f }, ImGuiCond_FirstUseEver);
 		ImGui::Begin("The Brood", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
 		m_Chapter->OnGui();
-		ImGui::TextDisabled("%s", m_Chapter->GetHint());
+		ImGui::SeparatorText("The picture");
+		ImGui::Checkbox("X-ray (X)", &m_HasXRay);
+		ImGui::SameLine();
+		bool isDrawing = m_Chapter->World.Level->Effects.Stipple->IsEnabled();
+		if (ImGui::Checkbox("Like a drawing", &isDrawing))
+			ShowAsDrawing(isDrawing);
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(110.0f);
+		ImGui::SliderFloat("Time (Z)", &m_Pace, 0.1f, 1.0f, "%.2f");
+		if (m_HasXRay)
+			for (const XRay::Ink& ink : { XRay::Carries, XRay::Moves, XRay::IsStill, XRay::Feels, XRay::Wants, XRay::Goes, XRay::You })
+				ImGui::TextColored({ ink.Color.r, ink.Color.g, ink.Color.b, 1.0f }, "%s", ink.Meaning);
+		ImGui::TextDisabled("%s\nF1: hide this.  Esc: back to the menu", m_Chapter->GetHint());
 		ImGui::End();
 	}
 
@@ -130,16 +161,17 @@ private:
 		if (m_Chapter)
 			m_Chapter->World.Camera.SetLooking(false);
 		m_Chapter.reset(); // The last one has to be gone first.
+		m_XRay.Forget();
 		m_Number = number;
 		switch (number)
 		{
 		case 2: m_Chapter = std::make_unique<ChapterLook>(); break;
 		case 3: m_Chapter = std::make_unique<ChapterHunt>(); break;
 		case 4: m_Chapter = std::make_unique<ChapterChild>(); break;
-		case 5: m_Chapter = std::make_unique<ChapterGame>(); break;
+		case 5: m_Chapter = std::make_unique<ChapterStreet>(); break;
 		case 6: m_Chapter = std::make_unique<ChapterBirth>(); break;
 		case 7: m_Chapter = std::make_unique<ChapterModels>(); break;
-		case 1: m_Chapter = std::make_unique<ChapterWalk>(); break;
+		case 1: m_Chapter = std::make_unique<ChapterMoves>(); break;
 		default: m_Chapter = std::make_unique<ChapterMenu>(); break;
 		}
 		ShowAsDrawing(true);
@@ -155,7 +187,10 @@ private:
 
 	std::unique_ptr<Chapter> m_Chapter;
 	int m_Number;
-	bool m_ShowsText = false; // F1
+	bool m_ShowsText = true;  // F1
+	float m_Pace = 1.0f;      // Z: slow motion
+	bool m_HasXRay = false;   // X
+	XRay m_XRay;
 	Film m_Film;
 	DemoCamera m_FilmCamera; // Instead of the chapter's
 	bool m_FilmFromHere = false, m_FilmHasSound = false;

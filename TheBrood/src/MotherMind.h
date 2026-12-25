@@ -31,6 +31,7 @@ public:
 		glm::vec3 Place{ 0.0f }, Normal{ 1.0f, 0.0f, 0.0f }; // The middle of the pane, and the way out of the house
 		glm::vec3 Roof{ 0.0f }; // Where her other hand holds on. 0: nowhere
 		float Aside = 0.0f;     // She stands this many metres to the right of it, so that her neck bends to the left.
+		int Number = -1;        // Which window of the house it is. -1: a picture of one, with nothing behind it
 	};
 
 	void Wake(Stage& stage, MotherBody& body);
@@ -56,6 +57,13 @@ public:
 	void PoseHead(const glm::vec3& head, const glm::vec3& target, float roll = 0.0f);
 	// Walks there, lowers her head to it, looks in, and after a while turns her head upside down
 	void LookInto(const Window& window);
+	// Whom she looks at through that window. Nobody: she only looks in.
+	void Follow(const std::optional<glm::vec3>& somebody) { m_Through = somebody; }
+	// One of her long hands goes through a window that has no glass any more, and to this place in the room. She can't
+	// see it from there. Call it in every picture.
+	void ReachInto(const Window& window, const glm::vec2& size, const glm::vec3& place);
+	bool IsReaching() const { return m_Reaching.has_value(); }
+	glm::vec3 GetReachingHand() const; // Where its fingers are
 	// Comes and brings her face this close to somebody. Call it in every picture with the place of their eyes. One of
 	// her hands reaches for them. After a while she turns her head upside down here too.
 	void LookClosely(const glm::vec3& eyes, float distance = 2.3f);
@@ -65,9 +73,12 @@ public:
 
 	float SpeedShare = 1.0f; // Slows her down, or lets her hurry
 	bool HoldsBelly = true; // If not, whoever changes it says what these two hands do.
+	// For comparing her with and without them
+	bool HoldsHeadStill = true, FeelsAround = true;
 	// While she gives birth: how hard she presses, and how far she has come down to what lies below her. Both 0 to 1
 	float Strains = 0.0f, Lowers = 0.0f;
 	float TurnsAfter = 5.0f; // Seconds of looking at something close until she turns her head
+	float TurnTime = 5.0f;   // How long that takes until it is upside down
 
 private:
 	struct Gait
@@ -105,6 +116,16 @@ private:
 	};
 	void ComeClose();
 	std::optional<Closeup> m_Close;
+	void LookThrough(float dt, float turned);
+	std::optional<glm::vec3> m_Through;
+	glm::vec3 m_EyesAt{ 0.0f }, m_LooksAt{ 0.0f }; // Before a window
+	struct ReachingIn
+	{
+		Window At;
+		glm::vec2 Size{ 1.0f };
+		glm::vec3 Place{ 0.0f };
+	};
+	std::optional<ReachingIn> m_Reaching;
 	float m_CloseTime = 0.0f, m_TapTime = 0.0f;
 	glm::vec3 m_Tap{ 0.0f };
 	std::optional<glm::vec3> m_Tapped;

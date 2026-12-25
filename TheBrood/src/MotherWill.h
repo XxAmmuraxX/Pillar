@@ -20,6 +20,7 @@ enum class MotherWish
 	Notices,  // Has seen something. Only her head moves.
 	Hunts,    // Has seen you
 	Peers,    // You are in a house. She looks for you through its windows.
+	Reaches,  // Breaks one of them, and feels for you with her long hand
 	Takes,    // Holds you in front of her face. She thinks that you are one of hers.
 	Soothes   // Hums to you. After that, she brings you home.
 };
@@ -53,7 +54,7 @@ public:
 	// The best window for looking at a place inside a house. Without one she waits in front of it.
 	std::function<std::optional<MotherMind::Window>(const glm::vec3& place)> FindWindow;
 	// What can be looked through, such as glass, isn't one of these.
-	uint16_t SightMask = Stage::GroundBit | Stage::LooseBit;
+	uint16_t SightMask = Stage::GroundBit | Stage::LooseBit | HouseBody::DoorBit;
 
 	// One of her children has called for her.
 	void ComeTo(const glm::vec3& place);
@@ -64,6 +65,7 @@ public:
 	float GetTime() const { return m_Time; }   // Seconds since she began with that
 	bool HasYou() const { return m_Wish == MotherWish::Takes || m_Wish == MotherWish::Soothes; }
 	const glm::vec3& GetHold() const { return m_Hold; } // Where your eyes are while she has you
+	float GetBlack() const; // How dark it is around you while she pulls you out of a house, from 0 to 1
 	// How afraid you have to be: 0 is not at all, 1 is running for your life
 	float GetFear() const { return m_Fear; }
 	const Senses& GetSenses() const { return m_Senses; }
@@ -74,6 +76,7 @@ private:
 	void GoOn(); // To the next stop
 	bool Hears(); // Whether she has heard something that she wants to look at
 	void Search(const glm::vec3& place);
+	void Reach(); // Through the window that she looks into
 
 	Stage* m_Stage = nullptr;
 	MotherBody* m_Body = nullptr;
@@ -89,4 +92,7 @@ private:
 	glm::vec3 m_Place{ 0.0f };  // Of a noise, or where she saw you last
 	glm::vec3 m_Hold{ 0.0f }, m_HoldFrom{ 0.0f };
 	std::optional<MotherMind::Window> m_Window;
+	float m_Watches = 0.0f; // Seconds that she has seen you through a window
+	glm::vec3 m_Feels{ 0.0f }, m_HandAt{ 0.0f }; // Where her hand wants to go, and how far it has got
+	bool m_IsPulled = false; // You were in a house when she got you.
 };

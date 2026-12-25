@@ -99,7 +99,7 @@ void MotherBody::Wake()
 	{
 		auto& arm = Bone(name + ".Hand").AddComponent<ArmComponent>();
 		arm.Parts = 3; // Shoulder, upper arm, forearm
-		arm.TouchMask = Stage::GroundBit | Stage::LooseBit;
+		arm.TouchMask = Stage::GroundBit | Stage::LooseBit | Stage::WireBit;
 		arm.Mode = name == "Vestige" ? ArmMode::Rests : ArmMode::Feels;
 	}
 	HoldBelly(true);

@@ -1,5 +1,7 @@
 #include "HouseBody.h"
 
+#include "MeshPieces.h"
+
 #include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
@@ -492,6 +494,44 @@ void HouseBody::SetSun(size_t window, float share)
 	for (const Beam& beam : m_Beams)
 		if (beam.Window == window)
 			Show(beam);
+}
+
+void HouseBody::BreakWindow(size_t number)
+{
+	Window& window = m_Windows.at(number);
+	if (window.IsBroken)
+		return;
+	window.IsBroken = true;
+	AssetRegistry& assets = AssetRegistry::Get();
+	const glm::vec3 half = glm::abs(glm::conjugate(Turn) * window.Normal) * 0.09f + glm::vec3(0.0f, window.Size.y * 0.5f, 0.0f) + glm::abs(glm::conjugate(Turn) * glm::cross(kUp, window.Normal)) * (window.Size.x * 0.5f) + 0.004f;
+	for (Entity part : m_Scene->GetEntityAndDescendants(Root))
+	{
+		const std::string& name = part.GetComponent<TagComponent>().Tag;
+		if ((!StartsWith(name, "Glass | ") && !StartsWith(name, "Frame | Windows")) || !part.HasComponent<MeshRendererComponent>())
+			continue;
+		auto& renderer = part.GetComponent<MeshRendererComponent>();
+		const auto mesh = assets.GetMeshData(renderer.MeshID);
+		if (!mesh)
+			continue;
+		const glm::vec3 middle = glm::inverse(m_Scene->ComputeWorldTransform(part)) * glm::vec4(window.Middle, 1.0f);
+		size_t gone = 0;
+		MeshData left = WithoutPieces(*mesh, [&](const glm::vec3& low, const glm::vec3& high) {
+			const bool isIn = glm::all(glm::greaterThan(low, middle - half)) && glm::all(glm::lessThan(high, middle + half));
+			gone += isIn;
+			return isIn;
+		});
+		if (gone == 0)
+			continue;
+		const uint16_t bits = part.GetComponent<Collider3DComponent>().CategoryBits;
+		part.RemoveComponent<Collider3DComponent>();
+		if (!left.IsValid()) // Nothing is left of it.
+		{
+			renderer.Visible = false;
+			continue;
+		}
+		renderer.MeshID = assets.Add(std::move(left));
+		part.AddComponent<Collider3DComponent>(Collider3DComponent::Mesh()).CategoryBits = bits;
+	}
 }
 
 void HouseBody::SetEye(const glm::vec3& eye)

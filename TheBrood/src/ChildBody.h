@@ -2,6 +2,8 @@
 
 #include "BroodBody.h"
 
+#include <optional>
+
 // One of the Matriarch's children: 2.6 metres tall on all its limbs. It walks on the thick leg in the middle, two arms
 // with large hands and two thin legs behind. A fourth arm holds on to walls and ceilings, a fifth one feels around, and
 // two tiny ones hang in front of its belly.
@@ -15,6 +17,9 @@ public:
 
 	float GetSize() const { return m_Size; }
 
+	// Its two front limbs are legs most of the time. Lifted, they are arms that reach for a place. Without one, the hand
+	// comes down in one step, and carries again.
+	void Lift(bool isLeft, const std::optional<glm::vec3>& target) const;
 	// Straightens its back like somebody who stands (1), or lets it down again (0). The body leans to its right and
 	// ahead around its thick leg, and the upper body bends at the hips, all in radians.
 	void Straighten(float share, const glm::vec2& lean, const glm::vec2& hips) const;

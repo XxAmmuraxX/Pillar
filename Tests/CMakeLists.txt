@@ -30,6 +30,7 @@ add_executable(PillarTests
     src/Brood/StandingTests.cpp
     ${PROJECT_SOURCE_DIR}/TheBrood/src/Copycat.cpp
     ${PROJECT_SOURCE_DIR}/TheBrood/src/HouseBody.cpp
+    ${PROJECT_SOURCE_DIR}/TheBrood/src/MeshPieces.cpp
     ${PROJECT_SOURCE_DIR}/TheBrood/src/Senses.cpp
     ${PROJECT_SOURCE_DIR}/TheBrood/src/Standing.cpp
 

@@ -5,6 +5,8 @@
 
 #include "Pillar.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/Components/Creatures/BodyPartComponents.h"
+#include "Pillar/ECS/Components/Creatures/CreatureComponent.h"
 #include "Pillar/ECS/Components/Physics/CharacterComponent.h"
 #include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
@@ -47,12 +49,33 @@ void Player::Load(Stage& stage, const glm::vec3& feet, float yaw)
 	lamp.Size = 0.5f;
 	lamp.CastsShadows = true;
 	lamp.ShadowStart = 0.35f;
+	const LampComponent torch = lamp; // Adding another one moves it.
+	// The glass spreads a little of the light to all sides, and walls throw some of it back.
+	m_SideLight = stage.Level.CreateEntity("Torch, to the sides");
+	auto& side = m_SideLight.AddComponent<LampComponent>(torch);
+	side.InnerAngle = 0.35f;
+	side.OuterAngle = 1.25f;
+	side.Range = 7.0f;
+	side.CastsShadows = false;
+	m_Bounce = stage.Level.CreateEntity("Torch, from the wall");
+	auto& bounce = m_Bounce.AddComponent<LampComponent>(torch);
+	bounce.Shape = LampShape::Point;
+	bounce.Range = 4.5f;
+	bounce.Size = 0.8f;
+	bounce.CastsShadows = false;
 	PutAt(feet, yaw);
 }
 
-void Player::PutAt(const glm::vec3& feet, float yaw)
+void Player::PutBody(const glm::vec3& feet)
 {
 	m_Body.GetComponent<TransformComponent>().Position = feet;
+}
+
+void Player::PutAt(const glm::vec3& feet, float yaw, float eyeHeight)
+{
+	PutBody(feet);
+	if (eyeHeight > 0.0f)
+		m_EyeHeight = eyeHeight;
 	m_Eyes = feet + glm::vec3(0.0f, m_EyeHeight, 0.0f);
 	m_Yaw = yaw;
 	m_Pitch = 0.0f;
@@ -100,9 +123,17 @@ void Player::Update(float dt)
 	m_Yaw += key(PIL_KEY_RIGHT, PIL_KEY_LEFT) * 1.8f * dt;
 	m_Pitch = std::clamp(m_Pitch + key(PIL_KEY_UP, PIL_KEY_DOWN) * 1.2f * dt, -1.45f, 1.45f);
 	if (!HasHands)
+	{
+		if (Turns > 0.0f)
+		{
+			const float yaw = std::atan2(Toward.x, -Toward.z), pitch = std::asin(std::clamp(Toward.y, -1.0f, 1.0f));
+			m_Yaw = yaw + std::clamp(std::remainder(m_Yaw - yaw, glm::two_pi<float>()), -Turns, Turns);
+			m_Pitch = std::clamp(m_Pitch, pitch - Turns * 0.7f, pitch + Turns * 0.7f);
+		}
 		return;
+	}
 
-	if (Keys::JustPressed(PIL_KEY_T) || Input::IsMouseButtonJustPressed(PIL_MOUSE_BUTTON_RIGHT))
+	if (HasTorch && (Keys::JustPressed(PIL_KEY_T) || Input::IsMouseButtonJustPressed(PIL_MOUSE_BUTTON_RIGHT)))
 	{
 		m_HasLight = !m_HasLight;
 		m_Stage->Sounds.PlayInside("torch_click", 0.5f);
@@ -190,8 +221,37 @@ void Player::Follow(float dt)
 	auto& torch = m_Torch.GetComponent<TransformComponent>();
 	torch.Position = m_Eyes + right * 0.20f - glm::vec3(0.0f, 0.24f, 0.0f) + looks * 0.05f;
 	torch.Rotation = glm::quatLookAt(beam, glm::vec3(0.0f, 1.0f, 0.0f));
-	auto& lamp = m_Torch.GetComponent<LampComponent>();
-	lamp.Intensity += ((m_HasLight ? 95.0f : 0.0f) - lamp.Intensity) * (1.0f - std::exp(-dt * 30.0f));
+	// In a room it would blind you. Your eyes get used to it.
+	const float inside = m_Stage->GetInside(), quickly = 1.0f - std::exp(-dt * 30.0f);
+	const auto glow = [&](Entity light, float strength) {
+		auto& lamp = light.GetComponent<LampComponent>();
+		lamp.Intensity += ((m_HasLight ? strength : 0.0f) - lamp.Intensity) * quickly;
+	};
+	// Pale skin close by throws a lot more of it back than an old wallpaper does.
+	float nearest = 100.0f;
+	const auto shinesOn = [&](entt::entity part, float size) {
+		const glm::vec3 way = m_Stage->Level.GetWorldPosition(part) - torch.Position;
+		if (const float away = glm::length(way); glm::dot(way, looks) > 0.82f * away)
+			nearest = std::min(nearest, std::max(away - size, 0.4f));
+	};
+	if (m_HasLight && inside > 0.01f)
+	{
+		for (const entt::entity head : m_Stage->Level.GetRegistry().view<NeckComponent>())
+			shinesOn(head, 0.2f);
+		for (const entt::entity body : m_Stage->Level.GetRegistry().view<CreatureComponent>())
+			shinesOn(body, 0.6f);
+	}
+	m_Blinded += (std::clamp(nearest * nearest / 65.0f, 0.03f, 1.0f) - m_Blinded) * (1.0f - std::exp(-dt * 6.0f));
+	const float used = glm::mix(1.0f, m_Blinded, inside);
+	glow(m_Torch, glm::mix(95.0f, 9.0f, inside) * used);
+	auto& side = m_SideLight.GetComponent<TransformComponent>();
+	side.Position = torch.Position;
+	side.Rotation = torch.Rotation;
+	glow(m_SideLight, 1.2f * inside * used);
+	const auto wall = m_HasLight && inside > 0.01f ? m_Stage->Physics.Raycast(torch.Position, torch.Position + beam * 12.0f, Stage::GroundBit | HouseBody::DoorBit) : RaycastHit();
+	if (wall)
+		m_Bounce.GetComponent<TransformComponent>().Position = wall.Point - beam * std::min(0.45f, wall.Distance * 0.5f);
+	glow(m_Bounce, wall ? inside * 1.1f / (1.0f + 0.10f * wall.Distance * wall.Distance) : 0.0f);
 
 	// Breath and heart
 	const float tired = std::clamp((m_Breath - 0.45f) / 0.55f, 0.0f, 1.0f), scared = std::max(tired, std::clamp((Fear - 0.35f) / 0.5f, 0.0f, 1.0f));

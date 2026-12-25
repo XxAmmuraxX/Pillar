@@ -93,11 +93,14 @@ public:
 		Pillar::Entity Beams;     // Of the low sun in the dusty air. Missing where it never shines in
 		Pillar::Entity Sunlight;  // A soft lamp: what the floor throws back of the sun
 		float Sun = 1.0f;         // How much of it gets in
+		bool IsBroken = false;    // There is only a hole left.
 	};
 	const std::vector<Window>& GetWindows() const { return m_Windows; }
 	int FindWindow(const std::string& name) const;
 	// 1 while the sun shines in, 0 when it is gone, or when something large stands before the window
 	void SetSun(size_t window, float share);
+	// The glass is gone, and so are the thin bars that held it. For the picture and for whoever climbs in
+	void BreakWindow(size_t window);
 	// The place of the camera. Beams are only flat sheets, so they fade for an eye that comes near.
 	void SetEye(const glm::vec3& eye);
 

@@ -22,6 +22,35 @@ void ChildWill::Wake(Stage& stage, ChildBody& body, ChildMind& mind, ChildVoice&
 	m_Senses.Ability = { 20.0f, 1.25f, 2.6f, 0.6f, 5.0f, 1.2f };
 }
 
+void ChildWill::LiveIn(HouseBody& house, const HouseWays& ways)
+{
+	Ways = &ways.Get();
+	WaysThroughDoors = &ways.GetThroughDoors();
+	m_Mind->UseWays(Ways);
+	House.Find = [&house](const glm::vec3& from, float reach, std::optional<bool> isOpen) {
+		int nearest = -1;
+		for (int i = 0; i < static_cast<int>(house.GetDoors().size()); ++i)
+		{
+			const HouseBody::Door& door = house.GetDoors()[i];
+			if (const float away = glm::distance(door.Middle + glm::vec3(0.0f, 1.0f, 0.0f), from); door.Kind != HouseBody::DoorKind::Cupboard && away < reach && (!isOpen || door.IsOpen == *isOpen))
+				reach = away, nearest = i;
+		}
+		return nearest;
+	};
+	House.GetHandle = [&house](int door) { return house.GetHandle(door); };
+	House.GetFront = [&house](int door, const glm::vec3& from) {
+		const HouseBody::Door& it = house.GetDoors()[door];
+		return glm::dot(from - it.Middle, it.Normal) > 0.0f ? it.Front : it.Behind;
+	};
+	House.IsOpen = [&house](int door) { return house.GetDoors()[door].IsOpen; };
+	House.Move = [&house](int door, bool open, float seconds) { house.Open(door, open, seconds); };
+}
+
+std::string ChildWill::Tell() const
+{
+	return m_Try ? std::string(GetName(m_Wish)) + ": " + GetName(m_Try->What) : GetName(m_Wish);
+}
+
 void ChildWill::Want(ChildWish wish, float seconds)
 {
 	if (m_Wish == ChildWish::Copies && wish != ChildWish::Copies)
@@ -63,11 +92,12 @@ void ChildWill::Update(float dt, const You& you)
 	const float distance = glm::length(way);
 	const auto isFree = [this](const glm::vec3& from, const glm::vec3& to) {
 		const glm::vec3 along = glm::normalize(to - from);
-		return !m_Stage->Physics.Raycast(from + along * 0.15f, to - along * 0.05f, Stage::GroundBit | Stage::LooseBit);
+		return !m_Stage->Physics.Raycast(from + along * 0.15f, to - along * 0.05f, Stage::GroundBit | Stage::LooseBit | HouseBody::DoorBit);
 	};
 	m_Senses.Look(dt, eyes, m_Body->GetGaze(), you.Sight, isFree);
 	m_Senses.Listen(m_Body->GetFace(), m_Stage->GetNoises(), m_Stage->Sounds.Between);
 	ReadDiary(you);
+	OpenWay(dt);
 	const bool sees = m_Senses.GetTimeSince() < 0.3f;
 
 	// How you hold yourself, for later
@@ -82,7 +112,7 @@ void ChildWill::Update(float dt, const You& you)
 	const bool isWatched = distance < 30.0f && glm::dot(you.Gaze, -way) > 0.86f * distance && isFree(you.Sight.Head, eyes);
 	const bool isDazzled = you.Sight.HasLight && isWatched && distance < 7.0f;
 	m_Dazzled = std::clamp(m_Dazzled + (isDazzled ? dt : -2.0f * dt), 0.0f, 10.0f);
-	m_Body->EyesOpen += ((isDazzled && m_Dazzled > 0.4f ? 0.45f : 1.0f) - m_Body->EyesOpen) * (1.0f - std::exp(-dt * 7.0f));
+	m_Body->EyesOpen += ((isDazzled && m_Dazzled > 0.4f ? 0.62f : 1.0f) - m_Body->EyesOpen) * (1.0f - std::exp(-dt * 7.0f));
 	if (m_Wish != ChildWish::Flees && sees && ((comes > 3.6f && distance < 4.5f) || m_Dazzled > 6.5f))
 	{
 		m_Mind->Watch(you.Sight.Head);
@@ -154,8 +184,20 @@ void ChildWill::Update(float dt, const You& you)
 				Want(ChildWish::Copies, 20.0f);
 				m_Try = now;
 			}
+			else if (distance > 2.8f)
+				Want(ChildWish::Follows, 0.0f);
+			else if (const float mood = Pick(0.0f, 1.0f); mood < 0.30f) // What it wants most is to stand like you do.
+			{
+				Want(ChildWish::Copies, 20.0f);
+				m_Try = Copycat::Try{ Deed::Rises, -1, 1, m_Memory.GetSkill(Deed::Rises), true };
+			}
+			else if (mood < 0.55f) // It has seen enough of you for a while.
+			{
+				m_Shy = Pick(4.0f, 9.0f);
+				Want(ChildWish::Plays, 0.0f);
+			}
 			else
-				Want(distance > 2.8f ? ChildWish::Follows : ChildWish::Mirrors, Pick(4.0f, 8.0f));
+				Want(ChildWish::Mirrors, Pick(4.0f, 8.0f));
 		}
 		break;
 	case ChildWish::Follows: // Red light, green light
@@ -187,6 +229,31 @@ void ChildWill::Update(float dt, const You& you)
 		m_Mind->Energy = 1.0f;
 	if (m_Wish != ChildWish::Mirrors)
 		m_Body->Arm("Feel").Mode = ArmMode::Feels;
+}
+
+// A door that is shut on its way
+void ChildWill::OpenWay(float dt)
+{
+	const bool knows = KnowsDoors() && House.Find;
+	m_Mind->UseWays(knows && WaysThroughDoors ? WaysThroughDoors : Ways);
+	const auto corner = m_Mind->GetNextCorner();
+	const glm::vec3 place = m_Body->GetPlace();
+	const int door = knows && corner ? House.Find(place, 2.0f * m_Body->GetSize() + 0.4f, {}) : -1;
+	const glm::vec3 way = corner ? *corner - place : glm::vec3(0.0f);
+	const bool isBefore = door >= 0 && !House.IsOpen(door) && glm::length(m_Body->Walk().Move) > 0.1f && glm::dot(glm::vec2(House.GetHandle(door).x - place.x, House.GetHandle(door).z - place.z), glm::vec2(way.x, way.z)) > 0.0f;
+	if (!isBefore)
+	{
+		m_AtDoor = 0.0f;
+		return;
+	}
+	// First it rattles at the handle.
+	if (m_AtDoor == 0.0f)
+		m_Stage->Sounds.Play("door_rattle", House.GetHandle(door), { 0.6f, 1.0f, 26.0f });
+	if ((m_AtDoor += dt) > 0.7f)
+	{
+		House.Move(door, true, 1.4f);
+		m_AtDoor = 0.0f;
+	}
 }
 
 void ChildWill::Copy(float dt, const You& you)
@@ -244,10 +311,11 @@ void ChildWill::Copy(float dt, const You& you)
 			done();
 			break;
 		}
+		// The one that it has seen you at. If that is done already, any other will do.
 		int door = m_Try->Thing;
+		if (door < 0 || House.IsOpen(door) == opens)
+			m_Try->Thing = door = House.Find(place, 9.0f, !opens);
 		if (door < 0)
-			m_Try->Thing = door = House.Find(place, 12.0f);
-		if (door < 0 || House.IsOpen(door) == opens) // Somebody was faster.
 		{
 			done();
 			break;

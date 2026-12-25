@@ -55,9 +55,15 @@ bool ChildMind::Follow(const glm::vec3& target, float speed, float turnSpeed, fl
 			m_WayTo = target;
 			m_WayAge = 0.0f;
 			m_Corner = 0;
-			if (m_Way.empty()) // There is no way. A little closer is better than nothing.
-				if (const auto nearest = m_Ways->FindNearest(target, 4.0f))
-					m_Way = { *nearest };
+			if (m_Way.empty()) // There is no way. It goes as close as it gets, such as up to a door that is shut.
+			{
+				float least = glm::distance(ground, target) - 0.3f;
+				std::optional<glm::vec3> closest;
+				for (const glm::vec3& there : m_Ways->FindAround(ground, 16.0f))
+					if (const float left = glm::distance(there, target); left < least)
+						least = left, closest = there;
+				m_Way = closest ? m_Ways->Find(ground, *closest, 2.5f) : std::vector<glm::vec3>{ ground };
+			}
 		}
 		while (m_Corner + 1 < m_Way.size() && flat(m_Way[m_Corner], place) < 0.45f)
 			++m_Corner;
@@ -94,7 +100,7 @@ void ChildMind::Update(float dt)
 	auto& walk = m_Body->Walk();
 	const glm::vec3 place = m_Body->GetPlace();
 	m_School->Update();
-	if (m_Mode != ChildMode::Stands && m_Part != Part::OnAllFours && m_Part != Part::Falls)
+	if (m_Mode != ChildMode::Stands && (m_Part == Part::Rises || m_Part == Part::Balances))
 		Next(Part::Falls); // Something else has come up.
 	if (m_Part != Part::OnAllFours || m_Mode == ChildMode::Stands)
 	{
@@ -148,9 +154,17 @@ void ChildMind::Update(float dt)
 		if (m_Ways)
 			m_IsThere = Follow(m_GoesTo, 4.6f * Energy, 5.0f, dt);
 		else
-			m_Body->Steer(place - m_Watched.value_or(m_Home), 4.6f * Energy, 5.0f);
+		{
+			glm::vec3 away = place - m_Watched.value_or(m_Home), back = m_Home - place;
+			away.y = back.y = 0.0f;
+			away /= std::max(glm::length(away), 0.01f);
+			if (const float far = glm::length(back); far > 1.5f * m_Radius) // It doesn't leave the street, but turns back in a wide bow.
+				away += back / far * (2.5f * (far / m_Radius - 1.5f));
+			m_Body->Steer(away, 4.6f * Energy, 5.0f);
+		}
 		break;
 	}
+	MakeRoom();
 	if (m_Jerk > 0.0f) // Everything goes up at once, and comes down again.
 	{
 		walk.Height += m_Jerk * 0.22f;
@@ -164,6 +178,28 @@ void ChildMind::Update(float dt)
 		auto& neck = m_Body->Neck();
 		neck.LookFrom = glm::vec3(0.0f);
 		neck.Distance = 0.0f;
+	}
+}
+
+// Nobody likes somebody else's head in their own.
+void ChildMind::MakeRoom()
+{
+	const glm::vec3 place = m_Body->GetPlace(), ahead = m_Body->GetForward(), right(-ahead.z, 0.0f, ahead.x);
+	for (const ChildBody* other : Others)
+	{
+		if (!other->Walker)
+			continue;
+		glm::vec3 away = place - other->GetPlace();
+		if (std::abs(away.y) > 2.0f)
+			continue;
+		away.y = 0.0f;
+		const float room = 0.75f * (m_Body->GetSize() + other->GetSize()), distance = glm::length(away);
+		if (distance >= room)
+			continue;
+		// Rather to a side than back
+		const float side = glm::dot(away, right) >= 0.0f ? 1.0f : -1.0f;
+		away = glm::normalize(away / std::max(distance, 0.01f) + right * (side * 0.8f));
+		m_Body->Walk().Move += away * std::min((room - distance) * 2.5f, 0.9f);
 	}
 }
 
@@ -269,9 +305,29 @@ void ChildMind::TryToStand(float dt)
 	}
 }
 
+// Like somebody on a rope: both arms out, and up or down with whatever it does about falling. If it can lean on a wall,
+// it does. As soon as it falls, both hands are legs again and catch it.
 void ChildMind::Row(float share)
 {
-	(void)share; // As soon as its arms can let go of the ground
+	const bool isUp = share > 0.25f && (m_Part == Part::Rises || m_Part == Part::Balances);
+	const float size = m_Body->GetSize();
+	const glm::vec3 up(0.0f, 1.0f, 0.0f), ahead = m_Body->GetForward(), right(-ahead.z, 0.0f, ahead.x);
+	for (const float side : { -1.0f, 1.0f })
+	{
+		if (!isUp)
+		{
+			m_Body->Lift(side < 0.0f, {});
+			continue;
+		}
+		const glm::vec3 shoulder = m_Body->Root.GetScene()->GetWorldPosition(m_Body->Bone(side < 0.0f ? "Arm.L.Upper" : "Arm.R.Upper"));
+		// Both arms are one rod that it turns to one side or the other.
+		const float turned = m_Standing.Arms.x * 0.9f, swings = m_Standing.Arms.y * 0.8f;
+		glm::vec3 way = right * (side * std::cos(turned)) - up * (side * std::sin(turned)) + ahead * (0.30f + swings) + up * 0.18f;
+		way = glm::normalize(way) * (1.75f * size * Smooth(share));
+		if (const auto wall = m_Stage->Physics.Raycast(shoulder, shoulder + way * 1.05f, Stage::GroundBit | HouseBody::DoorBit))
+			way = wall.Point - shoulder;
+		m_Body->Lift(side < 0.0f, shoulder + way);
+	}
 }
 
 void ChildMind::Play(float dt)

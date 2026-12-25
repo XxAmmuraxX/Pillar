@@ -6,6 +6,8 @@
 #include "Pillar/Renderer/GraphicsDevice.h"
 #include "Pillar/Renderer/Renderer.h"
 
+#include <imgui.h>
+
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
@@ -13,12 +15,31 @@
 
 using namespace Pillar;
 
+static constexpr int s_Click = -1; // Among the keys
+
 std::vector<Keys::Press> Keys::s_Presses;
 float Keys::s_Time = 0.0f;
 
 bool Keys::JustPressed(int key)
 {
 	return Input::IsKeyJustPressed(key) || std::any_of(s_Presses.begin(), s_Presses.end(), [&](const Press& press) { return press.Key == key && press.IsDown && !press.WasDown; });
+}
+
+glm::vec2 Keys::GetPointer()
+{
+	const ImGuiViewport* window = ImGui::GetMainViewport();
+	const ImVec2 mouse = ImGui::GetMousePos();
+	return { (mouse.x - window->Pos.x) / window->Size.x * 2.0f - 1.0f, 1.0f - (mouse.y - window->Pos.y) / window->Size.y * 2.0f };
+}
+
+std::optional<glm::vec2> Keys::Clicked()
+{
+	for (const Press& press : s_Presses)
+		if (press.Key == s_Click && press.IsDown && !press.WasDown)
+			return press.Place;
+	if (Input::IsMouseButtonJustPressed(PIL_MOUSE_BUTTON_LEFT) && !ImGui::GetIO().WantCaptureMouse)
+		return GetPointer();
+	return {};
 }
 
 bool Keys::Down(int key)
@@ -41,7 +62,14 @@ void Keys::Read(const std::string& script)
 		words >> press.Length;
 		press.Length = std::max(press.Length, 0.05f);
 		std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-		if (name.size() == 1)
+		if (name[0] == '@')
+		{
+			std::replace(name.begin(), name.end(), ',', ' ');
+			std::istringstream(name.substr(1)) >> press.Place.x >> press.Place.y;
+			press.Place = { press.Place.x * 2.0f - 1.0f, 1.0f - press.Place.y * 2.0f };
+			press.Key = s_Click;
+		}
+		else if (name.size() == 1)
 			press.Key = name[0]; // Letters and numbers have the same codes as in ASCII.
 		else if (name[0] == 'F' && std::isdigit(static_cast<unsigned char>(name[1])))
 			press.Key = PIL_KEY_F1 + std::stoi(name.substr(1)) - 1;

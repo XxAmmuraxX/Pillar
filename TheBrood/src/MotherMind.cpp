@@ -1,5 +1,6 @@
 #include "MotherMind.h"
 
+#include "Pillar/Logger.h"
 #include "Pillar/Utils/Random.h"
 
 #include <glm/gtc/constants.hpp>
@@ -54,6 +55,7 @@ void MotherMind::GoTo(const glm::vec3& place, const glm::vec3& facing)
 
 void MotherMind::LookAhead()
 {
+	m_Reaching.reset();
 	m_Eyes = Eyes::Ahead;
 	m_Close.reset();
 	m_CloseTime = 0.0f;
@@ -61,6 +63,7 @@ void MotherMind::LookAhead()
 
 void MotherMind::LookAt(const glm::vec3& place, float reach, float distance, float roll)
 {
+	m_Reaching.reset();
 	m_Eyes = Eyes::Place;
 	m_Close.reset();
 	m_CloseTime = 0.0f;
@@ -79,16 +82,39 @@ void MotherMind::PoseHead(const glm::vec3& head, const glm::vec3& target, float 
 
 void MotherMind::LookInto(const Window& window)
 {
+	m_Reaching.reset();
+	m_Through.reset();
 	m_Eyes = Eyes::Close;
 	m_Close = Closeup{ window, 2.6f, false };
 	m_CloseTime = m_TapTime = 0.0f;
 	ComeClose();
 }
 
+void MotherMind::ReachInto(const Window& window, const glm::vec2& size, const glm::vec3& place)
+{
+	const glm::vec3 out = glm::normalize(glm::vec3(window.Normal.x, 0.0f, window.Normal.z)), side = glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), out);
+	// Her head is above the window meanwhile, tilted, and listens.
+	const float sways = 0.35f * std::sin(m_ModeTime * 0.7f);
+	PoseHead(window.Place + out * 3.4f + side * (2.2f + sways) + glm::vec3(0.0f, 4.0f, 0.0f), window.Place - out * 0.5f, 0.5f);
+	m_Reaching = ReachingIn{ window, size, place };
+	// She comes closer the further her hand goes in, so that her arm is nearly straight and fits through.
+	const float shoulder = m_Body->Root.GetScene()->GetWorldPosition(m_Body->Bone("Feeler.Upper")).y, high = shoulder - place.y;
+	const float deep = std::max(glm::dot(window.Place - place, out), 0.0f);
+	const float away = std::max(std::sqrt(std::max(6.7f * 6.7f - high * high, 1.0f)) - deep, 1.6f);
+	GoTo(window.Place + out * (5.9f + away) + side * 0.6f, -out);
+}
+
+glm::vec3 MotherMind::GetReachingHand() const
+{
+	return m_Body->Root.GetScene()->GetWorldPosition(m_Body->Bone("Feeler.Hand.Middle.2"));
+}
+
 void MotherMind::LookClosely(const glm::vec3& eyes, float distance)
 {
+	m_Reaching.reset();
 	if (!m_Close || !m_Close->IsSomebody)
 	{
+		m_Through.reset();
 		glm::vec3 way = m_Body->GetPlace() - eyes;
 		way.y = 0.0f;
 		m_Eyes = Eyes::Close;
@@ -141,7 +167,13 @@ void MotherMind::UpdateGait(float dt)
 	if (m_Mode == MotherMode::Birth)
 		height = glm::mix(0.66f, 0.47f, Lowers) - 0.05f * Strains;
 	if (m_Close) // Low enough for her neck to get there. Its root is 14 metres up when she stands.
-		height = std::clamp((m_Close->At.Place.y + 5.6f) / 14.0f, 0.5f, height);
+	{
+		// Upside down, her neck has to come up from below.
+		const float bends = m_Close->IsSomebody ? 0.0f : 1.8f * Smooth((m_CloseTime - TurnsAfter) / TurnTime);
+		height = std::clamp((m_Close->At.Place.y + 5.6f - bends) / 14.0f, 0.5f, height);
+	}
+	else if (m_Reaching)
+		height = std::clamp((m_Reaching->At.Place.y + 3.4f) / 14.0f, 0.48f, height);
 	// She keeps her belly out of roofs by herself. Only when she rests does she lay it down on one.
 	walk.Clearance = MotherBody::BellyDepth - (m_Mode == MotherMode::Rest ? 0.6f : 0.0f);
 	// Twenty tons don't get up in a second, unless there is something to hunt.
@@ -153,7 +185,7 @@ void MotherMind::UpdateGait(float dt)
 	m_Body->SetGiantSteps(m_Now.StepTime * 1.55f, m_Now.StepHeight * 0.75f);
 	m_Body->BreathsPerMinute = m_Now.Breaths;
 	m_Body->BreathDepth = m_Now.Depth;
-	m_Body->Neck().Stillness = m_Now.Stillness;
+	m_Body->Neck().Stillness = HoldsHeadStill ? m_Now.Stillness : 0.0f;
 }
 
 void MotherMind::UpdateWay(float dt)
@@ -165,7 +197,7 @@ void MotherMind::UpdateWay(float dt)
 		glm::vec3 way = *m_Goal - place;
 		way.y = 0.0f;
 		const float distance = glm::length(way);
-		const float close = m_IsThere ? 1.6f : 0.5f;
+		const float close = m_Reaching ? 0.3f : m_IsThere ? 1.6f : 0.5f;
 		if (distance > close)
 		{
 			m_IsThere = false;
@@ -246,17 +278,60 @@ void MotherMind::UpdateEyes(float dt)
 
 	// Something close. From far away she only looks. When she stands in front of it, her head comes down to it.
 	const Window& at = m_Close->At;
-	const float turned = Smooth((m_CloseTime - TurnsAfter) / 5.0f); // A long look, and then slowly upside down
+	const float turned = Smooth((m_CloseTime - TurnsAfter) / TurnTime); // A long look, and then slowly upside down
+	if (!m_Close->IsSomebody)
+	{
+		LookThrough(dt, turned);
+		return;
+	}
 	neck.LookAt = at.Place;
 	// She keeps her chin above the ground, and has to have room for her neck below it when she hangs upside down.
 	// Her head begins at its top: her chin is 2.6 metres further down.
-	const float above = std::clamp(glm::mix(2.85f, 3.0f, turned) - at.Place.y, m_Close->IsSomebody ? 0.24f * m_Close->Distance : 0.0f, 0.8f * m_Close->Distance);
+	const float above = std::clamp(glm::mix(2.85f, 3.0f, turned) - at.Place.y, 0.24f * m_Close->Distance, 0.8f * m_Close->Distance);
 	neck.LookFrom = glm::normalize(at.Normal) * std::sqrt(m_Close->Distance * m_Close->Distance - above * above) + glm::vec3(0.0f, above, 0.0f);
 	neck.Distance = m_Close->Distance;
 	neck.Reach = m_IsThere ? 1.0f : 0.0f;
 	if (m_IsThere && (m_CloseTime > 0.0f || m_Stage->Bodies.GetNeck(m_Body->Head).HasArrived))
 		m_CloseTime += dt;
 	neck.Roll = glm::pi<float>() * 0.96f * turned;
+}
+
+// Through a window everything has to fit: she, the opening, and whoever is behind it are on one line. So what counts is
+// where her eyes are. The object that is her head is the top of her skull. It goes around her eyes when she turns it.
+void MotherMind::LookThrough(float dt, float turned)
+{
+	constexpr float down = 1.45f, forward = 0.67f; // Her eyes, seen from the top of her head
+	const Window& at = m_Close->At;
+	const glm::vec3 up(0.0f, 1.0f, 0.0f), out = glm::normalize(glm::vec3(at.Normal.x, 0.0f, at.Normal.z));
+	glm::vec3 along = out; // From the window to her eyes
+	if (m_Through && glm::dot(at.Place - *m_Through, out) > 0.2f)
+		along = glm::normalize(glm::mix(out, glm::normalize(at.Place - *m_Through), 0.85f));
+	glm::vec3 eyes = at.Place + along * (glm::mix(1.9f, 1.5f, turned) / std::max(glm::dot(along, out), 0.5f));
+	// Her chin stays above the ground, and so does her neck when it hangs down.
+	const float ground = m_Body->GetPlace().y - MotherBody::BuiltHeight * m_Body->Walk().Height;
+	eyes.y = std::max(eyes.y, ground + glm::mix(1.7f, 3.0f, turned));
+	const glm::vec3 target = m_Through.value_or(at.Place - out * 2.0f);
+	const float follow = m_CloseTime > 0.0f ? 1.0f - std::exp(-dt * 1.6f) : 1.0f;
+	m_EyesAt += (eyes - m_EyesAt) * follow;
+	m_LooksAt += (target - m_LooksAt) * follow;
+
+	auto& neck = m_Body->Neck();
+	neck.Roll = glm::pi<float>() * 0.96f * turned;
+	const glm::vec3 way = glm::normalize(m_LooksAt - m_EyesAt);
+	const glm::vec3 level = glm::normalize(up - way * glm::dot(way, up)), top = level * std::cos(neck.Roll) + glm::cross(way, level) * std::sin(neck.Roll);
+	constexpr float ahead = 4.0f;
+	neck.LookAt = m_EyesAt + top * down + way * (ahead - forward);
+	neck.LookFrom = -way;
+	neck.Distance = ahead;
+	neck.Reach = m_IsThere ? 1.0f : 0.0f;
+	if (m_IsThere && (m_CloseTime > 0.0f || m_Stage->Bodies.GetNeck(m_Body->Head).HasArrived))
+		m_CloseTime += dt;
+	if (m_CloseTime > 0.0f)
+	{
+		neck.Stillness = 0.0f; // This place is as still as it gets, whatever her body does. There is nothing to catch up with.
+		if (at.Number >= 0)
+			m_Stage->LightFace(at.Place + out * 0.15f - up * 0.8f, m_EyesAt - top * 0.2f);
+	}
 }
 
 void MotherMind::UpdateHands(float dt)
@@ -266,16 +341,38 @@ void MotherMind::UpdateHands(float dt)
 		m_Body->HoldBelly(m_Mode != MotherMode::Hunt);
 	auto& feeler = m_Body->Arm("Feeler");
 	auto& eave = m_Body->Arm("Eave");
-	const float restless = m_Mode == MotherMode::Hunt ? 2.2f : m_Mode == MotherMode::Rest ? 0.25f : 1.0f;
+	const float restless = !FeelsAround ? 0.0f : m_Mode == MotherMode::Hunt ? 2.2f : m_Mode == MotherMode::Rest ? 0.25f : 1.0f;
 	for (const std::string& name : MotherBody::GetArmNames())
 		if (name.rfind("Cradle", 0) != 0)
-			m_Body->Arm(name).Restless = restless;
+		{
+			auto& arm = m_Body->Arm(name);
+			arm.Restless = restless;
+			if (name != "Vestige")
+				arm.Mode = FeelsAround ? ArmMode::Feels : ArmMode::Rests;
+		}
 
-	if (!m_Close || !m_IsThere)
+	if (m_Reaching)
 	{
-		feeler.Mode = eave.Mode = ArmMode::Feels;
+		feeler.Mode = ArmMode::Reaches;
+		feeler.TargetNormal = glm::vec3(0.0f);
+		// Through the opening, and not through the wall beside it
+		const glm::vec3 out = glm::normalize(m_Reaching->At.Normal), side = glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), out), middle = m_Reaching->At.Place;
+		const glm::vec3 shoulder = m_Body->Root.GetScene()->GetWorldPosition(m_Body->Bone("Feeler.Upper"));
+		const float outside = glm::dot(shoulder - middle, out), inside = glm::dot(m_Reaching->Place - middle, out);
+		glm::vec3 target = m_Reaching->Place;
+		if (outside > 0.1f && inside < -0.05f)
+		{
+			const float share = outside / (outside - inside);
+			const glm::vec3 off = glm::mix(shoulder, target, share) - middle;
+			const float across = std::clamp(glm::dot(off, side), -m_Reaching->Size.x * 0.5f + 0.35f, m_Reaching->Size.x * 0.5f - 0.35f);
+			const float up = std::clamp(off.y, -m_Reaching->Size.y * 0.5f + 0.45f, m_Reaching->Size.y * 0.5f - 0.25f);
+			target = shoulder + (middle + side * across + glm::vec3(0.0f, up, 0.0f) - shoulder) / share;
+		}
+		feeler.Target = target;
 		return;
 	}
+	if (!m_Close || !m_IsThere)
+		return;
 	const Window& at = m_Close->At;
 	const glm::vec3 out = glm::normalize(at.Normal), side = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), out));
 	eave.Mode = glm::length(at.Roof) > 0.0f ? ArmMode::Holds : ArmMode::Feels;

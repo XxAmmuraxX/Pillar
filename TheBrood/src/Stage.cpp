@@ -1,6 +1,7 @@
 #include "Stage.h"
 
 #include "DuskSky.h"
+#include "MeshPieces.h"
 
 #include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/ECS/Components/Core/TagComponent.h"
@@ -12,89 +13,12 @@
 #include "Pillar/Logger.h"
 #include "Pillar/Renderer/Material.h"
 #include "Pillar/Renderer/Mesh.h"
+#include "Pillar/Utils/Random.h"
 
 #include <algorithm>
-#include <array>
-#include <functional>
-#include <map>
-#include <unordered_map>
 #include <utility>
 
 using namespace Pillar;
-
-namespace
-{
-	// The loose pieces that a mesh is made of, such as the boards of a fence
-	struct Pieces
-	{
-		std::vector<uint32_t> Of; // Which piece each vertex belongs to
-		std::unordered_map<uint32_t, std::pair<glm::vec3, glm::vec3>> Boxes; // The smallest and the largest corner of each
-	};
-	Pieces FindPieces(const MeshData& mesh)
-	{
-		// Vertices in the same place belong together, and so does what a triangle connects.
-		std::map<std::array<int, 3>, uint32_t> places;
-		Pieces pieces;
-		std::vector<uint32_t>& group = pieces.Of;
-		group.resize(mesh.PositionStream.size());
-		std::vector<glm::vec3> positions(group.size());
-		for (uint32_t i = 0; i < group.size(); ++i)
-		{
-			positions[i] = mesh.Unpack(i).Position;
-			const glm::ivec3 rounded(glm::round(positions[i] * 1000.0f));
-			group[i] = places.try_emplace({ rounded.x, rounded.y, rounded.z }, i).first->second;
-		}
-		const auto find = [&](uint32_t i) {
-			while (group[i] != i)
-				i = group[i] = group[group[i]];
-			return i;
-		};
-		for (const SubMesh& part : mesh.Levels[0].SubMeshes)
-			for (uint32_t i = part.FirstIndex; i + 2 < part.FirstIndex + part.IndexCount; i += 3)
-				for (const uint32_t other : { mesh.Indices[i + 1], mesh.Indices[i + 2] })
-					group[find(other)] = find(mesh.Indices[i]);
-		for (uint32_t i = 0; i < group.size(); ++i)
-			group[i] = find(i);
-		for (uint32_t i = 0; i < group.size(); ++i)
-		{
-			auto [box, isNew] = pieces.Boxes.try_emplace(group[i], positions[i], positions[i]);
-			box->second = { glm::min(box->second.first, positions[i]), glm::max(box->second.second, positions[i]) };
-		}
-		return pieces;
-	}
-
-	// The mesh without some of its pieces, such as the fences in the mesh of the pavement
-	MeshData WithoutPieces(const MeshData& mesh, const std::function<bool(const glm::vec3& low, const glm::vec3& high)>& isGone)
-	{
-		Pieces pieces = FindPieces(mesh);
-		const std::vector<SubMesh>& parts = mesh.Levels[0].SubMeshes;
-		std::vector<MeshVertex> vertices;
-		std::vector<uint32_t> indices;
-		std::vector<SubMesh> subMeshes;
-		std::unordered_map<uint32_t, uint32_t> kept;
-		for (const SubMesh& part : parts)
-		{
-			SubMesh left{ static_cast<uint32_t>(indices.size()), 0 };
-			for (uint32_t i = part.FirstIndex; i + 2 < part.FirstIndex + part.IndexCount; i += 3)
-			{
-				const auto& box = pieces.Boxes[pieces.Of[mesh.Indices[i]]];
-				if (isGone(box.first, box.second))
-					continue;
-				for (int corner = 0; corner < 3; ++corner)
-				{
-					const uint32_t old = mesh.Indices[i + corner];
-					const auto [index, isNew] = kept.try_emplace(old, static_cast<uint32_t>(vertices.size()));
-					if (isNew)
-						vertices.push_back(mesh.Unpack(old));
-					indices.push_back(index->second);
-				}
-			}
-			left.IndexCount = static_cast<uint32_t>(indices.size()) - left.FirstIndex;
-			subMeshes.push_back(left);
-		}
-		return MeshData::Pack(vertices, std::move(indices), std::move(subMeshes));
-	}
-}
 
 Stage::Stage()
 {
@@ -203,6 +127,9 @@ bool Stage::LoadStreet()
 	}
 	// Everything else is scenery, but for leaves and what is only painted far away.
 	Street.MakeSolid();
+	for (const char* wires : { "Utility | East", "Utility | West" })
+		if (Entity poles = Level.FindEntityByName(wires); poles && poles.HasComponent<Collider3DComponent>())
+			poles.GetComponent<Collider3DComponent>().CategoryBits = WireBit;
 	// That gave shapes to the small parts of the car as well, such as its mirrors.
 	if (Car)
 		for (Entity part : Level.GetEntityAndDescendants(Car))
@@ -229,7 +156,7 @@ void Stage::BuildHouse()
 		case HouseBody::DoorSound::Shut: Sounds.Play(isSmall ? "wardrobe" : "door_shut", place, { 0.6f, 1.0f, 26.0f }); break;
 		case HouseBody::DoorSound::Slam: Sounds.Play("door_shut", place, { 1.3f, 0.9f, 60.0f }); break;
 		}
-		const float reach = sound == HouseBody::DoorSound::Slam ? 30.0f : sound == HouseBody::DoorSound::Stop ? 0.0f : 9.0f;
+		const float reach = sound == HouseBody::DoorSound::Slam ? 30.0f : sound == HouseBody::DoorSound::Shut ? 8.0f : sound == HouseBody::DoorSound::Handle ? 6.0f : sound == HouseBody::DoorSound::Creak ? 4.0f : 0.0f;
 		if (reach > 0.0f)
 			MakeNoise(place, reach, Noise::Kind::Thing, Noise::By::Nobody);
 	};
@@ -272,7 +199,7 @@ void Stage::SetEye(const glm::vec3& eye, float dt)
 		House.SetEye(eye);
 		if (m_SkyLight >= 0.0f)
 		{
-			Street.Sun.GetComponent<DirectionalLightComponent>().AmbientIntensity = m_SkyLight * glm::mix(1.0f, 0.5f, m_Inside);
+			Street.Sun.GetComponent<DirectionalLightComponent>().AmbientIntensity = m_SkyLight * glm::mix(1.0f, 0.5f - 0.27f * m_Shade, m_Inside);
 			Street.GetRim().GetComponent<DirectionalLightComponent>().Intensity = m_RimLight * (1.0f - 0.92f * m_Inside);
 		}
 		for (auto& [lamp, strength] : m_LampsOutside)
@@ -283,6 +210,106 @@ void Stage::SetEye(const glm::vec3& eye, float dt)
 	{
 		look.Exposure = exposure;
 		Effects.Stipple->SetLook(look);
+	}
+}
+
+void Stage::LightFace(const glm::vec3& from, const glm::vec3& face)
+{
+	if (!m_FaceLight)
+	{
+		m_FaceLight = Level.CreateEntity("Light on a face");
+		auto& lamp = m_FaceLight.AddComponent<LampComponent>();
+		lamp.Shape = LampShape::Spot;
+		lamp.Color = { 1.0f, 0.70f, 0.42f };
+		lamp.Range = 9.0f;
+		lamp.Size = 0.5f;
+		lamp.InnerAngle = 0.35f;
+		lamp.OuterAngle = 0.95f;
+	}
+	auto& transform = m_FaceLight.GetComponent<TransformComponent>();
+	transform.Position = from;
+	transform.Rotation = glm::quatLookAt(glm::normalize(face - from), glm::vec3(0.0f, 1.0f, 0.0f));
+	m_HasFace = true;
+}
+
+void Stage::BreakWindow(size_t number)
+{
+	const HouseBody::Window window = House.GetWindows()[number];
+	if (window.IsBroken)
+		return;
+	House.BreakWindow(number);
+	Sounds.Play("glass_break", window.Middle, { 1.2f, 1.0f, 80.0f });
+	MakeNoise(window.Middle, 40.0f, Noise::Kind::Thing, Noise::By::Mother);
+
+	// Splinters, for as long as anybody looks
+	auto& assets = AssetRegistry::Get();
+	if (!m_Splinter)
+	{
+		MaterialData glass;
+		glass.BaseColor = { 0.75f, 0.85f, 1.0f, 1.0f };
+		glass.Roughness = 0.2f;
+		glass.Emissive = { 0.25f, 0.30f, 0.5f };
+		glass.EmissiveStrength = 0.35f;
+		m_Splinter = assets.Add(Material::Create(glass));
+	}
+	const glm::vec3 side = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), window.Normal));
+	for (int i = 0; i < 34; ++i)
+	{
+		Entity shard = Level.CreateEntity("Splinter");
+		auto& transform = shard.GetComponent<TransformComponent>();
+		transform.Position = window.Middle + side * (Random::Float(-0.46f, 0.46f) * window.Size.x) + glm::vec3(0.0f, Random::Float(-0.46f, 0.46f) * window.Size.y, 0.0f) - window.Normal * 0.05f;
+		transform.Rotation = glm::normalize(glm::quat(Random::Float(-1.0f, 1.0f), Random::Float(-1.0f, 1.0f), Random::Float(-1.0f, 1.0f), Random::Float(0.1f, 1.0f)));
+		const float large = Random::Float(0.0f, 1.0f);
+		const glm::vec3 size(0.02f + 0.11f * large * large, Random::Float(0.015f, 0.05f), 0.004f); // Mostly tiny ones
+		transform.Scale = size;
+		auto& mesh = shard.AddComponent<MeshRendererComponent>();
+		mesh.MeshID = BuiltinAssets::Cube;
+		mesh.MaterialIDs = { m_Splinter };
+		mesh.CastsShadows = false;
+		auto& collider = shard.AddComponent<Collider3DComponent>(Collider3DComponent::Box(glm::vec3(0.5f)));
+		collider.CategoryBits = LooseBit;
+		collider.MaskBits = GroundBit | HouseBody::DoorBit;
+		auto& body = shard.AddComponent<Rigidbody3DComponent>();
+		body.Mass = 0.05f;
+		body.AngularDamping = 0.8f;
+		m_Shards.push_back({ shard, Random::Float(9.0f, 16.0f) });
+		m_NewShards.push_back({ shard, -window.Normal * Random::Float(1.2f, 5.0f) + side * Random::Float(-1.4f, 1.4f) + glm::vec3(0.0f, Random::Float(-0.5f, 2.2f), 0.0f) });
+	}
+}
+
+void Stage::UpdateCar(float dt)
+{
+	if (!Car || (m_Alarm <= 0.0f && m_Blinkers.empty()))
+		return;
+	m_Alarm -= dt;
+	const glm::vec3 place = Level.GetWorldPosition(Car) + glm::vec3(0.0f, 1.0f, 0.0f);
+	if (m_Blinkers.empty())
+		for (const float side : { -1.0f, 1.0f })
+			for (const float end : { -1.0f, 1.0f })
+			{
+				Entity light = Level.CreateEntity("Blinker");
+				light.GetComponent<TransformComponent>().Position = Level.ComputeWorldTransform(Car) * glm::vec4(0.95f * side, 0.75f, 2.5f * end, 1.0f);
+				auto& lamp = light.AddComponent<LampComponent>();
+				lamp.Color = { 1.0f, 0.55f, 0.12f };
+				lamp.Range = 7.0f;
+				lamp.Size = 0.35f;
+				m_Blinkers.push_back(light);
+			}
+	const bool isOn = m_Alarm > 0.0f && std::fmod(m_Seconds, 0.84f) < 0.42f;
+	for (Entity light : m_Blinkers)
+		light.GetComponent<LampComponent>().Intensity = isOn ? 7.0f : 0.0f;
+	if (m_Alarm <= 0.0f)
+	{
+		for (Entity light : m_Blinkers)
+			Level.DestroyEntity(light);
+		m_Blinkers.clear();
+		return;
+	}
+	Sounds.Keep("car_alarm", place, { 0.9f, 1.0f, 90.0f });
+	if ((m_NextCry -= dt) < 0.0f)
+	{
+		m_NextCry = 1.0f;
+		MakeNoise(place, 75.0f, Noise::Kind::Thing, Noise::By::Nobody);
 	}
 }
 
@@ -352,6 +379,26 @@ void Stage::Update(float dt)
 		House.Update(dt);
 		ShadeWindows(dt);
 	}
+	if (m_FaceLight)
+	{
+		m_FaceShare += ((m_HasFace ? 1.0f : 0.0f) - m_FaceShare) * (1.0f - std::exp(-dt * 0.9f));
+		m_FaceLight.GetComponent<LampComponent>().Intensity = 1.5f * m_FaceShare;
+		m_HasFace = false;
+	}
+	UpdateCar(dt);
+	for (auto& [shard, speed] : m_NewShards) // The physics has known them since the last update.
+		if (m_FlyIn == 0)
+			Physics.SetLinearVelocity(shard, speed);
+	if (!m_NewShards.empty() && m_FlyIn-- == 0)
+		m_NewShards.clear(), m_FlyIn = 1;
+	for (auto shard = m_Shards.begin(); shard != m_Shards.end();)
+		if ((shard->second -= dt) < 0.0f)
+		{
+			Level.DestroyEntity(shard->first);
+			shard = m_Shards.erase(shard);
+		}
+		else
+			++shard;
 	Physics.OnUpdate(dt);
 	Creatures.OnUpdate(dt);
 	Bodies.OnUpdate(dt);

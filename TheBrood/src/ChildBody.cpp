@@ -59,7 +59,7 @@ void ChildBody::Wake()
 	auto& neck = Head.AddComponent<NeckComponent>();
 	neck.Parts = 10;
 	neck.HeadSize = 0.34f;
-	neck.GroundMask = Stage::GroundBit;
+	neck.GroundMask = Stage::GroundBit | HouseBody::DoorBit;
 	neck.Slack = 0.25f;
 
 	for (const std::string& name : GetArmNames())
@@ -71,6 +71,14 @@ void ChildBody::Wake()
 		arm.Restless = 1.4f;
 	}
 
+	for (const char* side : { "L", "R" }) // These two are legs until they are lifted.
+	{
+		auto& arm = Bone(std::string("Arm.") + side + ".Hand").AddComponent<ArmComponent>();
+		arm.Parts = 3;
+		arm.TouchMask = Stage::GroundBit | Stage::LooseBit;
+		arm.Mode = ArmMode::Off;
+	}
+
 	// Now that it hangs on the walker
 	m_Trunk = Remember("Body");
 	m_Chest = Remember("Chest");
@@ -78,6 +86,16 @@ void ChildBody::Wake()
 	AddSoft("Belly", 2.2f, 0.55f, 0.07f, 0.0f);
 	for (int i = 1; i <= 3; ++i)
 		AddSoft("Cord." + std::to_string(i), 1.6f, 0.6f, 0.20f, 0.12f);
+}
+
+void ChildBody::Lift(bool isLeft, const std::optional<glm::vec3>& target) const
+{
+	const std::string name = isLeft ? "Arm.L" : "Arm.R";
+	auto& arm = Arm(name);
+	Bone(name + ".Hand.Sole").GetComponent<LegComponent>().IsFree = target.has_value();
+	arm.Mode = target ? ArmMode::Reaches : ArmMode::Off;
+	if (target)
+		arm.Target = *target;
 }
 
 glm::vec3 ChildBody::GetFootBelow() const

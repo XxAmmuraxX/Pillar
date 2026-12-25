@@ -6,9 +6,12 @@
 
 #include "Pillar/Ways/WayMap.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <random>
+#include <vector>
 
 // What a child does right now
 enum class ChildMode
@@ -41,6 +44,11 @@ public:
 	// For Goes: in metres per second. It looks where it goes.
 	void GoTo(const glm::vec3& place, float speed);
 	bool IsThere() const { return m_IsThere; }
+	// The corner that it walks to next. Nothing: it doesn't follow a map.
+	std::optional<glm::vec3> GetNextCorner() const { return m_Corner < m_Way.size() ? std::optional(m_Way[m_Corner]) : std::nullopt; }
+	// All corners that are still to come
+	std::vector<glm::vec3> GetWay() const { return { m_Way.begin() + std::min(m_Corner, m_Way.size()), m_Way.end() }; }
+	const Standing& GetStanding() const { return m_Standing; }
 
 	// While it stares, it holds its head as high above the ground as this, and tilted this far to its right (in
 	// radians). So it can copy how somebody else holds theirs. Without it: as it likes
@@ -50,6 +58,7 @@ public:
 	};
 	void Hold(const std::optional<Posture>& posture) { m_Posture = posture; }
 	bool OnlyHead = false; // While it stares, its body doesn't turn along.
+	std::vector<const ChildBody*> Others; // It leaves some room between itself and them. They have to live as long as it.
 	void Jerk(float strength) { m_Jerk = strength; } // Its body jumps, such as when it coughs.
 
 	float Energy = 1.0f; // How quickly everything happens
@@ -61,7 +70,7 @@ public:
 		float Longest = 0.0f, Now = 0.0f; // Seconds on its feet
 	};
 	const Tries& GetTries() const { return m_Tries; }
-	StandingSchool& GetSchool() { return *m_School; }
+	const StandingSchool& GetSchool() const { return *m_School; }
 	bool IsUpright() const { return m_Part == Part::Balances; }
 	bool IsHeld = false; // Somebody holds its hand. That really holds it up.
 
@@ -71,6 +80,7 @@ private:
 	// Along the map, around corners. Returns whether it is there.
 	bool Follow(const glm::vec3& target, float speed, float turnSpeed, float dt);
 	void HoldHead(float dt);
+	void MakeRoom();
 	void UpdateHead(float dt);
 	void TryToStand(float dt);
 	void Row(float share); // Its arms, for balance
