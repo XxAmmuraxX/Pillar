@@ -27,6 +27,8 @@ public:
 	glm::vec3 GetPlace() const { return m_Place; } // Of the middle of the bag, or of what is left of it
 	// How hard she presses at the moment, from 0 to 1
 	float GetEffort() const { return m_Effort; }
+	const glm::vec3& GetGround() const { return m_Ground; } // Where the bag comes down
+	float GetWidth() const { return 0.95f * m_Size; }       // Of the bag, from its middle to each side
 
 	ChildBody Child; // It is limp when it falls out, and gets up when somebody helps it.
 
@@ -44,7 +46,7 @@ private:
 	std::vector<Pillar::Entity> m_Meshes;
 	Part m_Part = Part::Waits;
 	float m_Time = 0.0f, m_Effort = 0.0f, m_Out = 0.0f; // Out: 0 is in her belly, 1 on the ground
-	glm::vec3 m_Place{ 0.0f }, m_Ground{ 0.0f };
+	glm::vec3 m_Place{ 0.0f }, m_Ground{ 0.0f }; // Ground: where it comes down, within reach of her small arms
 	glm::vec2 m_Swing{ 0.0f }, m_SwingSpeed{ 0.0f }, m_LastLip{ 0.0f };
-	float m_NextKick = 1.0f, m_Kick = 0.0f, m_Loose = 0.0f;
+	float m_NextKick = 1.0f, m_Kick = 0.0f, m_Loose = 0.0f, m_Size = 0.3f;
 };

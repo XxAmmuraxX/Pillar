@@ -64,7 +64,7 @@ public:
 	const std::optional<glm::vec3>& GetTap() const { return m_Tapped; } // Where her finger has just touched a window
 
 	float SpeedShare = 1.0f; // Slows her down, or lets her hurry
-	bool HoldsBelly = true;
+	bool HoldsBelly = true; // If not, whoever changes it says what these two hands do.
 	// While she gives birth: how hard she presses, and how far she has come down to what lies below her. Both 0 to 1
 	float Strains = 0.0f, Lowers = 0.0f;
 	float TurnsAfter = 5.0f; // Seconds of looking at something close until she turns her head

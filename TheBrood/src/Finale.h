@@ -43,7 +43,7 @@ public:
 	glm::vec3 GetFocus() const;
 
 private:
-	void Next(Part part) { m_Part = part, m_Time = 0.0f; }
+	void Next(Part part);
 	void LayHands(float dt);
 
 	Stage* m_Stage = nullptr;
@@ -57,4 +57,5 @@ private:
 	Part m_Part = Part::Comes;
 	float m_Time = 0.0f, m_Low = 0.0f;
 	bool m_IsRunning = false, m_HasVoice = false;
+	static constexpr float s_Aside = 1.2f; // Metres
 };

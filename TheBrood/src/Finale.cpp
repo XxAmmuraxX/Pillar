@@ -1,5 +1,7 @@
 #include "Finale.h"
 
+#include "Pillar/Logger.h"
+
 #include <glm/gtc/constants.hpp>
 
 #include <algorithm>
@@ -12,6 +14,13 @@ const char* Finale::GetName() const
 	static const char* names[] = { "She looks for a place.", "Her limbs find a hold. She is very quiet.", "She begins to hum.", "Something comes out of her.", "It moves.", "It is there.",
 		                           "Her small arms wake it.", "She holds its hand.", "Its first steps", "It has seen you.", "She turns her head.", "" };
 	return names[static_cast<size_t>(m_Part)];
+}
+
+void Finale::Next(Part part)
+{
+	m_Part = part;
+	m_Time = 0.0f;
+	PIL_INFO("The birth: {}", GetName());
 }
 
 bool Finale::Load(Stage& stage, MotherBody& mother, MotherMind& mind, MotherVoice& voice, const glm::vec3& place, const glm::vec3& facing)
@@ -98,11 +107,13 @@ void Finale::Update(float dt, const glm::vec3& you)
 		}
 		break;
 	case Part::Born:
-		// Her head comes down to it, and she lowers herself until her small arms get there.
-		m_Mind->Lowers = Smooth(m_Time / 6.0f);
+		// She steps aside, away from you, so that it lies in the light of her belly. Then she lowers herself until her small
+		// arms get there.
+		m_Mind->GoTo(m_Place + right * s_Aside, m_Facing);
+		m_Mind->Lowers = Smooth((m_Time - 2.5f) / 6.0f);
 		m_Voice->Hum = 0.9f - 0.5f * Smooth(m_Time / 5.0f);
 		child.EyesOpen = Smooth((m_Time - 5.0f) / 2.0f);
-		if (m_Time > 7.0f)
+		if (m_Time > 10.0f)
 			Next(Part::Helps);
 		break;
 	case Part::Helps:
@@ -129,7 +140,7 @@ void Finale::Update(float dt, const glm::vec3& you)
 	{
 		// Along her side, towards you. She goes with it as far as her arm reaches.
 		m_ChildMind.IsHeld = true;
-		const glm::vec3 goal = m_Birth.GetPlace() - right * 2.6f;
+		const glm::vec3 goal = m_Birth.GetPlace() - right * 2.4f;
 		m_ChildMind.GoTo({ goal.x, child.GetPlace().y, goal.z }, 0.45f);
 		if (m_Time > 9.0f)
 			Next(Part::Notices);
@@ -159,15 +170,18 @@ void Finale::Update(float dt, const glm::vec3& you)
 	// Her eyes: ahead, then on what has come out of her, and at the very end on you
 	if (m_Part == Part::Turns || m_Part == Part::Over)
 	{
+		// Her head comes out from behind her arm, next to the child's, as if the two compared what they see.
+		const glm::vec3 place = child.GetPlace(), way = glm::normalize(glm::vec3(you.x - place.x, 0.0f, you.z - place.z)), side(way.z, 0.0f, -way.x);
+		const float over = m_Part == Part::Over ? 1.0f : Smooth((m_Time - 3.0f) / 6.0f);
 		if (m_Time > 0.8f || m_Part == Part::Over)
-			m_Mind->LookAt(you);
+			m_Mind->PoseHead(place - side * 2.9f + way * 0.8f + glm::vec3(0.0f, 3.2f - place.y, 0.0f), you, 0.42f * over);
 	}
 	else if (m_Part >= Part::Born)
 	{
 		const glm::vec3 place = child.GetPlace();
-		// From in front of it, a little above, with her head turned as if she listened to it
-		const glm::vec3 head = place + ahead * 2.7f + glm::vec3(0.0f, 1.6f, 0.0f);
-		m_Mind->PoseHead(head, place + glm::vec3(0.0f, 0.3f, 0.0f), 0.35f * std::sin(m_Time * 0.35f));
+		// From in front of it, with her head turned as if she listened to it. Her chin hangs 2.6 metres below the top of it.
+		const glm::vec3 head = place + ahead * 2.6f + glm::vec3(0.0f, 2.95f - place.y, 0.0f);
+		m_Mind->PoseHead(head, place + glm::vec3(0.0f, 1.5f - place.y, 0.0f), 0.16f * std::sin(m_Time * 0.35f));
 	}
 	else if (m_Part >= Part::Presses)
 		m_Mind->LookAt(m_Birth.GetPlace());
@@ -184,17 +198,33 @@ void Finale::Update(float dt, const glm::vec3& you)
 void Finale::LayHands(float dt)
 {
 	(void)dt;
-	if (m_Part < Part::Born)
+	if (m_Part < Part::Presses)
 		return;
 	ChildBody& child = m_Birth.Child;
 	auto& stroking = m_Mother->Arm("Cradle.A");
 	auto& holding = m_Mother->Arm("Cradle.B");
 	m_Mind->HoldsBelly = false;
+	if (m_Part < Part::Born)
+	{
+		// They carry it down, one hand on each side.
+		const glm::vec3 ahead = m_Mother->GetForward(), bag = m_Birth.GetPlace();
+		stroking.TargetUUID = holding.TargetUUID = 0;
+		stroking.Mode = holding.Mode = ArmMode::Holds;
+		stroking.Target = bag + ahead * m_Birth.GetWidth() + glm::vec3(0.0f, 0.25f, 0.0f);
+		stroking.TargetNormal = ahead;
+		holding.Target = bag - ahead * m_Birth.GetWidth() - glm::vec3(0.0f, 0.15f, 0.0f);
+		holding.TargetNormal = -ahead;
+		return;
+	}
 	const glm::vec3 place = child.GetPlace(), ahead = child.GetForward();
 	stroking.TargetUUID = 0;
 	stroking.Mode = m_Part <= Part::Teaches ? ArmMode::Reaches : ArmMode::Rests;
 	stroking.Target = place - ahead * (0.25f * std::sin(m_Time * 1.1f)) + glm::vec3(0.0f, 0.45f, 0.0f);
 	stroking.TargetNormal = glm::vec3(0.0f, 1.0f, 0.0f);
+	// It has one arm that it always holds up. As if it had known.
+	auto& raised = child.Arm("Hold");
+	raised.Mode = m_Part < Part::Notices ? ArmMode::Rests : ArmMode::Feels;
+	raised.Restless = 0.35f;
 	const bool holds = m_Part == Part::Teaches || m_Part == Part::Walks || (m_Part == Part::Helps && m_Time > 9.0f);
 	holding.Mode = holds ? ArmMode::Holds : m_Part < Part::Notices ? ArmMode::Reaches : ArmMode::Rests;
 	holding.TargetNormal = glm::vec3(0.0f);

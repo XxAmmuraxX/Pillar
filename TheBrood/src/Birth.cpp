@@ -85,8 +85,10 @@ void Birth::Begin()
 		return;
 	const glm::vec3 lip = GetLip();
 	m_LastLip = { lip.x, lip.z };
-	const auto ground = m_Stage->Physics.Raycast(lip, lip - glm::vec3(0.0f, 30.0f, 0.0f), Stage::GroundBit);
-	m_Ground = ground ? ground.Point : glm::vec3(lip.x, 0.0f, lip.z);
+	// Her small arms carry it a little to the front and away from her belly, where there is room for it.
+	const glm::vec3 ahead = m_Mother->GetForward(), left(ahead.z, 0.0f, -ahead.x), there = lip + ahead * 2.9f + left * 2.5f;
+	const auto ground = m_Stage->Physics.Raycast(there, there - glm::vec3(0.0f, 30.0f, 0.0f), Stage::GroundBit);
+	m_Ground = ground ? ground.Point : glm::vec3(there.x, 0.0f, there.z);
 	Show("Sac Skin", true);
 	Show("Sac Cord", true);
 	Next(Part::Comes);
@@ -166,7 +168,9 @@ void Birth::Update(float dt)
 		const float inside = lip.y - 0.35f * BagHeight * size, down = m_Ground.y + 0.02f;
 		const float low = glm::mix(inside, down, Smooth(m_Out)), onGround = Smooth(1.0f - (low - down) / 0.3f);
 		m_Swing *= 1.0f - onGround * std::min(dt * 3.0f, 1.0f);
-		const glm::vec3 foot(lip.x + m_Swing.x, low, lip.z + m_Swing.y);
+		const glm::vec2 carried = glm::mix(glm::vec2(lip.x, lip.z), glm::vec2(m_Ground.x, m_Ground.z), Smooth(m_Out * 1.1f - 0.1f));
+		const glm::vec3 foot(carried.x + m_Swing.x, low, carried.y + m_Swing.y);
+		m_Size = size;
 		m_Place = foot + glm::vec3(0.0f, BagMiddle * size, 0.0f);
 
 		// What is in it is alive.
@@ -177,7 +181,7 @@ void Birth::Update(float dt)
 		const float kick = Bump(m_Kick), breath = std::sin(m_Time * 1.7f);
 		auto& middle = m_Middle.GetComponent<TransformComponent>();
 		middle.Position = m_Place;
-		const glm::vec3 up = glm::normalize(lip - m_Place + glm::vec3(0.0f, 1.0f, 0.0f));
+		const glm::vec3 up = glm::normalize(glm::mix(lip - m_Place, glm::vec3(0.0f, 1.0f, 0.0f), 0.75f * onGround) + glm::vec3(0.0f, 1.0f, 0.0f));
 		middle.Rotation = glm::rotation(glm::vec3(0.0f, 1.0f, 0.0f), up);
 		// Standing on the ground, it sags and gets wider.
 		const float sag = 0.12f * onGround;

@@ -262,7 +262,8 @@ void MotherMind::UpdateEyes(float dt)
 void MotherMind::UpdateHands(float dt)
 {
 	m_Tapped.reset();
-	m_Body->HoldBelly(HoldsBelly && m_Mode != MotherMode::Hunt);
+	if (HoldsBelly)
+		m_Body->HoldBelly(m_Mode != MotherMode::Hunt);
 	auto& feeler = m_Body->Arm("Feeler");
 	auto& eave = m_Body->Arm("Eave");
 	const float restless = m_Mode == MotherMode::Hunt ? 2.2f : m_Mode == MotherMode::Rest ? 0.25f : 1.0f;

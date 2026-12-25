@@ -4,6 +4,8 @@
 #include "Finale.h"
 #include "MotherLog.h"
 
+#include <glm/gtc/constants.hpp>
+
 // At the end of the street. You have made it, and there she is.
 class ChapterBirth final : public Chapter
 {
@@ -12,7 +14,7 @@ public:
 	{
 		Stage& stage = *World.Level;
 		stage.LoadStreet();
-		if (m_Mother.Load(stage.Level, s_Place + glm::vec3(0.0f, 0.0f, 26.0f)))
+		if (m_Mother.Load(stage.Level, s_Place + glm::vec3(0.0f, 0.0f, 15.0f)))
 		{
 			m_Mother.Wake();
 			m_Mind.Wake(stage, m_Mother);
@@ -36,6 +38,15 @@ public:
 		World.Camera.OnUpdate(dt);
 		if (!m_LooksYourself)
 		{
+			// You can't help it: you come closer.
+			const float closer = Smooth((static_cast<float>(m_Finale.GetPart()) - 3.0f + (m_Finale.GetPart() >= Finale::Part::Presses ? std::min(m_Finale.GetTime() / 12.0f, 1.0f) : 0.0f)) / 4.0f);
+			glm::vec3 way = glm::mix(s_You, s_Close, closer) - World.Camera.Eye;
+			way.y = 0.0f;
+			const float distance = glm::length(way), speed = std::min(0.75f, distance);
+			if (distance > 0.02f)
+				World.Camera.Eye += way / distance * speed * dt;
+			m_Steps += dt * speed * 1.5f;
+			World.Camera.Eye.y = 1.62f + 0.025f * speed * std::sin(m_Steps * glm::two_pi<float>());
 			m_Target = glm::mix(m_Target, m_Finale.GetFocus(), 1.0f - std::exp(-dt * 0.9f));
 			LookFrom(World.Camera.Eye, m_Target);
 		}
@@ -54,12 +65,13 @@ public:
 	const char* GetHint() const override { return "Right mouse button: look around yourself, with W A S D Q E you fly.  P: like the drawing or plain"; }
 
 private:
-	static constexpr glm::vec3 s_Place{ 1.0f, 0.0f, -126.0f }, s_You{ 2.6f, 1.62f, -103.0f };
+	static constexpr glm::vec3 s_Place{ 1.0f, 0.0f, -126.0f }, s_You{ 2.6f, 1.62f, -103.0f }, s_Close{ -0.6f, 1.62f, -115.6f };
 	MotherBody m_Mother;
 	MotherMind m_Mind;
 	MotherVoice m_Voice;
 	Finale m_Finale;
 	MotherLog m_Log;
 	bool m_LooksYourself = false;
+	float m_Steps = 0.0f;
 	glm::vec3 m_Target{ 0.0f };
 };

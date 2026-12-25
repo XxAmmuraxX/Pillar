@@ -3,6 +3,7 @@
 #include "Stage.h"
 
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
 #include "Pillar/Utils/Random.h"
 
@@ -39,6 +40,17 @@ bool MotherBody::Load(Scene& scene, const glm::vec3& place, float yaw)
 		m_PushTimes.push_back({ 2.0f, Random::Float(2.0f, 9.0f) });
 	}
 	ShowPores(90.0f, 0.55f);
+
+	// Whatever comes close to her belly is lit by it.
+	const glm::vec3 skin = scene.GetWorldPosition(Bone("Hold.Cradle.A")), middle = scene.GetWorldPosition(m_Belly.Entity);
+	Entity light = scene.CreateEntity("Light of her belly");
+	light.GetComponent<TransformComponent>().Position = skin + glm::normalize(glm::vec3(skin.x - middle.x, 0.0f, skin.z - middle.z)) * 1.3f;
+	scene.SetParent(light, m_Belly.Entity, true);
+	auto& lamp = light.AddComponent<LampComponent>();
+	lamp.Color = { 1.0f, 0.60f, 0.25f };
+	lamp.Intensity = 16.0f;
+	lamp.Range = 15.0f;
+	lamp.Size = 1.8f;
 	return true;
 }
 
