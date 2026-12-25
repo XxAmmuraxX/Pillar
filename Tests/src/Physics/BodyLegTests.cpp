@@ -1,6 +1,5 @@
 // Legs that begin at the bones of a back, stiff feet with toes, and legs that are very different from each other
-#include "BigBody.h"
-#include "CreatureFixture.h"
+#include "BodyFixture.h"
 #include "Pillar/ECS/SceneSerializer.h"
 #include <gtest/gtest.h>
 #include <algorithm>
@@ -24,33 +23,6 @@ namespace {
 			return world;
 		}
 		static float Angle(const glm::quat& a, const glm::quat& b) { return 2.0f * std::acos(std::min(std::abs(glm::dot(a, b)), 1.0f)); }
-	};
-
-	// What a game does with the bones between the body and its legs, while the physics knows nothing about it
-	class Bending
-	{
-	public:
-		explicit Bending(const BigBody& big)
-		{
-			m_Bones = big.Back;
-			m_Bones.push_back(big.Hips);
-			for (Entity bone : m_Bones)
-				m_Built.push_back(bone.GetComponent<TransformComponent>());
-		}
-		void Bend(float time, float most)
-		{
-			for (size_t i = 0; i < m_Bones.size(); ++i)
-			{
-				const glm::vec3 turn(std::sin(time * 1.3f + i), 0.7f * std::sin(time * 0.9f + 2.0f * i), 0.5f * std::sin(time * 1.7f + 3.0f * i));
-				auto& transform = m_Bones[i].GetComponent<TransformComponent>();
-				transform.Rotation = glm::normalize(m_Built[i].Rotation * glm::quat(turn * most));
-				transform.Position = m_Built[i].Position + glm::vec3(0.0f, 0.1f * std::sin(time * 1.1f), 0.0f);
-			}
-		}
-
-	private:
-		std::vector<Entity> m_Bones;
-		std::vector<TransformComponent> m_Built;
 	};
 
 	TEST_F(BodyLegTests, AGiantStandsAsItWasBuilt)

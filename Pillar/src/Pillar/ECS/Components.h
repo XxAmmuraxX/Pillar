@@ -55,6 +55,7 @@
 #include "Pillar/ECS/Components/Motion/FeetComponent.h"
 
 // Creatures
+#include "Pillar/ECS/Components/Creatures/BodyPartComponents.h"
 #include "Pillar/ECS/Components/Creatures/CreatureComponent.h"
 #include "Pillar/ECS/Components/Creatures/PersonComponent.h"
 
