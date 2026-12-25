@@ -42,6 +42,8 @@ public:
 	// The height is in pixels, and the pictures are 16 : 9.
 	void Start(const std::string& file, int height = 1080, int picturesPerSecond = 30);
 	void Stop();
+	// If there is a sound track in this file when the film stops, it becomes part of the film.
+	std::string GetSoundFile() const { return m_File + ".wav"; }
 	bool IsRunning() const { return m_IsRunning; }
 	float GetStep() const { return 1.0f / m_Rate; } // Of time, in seconds
 	float GetTime() const { return m_Count / static_cast<float>(m_Rate); }

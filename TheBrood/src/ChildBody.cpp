@@ -71,9 +71,34 @@ void ChildBody::Wake()
 		arm.Restless = 1.4f;
 	}
 
+	// Now that it hangs on the walker
+	m_Trunk = Remember("Body");
+	m_Chest = Remember("Chest");
+
 	AddSoft("Belly", 2.2f, 0.55f, 0.07f, 0.0f);
 	for (int i = 1; i <= 3; ++i)
 		AddSoft("Cord." + std::to_string(i), 1.6f, 0.6f, 0.20f, 0.12f);
+}
+
+glm::vec3 ChildBody::GetFootBelow() const
+{
+	return Root.GetScene()->GetWorldPosition(Bone("Leg.Foot.Sole"));
+}
+
+void ChildBody::Straighten(float share, const glm::vec2& lean, const glm::vec2& hips) const
+{
+	Entity trunk = m_Trunk.Entity, chest = m_Chest.Entity;
+	if (!trunk || !chest || !Walker)
+		return;
+	const auto turned = [](const glm::vec2& way) { return glm::angleAxis(-way.x, glm::vec3(0.0f, 0.0f, 1.0f)) * glm::angleAxis(-way.y, glm::vec3(1.0f, 0.0f, 0.0f)); };
+	Scene& scene = *Root.GetScene();
+	const glm::vec3 foot = glm::inverse(scene.ComputeWorldTransform(Walker)) * glm::vec4(GetFootBelow(), 1.0f);
+	const glm::quat turn = turned(lean * share);
+	auto& body = trunk.GetComponent<TransformComponent>();
+	body.Position = foot + turn * (m_Trunk.Position - foot);
+	body.Rotation = turn * m_Trunk.Rotation;
+	// Its back is bent forward by nature.
+	chest.GetComponent<TransformComponent>().Rotation = m_Chest.Rotation * glm::angleAxis(0.47f * share, glm::vec3(1.0f, 0.0f, 0.0f)) * turned(hips * share);
 }
 
 void ChildBody::Update(float dt)

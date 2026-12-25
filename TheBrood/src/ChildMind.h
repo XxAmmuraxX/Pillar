@@ -2,6 +2,7 @@
 
 #include "ChildBody.h"
 #include "Stage.h"
+#include "Standing.h"
 
 #include <cstdint>
 #include <optional>
@@ -13,7 +14,8 @@ enum class ChildMode
 	Plays,   // Runs about in bursts, stops suddenly, and looks at things
 	Stares,  // Has seen somebody, and only its head moves
 	Creeps,  // Comes closer, slowly and low
-	Flees    // Away from something, as fast as it can
+	Flees,   // Away from something, as fast as it can
+	Stands   // Tries to stand upright like you do. It is terrible at it, and learns.
 };
 const char* GetName(ChildMode mode);
 
@@ -34,10 +36,22 @@ public:
 
 	float Energy = 1.0f; // How quickly everything happens
 
+	// How it learns to stand. Every try is a few lessons for it.
+	struct Tries
+	{
+		uint32_t Count = 0;
+		float Longest = 0.0f, Now = 0.0f; // Seconds on its feet
+	};
+	const Tries& GetTries() const { return m_Tries; }
+	StandingSchool& GetSchool() { return *m_School; }
+	bool IsUpright() const { return m_Part == Part::Balances; }
+
 private:
 	float Pick(float low, float high) { return std::uniform_real_distribution<float>(low, high)(m_Luck); }
 	void Play(float dt);
 	void UpdateHead(float dt);
+	void TryToStand(float dt);
+	void Row(float share); // Its arms, for balance
 
 	Stage* m_Stage = nullptr;
 	ChildBody* m_Body = nullptr;
@@ -55,4 +69,13 @@ private:
 	float m_NextLook = 0.0f, m_Tilt = 0.0f, m_Loose = 0.0f;
 	glm::vec2 m_Swing{ 0.0f }, m_SwingSpeed{ 0.0f }; // A pendulum: to its right, and ahead
 	glm::vec3 m_LastMove{ 0.0f };
+	// Standing up
+	enum class Part { OnAllFours, Rises, Balances, Falls, Sits };
+	void Next(Part part) { m_Part = part, m_PartTime = 0.0f; }
+	Part m_Part = Part::OnAllFours;
+	float m_PartTime = 0.0f, m_Upright = 0.0f;
+	Tries m_Tries;
+	Standing m_Standing;
+	StandingMind m_Balance;
+	std::unique_ptr<StandingSchool> m_School;
 };

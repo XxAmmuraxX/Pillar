@@ -9,7 +9,7 @@ using namespace Pillar;
 
 const char* GetName(ChildMode mode)
 {
-	static const char* names[] = { "plays", "stares", "creeps", "flees" };
+	static const char* names[] = { "plays", "stares", "creeps", "flees", "tries to stand" };
 	return names[static_cast<size_t>(mode)];
 }
 
@@ -20,6 +20,7 @@ void ChildMind::Wake(Stage& stage, ChildBody& body, uint32_t seed)
 	m_Luck.seed(seed);
 	m_Home = m_Goal = body.GetPlace();
 	m_LooksAt = m_Home + body.GetForward() * 4.0f;
+	m_School = std::make_unique<StandingSchool>(seed);
 }
 
 void ChildMind::SetMode(ChildMode mode)
@@ -36,8 +37,18 @@ void ChildMind::Update(float dt)
 		return;
 	auto& walk = m_Body->Walk();
 	const glm::vec3 place = m_Body->GetPlace();
+	m_School->Update();
+	if (m_Mode != ChildMode::Stands && m_Part != Part::OnAllFours && m_Part != Part::Falls)
+		Next(Part::Falls); // Something else has come up.
+	if (m_Part != Part::OnAllFours || m_Mode == ChildMode::Stands)
+	{
+		TryToStand(dt);
+		return;
+	}
 	switch (m_Mode)
 	{
+	case ChildMode::Stands:
+		break;
 	case ChildMode::Plays:
 		Play(dt);
 		break;
@@ -63,6 +74,94 @@ void ChildMind::Update(float dt)
 		break;
 	}
 	UpdateHead(dt);
+}
+
+void ChildMind::TryToStand(float dt)
+{
+	auto& walk = m_Body->Walk();
+	const glm::vec3 place = m_Body->GetPlace(), ahead = m_Body->GetForward(), right(-ahead.z, 0.0f, ahead.x);
+	m_PartTime += dt;
+	if (m_Watched)
+		m_Body->TurnTo(*m_Watched - place, 0.5f);
+	else
+		m_Body->Steer(glm::vec3(0.0f), 0.0f, 0.0f);
+	walk.StepTime = 0.22f;
+	const auto lower = [&](float height, float quickly) { walk.Height += (height - walk.Height) * (1.0f - std::exp(-dt * quickly)); };
+	switch (m_Part)
+	{
+	case Part::OnAllFours: // Down first, and then up with a swing
+		lower(0.78f, 3.0f);
+		if (m_PartTime > 1.1f)
+		{
+			m_Standing = Standing();
+			m_Standing.LeanSpeed = glm::vec2(Pick(-0.10f, 0.10f), Pick(-0.05f, 0.15f));
+			m_Balance.Reset();
+			m_Balance.Use(m_School->GetReport().Brain);
+			++m_Tries.Count;
+			m_Tries.Now = 0.0f;
+			Next(Part::Rises);
+		}
+		break;
+	case Part::Rises:
+	case Part::Balances:
+		lower(1.06f, 4.0f);
+		m_Upright = std::min(m_Upright + dt / 0.9f, 1.0f);
+		// Its own breath and its heart are enough to push it a little.
+		m_Balance.Update(m_Standing, glm::vec2(Pick(-1.0f, 1.0f), Pick(-1.0f, 1.0f)) * 0.012f, dt);
+		m_Tries.Now += dt;
+		m_Tries.Longest = std::max(m_Tries.Longest, m_Tries.Now);
+		if (m_Part == Part::Rises && m_Upright >= 1.0f)
+			Next(Part::Balances);
+		if (m_Standing.HasFallen())
+		{
+			Next(Part::Falls);
+			m_School->Practise(10); // It thinks about what went wrong.
+		}
+		break;
+	case Part::Falls:
+		lower(0.66f, 9.0f);
+		m_Upright = std::max(m_Upright - dt / 0.38f, 0.0f);
+		m_Standing.Lean *= 1.0f + dt * 0.8f;
+		if (m_Upright <= 0.0f)
+			Next(Part::Sits);
+		break;
+	case Part::Sits: // It has to get over that first.
+		lower(0.70f, 2.0f);
+		if (m_PartTime > 1.6f)
+			Next(Part::OnAllFours);
+		break;
+	}
+	const float share = Smooth(m_Upright);
+	m_Body->Straighten(share, m_Standing.Lean, m_Standing.Hips);
+	Row(share);
+
+	// Upright, it unrolls its neck. It stops below the ceiling.
+	auto& neck = m_Body->Neck();
+	const float size = m_Body->GetSize();
+	const glm::vec3 root = m_Body->Root.GetScene()->GetWorldPosition(m_Body->Bone("Neck.01"));
+	float top = 1.55f * size;
+	if (const auto ceiling = m_Stage->Physics.Raycast(root, root + glm::vec3(0.0f, top + 0.6f * size, 0.0f), Stage::GroundBit))
+		top = std::max(ceiling.Distance - 0.6f * size, 0.2f);
+	const glm::vec3 eyes = root + glm::vec3(0.0f, top, 0.0f) + ahead * (0.55f * size) + right * (m_Standing.Head.x * 0.35f * size) + ahead * (m_Standing.Head.y * 0.25f * size);
+	const glm::vec3 looks = m_Watched.value_or(place + ahead * 5.0f + glm::vec3(0.0f, 1.0f, 0.0f));
+	neck.Looks = true;
+	neck.LookAt = looks;
+	neck.LookFrom = eyes - looks;
+	neck.Distance = glm::length(eyes - looks);
+	neck.Reach = share;
+	neck.Stillness = 1.0f - 0.7f * share;
+	neck.GlideTime = 0.0f;
+	neck.Roll += (m_Standing.Head.x * 0.9f * share - neck.Roll) * (1.0f - std::exp(-dt * 8.0f));
+	if (m_Part == Part::Sits || m_Part == Part::OnAllFours)
+	{
+		neck.LookFrom = glm::vec3(0.0f);
+		neck.Distance = 0.0f;
+	}
+}
+
+void ChildMind::Row(float share)
+{
+	(void)share; // As soon as its arms can let go of the ground
 }
 
 void ChildMind::Play(float dt)

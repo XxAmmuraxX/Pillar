@@ -29,7 +29,7 @@ public:
 		Stage& stage = *World.Level;
 		if (!m_Cameras.Update(World.Camera, m_Child.GetPlace(), m_Child.GetForward(), dt))
 			World.Camera.OnUpdate(dt);
-		const std::pair<int, ChildMode> modes[] = { { PIL_KEY_F2, ChildMode::Plays }, { PIL_KEY_F3, ChildMode::Stares }, { PIL_KEY_F4, ChildMode::Creeps }, { PIL_KEY_F5, ChildMode::Flees } };
+		const std::pair<int, ChildMode> modes[] = { { PIL_KEY_F2, ChildMode::Plays }, { PIL_KEY_F3, ChildMode::Stares }, { PIL_KEY_F4, ChildMode::Creeps }, { PIL_KEY_F5, ChildMode::Flees }, { PIL_KEY_F6, ChildMode::Stands } };
 		for (const auto& [key, mode] : modes)
 			if (Keys::JustPressed(key))
 				m_Mind.SetMode(mode);
@@ -45,8 +45,11 @@ public:
 			return;
 		const auto state = World.Level->Creatures.GetState(m_Child.Walker);
 		ImGui::Text("The child %s. %u of %u feet on the ground", GetName(m_Mind.GetMode()), state.Planted, state.Legs);
+		const auto& tries = m_Mind.GetTries();
+		const auto& school = m_Mind.GetSchool().GetReport();
+		ImGui::Text("It has tried to stand %u times. Now %.1f s, at best %.1f s. Lessons: %u, and in its dreams it stands for %.1f s", tries.Count, tries.Now, tries.Longest, school.Lessons, school.SecondsUp);
 	}
-	const char* GetHint() const override { return "1 to 4: go along with it.  F2 plays, F3 stares, F4 creeps, F5 flees"; }
+	const char* GetHint() const override { return "1 to 4: go along with it.  F2 plays, F3 stares, F4 creeps, F5 flees, F6 tries to stand"; }
 
 private:
 	ChildBody m_Child;

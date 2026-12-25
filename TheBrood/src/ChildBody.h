@@ -14,9 +14,14 @@ public:
 	void Update(float dt);
 
 	float GetSize() const { return m_Size; }
+
+	// Straightens its back like somebody who stands (1), or lets it down again (0). The body leans to its right and
+	// ahead around its thick leg, and the upper body bends at the hips, all in radians.
+	void Straighten(float share, const glm::vec2& lean, const glm::vec2& hips) const;
+	glm::vec3 GetFootBelow() const; // Of its thick leg
 	static const std::vector<std::string>& GetArmNames(); // Those that it doesn't walk on
 
 private:
-	Rest m_Belly;
+	Rest m_Belly, m_Trunk, m_Chest;
 	float m_Size = 1.0f;
 };

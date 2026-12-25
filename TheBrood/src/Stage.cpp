@@ -235,6 +235,7 @@ void Stage::BuildFences()
 void Stage::Update(float dt)
 {
 	m_Seconds += dt;
+	m_Noises = std::exchange(m_NewNoises, {});
 	Footfalls.clear();
 	Physics.OnUpdate(dt);
 	for (const WarmWindow& window : std::exchange(m_Windows, {}))

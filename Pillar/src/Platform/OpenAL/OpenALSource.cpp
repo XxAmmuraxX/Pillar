@@ -1,9 +1,41 @@
 #include "Platform/OpenAL/OpenALSource.h"
 #include "Platform/OpenAL/OpenALContext.h"
 #include "Pillar/Logger.h"
+#include <AL/efx.h>
 #include <algorithm>
+#include <cmath>
 
 namespace Pillar {
+
+    namespace
+    {
+        // The extension of OpenAL that can filter sounds. Its functions have to be asked for.
+        struct Filters
+        {
+            LPALGENFILTERS Generate = nullptr;
+            LPALDELETEFILTERS Delete = nullptr;
+            LPALFILTERI SetInteger = nullptr;
+            LPALFILTERF SetNumber = nullptr;
+
+            explicit operator bool() const { return Generate && Delete && SetInteger && SetNumber; }
+        };
+
+        const Filters& GetFilters()
+        {
+            static const Filters filters = [] {
+                Filters found;
+                if (alcIsExtensionPresent(OpenALContext::GetDevice(), "ALC_EXT_EFX") == ALC_TRUE)
+                {
+                    found.Generate = reinterpret_cast<LPALGENFILTERS>(alGetProcAddress("alGenFilters"));
+                    found.Delete = reinterpret_cast<LPALDELETEFILTERS>(alGetProcAddress("alDeleteFilters"));
+                    found.SetInteger = reinterpret_cast<LPALFILTERI>(alGetProcAddress("alFilteri"));
+                    found.SetNumber = reinterpret_cast<LPALFILTERF>(alGetProcAddress("alFilterf"));
+                }
+                return found;
+            }();
+            return filters;
+        }
+    }
 
     OpenALSource::OpenALSource()
     {
@@ -42,6 +74,8 @@ namespace Pillar {
             alSourceStop(m_SourceID);
             alSourcei(m_SourceID, AL_BUFFER, 0); // Detach buffer
             alDeleteSources(1, &m_SourceID);
+            if (m_Filter)
+                GetFilters().Delete(1, &m_Filter);
             OpenALContext::CheckError("alDeleteSources");
         }
     }
@@ -155,8 +189,43 @@ namespace Pillar {
             return;
 
         OpenALContext::ClearError();
-        alSourcef(m_SourceID, AL_GAIN, m_Volume);
+        ApplyVolume();
         OpenALContext::CheckError("SetVolume");
+    }
+
+    void OpenALSource::ApplyVolume()
+    {
+        alSourcef(m_SourceID, AL_GAIN, m_Volume * (1.0f - 0.35f * m_Muffled));
+    }
+
+    void OpenALSource::SetMuffled(float amount)
+    {
+        amount = std::clamp(amount, 0.0f, 1.0f);
+        if (amount == m_Muffled)
+            return;
+        m_Muffled = amount;
+
+        if (!HasValidContext())
+            return;
+
+        OpenALContext::ClearError();
+        ApplyVolume();
+        if (const Filters& filters = GetFilters())
+        {
+            if (!m_Filter && amount > 0.0f)
+            {
+                filters.Generate(1, &m_Filter);
+                filters.SetInteger(m_Filter, AL_FILTER_TYPE, AL_FILTER_LOWPASS);
+            }
+            if (m_Filter)
+            {
+                // How much of the high tones is left. People hear in steps of loudness, so this is a power.
+                filters.SetNumber(m_Filter, AL_LOWPASS_GAINHF, std::max(std::pow(0.02f, amount), AL_LOWPASS_MIN_GAINHF));
+                // The source copies the filter, so it has to be given again after every change.
+                alSourcei(m_SourceID, AL_DIRECT_FILTER, amount > 0.0f ? static_cast<ALint>(m_Filter) : AL_FILTER_NULL);
+            }
+        }
+        OpenALContext::CheckError("SetMuffled");
     }
 
     void OpenALSource::SetPitch(float pitch)

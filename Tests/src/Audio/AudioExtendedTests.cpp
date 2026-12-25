@@ -230,6 +230,23 @@ TEST_F(AudioSourceExtendedTests, RolloffFactor_SetAndGet) {
     SUCCEED();
 }
 
+TEST_F(AudioSourceExtendedTests, Muffled_KeepsTheVolumeThatTheGameHasSet) {
+    auto source = AudioEngine::CreateSource();
+    ASSERT_NE(source, nullptr);
+    source->SetVolume(0.8f);
+
+    for (const float amount : { 0.0f, 0.4f, 1.0f, 0.2f, 0.0f })
+    {
+        source->SetMuffled(amount);
+        EXPECT_FLOAT_EQ(source->GetMuffled(), amount);
+        EXPECT_FLOAT_EQ(source->GetVolume(), 0.8f);
+    }
+    source->SetMuffled(7.0f);
+    EXPECT_FLOAT_EQ(source->GetMuffled(), 1.0f);
+    source->SetMuffled(-1.0f);
+    EXPECT_FLOAT_EQ(source->GetMuffled(), 0.0f);
+}
+
 TEST_F(AudioSourceExtendedTests, PlaybackPosition_SetAndGet) {
     auto source = AudioSource::Create();
     ASSERT_NE(source, nullptr);

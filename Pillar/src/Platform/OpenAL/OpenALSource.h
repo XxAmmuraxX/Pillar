@@ -56,6 +56,8 @@ namespace Pillar {
         void SetMinDistance(float distance) override;
         void SetMaxDistance(float distance) override;
         void SetRolloffFactor(float factor) override;
+        void SetMuffled(float amount) override;
+        float GetMuffled() const override { return m_Muffled; }
 
         // Playback position
         void SetPlaybackPosition(float seconds) override;
@@ -67,7 +69,10 @@ namespace Pillar {
     private:
         bool HasValidContext() const;
 
+        void ApplyVolume();
+
         ALuint m_SourceID = 0;
+        ALuint m_Filter = 0; // Made when it is muffled for the first time
         uint64_t m_ContextGeneration = 0;
         std::shared_ptr<AudioBuffer> m_Buffer;
         
@@ -81,6 +86,7 @@ namespace Pillar {
         float m_MinDistance = 1.0f;
         float m_MaxDistance = 1000.0f;
         float m_RolloffFactor = 1.0f;
+        float m_Muffled = 0.0f;
     };
 
 }

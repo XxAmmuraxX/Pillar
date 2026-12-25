@@ -157,6 +157,7 @@ public:
 	}
 	void OnDetach() override
 	{
+		m_Chapter->World.Level->Sounds.StopTrack();
 		m_Film.Stop();
 		m_Chapter->World.Camera.SetLooking(false);
 		m_Chapter.reset();
@@ -179,6 +180,8 @@ public:
 		if (Keys::JustPressed(PIL_KEY_P))
 			ShowAsDrawing(!effects.Stipple->IsEnabled());
 		m_Chapter->OnUpdate(std::min(dt, 0.1f));
+		const glm::mat4 fromView = glm::inverse(m_Chapter->GetView().View);
+		m_Chapter->World.Level->Sounds.Update(std::min(dt, 0.1f), fromView[3], -glm::normalize(glm::vec3(fromView[2])));
 		if (!m_Film.IsRunning())
 		{
 			m_Chapter->World.Level->Render(m_Chapter->GetView());
@@ -186,6 +189,8 @@ public:
 		}
 		if (m_Time < m_FilmFrom) // Time only has to pass.
 			return;
+		if (!m_FilmHasSound)
+			m_FilmHasSound = m_Chapter->World.Level->Sounds.StartTrack(m_Film.GetSoundFile());
 		effects.Output = m_Film.GetPicture();
 		m_Chapter->World.Level->Render(m_FilmFromHere ? m_FilmCamera.GetView() : m_Chapter->GetView());
 		m_Film.Add();
@@ -231,7 +236,7 @@ private:
 	bool m_ShowsText = true;
 	Film m_Film;
 	DemoCamera m_FilmCamera; // Instead of the chapter's
-	bool m_FilmFromHere = false;
+	bool m_FilmFromHere = false, m_FilmHasSound = false;
 	float m_Time = 0.0f, m_FilmFrom = 0.0f, m_FilmFor = 0.0f;
 };
 

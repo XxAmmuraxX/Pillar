@@ -7,6 +7,8 @@
 #include "Pillar/Renderer/Renderer.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <filesystem>
 #include <sstream>
 
 using namespace Pillar;
@@ -147,5 +149,21 @@ void Film::Stop()
 	m_Window.Shutdown();
 	m_Commands.reset();
 	m_Picture.reset();
+	const std::string sound = GetSoundFile(), silent = m_File + ".silent.mp4";
+	std::error_code error;
+	if (std::filesystem::exists(sound, error))
+	{
+		std::filesystem::rename(m_File, silent, error);
+		const std::string command = "ffmpeg -hide_banner -loglevel error -y -i \"" + silent + "\" -i \"" + sound + "\" -c:v copy -c:a aac -b:a 160k -shortest \"" + m_File + "\"";
+#ifdef _WIN32
+		const int result = std::system(("\"" + command + "\"").c_str()); // cmd takes away the outer quotes.
+#else
+		const int result = std::system(command.c_str());
+#endif
+		if (result != 0)
+			std::filesystem::rename(silent, m_File, error);
+		std::filesystem::remove(silent, error);
+		std::filesystem::remove(sound, error);
+	}
 	PIL_INFO("The film {} is done: {} pictures", m_File, m_Count);
 }

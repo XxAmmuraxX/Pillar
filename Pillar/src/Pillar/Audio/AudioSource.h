@@ -175,6 +175,14 @@ namespace Pillar {
          */
         virtual void SetRolloffFactor(float factor) = 0;
 
+        /**
+         * @brief Makes it sound as if a wall were in between: dull, and a little quieter.
+         * Without a sound system that can filter, it only gets quieter.
+         * @param amount 0 is as recorded, 1 is through a thick wall.
+         */
+        virtual void SetMuffled(float amount) = 0;
+        virtual float GetMuffled() const = 0;
+
         // ==================== Playback Position ====================
 
         /**
