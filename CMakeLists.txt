@@ -245,7 +245,9 @@ endif()
 # Add subdirectories
 add_subdirectory(Pillar)
 add_subdirectory(Sandbox)
+add_subdirectory(TheBrood)
 add_subdirectory(Tools/TrainBrain)
+add_subdirectory(Tools/ImportModel)
 add_subdirectory(PillarEditor)
 add_subdirectory(templates/GemRun)
 

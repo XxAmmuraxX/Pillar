@@ -1,0 +1,200 @@
+#include "MotherBody.h"
+
+#include "Stage.h"
+
+#include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
+#include "Pillar/Utils/Random.h"
+
+#include <glm/gtc/constants.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace Pillar;
+
+bool MotherBody::Load(Scene& scene, const glm::vec3& place, float yaw)
+{
+	*this = {};
+	if (!LoadModel(scene, "Mother", place, yaw, 1.0f))
+		return false;
+	m_Belly = Remember("Belly");
+	for (int i = 1; Has("Young" + std::to_string(i) + ".Body"); ++i)
+	{
+		const std::string name = "Young" + std::to_string(i) + ".";
+		Young young;
+		young.Body = Remember(name + "Body");
+		young.Head = Remember(name + "Head");
+		for (const char* side : { "L", "R" })
+			for (int limb = 1; limb <= 3; ++limb)
+				young.Limbs.push_back(Remember(name + "Limb." + side + std::to_string(limb)));
+		young.Phase = Random::Float(0.0f, 6.28f);
+		young.NextTwitch = Random::Float(0.5f, 4.0f);
+		m_Young.push_back(young);
+	}
+	for (int i = 1; Has("Push." + std::to_string(i)); ++i)
+	{
+		m_Pushes.push_back(Remember("Push." + std::to_string(i)));
+		m_PushTimes.push_back({ 2.0f, Random::Float(2.0f, 9.0f) });
+	}
+	ShowPores(90.0f, 0.55f);
+	return true;
+}
+
+const std::vector<std::string>& MotherBody::GetArmNames()
+{
+	static const std::vector<std::string> names{ "Cradle.A", "Cradle.B", "Vestige", "Dorsal", "Eave", "Feeler", "Small1", "Small2", "Small3", "Small4" };
+	return names;
+}
+
+void MotherBody::Wake()
+{
+	if (!Body || Walker)
+		return;
+	// Only her trunk is solid. The rest finds its way by itself.
+	Collider3DComponent trunk = Collider3DComponent::Capsule(2.2f, 10.5f);
+	trunk.Rotation = glm::angleAxis(glm::half_pi<float>(), glm::vec3(1.0f, 0.0f, 0.0f));
+	trunk.Offset = { 0.0f, 0.9f, -0.4f };
+	trunk.CategoryBits = Stage::MotherBit;
+	AddWalker(trunk, 20000.0f);
+	auto& walk = Walk();
+	walk.GroundMask = Stage::GroundBit;
+	walk.Firmness = 0.9f;
+	walk.Bounce = 0.30f;
+	walk.StepHeight = 0.13f;
+	walk.FollowsGround = 0.45f;
+
+	// The two huge limbs carry most of her, and are slow. The thin ones step lightly in between.
+	auto& hand = AddLeg("Giant.Hand", 1.3f, 5, 0.6f); // Hip, thigh, two parts below the knee, and the foot itself
+	hand.StepTime = 1.55f;
+	hand.StepHeight = 0.10f;
+	hand.Share = 3.5f;
+	auto& foot = AddLeg("Giant.Foot", 0.25f, 5, 1.0f);
+	foot.StepTime = 1.80f;
+	foot.StepHeight = 0.09f;
+	foot.Share = 4.5f;
+	for (int i = 1; i <= 6; ++i)
+		AddLeg("Stilt" + std::to_string(i) + ".Foot", 0.0f, 5, 0.16f);
+
+	auto& neck = Head.AddComponent<NeckComponent>();
+	neck.Parts = 12;
+	neck.HeadSize = 1.5f;
+	neck.GroundMask = Stage::GroundBit;
+
+	for (const std::string& name : GetArmNames())
+	{
+		auto& arm = Bone(name + ".Hand").AddComponent<ArmComponent>();
+		arm.Parts = 3; // Shoulder, upper arm, forearm
+		arm.TouchMask = Stage::GroundBit | Stage::LooseBit;
+		arm.Mode = name == "Vestige" ? ArmMode::Rests : ArmMode::Feels;
+	}
+	HoldBelly(true);
+
+	// What swings: how quickly, how it bounces, how far, and how far down its weight hangs
+	AddSoft("Belly", 0.75f, 0.45f, 0.45f, 0.0f);
+	AddSoft("Belly.Low", 0.95f, 0.50f, 0.35f, 0.0f);
+	AddSoft("Lip", 1.3f, 0.45f, 0.20f, 0.8f);
+	AddSoft("Curtain", 1.1f, 0.45f, 0.22f, 1.2f);
+	AddSoft("Fold.1", 1.1f, 0.50f, 0.35f, 1.6f);
+	AddSoft("Fold.2", 1.1f, 0.50f, 0.35f, 1.6f);
+	AddSoft("Breast.L", 1.25f, 0.50f, 0.35f, 1.5f);
+	AddSoft("Breast.R", 1.25f, 0.50f, 0.35f, 1.4f);
+	AddSoft("Dewlap.1", 1.3f, 0.50f, 0.28f, 1.1f);
+	AddSoft("Dewlap.2", 1.5f, 0.50f, 0.25f, 0.9f);
+	AddSoft("Dewlap.3", 1.7f, 0.50f, 0.20f, 0.7f);
+
+	// Bones point along Y, and capsules stand along Y.
+	AddPusher("Giant.Hand", Collider3DComponent::Box({ 1.35f, 1.7f, 0.55f }), { 0.0f, 1.2f, 0.0f });
+	AddPusher("Giant.Arm.Wrist", Collider3DComponent::Capsule(0.75f, 3.0f), { 0.0f, 0.6f, 0.0f });
+	AddPusher("Giant.Foot", Collider3DComponent::Capsule(1.35f, 3.4f), { 0.0f, 0.5f, 0.0f });
+	for (int i = 1; i <= 6; ++i)
+		AddPusher("Stilt" + std::to_string(i) + ".Foot", Collider3DComponent::Capsule(0.24f, 2.4f), { 0.0f, 0.0f, 0.0f });
+	MovePushers();
+}
+
+void MotherBody::AddPusher(const std::string& bone, const Collider3DComponent& shape, const glm::vec3& along, const glm::quat& turned)
+{
+	Entity object = Root.GetScene()->CreateEntity(bone + ".Pusher");
+	auto& collider = object.AddComponent<Collider3DComponent>(shape);
+	collider.CategoryBits = Stage::MotherBit;
+	collider.MaskBits = Stage::LooseBit | Stage::PlayerBit;
+	collider.Friction = 0.7f;
+	object.AddComponent<Rigidbody3DComponent>(BodyType::Kinematic);
+	m_Pushers.push_back({ object, Bone(bone), glm::translate(glm::mat4(1.0f), along) * glm::mat4_cast(turned) });
+}
+
+void MotherBody::MovePushers()
+{
+	Scene& scene = *Root.GetScene();
+	for (const Pusher& pusher : m_Pushers)
+	{
+		Entity object = pusher.Object;
+		object.GetComponent<TransformComponent>().SetFromMatrix(scene.ComputeWorldTransform(pusher.Bone) * pusher.FromBone);
+	}
+}
+
+void MotherBody::SetGiantSteps(float seconds, float height) const
+{
+	for (size_t i = 0; i < 2 && i < Soles.size(); ++i)
+	{
+		auto& leg = Entity(Soles[i]).GetComponent<LegComponent>();
+		leg.StepTime = seconds * (i == 0 ? 0.95f : 1.05f);
+		leg.StepHeight = height;
+	}
+}
+
+void MotherBody::HoldBelly(bool holds) const
+{
+	for (const char* name : { "Cradle.A", "Cradle.B" })
+	{
+		auto& arm = Arm(name);
+		arm.Mode = holds ? ArmMode::Holds : ArmMode::Feels;
+		arm.TargetUUID = holds ? Bone(std::string("Hold.") + name).GetUUID() : 0;
+		arm.Target = glm::vec3(0.0f);
+		arm.TargetNormal = holds ? glm::vec3(0.0f, 1.0f, 0.0f) : glm::vec3(0.0f); // Bones that mark a place point away from the skin.
+		arm.Restless = holds ? 0.4f : 1.0f;
+	}
+}
+
+void MotherBody::Update(float dt)
+{
+	if (!Body)
+		return;
+	MovePushers();
+	m_Time += dt;
+	const float breath = UpdateFace(dt, 0.15f);
+	if (!Walker)
+		m_Belly.Move({ 0.0f, 0.06f * breath, 0.0f });
+	else if (Entity belly = m_Belly.Entity) // It swings by itself, so only its size is left to change.
+		belly.GetComponent<TransformComponent>().Scale = glm::vec3(1.0f + 0.018f * breath, 1.0f + 0.012f * breath, 1.0f + 0.010f * breath);
+
+	// The young float, and twitch now and then.
+	for (Young& young : m_Young)
+	{
+		young.NextTwitch -= dt * YoungRestless;
+		if (young.NextTwitch < 0.0f)
+		{
+			young.NextTwitch = Random::Float(1.2f, 7.0f);
+			young.Twitch = 1.0f;
+		}
+		young.Twitch = std::max(young.Twitch - dt * 1.6f, 0.0f);
+		const float slow = m_Time * 0.5f + young.Phase, kick = Bump(young.Twitch);
+		const glm::vec3 across(1.0f, 0.0f, 0.0f);
+		young.Body.Turn(0.16f * std::sin(slow) + 0.10f * kick, across);
+		young.Head.Turn(0.12f * std::sin(slow * 1.3f + 1.0f) - 0.22f * kick, across);
+		for (size_t i = 0; i < young.Limbs.size(); ++i)
+			young.Limbs[i].Turn(0.14f * std::sin(slow * 1.7f + 1.3f * i) + 0.5f * kick * std::sin(2.1f * i + young.Phase), { 0.0f, 0.0f, 1.0f });
+	}
+	// Something presses against the membrane from the inside.
+	for (size_t i = 0; i < m_Pushes.size(); ++i)
+	{
+		glm::vec2& time = m_PushTimes[i];
+		time.y -= dt * YoungRestless;
+		if (time.y < 0.0f)
+			time = { 0.0f, Random::Float(5.0f, 16.0f) };
+		time.x += dt / 1.8f;
+		const float out = time.x < 1.0f ? Bump(time.x) * (0.82f + 0.18f * std::sin(time.x * 40.0f)) : 0.0f;
+		m_Pushes[i].Move({ 0.0f, 0.34f * out, 0.0f });
+	}
+}

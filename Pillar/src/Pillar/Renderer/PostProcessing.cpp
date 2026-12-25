@@ -519,12 +519,12 @@ namespace Pillar {
         m_Effects.clear();
     }
 
-    void PostProcessStack::Process(const std::shared_ptr<Framebuffer>& input)
+    void PostProcessStack::Process(const std::shared_ptr<Framebuffer>& input, const std::shared_ptr<Framebuffer>& output)
     {
-        ProcessInternal(input);
+        ProcessInternal(input, output);
     }
 
-    void PostProcessStack::ProcessInternal(const std::shared_ptr<Framebuffer>& inputFramebuffer)
+    void PostProcessStack::ProcessInternal(const std::shared_ptr<Framebuffer>& inputFramebuffer, const std::shared_ptr<Framebuffer>& output)
     {
         if (!inputFramebuffer || !m_Enabled || !m_Commands)
             return;
@@ -549,9 +549,9 @@ namespace Pillar {
 
         for (size_t i = 0; i < effects.size(); ++i)
         {
-            // The last effect renders to the frame's main target. Earlier effects ping-pong offscreen.
+            // The last effect renders to where the picture is wanted. Earlier effects ping-pong offscreen.
             const bool isLastEffect = i + 1 == effects.size();
-            auto outputFB = isLastEffect ? nullptr : m_PingPongFB[pingPong ? 1 : 0];
+            auto outputFB = isLastEffect ? output : m_PingPongFB[pingPong ? 1 : 0];
 
             RenderPassInfo pass;
             pass.Name = "Post-processing";

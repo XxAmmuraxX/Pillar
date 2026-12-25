@@ -5,6 +5,7 @@
 #include "Components/Core/TagComponent.h"
 #include "Components/Core/TransformComponent.h"
 #include "Components/Core/UUIDComponent.h"
+#include "Components/Creatures/BodyPartComponents.h"
 #include "Components/Physics/JointComponent.h"
 #include "Systems/PhysicsSystem.h"
 #include "Pillar/Logger.h"
@@ -125,12 +126,21 @@ namespace Pillar {
 			copiedIDs[child.GetUUID()] = childCopy.GetUUID();
 			childCopy.AddOrReplaceComponent<HierarchyComponent>(copiedIDs[child.GetComponent<HierarchyComponent>().ParentUUID]);
 		}
-		// Joints between two of the copied objects connect their copies.
+		// Joints between two of the copied objects connect their copies. A hand holds the copy of what it held.
+		const auto follow = [&](uint64_t& other)
+		{
+			if (const auto partner = copiedIDs.find(other); partner != copiedIDs.end())
+				other = partner->second;
+		};
 		for (const auto& [original, copy] : copiedIDs)
 		{
-			auto* joint = m_Registry.try_get<JointComponent>(m_EntitiesByUUID.at(copy));
-			if (const auto partner = joint ? copiedIDs.find(joint->OtherUUID) : copiedIDs.end(); partner != copiedIDs.end())
-				joint->OtherUUID = partner->second;
+			const entt::entity one = m_EntitiesByUUID.at(copy);
+			if (auto* joint = m_Registry.try_get<JointComponent>(one))
+				follow(joint->OtherUUID);
+			if (auto* neck = m_Registry.try_get<NeckComponent>(one))
+				follow(neck->LookAtUUID);
+			if (auto* arm = m_Registry.try_get<ArmComponent>(one))
+				follow(arm->TargetUUID);
 		}
 
 		return newEntity;

@@ -277,7 +277,7 @@ namespace Pillar {
 				{
 					auto& local = registry.get<TransformComponent>(chain.Parts[i]);
 					local.Position = chain.BuiltPlaces[i];
-					local.Rotation = chain.StartTurns[i];
+					local.Rotation = i == 0 ? glm::conjugate(chain.BackTurn) * chain.StartTurns[i] : chain.StartTurns[i];
 					Physics->SetLinearVelocity(chain.Parts[i], glm::vec3(0.0f));
 					Physics->SetAngularVelocity(chain.Parts[i], glm::vec3(0.0f));
 				}

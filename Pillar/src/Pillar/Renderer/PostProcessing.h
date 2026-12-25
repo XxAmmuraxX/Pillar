@@ -360,10 +360,12 @@ namespace Pillar {
         /**
          * @brief Process a framebuffer's color attachment through all enabled effects
          *
-         * The last enabled effect renders to the frame's main target. With every effect off, the
-         * picture gets there as it is. The input may have any size, also a new one each time.
+         * The last enabled effect renders to the output, or to the frame's main target if that is
+         * null. With every effect off, the picture gets there as it is. The input may have any size,
+         * also a new one each time. An output has to be as large as the input, with the same format
+         * for its colours as the window.
          */
-        void Process(const std::shared_ptr<Framebuffer>& input);
+        void Process(const std::shared_ptr<Framebuffer>& input, const std::shared_ptr<Framebuffer>& output = nullptr);
 
         /**
          * @brief Resize framebuffers
@@ -382,7 +384,7 @@ namespace Pillar {
         const std::vector<std::shared_ptr<PostProcessEffect>>& GetEffects() const { return m_Effects; }
 
     private:
-        void ProcessInternal(const std::shared_ptr<Framebuffer>& inputFramebuffer);
+        void ProcessInternal(const std::shared_ptr<Framebuffer>& inputFramebuffer, const std::shared_ptr<Framebuffer>& output);
 
         std::vector<std::shared_ptr<PostProcessEffect>> m_Effects;
         std::array<std::shared_ptr<Framebuffer>, 2> m_PingPongFB; // For multi-pass effects

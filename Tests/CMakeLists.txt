@@ -135,10 +135,19 @@ add_executable(PillarTests
     src/Physics/SolidShapeTests.cpp
     src/Physics/CharacterTests.cpp
     src/Physics/BrainTests.cpp
+    src/Physics/BodyFixture.h
     src/Physics/CreatureFixture.h
     src/Physics/LegSolverTests.cpp
     src/Physics/CreatureTests.cpp
     src/Physics/WalkingSchoolTests.cpp
+    src/Physics/WayMapTests.cpp
+    src/Physics/NeckSolverTests.cpp
+    src/Physics/NeckTests.cpp
+    src/Physics/ArmTests.cpp
+    src/Physics/SoftTests.cpp
+    src/Physics/BodyMeshTests.cpp
+    src/Physics/BodyLegTests.cpp
+    src/Physics/BodySpeed.cpp
     src/Physics/Physics3DSpeed.cpp
 
     # ===================

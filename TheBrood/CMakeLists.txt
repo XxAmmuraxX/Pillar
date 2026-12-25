@@ -1,0 +1,22 @@
+# The Brood: a horror game made with Pillar. See README.md.
+add_executable(TheBrood
+    src/Main.cpp
+    src/BroodBody.cpp
+    src/ChildBody.cpp
+    src/Fences.cpp
+    src/Film.cpp
+    src/MotherBody.cpp
+    src/MotherMind.cpp
+    src/Stage.cpp
+)
+set_target_properties(TheBrood PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${BINARY_OUTPUT_DIR}/TheBrood")
+target_link_libraries(TheBrood PRIVATE Pillar)
+target_compile_definitions(TheBrood PRIVATE PIL_STATIC_LIB)
+# The street, its sky and the free camera are shared with the demos.
+target_include_directories(TheBrood PRIVATE src ../Sandbox/src)
+if(MSVC)
+    target_compile_options(TheBrood PRIVATE /bigobj)
+endif()
+add_custom_command(TARGET TheBrood POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:OpenAL>" "$<TARGET_FILE_DIR:TheBrood>")
+pillar_copy_vulkan_runtime(TheBrood)

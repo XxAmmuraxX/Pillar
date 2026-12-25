@@ -5,6 +5,7 @@
 #include "PhysicsStage.h"
 #include "Pillar/Brains/Brain.h"
 #include "Pillar/ECS/Components/Physics/JointComponent.h"
+#include "Pillar/ECS/Systems/BodySystem.h"
 #include "Pillar/ECS/Systems/CreatureSystem.h"
 #include "Pillar/Utils/AssetManager.h"
 
@@ -39,16 +40,23 @@ public:
 
 	PhysicsStage World;
 	Pillar::CreatureSystem Creatures;
+	Pillar::BodySystem Bodies; // Necks, arms and soft parts
 	std::vector<Pillar::Entity> All;
 	glm::vec3 Way{ 0.0f }; // What the player asks for with the arrow keys, as seen by the camera
 
 	explicit CreatureStage(const PhysicsDemoMaterials& materials)
 		: World(materials, -9.81f)
 		, Creatures(&World.Physics)
+		, Bodies(&World.Physics)
 	{
 		Creatures.OnAttach(&World.Scene);
+		Bodies.OnAttach(&World.Scene);
 	}
-	~CreatureStage() { Creatures.OnDetach(); }
+	~CreatureStage()
+	{
+		Bodies.OnDetach();
+		Creatures.OnDetach();
+	}
 
 	Pillar::Entity Add(DemoCreature kind, const glm::vec3& position, Pillar::AssetID color, float yaw = 0.0f)
 	{
@@ -124,6 +132,7 @@ public:
 	{
 		World.OnUpdate(time);
 		Creatures.OnUpdate(time);
+		Bodies.OnUpdate(time);
 	}
 
 private:

@@ -23,8 +23,8 @@
 class MatriarchStreet
 {
 public:
-    // Adds everything to the scene.
-    bool Load(Pillar::Scene& scene)
+    // Adds everything to the scene. Without the creature, it is only the street.
+    bool Load(Pillar::Scene& scene, bool withCreature = true)
     {
         using namespace Pillar;
         *this = {};
@@ -35,10 +35,12 @@ public:
                 PIL_ERROR("Can't open {}", file);
             return model;
         };
-        const Entity creature = add("Matriarch-Static"), street = add("Matriarch-Street");
-        if (!creature || !street)
+        const Entity creature = withCreature ? add("Matriarch-Static") : Entity(), street = add("Matriarch-Street");
+        if ((withCreature && !creature) || !street)
             return false;
-        Models = { creature, street };
+        if (creature)
+            Models.push_back(creature);
+        Models.push_back(street);
 
         for (const entt::entity handle : scene.GetRegistry().view<TransformComponent>())
         {
@@ -101,7 +103,7 @@ public:
     }
 
     Pillar::Entity Sun; // The one that casts shadows
-    std::vector<Pillar::Entity> Models;
+    std::vector<Pillar::Entity> Models; // The street is the last one.
 
 private:
     struct Light

@@ -142,15 +142,21 @@ add_library(Pillar STATIC
     src/Pillar/ECS/Systems/MotionSystem.h
 
     # ECS - Creatures
+    src/Pillar/ECS/Components/Creatures/BodyPartComponents.h
     src/Pillar/ECS/Components/Creatures/CreatureComponent.h
     src/Pillar/ECS/Components/Creatures/PersonComponent.h
     src/Pillar/Creatures/CreatureLegs.cpp
     src/Pillar/Creatures/CreatureMaker.cpp
     src/Pillar/Creatures/CreatureLegs.h
+    src/Pillar/Creatures/Fingers.cpp
+    src/Pillar/Creatures/Fingers.h
+    src/Pillar/Creatures/Glide.h
     src/Pillar/Creatures/LegSolver.cpp
     src/Pillar/Creatures/LegSolver.h
     src/Pillar/Creatures/Muscles.cpp
     src/Pillar/Creatures/Muscles.h
+    src/Pillar/Creatures/NeckSolver.cpp
+    src/Pillar/Creatures/NeckSolver.h
     src/Pillar/Creatures/PersonBody.cpp
     src/Pillar/Creatures/PersonBody.h
     src/Pillar/Creatures/PersonMuscles.cpp
@@ -158,9 +164,12 @@ add_library(Pillar STATIC
     src/Pillar/Creatures/PersonSchool.cpp
     src/Pillar/Creatures/PersonSchool.h
     src/Pillar/Creatures/WalkingSchool.cpp
+    src/Pillar/Ways/WayMap.cpp
     src/Pillar/Creatures/WalkingSchool.h
     src/Pillar/Creatures/WalkPlan.cpp
     src/Pillar/Creatures/WalkPlan.h
+    src/Pillar/ECS/Systems/BodySystem.cpp
+    src/Pillar/ECS/Systems/BodySystem.h
     src/Pillar/ECS/Systems/CreatureSystem.cpp
     src/Pillar/ECS/Systems/CreatureSystem.h
     src/Pillar/ECS/Systems/PersonSystem.cpp

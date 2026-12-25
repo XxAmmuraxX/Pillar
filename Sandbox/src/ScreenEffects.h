@@ -40,7 +40,7 @@ public:
         pass.ClearColor = pass.ClearDepth = true;
         pass.ClearColorValue = Backdrop->IsEnabled() ? glm::vec4(0.0f) : background;
         const auto& effects = m_Stack.GetEffects();
-        if (std::none_of(effects.begin(), effects.end(), [](const auto& effect) { return effect->IsEnabled(); }))
+        if (!Output && std::none_of(effects.begin(), effects.end(), [](const auto& effect) { return effect->IsEnabled(); }))
         {
             SceneRenderer::Render(scene, view, pass); // Straight to the window
             return;
@@ -55,8 +55,12 @@ public:
         pass.Target = m_Picture.get();
         SceneRenderer::Render(scene, view, pass);
         InkLines->SetView(view);
-        m_Stack.Process(m_Picture);
+        if (Output && (Output->GetWidth() != width || Output->GetHeight() != height))
+            Output->Resize(width, height);
+        m_Stack.Process(m_Picture, Output);
     }
+
+    std::shared_ptr<Pillar::Framebuffer> Output; // Where the finished picture goes. Null: to the window
 
     // Switches one of the two prints on or off. One over the other would only show the last one.
     void SwitchPrint(const Pillar::PostProcessEffect& print)
