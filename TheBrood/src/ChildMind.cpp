@@ -262,6 +262,7 @@ void ChildMind::TryToStand(float dt)
 		break;
 	case Part::Rises:
 	case Part::Balances:
+	{
 		lower(1.06f, 4.0f);
 		m_Upright = std::min(m_Upright + dt / 0.9f, 1.0f);
 		// Its own breath and its heart are enough to push it a little.
@@ -280,6 +281,7 @@ void ChildMind::TryToStand(float dt)
 			m_School->Practise(10); // It thinks about what went wrong.
 		}
 		break;
+	}
 	case Part::Falls:
 		lower(0.66f, 9.0f);
 		m_Upright = std::max(m_Upright - dt / 0.38f, 0.0f);

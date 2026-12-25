@@ -129,7 +129,7 @@ public:
 		if (m_Mode == MotherMode::Birth && m_Mind.GetMode() != MotherMode::Birth)
 			ImGui::TextUnformatted("She goes to where all of her limbs find a roof.");
 		else
-			ImGui::Text("%u of %u feet on the ground, her head %s", state.Planted, state.Legs, stage.Bodies.GetNeck(m_Mother.Head).IsGliding ? "is on its way" : "is perfectly still");
+			ImGui::Text("%u of %u feet have a firm place, her head %s", state.Planted, state.Legs, stage.Bodies.GetNeck(m_Mother.Head).IsGliding ? "is on its way" : "is perfectly still");
 	}
 	const char* GetHint() const override { return "F2 to F8: how she moves.  Space: stand still.  B: push her.  C: children.  1 to 7: go along with her"; }
 
