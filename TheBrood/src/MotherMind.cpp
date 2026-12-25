@@ -46,9 +46,10 @@ void MotherMind::Stand()
 
 void MotherMind::GoTo(const glm::vec3& place, const glm::vec3& facing)
 {
+	if (!m_Goal || glm::distance(*m_Goal, place) > 0.5f)
+		m_IsThere = false;
 	m_Goal = place;
 	m_Facing = facing;
-	m_IsThere = false;
 }
 
 void MotherMind::LookAhead()
@@ -258,14 +259,17 @@ void MotherMind::UpdateEyes(float dt)
 	}
 
 	// Something close. From far away she only looks. When she stands in front of it, her head comes down to it.
-	neck.LookAt = m_Close->At.Place;
-	neck.LookFrom = m_Close->IsSomebody ? m_Close->At.Normal + glm::vec3(0.0f, 0.25f, 0.0f) : m_Close->At.Normal;
+	const Window& at = m_Close->At;
+	const float turned = Smooth((m_CloseTime - TurnsAfter) / 5.0f); // A long look, and then slowly upside down
+	neck.LookAt = at.Place;
+	// She keeps her chin above the ground, and has to have room for her neck below it when she hangs upside down.
+	const float above = std::clamp(glm::mix(1.6f, 3.0f, turned) - at.Place.y, m_Close->IsSomebody ? 0.24f * m_Close->Distance : 0.0f, 0.8f * m_Close->Distance);
+	neck.LookFrom = glm::normalize(at.Normal) * std::sqrt(m_Close->Distance * m_Close->Distance - above * above) + glm::vec3(0.0f, above, 0.0f);
 	neck.Distance = m_Close->Distance;
 	neck.Reach = m_IsThere ? 1.0f : 0.0f;
 	if (m_IsThere && (m_CloseTime > 0.0f || m_Stage->Bodies.GetNeck(m_Body->Head).HasArrived))
 		m_CloseTime += dt;
-	// A long look, and then slowly upside down
-	neck.Roll = glm::pi<float>() * 0.96f * Smooth((m_CloseTime - TurnsAfter) / 5.0f);
+	neck.Roll = glm::pi<float>() * 0.96f * turned;
 }
 
 void MotherMind::UpdateHands(float dt)

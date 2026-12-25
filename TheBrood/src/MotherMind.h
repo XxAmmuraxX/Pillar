@@ -38,7 +38,8 @@ public:
 	void SetMode(MotherMode mode) { m_Mode = mode; }
 	MotherMode GetMode() const { return m_Mode; }
 
-	// Goes there on foot, and stays there looking this way (0: as she comes). Doesn't change what she looks at.
+	// Goes there on foot, and stays there looking this way (0: as she comes). Doesn't change what she looks at. It can be
+	// called in every picture: the same place again changes nothing.
 	void GoTo(const glm::vec3& place, const glm::vec3& facing = glm::vec3(0.0f));
 	void Stand(); // Where she is
 	bool IsThere() const { return m_IsThere; }
