@@ -207,6 +207,180 @@ void main()
 }
 )";
 
+    // ========================================================================
+    // Post-Processing: Stipples and ink lines
+    // ========================================================================
+
+    constexpr const char* StippleFragment = R"(#version 450 core
+
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 0) out vec4 o_Color;
+PIL_TEXTURE(0, 0) sampler2D u_Texture;
+PIL_TEXTURE(1, 0) sampler2D u_Dots; // Each value from 0 to 1 is equally common.
+PIL_TEXTURE(1, 1) sampler2D u_Inks; // From dark to bright, in rows from cool to warm
+PIL_PUSH_CONSTANTS StippleParams
+{
+    float u_Intensity;
+    float u_Exposure;
+    float u_Contrast;
+    float u_Strength;
+    float u_DotSize;
+    float u_Cool; // Up to here a colour is cool, and from u_Warm on it is warm: red minus blue,
+    float u_Warm; // compared to the strongest of its three parts.
+};
+
+void main()
+{
+    vec4 source = texture(u_Texture, v_TexCoord);
+    // The picture already holds what the screen shows, so this is brightness as people see it.
+    float value = min(dot(source.rgb, vec3(0.2126, 0.7152, 0.0722)) * u_Exposure, 1.0);
+    // More contrast mostly makes dark parts darker. Bright ones have little room above them.
+    value = value < 0.35 ? 0.35 * pow(value / 0.35, 1.0 + u_Contrast)
+                         : 1.0 - 0.65 * pow((1.0 - value) / 0.65, 1.0 + 0.4 * u_Contrast);
+
+    vec2 pixels = vec2(textureSize(u_Texture, 0));
+    // Smaller than in the texture, they would only be noise.
+    float dotSize = max(u_DotSize * pixels.y / 1080.0, 1.0);
+    float dots = texture(u_Dots, v_TexCoord * pixels / (vec2(textureSize(u_Dots, 0)) * dotSize)).r;
+    // In the middle tones, dots and gaps are about as large. In the lights and in the dark there are
+    // only a few bright dots, which stand out more in the lights.
+    float few = 1.3 + 1.9 * (smoothstep(0.45, 0.62, value) + 1.0 - smoothstep(0.04, 0.15, value));
+    float strength = min(0.07 + 1.23 * value, 0.18) + 0.13 * smoothstep(0.45, 0.66, value);
+    value += (pow(dots, few) - 1.0 / (few + 1.0)) * strength * u_Strength; // Leaves the average as it is
+
+    float warmth = (source.r - source.b) / max(max(source.r, max(source.g, source.b)), 0.001);
+    vec2 place = vec2(clamp(value, 0.0, 1.0), clamp((warmth - u_Cool) / (u_Warm - u_Cool), 0.0, 1.0));
+    vec2 size = vec2(textureSize(u_Inks, 0));
+    vec3 ink = texture(u_Inks, (place * (size - 1.0) + 0.5) / size).rgb;
+    o_Color = vec4(mix(source.rgb, ink * source.a, u_Intensity), source.a);
+}
+)";
+
+    constexpr const char* InkLinesFragment = R"(#version 450 core
+
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 0) out vec4 o_Color;
+PIL_TEXTURE(0, 0) sampler2D u_Texture;
+PIL_TEXTURE(0, 1) sampler2D u_Depth;
+PIL_PUSH_CONSTANTS InkLinesParams
+{
+    mat4 u_ToWorld; // From the picture and its depth
+    // Nearness is 1 / distance, or the depth itself without perspective. Either one changes evenly
+    // across a flat surface in the picture, however steeply it is seen.
+    vec4 u_Camera;  // Nearness = depth * x + y. A pixel is (nearness * z + w) / height wide in it.
+    vec4 u_Lines;   // Thickness, 1 / distance at which it is half, folds, unevenness
+    vec4 u_Ink;     // Its colour and strength
+    vec4 u_World;   // x: how wide the picture is at a distance of 1, times height / width. y: 1 with perspective.
+};
+
+// Eight blocks of 2 by 2 pixels lie around this one like the sails of a pinwheel. These are the
+// middles of four of them. The others are opposite.
+const vec2 Blocks[4] = vec2[](vec2(1.5, 0.5), vec2(-0.5, 1.5), vec2(1.5, 2.5), vec2(-2.5, 1.5));
+
+vec4 Nearness(vec2 place)
+{
+    return max(textureGather(u_Depth, place) * u_Camera.x + u_Camera.y, 1e-6);
+}
+
+float Highest(vec4 values)
+{
+    return max(max(values.x, values.y), max(values.z, values.w));
+}
+
+float Random(ivec3 cell)
+{
+    uint h = uint(cell.x) * 1597334677u ^ uint(cell.y) * 3812015801u ^ uint(cell.z) * 2798796415u;
+    h = (h ^ (h >> 15u)) * 2246822519u;
+    h = (h ^ (h >> 13u)) * 3266489917u;
+    return float(h ^ (h >> 16u)) * (1.0 / 4294967296.0);
+}
+
+float Noise(vec3 place)
+{
+    ivec3 cell = ivec3(floor(place));
+    vec3 f = fract(place);
+    f = f * f * (3.0 - 2.0 * f);
+    vec4 far = vec4(Random(cell), Random(cell + ivec3(1, 0, 0)), Random(cell + ivec3(0, 1, 0)), Random(cell + ivec3(1, 1, 0)));
+    vec4 near = vec4(Random(cell + ivec3(0, 0, 1)), Random(cell + ivec3(1, 0, 1)), Random(cell + ivec3(0, 1, 1)), Random(cell + ivec3(1, 1, 1)));
+    vec4 between = mix(far, near, f.z);
+    return mix(mix(between.x, between.y, f.x), mix(between.z, between.w, f.x), f.y);
+}
+
+void main()
+{
+    vec4 source = texture(u_Texture, v_TexCoord);
+    o_Color = source;
+    vec2 size = vec2(textureSize(u_Depth, 0));
+    float here = max(texture(u_Depth, v_TexCoord).r * u_Camera.x + u_Camera.y, 1e-6);
+    float pixel = (here * u_Camera.z + u_Camera.w) / size.y;
+    // Thick lines need to look farther. Whole pixels keep both sides equally far away.
+    float thickness = u_Lines.x * size.y / 1080.0, reach = max(1.0, thickness / 1.9);
+
+    // How deep this pixel lies behind the line from a neighbour to the opposite one, in pixels. That
+    // is 0 on flat surfaces, large next to an edge, and small in a shallow fold.
+    vec2 middles[4];
+    vec4 depths[4], leans[4];
+    vec2 border = size * (0.5 - abs(v_TexCoord - 0.5)); // How far away it is
+    float deepest = 0.0, front = here;
+    vec2 toFront = vec2(0.0);
+    for (int i = 0; i < 4; ++i)
+    {
+        vec2 middle = reach > 1.0 ? floor(Blocks[i] * reach) + 0.5 : Blocks[i];
+        vec4 a = Nearness(v_TexCoord + middle / size), b = Nearness(v_TexCoord - middle / size).zwxy;
+        vec4 x = middle.x + vec4(-0.5, 0.5, 0.5, -0.5), y = middle.y + vec4(0.5, 0.5, -0.5, -0.5);
+        vec4 square = x * x + y * y, behind = max(a + b - 2.0 * here, 0.0) * pixel * square;
+        behind *= step(abs(x), vec4(border.x)) * step(abs(y), vec4(border.y)); // There is nothing outside the picture.
+        // Measured at a right angle to the surface. Seen from the side, every bump would be deep.
+        depths[i] = min(behind / max(pixel * pixel * square - (here - a) * (here - b), behind * 0.05 + 1e-20), 20.0);
+        leans[i] = (a - b) / max(abs(a - b), a + b - 2.0 * here + 1e-9);
+        middles[i] = middle;
+        deepest = max(deepest, Highest(depths[i]));
+        float nearest = Highest(max(a, b));
+        if (nearest > front)
+        {
+            front = nearest;
+            toFront = dot(a - b, vec4(1.0)) > 0.0 ? middle : -middle;
+        }
+    }
+    float strength = smoothstep(mix(12.0, 0.6, u_Lines.z), mix(20.0, 3.0, u_Lines.z), deepest);
+    if (strength <= 0.0)
+        return;
+
+    // The share of neighbours beyond the edge tells how far away it is, more precisely than whole pixels.
+    float all = 0.0, beyond = 0.0;
+    vec2 side = vec2(0.0);
+    for (int i = 0; i < 4; ++i)
+    {
+        vec4 x = middles[i].x + vec4(-0.5, 0.5, 0.5, -0.5), y = middles[i].y + vec4(0.5, 0.5, -0.5, -0.5), square = x * x + y * y;
+        vec4 weights = (1.0 - square / (17.6 * reach * reach)) * step(abs(x), vec4(border.x)) * step(abs(y), vec4(border.y));
+        vec4 counts = smoothstep(0.25, 0.75, depths[i] / deepest) * weights;
+        all += dot(weights, vec4(1.0));
+        beyond += dot(counts, vec4(1.0));
+        leans[i] *= counts * inversesqrt(square);
+        side += vec2(dot(leans[i], x), dot(leans[i], y));
+    }
+    float share = beyond / all, open = 1.0 - share;
+    float distance = reach * open * (2.2 + 0.6 * open * open * open * open) - 0.26;
+
+    float width = thickness / (1.0 + u_Lines.y / front);
+    if (u_Lines.w > 0.0)
+    {
+        // Thicker and thinner, as if drawn by hand. The pattern is fixed to the world, or it would
+        // crawl along the lines when the camera moves. Far away it is larger, in steps that blend.
+        vec4 world = u_ToWorld * vec4((v_TexCoord + toFront / size) * 2.0 - 1.0, (front - u_Camera.y) / u_Camera.x, 1.0);
+        float scale = log2(u_World.x * 0.09 / (u_World.y > 0.0 ? front : 1.0)), step = floor(scale);
+        vec3 place = world.xyz / world.w * exp2(-step);
+        width *= 1.0 + 3.2 * u_Lines.w * (mix(Noise(place), Noise(place * 0.5 + 17.0), scale - step) - 0.5);
+    }
+    width *= 0.5 + 0.5 * strength;
+    float line = clamp(width - distance + 0.5, 0.0, 1.0) * clamp(width, 0.0, 1.0) * smoothstep(0.0, 0.1, share) * strength;
+    // Next to an edge, part of the pixel still shows what is in front. Folds have no such side.
+    float oneSided = clamp(1.9 * length(side) / beyond - 0.2, 0.0, 1.0);
+    line *= mix(1.0, clamp(distance + 0.5, 0.0, 1.0), oneSided) * u_Ink.a;
+    o_Color = vec4(mix(source.rgb, u_Ink.rgb, line), mix(source.a, 1.0, line));
+}
+)";
+
     constexpr const char* ThresholdFragment = R"(#version 450 core
 
 layout(location = 0) in vec2 v_TexCoord;
@@ -438,6 +612,12 @@ PIL_PUSH_CONSTANTS Material
     vec4 u_Surface;      // Metallic, roughness, strength of the normal map (0 without one),
                          // and 1 for unlit, 2 for two-sided or 3 for both.
     vec4 u_TexCoord;     // Scale, then offset.
+    vec4 u_Through;      // Only SKIN reads this and what follows: what is left of white light on its
+                         // way through the surface, and how long that way is.
+    vec4 u_Skin;         // Strength of the occlusion, how glassy, how thin, and how much light gets
+                         // into the surface.
+    vec4 u_Detail;       // How often the detail map repeats, its strength (0 without one), and 1 if
+                         // the blue of the metallic-roughness texture says how thin places are.
 };
 )"
 
@@ -506,6 +686,8 @@ void main()
     constexpr const char* BentMeshVertex = "#version 450 core\n#define BENDS 7\n#define BONES_SET 2\n" PIL_MESH_VERTEX;
     constexpr const char* BentMeshNumberVertex = "#version 450 core\n#define OBJECT_NUMBERS\n#define BENDS 7\n#define BONES_SET 2\n" PIL_MESH_VERTEX;
 
+    // SKIN is for materials with creases, pores, light that shines through them, or glassy edges.
+    // It is a shader of its own, so that all others don't pay for it.
 #define PIL_MESH_FRAGMENT PIL_MESH_BLOCKS R"(
 layout(location = 0) in vec2 v_TexCoord;
 layout(location = 1) in vec3 v_Position;
@@ -515,6 +697,9 @@ PIL_TEXTURE(1, 0) sampler2D u_BaseColorTexture;
 PIL_TEXTURE(1, 1) sampler2D u_MetallicRoughnessTexture;
 PIL_TEXTURE(1, 2) sampler2D u_NormalTexture;
 PIL_TEXTURE(1, 3) sampler2D u_EmissiveTexture;
+#ifdef SKIN
+PIL_TEXTURE(1, 4) sampler2D u_DetailTexture;
+#endif
 
 // The picture is divided into 32 x 18 tiles, and the distance into 64 slices. Each has one bit per
 // lamp that reaches it. Only lamps with both bits can light a pixel.
@@ -528,6 +713,9 @@ PIL_UNIFORM_BUFFER(0, 1) Lamps
 };
 
 PIL_TEXTURE(0, 2) sampler2DShadow u_ShadowMap;
+#ifdef SKIN
+PIL_TEXTURE(0, 3) sampler2D u_ShadowDepths; // The same picture, for measuring instead of comparing
+#endif
 
 layout(location = 0) out vec4 o_Color;
 
@@ -554,8 +742,8 @@ float ReadShadowMap(vec2 place, float depth)
     return sum / 144.0;
 }
 
-// 1 in the sun and 0 in the shadow.
-float SunShadow(vec3 normal)
+// 1 in the sun and 0 in the shadow. Lift is how far above the surface to look, in metres.
+float SunShadow(vec3 normal, float lift)
 {
     float distance = dot(u_Forward, vec4(v_Position, 1.0));
     float fade = clamp((u_ShadowInfo.y - distance) * 10.0 / u_ShadowInfo.y, 0.0, 1.0);
@@ -574,7 +762,7 @@ float SunShadow(vec3 normal)
     {
         vec4 area = u_ShadowPlaces[i], tile = u_ShadowTiles[i];
         float pixel = u_ShadowInfo.z / tile.z; // As a part of the area's radius
-        vec3 place = turned + above * (2.0 * pixel / area.w);
+        vec3 place = turned + above * (2.0 * pixel / area.w + lift);
         vec2 inside = (place.xy - area.xy) * area.w;
         float edge = 1.0 - 3.0 * pixel - max(abs(inside.x), abs(inside.y));
         if (edge <= 0.0 || place.z < area.z)
@@ -589,19 +777,67 @@ float SunShadow(vec3 normal)
     return mix(1.0, light + rest, fade);
 }
 
+#ifdef SKIN
+// How much of the sunlight gets through the body to this place, for each colour. The map knows how far
+// in front of it the light went in.
+vec3 SunThrough(vec3 normal, float thin)
+{
+    // It gets much farther through a membrane with water behind it than through flesh.
+    float reach = u_Through.w * (1.0 + 7.0 * thin);
+    mat3 toSun = mat3(u_ShadowRows[0].xyz, u_ShadowRows[1].xyz, u_ShadowRows[2].xyz);
+    vec3 place = v_Position * toSun;
+    vec2 aside = (normal * toSun).xy;
+    float left = -1.0;
+    for (int i = 0; i < int(u_ShadowInfo.x) && left < 0.0; ++i)
+    {
+        vec4 area = u_ShadowPlaces[i], tile = u_ShadowTiles[i];
+        float pixel = u_ShadowInfo.z / tile.z;
+        vec2 inside = (place.xy - area.xy) * area.w;
+        if (max(abs(inside.x), abs(inside.y)) > 1.0 - 5.0 * pixel || place.z < area.z)
+            continue;
+
+        // Looks a little inside the outline that the sun sees. On the outline, the map is all steps.
+        vec2 spot = (tile.xy + inside * tile.z) / u_ShadowInfo.z - 2.0 * aside - 0.5;
+        vec2 middle = floor(spot + 0.5), f = spot - middle;
+        vec3 weightX = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
+        vec3 weightY = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
+        float depth = (place.z - area.z) * tile.w, fade = -1.0 / (tile.w * reach);
+        left = 0.0;
+        for (int row = 0; row < 3; ++row)
+            for (int column = 0; column < 3; ++column)
+                left += weightX[column] * weightY[row] *
+                        exp(fade * max(texelFetch(u_ShadowDepths, ivec2(middle) + ivec2(column - 1, row - 1), 0).r - depth, 0.0));
+    }
+    // Beyond the map, only the material says how thick things are.
+    float distance = dot(u_Forward, vec4(v_Position, 1.0));
+    float known = left < 0.0 ? 0.0 : clamp((u_ShadowInfo.y - distance) * 10.0 / u_ShadowInfo.y, 0.0, 1.0);
+    // The longer the way, the less is left of all colours, and the more it takes on that of the inside.
+    vec3 measured = pow(vec3(max(left, 1e-4)), 1.0 - log(max(u_Through.rgb, 0.001)));
+    return mix(u_Through.rgb * thin, measured, known) * u_Skin.w;
+}
+#endif
+
 struct Surface
 {
     vec3 Normal, ToCamera, Diffuse, Mirrored;
     float ToEye; // dot(Normal, ToCamera)
     float Roughness;
+#ifdef SKIN
+    vec3 Soft;    // How far light of each colour gets around the edge of the lit side
+    vec3 Through; // How much light comes out here that went in on the other side
+    float Open;   // 1 / sine of how far the folds around this place lean over it
+    float Shine;  // Makes up for highlights that are going to fade with the surface
+#endif
 };
 
 // How much of the light from one direction reaches the camera: a GGX highlight with Smith
 // shadowing (Hammon's approximation) and Schlick's Fresnel, over an evenly spread base colour.
-vec3 Reflect(Surface s, vec3 direction)
+// Lit is the part of the light that isn't in shadow.
+vec3 Reflect(Surface s, vec3 direction, float lit)
 {
     vec3 halfway = normalize(direction + s.ToCamera);
-    float toLight = clamp(dot(s.Normal, direction), 0.0, 1.0);
+    float facing = dot(s.Normal, direction);
+    float toLight = clamp(facing, 0.0, 1.0);
     float toHalf = clamp(dot(s.Normal, halfway), 0.0, 1.0);
     float eyeToHalf = clamp(dot(s.ToCamera, halfway), 0.0, 1.0);
 
@@ -610,7 +846,27 @@ vec3 Reflect(Surface s, vec3 direction)
     float highlight = a * a / (spread * spread);
     float visibility = 0.5 / mix(2.0 * toLight * s.ToEye, toLight + s.ToEye, a);
     vec3 fresnel = s.Mirrored + (1.0 - s.Mirrored) * pow(1.0 - eyeToHalf, 5.0);
-    return (s.Diffuse * (1.0 - fresnel) + highlight * visibility * fresnel) * toLight;
+#ifdef SKIN
+    // Light that comes in flat doesn't get into folds (Chan, "Material Advances in Call of Duty: WWII").
+    float sharp = clamp(toLight * s.Open, 0.0, 1.0);
+    vec3 glint = highlight * visibility * fresnel * (toLight * sharp * sharp * lit * s.Shine);
+
+    // What gets into the surface comes out a little farther on. That carries light over the edge of
+    // the lit side, and into shadows whose cause is thin or close.
+    vec3 around = clamp((facing + s.Soft) / (1.0 + s.Soft), 0.0, 1.0);
+    vec3 open = clamp(around * s.Open, 0.0, 1.0);
+    around *= (1.0 - s.Soft + s.Soft * around) * open * open * max(vec3(lit), s.Through);
+
+    // On the side away from the light, all of it has come through. It keeps some of its direction, so
+    // it is brightest towards the light (Barre-Brisebois, "Approximating Translucency").
+    float away = smoothstep(0.0, 0.4, -facing);
+    float ahead = clamp(-(dot(s.ToCamera, direction) + 0.2 * s.ToEye) * inversesqrt(1.04 + 0.4 * facing), 0.0, 1.0);
+    ahead *= ahead;
+    vec3 behind = s.Through * (away * (0.25 + 0.5 * clamp(-facing, 0.0, 1.0) + ahead * ahead));
+    return s.Diffuse * (around * (1.0 - fresnel) + behind) + glint;
+#else
+    return (s.Diffuse * (1.0 - fresnel) + highlight * visibility * fresnel) * (toLight * lit);
+#endif
 }
 
 vec3 LampLight(Surface s)
@@ -629,7 +885,7 @@ vec3 LampLight(Surface s)
             vec4 place = u_Lamps[lamp], color = u_Lamps[lamp + 1], beam = u_Lamps[lamp + 2];
             if (place.w < 0.0)
             {
-                sum += Reflect(s, place.xyz) * color.rgb;
+                sum += Reflect(s, place.xyz, 1.0) * color.rgb;
                 continue;
             }
             vec3 way = place.xyz - v_Position;
@@ -640,15 +896,15 @@ vec3 LampLight(Surface s)
             float inBeam = clamp(dot(-direction, beam.xyz) * beam.w + color.w, 0.0, 1.0);
             float strength = window * window * inBeam * inBeam / max(squared, 1e-4);
             if (strength > 0.0)
-                sum += Reflect(s, direction) * color.rgb * strength;
+                sum += Reflect(s, direction, 1.0) * color.rgb * strength;
         }
     }
     return sum;
 }
 
 // Finds which way the texture runs across the surface from how both change between neighbouring
-// pixels, so meshes don't have to store it.
-vec3 ApplyNormalMap(vec3 normal)
+// pixels, so meshes don't have to store it. Detail is the slope of the smaller bumps on top.
+vec3 ApplyNormalMap(vec3 normal, vec2 detail)
 {
     vec3 dx = dFdx(v_Position), dy = dFdy(v_Position);
     vec2 uvX = dFdx(v_TexCoord), uvY = dFdy(v_TexCoord);
@@ -663,6 +919,13 @@ vec3 ApplyNormalMap(vec3 normal)
 
     vec2 slope = (texture(u_NormalTexture, v_TexCoord).rg * 2.0 - 1.0) * u_Surface.z;
     float height = sqrt(max(1.0 - dot(slope, slope), 0.0));
+#ifdef SKIN
+    // Small bumps stand on the slopes of the large ones (Barre-Brisebois and Hill, "Blending in Detail").
+    vec3 large = vec3(slope, height + 1.0), small = vec3(-detail, sqrt(max(1.0 - dot(detail, detail), 0.0)));
+    vec3 both = large * (dot(large, small) / large.z) - small;
+    slope = both.xy;
+    height = both.z;
+#endif
     return normalize((right * slope.x + up * slope.y) * side * inversesqrt(size) + normal * height);
 }
 
@@ -686,10 +949,16 @@ void main()
 #endif
     int flags = int(u_Surface.w);
     vec3 color = baseColor.rgb;
+    float alpha = baseColor.a;
 
     if ((flags & 1) == 0)
     {
-        vec2 surface = texture(u_MetallicRoughnessTexture, v_TexCoord).bg * u_Surface.xy;
+        vec3 texel = texture(u_MetallicRoughnessTexture, v_TexCoord).rgb;
+        vec2 surface = texel.bg * u_Surface.xy;
+#ifdef SKIN
+        if (u_Skin.w > 0.0)
+            surface.x = 0.0; // Nothing that light gets into is metal, so blue has another meaning.
+#endif
         float metallic = surface.x;
         float roughness = clamp(surface.y, 0.045, 1.0); // A perfect mirror would only flicker.
 
@@ -698,18 +967,56 @@ void main()
         if ((flags & 2) != 0 && dot(normal, toCamera) < 0.0)
             normal = -normal;
         vec3 flatNormal = normal;
+#ifdef SKIN
+        vec3 detail = u_Detail.y > 0.0 ? texture(u_DetailTexture, v_TexCoord * u_Detail.x).rgb : vec3(0.5, 0.5, 1.0);
+        if (u_Surface.z > 0.0 || u_Detail.y > 0.0)
+            normal = ApplyNormalMap(normal, (detail.rg * 2.0 - 1.0) * u_Detail.y);
+        // How little the pores darken it. A texture without blue has 0 there and darkens nothing.
+        float pores = detail.b > 0.0 ? mix(1.0, detail.b, min(u_Detail.y, 1.0)) : 1.0;
+#else
         if (u_Surface.z > 0.0)
-            normal = ApplyNormalMap(normal);
+            normal = ApplyNormalMap(normal, vec2(0.0));
+#endif
 
         // Metals tint what they mirror and have no colour of their own. Everything else mirrors 4 %.
         vec3 diffuse = baseColor.rgb * (1.0 - metallic);
         vec3 mirrored = mix(vec3(0.04), baseColor.rgb, metallic);
         float toEye = max(dot(normal, toCamera), 1e-4);
 
+        float facing = dot(normal, u_ToLight.xyz), lit = 1.0;
+#ifdef SKIN
+        float open = mix(1.0, texel.r, u_Skin.x) * pores;
+        float thin = max(u_Skin.z, texel.b * u_Detail.z);
+        float shine = pores;
+        diffuse *= 0.5 + 0.5 * pores; // Light that got into a pore bounces around in it, and some comes out.
+#ifdef SEE_THROUGH
+        // At a flat angle the way through the surface is longer, so less of what is behind it is left
+        // (Beer's law). What the surface mirrors hides it too.
+        float hidden = 1.0 - pow(1.0 - alpha, 1.0 / max(toEye, 0.1));
+        hidden += (1.0 - hidden) * (0.04 + 0.96 * pow(1.0 - toEye, 5.0));
+        alpha = mix(alpha, hidden, u_Skin.y);
+        shine *= mix(1.0, 1.0 / max(alpha, 1e-3), u_Skin.y);
+#endif
+        vec3 through = u_Through.rgb * (thin * u_Skin.w); // Of lamps and the sky, which no map measures
+        Surface s = Surface(normal, toCamera, diffuse, mirrored, toEye, roughness,
+                            0.4 * u_Skin.w * sqrt(u_Through.rgb), through, inversesqrt(1.0 - min(open, 0.999)), shine);
+        if (u_ShadowInfo.x > 0.0)
+        {
+            // Close to the edge of the lit side, the surface itself is in the way of light that would
+            // have spread there. Looking from a little above it leaves that out.
+            float lift = 0.5 * u_Skin.w * u_Through.w * clamp(1.0 - facing / 0.3, 0.0, 1.0);
+            lit = facing > -max(s.Soft.r, max(s.Soft.g, s.Soft.b)) ? SunShadow(flatNormal, lift) : 0.0;
+            if (u_Skin.w > 0.0 && (lit < 1.0 || facing < 0.0)) // Everywhere else it makes no difference.
+                s.Through = SunThrough(flatNormal, thin);
+        }
+        vec3 direct = Reflect(s, u_ToLight.xyz, lit) * u_LightColor.rgb;
+        s.Through = through;
+#else
         Surface s = Surface(normal, toCamera, diffuse, mirrored, toEye, roughness);
-        vec3 direct = Reflect(s, u_ToLight.xyz) * u_LightColor.rgb;
-        if (u_ShadowInfo.x > 0.0 && dot(normal, u_ToLight.xyz) > 0.0)
-            direct *= SunShadow(flatNormal);
+        if (u_ShadowInfo.x > 0.0 && facing > 0.0)
+            lit = SunShadow(flatNormal, 0.0);
+        vec3 direct = Reflect(s, u_ToLight.xyz, lit) * u_LightColor.rgb;
+#endif
         if (u_LampGrid.z > 0.0)
             direct += LampLight(s);
 
@@ -719,6 +1026,15 @@ void main()
         vec2 sky = vec2(-1.04, 1.04) * grazing + fit.zw;
         float fromSky = 0.75 + 0.25 * normal.y;
         float mirroredSky = 0.75 + 0.25 * reflect(-toCamera, normal).y;
+#ifdef SKIN
+        // Creases get less light from the sky, but some of it bounces around in them, the more the
+        // brighter they are (Jimenez, "Practical Realtime Strategies for Accurate Indirect Occlusion").
+        vec3 reached = max(vec3(open), ((open * (2.0404 * diffuse - 0.3324) - 4.7951 * diffuse + 0.6417) * open + 2.7552 * diffuse + 0.6903) * open);
+        // Thin parts also get light from the sky on their other side.
+        diffuse *= reached + s.Through * (0.75 - 0.25 * normal.y) / fromSky;
+        // What a crease mirrors is mostly itself (Lagarde, "Moving Frostbite to PBR").
+        mirroredSky *= clamp(pow(toEye + open, exp2(-16.0 * roughness - 1.0)) - 1.0 + open, 0.0, 1.0) * shine;
+#endif
         vec3 ambient = (diffuse * fromSky + (mirrored * sky.x + sky.y) * mirroredSky) * u_AmbientColor.rgb;
 
         color = direct + ambient;
@@ -727,7 +1043,7 @@ void main()
     color += ToLinear(texture(u_EmissiveTexture, v_TexCoord).rgb) * u_Emissive.rgb;
     color = min(color, vec3(60000.0)); // Brighter than this doesn't fit into the image.
 #ifdef SEE_THROUGH
-    o_Color = vec4(color * baseColor.a, baseColor.a);
+    o_Color = vec4(color * alpha, alpha);
 #else
     o_Color = vec4(color, 1.0);
 #endif
@@ -737,6 +1053,9 @@ void main()
     constexpr const char* MeshSolidFragment = "#version 450 core\n" PIL_MESH_FRAGMENT;
     constexpr const char* MeshCutoutFragment = "#version 450 core\n#define CUTOUT\n" PIL_MESH_FRAGMENT;
     constexpr const char* MeshSeeThroughFragment = "#version 450 core\n#define SEE_THROUGH\n" PIL_MESH_FRAGMENT;
+    constexpr const char* SkinSolidFragment = "#version 450 core\n#define SKIN\n" PIL_MESH_FRAGMENT;
+    constexpr const char* SkinCutoutFragment = "#version 450 core\n#define SKIN\n#define CUTOUT\n" PIL_MESH_FRAGMENT;
+    constexpr const char* SkinSeeThroughFragment = "#version 450 core\n#define SKIN\n#define SEE_THROUGH\n" PIL_MESH_FRAGMENT;
 
     constexpr const char* MeshNumberFragment = "#version 450 core\n" PIL_MESH_BLOCKS R"(
 layout(location = 0) in vec2 v_TexCoord;
@@ -847,6 +1166,7 @@ PIL_PUSH_CONSTANTS Composite
     // x: 0 when the colour has no alpha. Then depth says where there is a mesh.
     // y: 1 when the tone curve has been applied already.
     // z: 1 to write amounts of light, for another shader, and not what a screen expects.
+    // w: 1 when the image is smaller than the target.
     vec4 u_Image;
 };
 
@@ -874,6 +1194,9 @@ vec4 ToneMap(vec4 color)
     {
         float squeezed = 1.0 - 0.04 / (peak - 0.6);
         light = mix(light * (squeezed / peak), vec3(squeezed), 1.0 - 1.0 / (0.15 * max(peak - 1.0, 0.0) + 1.0));
+        // A highlight on clear glass is brighter than the glass is there. It hides what is behind it
+        // about as much as a screen can show of it (the root is close to the curve of sRGB).
+        color.a += (1.0 - color.a) * sqrt(clamp(color.a * (peak - 1.0), 0.0, 1.0));
     }
     return vec4(light * color.a, color.a);
 }
@@ -899,6 +1222,24 @@ vec4 Average(ivec2 pixel, out float farthest)
 }
 #endif
 
+#ifndef SAMPLES
+// The depth between the pixels of a smaller image. It follows the surface, where the nearest pixel
+// alone would give a staircase. It never leads from one surface over to another.
+float DepthBetween()
+{
+    vec2 size = vec2(textureSize(u_Depth, 0)), pixel = floor(v_TexCoord * size) + 0.5, middle = pixel / size;
+    float depth = texture(u_Depth, middle).r;
+    vec2 before = depth - vec2(texture(u_Depth, middle - vec2(1.0 / size.x, 0.0)).r, texture(u_Depth, middle - vec2(0.0, 1.0 / size.y)).r);
+    vec2 after = vec2(texture(u_Depth, middle + vec2(1.0 / size.x, 0.0)).r, texture(u_Depth, middle + vec2(0.0, 1.0 / size.y)).r) - depth;
+    // At the border of the image and at the edge of a surface, only one of the two is its slope.
+    before = mix(before, after, lessThan(pixel, vec2(1.0)));
+    after = mix(after, before, greaterThan(pixel, size - 1.0));
+    vec2 smaller = mix(after, before, lessThan(abs(before), abs(after)));
+    vec2 slope = mix(0.5 * (before + after), smaller, greaterThan(max(abs(before), abs(after)), 4.0 * abs(smaller)));
+    return depth > 0.0 ? max(depth + dot(slope, v_TexCoord * size - pixel), depth * 0.5) : 0.0;
+}
+#endif
+
 void main()
 {
 #ifdef SAMPLES
@@ -906,7 +1247,7 @@ void main()
     vec4 color = Average(ivec2(v_TexCoord * vec2(textureSize(u_Color))), depth);
 #else
     vec4 color = texture(u_Color, v_TexCoord);
-    float depth = texture(u_Depth, v_TexCoord).r;
+    float depth = u_Image.w > 0.0 ? DepthBetween() : texture(u_Depth, v_TexCoord).r;
     if (u_Image.x == 0.0)
         color.a = depth > 0.0 ? 1.0 : 0.0;
     if (u_Image.y == 0.0)

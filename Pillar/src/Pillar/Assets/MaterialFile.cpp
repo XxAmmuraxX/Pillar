@@ -68,6 +68,32 @@ namespace Pillar {
         id = AssetRegistry::Get().Resolve(json.value(key, AssetID()), path != json.end() && path->is_string() ? path->get<std::string>() : "");
     }
 
+    // Everything but the textures
+    static void ReadSettings(const Json& json, MaterialData& material)
+    {
+        Read(json, "shading", material.Shading, ShadingNames);
+        Read(json, "surface", material.Surface, SurfaceNames);
+        Read(json, "twoSided", material.TwoSided);
+        Read(json, "baseColor", material.BaseColor);
+        Read(json, "metallic", material.Metallic);
+        Read(json, "roughness", material.Roughness);
+        Read(json, "occlusionStrength", material.OcclusionStrength);
+        Read(json, "normalStrength", material.NormalStrength);
+        Read(json, "detailScale", material.DetailScale);
+        Read(json, "detailStrength", material.DetailStrength);
+        Read(json, "emissive", material.Emissive);
+        Read(json, "emissiveStrength", material.EmissiveStrength);
+        Read(json, "translucency", material.Translucency);
+        Read(json, "translucencyColor", material.TranslucencyColor);
+        Read(json, "translucencyDepth", material.TranslucencyDepth);
+        Read(json, "thinness", material.Thinness);
+        Read(json, "alphaCutoff", material.AlphaCutoff);
+        Read(json, "glassy", material.Glassy);
+        Read(json, "solidDepth", material.SolidDepth);
+        Read(json, "texCoordScale", material.TexCoordScale);
+        Read(json, "texCoordOffset", material.TexCoordOffset);
+    }
+
     std::string SerializeMaterial(const MaterialData& material)
     {
         Json json;
@@ -80,12 +106,22 @@ namespace Pillar {
         json["metallic"] = material.Metallic;
         json["roughness"] = material.Roughness;
         WriteTexture(json, "metallicRoughnessTexture", material.MetallicRoughnessTexture);
+        json["occlusionStrength"] = material.OcclusionStrength;
         WriteTexture(json, "normalTexture", material.NormalTexture);
         json["normalStrength"] = material.NormalStrength;
+        WriteTexture(json, "detailNormalTexture", material.DetailNormalTexture);
+        json["detailScale"] = material.DetailScale;
+        json["detailStrength"] = material.DetailStrength;
         json["emissive"] = ToJson(material.Emissive);
         json["emissiveStrength"] = material.EmissiveStrength;
         WriteTexture(json, "emissiveTexture", material.EmissiveTexture);
+        json["translucency"] = material.Translucency;
+        json["translucencyColor"] = ToJson(material.TranslucencyColor);
+        json["translucencyDepth"] = material.TranslucencyDepth;
+        json["thinness"] = material.Thinness;
         json["alphaCutoff"] = material.AlphaCutoff;
+        json["glassy"] = material.Glassy;
+        json["solidDepth"] = material.SolidDepth;
         json["texCoordScale"] = ToJson(material.TexCoordScale);
         json["texCoordOffset"] = ToJson(material.TexCoordOffset);
 
@@ -112,23 +148,20 @@ namespace Pillar {
         }
 
         MaterialData material;
-        Read(json, "shading", material.Shading, ShadingNames);
-        Read(json, "surface", material.Surface, SurfaceNames);
-        Read(json, "twoSided", material.TwoSided);
-        Read(json, "baseColor", material.BaseColor);
+        ReadSettings(json, material);
         ReadTexture(json, "baseColorTexture", material.BaseColorTexture);
-        Read(json, "metallic", material.Metallic);
-        Read(json, "roughness", material.Roughness);
         ReadTexture(json, "metallicRoughnessTexture", material.MetallicRoughnessTexture);
         ReadTexture(json, "normalTexture", material.NormalTexture);
-        Read(json, "normalStrength", material.NormalStrength);
-        Read(json, "emissive", material.Emissive);
-        Read(json, "emissiveStrength", material.EmissiveStrength);
+        ReadTexture(json, "detailNormalTexture", material.DetailNormalTexture);
         ReadTexture(json, "emissiveTexture", material.EmissiveTexture);
-        Read(json, "alphaCutoff", material.AlphaCutoff);
-        Read(json, "texCoordScale", material.TexCoordScale);
-        Read(json, "texCoordOffset", material.TexCoordOffset);
         return material;
+    }
+
+    void ReadMaterialSettings(const std::string& text, MaterialData& material)
+    {
+        const Json json = Json::parse(text, nullptr, false);
+        if (json.is_object())
+            ReadSettings(json, material);
     }
 
 }

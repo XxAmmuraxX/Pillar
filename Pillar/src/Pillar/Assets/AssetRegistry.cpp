@@ -819,7 +819,7 @@ namespace Pillar {
             else if (file->Type == AssetType::Material)
             {
                 const MaterialData& data = GetMaterial(id)->GetData();
-                Preload({ data.BaseColorTexture, data.MetallicRoughnessTexture, data.NormalTexture, data.EmissiveTexture });
+                Preload({ data.BaseColorTexture, data.MetallicRoughnessTexture, data.NormalTexture, data.EmissiveTexture, data.DetailNormalTexture });
             }
             else if (file->Type == AssetType::Animation)
             {

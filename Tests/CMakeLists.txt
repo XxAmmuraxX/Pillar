@@ -94,7 +94,10 @@ add_executable(PillarTests
     src/Renderer/AttachmentTests.cpp
     src/Renderer/Renderer3DTests.cpp
     src/Renderer/LampTests.cpp
+    src/Renderer/SkinLightTests.cpp
+    src/Renderer/PrintEffectTests.cpp
     src/Renderer/SunShadowTests.cpp
+    src/Renderer/MeshSpeed.cpp
     src/Renderer/DrawOrderTests.cpp
     src/Renderer/SceneRendererTests.cpp
     src/Renderer/PixelReadbackTests.cpp
@@ -136,6 +139,7 @@ add_executable(PillarTests
     src/Physics/LegSolverTests.cpp
     src/Physics/CreatureTests.cpp
     src/Physics/WalkingSchoolTests.cpp
+    src/Physics/WayMapTests.cpp
     src/Physics/NeckSolverTests.cpp
     src/Physics/NeckTests.cpp
     src/Physics/ArmTests.cpp

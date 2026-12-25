@@ -17,4 +17,8 @@ namespace Pillar {
     PIL_API bool SaveMaterial(const std::filesystem::path& file, const MaterialData& material);
     PIL_API std::optional<MaterialData> LoadMaterial(const std::filesystem::path& file);
 
+    // Changes the settings that the text names, written like in a .material.json file. Textures
+    // and everything that it doesn't know are left alone. Model files can hold such a text.
+    PIL_API void ReadMaterialSettings(const std::string& text, MaterialData& material);
+
 }

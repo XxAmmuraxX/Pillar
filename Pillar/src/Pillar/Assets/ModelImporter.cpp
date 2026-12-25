@@ -1,6 +1,7 @@
 #include "Pillar/Assets/ModelImporter.h"
 #include "Pillar/Assets/AssetFiles.h"
 #include "Pillar/Assets/ColorSpace.h"
+#include "Pillar/Assets/MaterialFile.h"
 #include "Pillar/Assets/MeshOptimizer.h"
 #include "Pillar/Assets/ParallelFor.h"
 #include "Pillar/Assets/TextureCooker.h"
@@ -32,8 +33,9 @@ namespace Pillar {
             using std::runtime_error::runtime_error;
         };
 
-        constexpr std::array<std::string_view, 5> SupportedExtensions{
-            "KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_materials_unlit", "KHR_mesh_quantization", "KHR_texture_transform"
+        constexpr std::array<std::string_view, 7> SupportedExtensions{
+            "KHR_lights_punctual", "KHR_materials_diffuse_transmission", "KHR_materials_emissive_strength", "KHR_materials_unlit",
+            "KHR_materials_volume", "KHR_mesh_quantization", "KHR_texture_transform"
         };
 
         std::string Quote(const std::string& text) { return "'" + text + "'"; }
@@ -386,8 +388,26 @@ namespace Pillar {
                     data.EmissiveStrength = std::max(source.emissive_strength.emissive_strength, 0.0f);
                 if (source.normal_texture.texture && std::isfinite(source.normal_texture.scale))
                     data.NormalStrength = source.normal_texture.scale;
-                if (source.occlusion_texture.texture)
-                    Warn("Ambient occlusion textures are not supported and are left out", material.Name);
+                if (const cgltf_texture* folds = source.occlusion_texture.texture)
+                {
+                    const cgltf_texture* shared = surface.metallic_roughness_texture.texture;
+                    if (shared && shared->image == folds->image && source.occlusion_texture.texcoord == surface.metallic_roughness_texture.texcoord)
+                        data.OcclusionStrength = limit(source.occlusion_texture.scale);
+                    else
+                        Warn("Ambient occlusion is only read from the red of the metallic-roughness texture. Other textures for it are left out", material.Name);
+                }
+                if (source.has_diffuse_transmission)
+                {
+                    const cgltf_diffuse_transmission& through = source.diffuse_transmission;
+                    data.Translucency = limit(through.diffuse_transmission_factor);
+                    data.TranslucencyColor = toColor(through.diffuse_transmission_color_factor);
+                    // In glTF, whatever has no thickness is as thin as a sheet of paper.
+                    data.Thinness = source.has_volume && source.volume.thickness_factor > 0.0f ? 0.0f : 1.0f;
+                    if (through.diffuse_transmission_texture.texture || through.diffuse_transmission_color_texture.texture)
+                        Warn("Textures of KHR_materials_diffuse_transmission are not supported and are left out", material.Name);
+                }
+                if (source.has_volume && source.volume.attenuation_distance > 0.0f && source.volume.attenuation_distance < 1e6f)
+                    data.TranslucencyDepth = source.volume.attenuation_distance;
 
                 int texCoordSet = 0;
                 bool first = true;
@@ -419,6 +439,9 @@ namespace Pillar {
                 material.MetallicRoughnessImage = addTexture(surface.metallic_roughness_texture, TextureUsage::Data);
                 material.NormalImage = addTexture(source.normal_texture, TextureUsage::NormalMap);
                 material.EmissiveImage = addTexture(source.emissive_texture, TextureUsage::Color);
+                // glTF has no place for some settings of the engine. A file made for it names them here.
+                if (source.extras.data)
+                    ReadMaterialSettings(source.extras.data, data);
 
                 m_TexCoordSets.push_back(texCoordSet);
                 m_Model.Materials.push_back(std::move(material));
