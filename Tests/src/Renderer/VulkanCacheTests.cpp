@@ -3,11 +3,15 @@
 
 #include "BackendFixture.h"
 #include "CubeScene.h"
+#include "../Motions/BendingBar.h"
 #include "Pillar/Renderer/CommandList.h"
 #include "Pillar/Renderer/EngineShaders.h"
+#include "Pillar/Renderer/Material.h"
 #include "Pillar/Renderer/OrthographicCamera.h"
 #include "Pillar/Renderer/PostProcessing.h"
+#include "Pillar/Renderer/Projection.h"
 #include "Pillar/Renderer/Renderer2D.h"
+#include "Pillar/Renderer/Renderer3D.h"
 #include "Platform/Environment.h"
 #include "Platform/Vulkan/VulkanShaderCompiler.h"
 
@@ -243,6 +247,48 @@ namespace {
         ThresholdEffect().Init();
         VignetteEffect().Init();
         ChromaticAberrationEffect().Init();
+        EXPECT_EQ(Gpu().ShadersCompiled, 0u) << "list the new shader in EngineShaders.h";
+    }
+
+    // Every kind of surface, stiff and with bones, and with and without lamps that cast shadows.
+    TEST_P(EngineShaderTest, MeshesCompileNothingAtRunTime)
+    {
+        std::vector<std::shared_ptr<Material>> looks;
+        for (const MaterialSurface surface : { MaterialSurface::Solid, MaterialSurface::Cutout, MaterialSurface::SeeThrough })
+            for (const float translucency : { 0.0f, 0.5f })
+            {
+                MaterialData data;
+                data.Surface = surface;
+                data.SolidDepth = true; // Then see-through ones are drawn once more, only into the depth.
+                data.Translucency = translucency;
+                looks.push_back(Material::Create(data));
+            }
+        const auto bar = Mesh::Create(MotionTests::PackBar(MotionTests::MakeBar()));
+        const std::vector<Renderer3D::Transform> bones(2, Renderer3D::Transform(1.0f));
+        const SceneView view{ glm::translate(glm::mat4(1.0f), { 0, 0, -10 }), OrthographicProjection(-3, 3, -3, 3, 0, 20) };
+        auto commands = CommandList::Create();
+        ASSERT_EQ(Renderer::BeginFrame({}), FrameResult::Success);
+        commands->Begin();
+        for (const bool shadows : { false, true })
+        {
+            Renderer3D::BeginScene(view);
+            SceneLamp torch;
+            torch.Position = { 0, 0, 5 };
+            torch.OuterAngle = 0.5f;
+            torch.CastsShadows = shadows;
+            Renderer3D::AddLamp(torch);
+            for (const auto& look : looks)
+            {
+                Renderer3D::DrawMesh(*bar, 0, *look, glm::mat4(1.0f));
+                Renderer3D::DrawMesh(*bar, 0, *look, bones);
+            }
+            Renderer3D::EndScene(*commands, { 64, 64 });
+            EXPECT_EQ(Renderer3D::GetStats().DrawCalls, 16u);
+            EXPECT_EQ(Renderer3D::GetStats().LampShadows, uint32_t(shadows));
+        }
+        commands->End();
+        Renderer::Submit(*commands);
+        ASSERT_EQ(Renderer::EndFrame(), FrameResult::Success);
         EXPECT_EQ(Gpu().ShadersCompiled, 0u) << "list the new shader in EngineShaders.h";
     }
 

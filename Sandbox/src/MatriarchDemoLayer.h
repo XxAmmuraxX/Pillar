@@ -21,14 +21,24 @@ public:
     {
         m_Scene = std::make_unique<Pillar::Scene>("Matriarch");
         m_Ready = m_Street.Load(*m_Scene);
+        m_Torch = m_Scene->CreateEntity("Torch");
+        m_Torch.GetComponent<Pillar::TransformComponent>().Position = { 13.0f, 2.0f, 26.0f };
+        auto& torch = m_Torch.AddComponent<Pillar::LampComponent>();
+        torch.Shape = Pillar::LampShape::Spot;
+        torch.Color = { 1.0f, 0.86f, 0.62f };
+        torch.Range = 130.0f;
+        torch.InnerAngle = 0.24f;
+        torch.OuterAngle = 0.42f;
+        torch.CastsShadows = true;
         m_Effects.Init();
         Reset();
-        PIL_INFO("Matriarch: F1 panel, P print in dots, L ink lines, G smooth print, T three colours, H street, arrows turn, W/S nearer and farther, R reset, Esc close");
+        PIL_INFO("Matriarch: F1 panel, P print in dots, L ink lines, F night and a torch, G smooth print, T three colours, H street, arrows turn, W/S nearer and farther, R reset, Esc close");
     }
 
     void OnDetach() override
     {
         m_Street = {};
+        m_Torch = {};
         m_Scene.reset();
     }
 
@@ -44,7 +54,9 @@ public:
             return;
         const Pillar::SceneView view = GetView(m_Yaw, m_Pitch, m_Distance, width / height);
         m_Street.SetSundownLight(m_Effects.Stipple->IsEnabled());
-        m_Effects.Backdrop->SetView(view, m_ShowStreet);
+        m_Street.SetNight(m_HasTorch);
+        MoveTorch(view, { width, height });
+        m_Effects.Backdrop->SetView(view, m_ShowStreet && !m_HasTorch);
         m_Effects.Render(*m_Scene, view, glm::vec4(0.0f));
     }
 
@@ -63,6 +75,7 @@ public:
                     m_Street.ShowStreet(m_ShowStreet);
                 ImGui::SameLine();
                 ImGui::Checkbox("Shadows", &Pillar::Renderer3D::GetOptions().Shadows);
+                ImGui::Checkbox("Night, and a torch that points at the mouse (F)", &m_HasTorch);
                 ImGui::Separator();
                 m_Effects.DrawControls();
                 ImGui::Separator();
@@ -105,6 +118,8 @@ private:
             m_Effects.Threshold->SetEnabled(!m_Effects.Threshold->IsEnabled());
         if (Input::IsKeyJustPressed(PIL_KEY_H))
             m_Street.ShowStreet(m_ShowStreet = !m_ShowStreet);
+        if (Input::IsKeyJustPressed(PIL_KEY_F))
+            m_HasTorch = !m_HasTorch;
         if (Input::IsKeyJustPressed(PIL_KEY_R))
             Reset();
 
@@ -114,12 +129,26 @@ private:
         m_Pitch = std::clamp(m_Pitch + dt * 0.5f * key(PIL_KEY_UP, PIL_KEY_DOWN), std::asin(-7.85f / m_Distance), 1.35f); // Stays above the road
     }
 
+    // It stands on the right side of the road, so that her shadow falls on the houses to the left.
+    void MoveTorch(const Pillar::SceneView& view, const glm::vec2& size)
+    {
+        m_Torch.GetComponent<Pillar::LampComponent>().Intensity = m_HasTorch ? 900.0f : 0.0f;
+        if (!m_HasTorch || ImGui::GetIO().WantCaptureMouse)
+            return;
+        const auto [x, y] = Pillar::Input::GetMousePosition();
+        const glm::vec2 mouse = glm::clamp(glm::vec2(x, y) / size * 2.0f - 1.0f, -1.0f, 1.0f);
+        // What the mouse points at, as far away as she is. The camera sees nothing closer than 0.1.
+        const glm::vec4 target = glm::inverse(view.GetViewProjection()) * glm::vec4(mouse.x, -mouse.y, 0.1f / m_Distance, 1.0f);
+        m_Torch.GetComponent<Pillar::TransformComponent>().LookAt(glm::vec3(target) / target.w);
+    }
+
     void Reset()
     {
         m_Yaw = 0.0f;
         m_Pitch = StartPitch;
         m_Distance = StartDistance;
         m_Street.ShowStreet(m_ShowStreet = true);
+        m_HasTorch = false;
         m_Effects.ResetLook();
         m_Effects.Backdrop->SetEnabled(true);
         m_Effects.InkLines->SetEnabled(true);
@@ -129,7 +158,8 @@ private:
 
     std::unique_ptr<Pillar::Scene> m_Scene;
     MatriarchStreet m_Street;
+    Pillar::Entity m_Torch;
     ScreenEffects m_Effects;
     float m_Yaw = 0.0f, m_Pitch = StartPitch, m_Distance = StartDistance;
-    bool m_Ready = false, m_ShowStreet = true, m_ShowPanel = false;
+    bool m_Ready = false, m_ShowStreet = true, m_ShowPanel = false, m_HasTorch = false;
 };

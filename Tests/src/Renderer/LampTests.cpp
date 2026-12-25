@@ -171,6 +171,27 @@ namespace {
         EXPECT_GT(Light({ LampAt({ 0, 0, 0.0001f }, 10000.0f) }), 0.9f);
     }
 
+    // Somebody may walk through a lamp that nobody sees.
+    TEST_P(LampTest, LargeLampsDontBurnWhatIsClose)
+    {
+        const auto light = [&](float distance, float size) {
+            SceneLamp lamp = LampAt({ 0, 0, distance }, 0.8f);
+            lamp.Size = size;
+            return Light({ lamp });
+        };
+        const float atOne = light(1.0f, 0.0f);
+        EXPECT_GT(light(0.05f, 0.0f), 0.95f);
+        EXPECT_NEAR(light(0.2f, 1.0f), atOne / 1.04f, 0.02f); // Hardly brighter than at a distance of 1
+        EXPECT_NEAR(light(1.0f, 1.0f), atOne / 2, 0.02f);
+        EXPECT_NEAR(light(2.0f, 1.0f), atOne / 5, 0.02f);
+        EXPECT_NEAR(light(2.0f, 0.1f), light(2.0f, 0.0f), 0.01f); // Far away the size makes no difference.
+        SceneLamp spot = LampAt({ 0, 0, 0.2f }, 0.8f);
+        spot.Size = 1.0f;
+        spot.InnerAngle = 0.5f;
+        spot.OuterAngle = 0.6f;
+        EXPECT_NEAR(Light({ spot }), atOne / 1.04f, 0.02f);
+    }
+
     TEST_P(LampTest, SpotsOnlyLightTheirBeam)
     {
         SceneLamp spot = LampAt({ 0, 0, 1 }, 2.0f);

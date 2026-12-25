@@ -21,10 +21,18 @@ namespace Pillar {
 		// Nothing farther away is lit. The light fades out before it, so there is no visible edge.
 		// Small ranges are faster to draw.
 		float Range = 10.0f;
+		// How large the glowing part is. Near it, the light doesn't get brighter than it would be at
+		// this distance from a tiny lamp. 0 is a tiny lamp, which burns a white spot into what touches it.
+		float Size = 0.0f;
 		// Of a spot, in radians, measured from the middle of the beam: full strength up to the
 		// inner angle, and none past the outer one.
 		float InnerAngle = 0.35f;
 		float OuterAngle = 0.5f;
+		// Things keep the light of a spot from what is behind them. Point lamps can't do this. At most
+		// four lamps cast shadows at a time: the brightest close to the camera.
+		bool CastsShadows = false;
+		// Things closer to the lamp than this cast no shadow, such as its housing or the hand around it.
+		float ShadowStart = 0.1f;
 
 		LampComponent() = default;
 		LampComponent(const LampComponent&) = default;

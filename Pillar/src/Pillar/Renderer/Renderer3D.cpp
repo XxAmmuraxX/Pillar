@@ -1,5 +1,6 @@
 #include "Pillar/Renderer/Renderer3D.h"
 #include "Pillar/Renderer/LampGrid.h"
+#include "Pillar/Renderer/LampShadows.h"
 #include "Pillar/Renderer/SortKeys.h"
 #include "Pillar/Renderer/SunShadows.h"
 #include "Pillar/Renderer/ViewVolume.h"
@@ -49,6 +50,7 @@ namespace Pillar {
             glm::vec4 LampGrid;
             glm::vec4 LampDepth;
             SunShadows::Constants Shadows;
+            LampShadows::Constants LampShadows;
         };
         static_assert(Renderer3D::MaxLamps == LampGrid::MaxLamps);
 
@@ -128,6 +130,8 @@ namespace Pillar {
 
         // Objects that one thread takes at a time
         constexpr size_t RangeSize = 1024;
+        // Of the sun and then of lamps
+        constexpr uint32_t MaxShadowMaps = SunShadows::MaxCascades + LampShadows::MaxMaps;
 
         struct Data
         {
@@ -135,10 +139,11 @@ namespace Pillar {
             Renderer3D::Stats Stats, Finished;
 
             // Made when the first mesh is drawn, so 2D games don't pay for them.
-            std::array<std::array<std::shared_ptr<Pipeline>, 64>, 4> Pipelines; // One set per kind of image
+            // One set per kind of image, and four more for scenes with lamps that cast shadows
+            std::array<std::array<std::shared_ptr<Pipeline>, 64>, 8> Pipelines;
             std::array<std::shared_ptr<Pipeline>, 8> NumberPipelines;
             std::array<std::shared_ptr<Pipeline>, 4> ShadowPipelines; // Solid and cut-out, then both with bones
-            std::shared_ptr<Framebuffer> ShadowMap, NoShadowMap;
+            std::shared_ptr<Framebuffer> ShadowMap, LampShadowMap, NoShadowMap;
             std::shared_ptr<Texture2D> White;
             std::shared_ptr<VertexBuffer> FullscreenTriangle;
             std::shared_ptr<FrameVertexStream> Instances;
@@ -155,7 +160,7 @@ namespace Pillar {
             {
                 std::shared_ptr<UniformBuffer> Constants, Lamps;
                 std::shared_ptr<const DescriptorSet> Set, NumberSet;
-                const Framebuffer* ShadowMap = nullptr; // The one in Set
+                const Framebuffer *ShadowMap = nullptr, *LampShadowMap = nullptr; // Those in Set
             };
             std::vector<SceneBuffers> Scenes;
             uint32_t ScenesUsed = 0;
@@ -174,16 +179,18 @@ namespace Pillar {
             SceneView View;
             glm::vec3 Eye{ 0.0f }, Forward{ 0.0f }; // Of View
             SceneLight Light;
-            std::vector<SceneLamp> Lamps;
+            std::vector<SceneLamp> Lamps, SortedLamps;
             LampGrid Grid;
             SunShadows Shadows;
+            LampShadows LampMaps;
+            bool HasLampShadows = false; // Whether any lamp casts shadows, even if it is switched off or out of sight
             ViewVolume Volume;
             float PixelsPerUnit = 0.0f; // Of a view that is 1 pixel high, at distance 1
             std::vector<MeshList> Lists; // The first is that of DrawMesh. They are kept for the next picture.
             size_t ListCount = 0;        // How many are in use
             std::vector<SortItem> Order, Scratch;
             std::vector<ObjectRecord> Sorted;
-            uint32_t CascadeStarts[SunShadows::MaxCascades + 1]; // In ShadowOrder
+            uint32_t MapStarts[MaxShadowMaps + 1]; // In ShadowOrder
             std::vector<SortItem> ShadowOrder;
             std::vector<ObjectRecord> ShadowRecords;
             std::shared_ptr<Framebuffer> Image; // Of the finished scene, null if nothing was drawn
@@ -220,7 +227,9 @@ namespace Pillar {
         const DescriptorSetLayout SceneLayout{ { 0, DescriptorType::UniformBuffer, ShaderStage::AllGraphics },
                                                { 1, DescriptorType::UniformBuffer, ShaderStage::Fragment },
                                                { 2, DescriptorType::SampledTexture, ShaderStage::Fragment },
-                                               { 3, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+                                               { 3, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                               { 4, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                               { 5, DescriptorType::SampledTexture, ShaderStage::Fragment } };
         const DescriptorSetLayout NumberLayout{ { 0, DescriptorType::UniformBuffer, ShaderStage::AllGraphics } };
         const DescriptorSetLayout MaterialLayout{ { 0, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                   { 1, DescriptorType::SampledTexture, ShaderStage::Fragment },
@@ -270,20 +279,22 @@ namespace Pillar {
             return spec.ShaderProgram ? Pipeline::Create(spec) : nullptr;
         }
 
-        const Pipeline* GetPipeline(uint32_t index, uint32_t image)
+        // Set is that of Data::Pipelines.
+        const Pipeline* GetPipeline(uint32_t index, uint32_t set)
         {
-            auto& pipeline = Get().Pipelines[image][index];
+            auto& pipeline = Get().Pipelines[set][index];
             if (!pipeline)
             {
-                constexpr const char* fragments[][2] = { { EmbeddedShaders::MeshSolidFragment, EmbeddedShaders::SkinSolidFragment },
-                                                         { EmbeddedShaders::MeshCutoutFragment, EmbeddedShaders::SkinCutoutFragment },
-                                                         { EmbeddedShaders::MeshSeeThroughFragment, EmbeddedShaders::SkinSeeThroughFragment },
-                                                         { EmbeddedShaders::MeshShadowFragment, EmbeddedShaders::MeshShadowFragment } };
+                namespace S = EmbeddedShaders;
+                constexpr const char* fragments[][4] = { { S::MeshSolidFragment, S::SkinSolidFragment, S::LampShadowSolidFragment, S::LampShadowSkinSolidFragment },
+                                                         { S::MeshCutoutFragment, S::SkinCutoutFragment, S::LampShadowCutoutFragment, S::LampShadowSkinCutoutFragment },
+                                                         { S::MeshSeeThroughFragment, S::SkinSeeThroughFragment, S::LampShadowSeeThroughFragment, S::LampShadowSkinSeeThroughFragment },
+                                                         { S::MeshShadowFragment, S::MeshShadowFragment, S::MeshShadowFragment, S::MeshShadowFragment } };
                 constexpr const char* names[] = { "Solid mesh", "Cut-out mesh", "See-through mesh", "See-through mesh depth" };
                 const uint32_t pass = index >> 4;
                 const bool skin = (index & 8) != 0, bends = (index & 4) != 0;
-                pipeline = CreateMeshPipeline(bends ? EmbeddedShaders::BentMeshVertex : EmbeddedShaders::MeshVertex, fragments[pass][skin], SceneLayout,
-                                              static_cast<CullMode>(index & 3), pass, bends, ImageFormats[image], names[pass]);
+                pipeline = CreateMeshPipeline(bends ? S::BentMeshVertex : S::MeshVertex, fragments[pass][skin + set / 4 * 2], SceneLayout,
+                                              static_cast<CullMode>(index & 3), pass, bends, ImageFormats[set & 3], names[pass]);
             }
             return pipeline.get();
         }
@@ -448,14 +459,33 @@ namespace Pillar {
             }
             auto& buffers = data.Scenes[data.ScenesUsed++];
             const auto& shadowMap = data.Shadows.GetCount() ? data.ShadowMap : data.NoShadowMap;
-            if (shadowMap && buffers.ShadowMap != shadowMap.get())
+            const auto& lampMap = data.LampMaps.GetCount() ? data.LampShadowMap : data.NoShadowMap;
+            if (shadowMap && lampMap && (buffers.ShadowMap != shadowMap.get() || buffers.LampShadowMap != lampMap.get()))
             {
                 buffers.ShadowMap = shadowMap.get();
+                buffers.LampShadowMap = lampMap.get();
                 buffers.Set = DescriptorSet::Create(SceneLayout, { DescriptorWrite::Uniform(0, buffers.Constants), DescriptorWrite::Uniform(1, buffers.Lamps),
-                                                                   DescriptorWrite::ShadowMap(2, shadowMap), DescriptorWrite::DepthAttachment(3, shadowMap) });
+                                                                   DescriptorWrite::ShadowMap(2, shadowMap), DescriptorWrite::DepthAttachment(3, shadowMap),
+                                                                   DescriptorWrite::ShadowMap(4, lampMap), DescriptorWrite::DepthAttachment(5, lampMap) });
             }
 
-            data.Grid.Build(data.View, data.Lamps, data.Options.Culling);
+            // Lamps with a shadow map come first, in the order of the maps. So the shader knows which
+            // lamp a map belongs to.
+            const uint32_t maps = data.Stats.LampShadows = data.LampMaps.GetCount();
+            if (maps)
+            {
+                data.SortedLamps.clear();
+                std::vector<bool> isTaken(data.Lamps.size());
+                for (uint32_t i = 0; i < maps; ++i)
+                {
+                    data.SortedLamps.push_back(data.Lamps[data.LampMaps.GetLamp(i)]);
+                    isTaken[data.LampMaps.GetLamp(i)] = true;
+                }
+                for (size_t i = 0; i < data.Lamps.size(); ++i)
+                    if (!isTaken[i])
+                        data.SortedLamps.push_back(data.Lamps[i]);
+            }
+            data.Grid.Build(data.View, maps ? data.SortedLamps : data.Lamps, data.Options.Culling, maps);
             data.Stats.Lamps = data.Grid.GetCount();
             if (data.Grid.GetCount())
                 buffers.Lamps->SetData(&data.Grid.GetConstants(), sizeof(LampGrid::Constants));
@@ -471,6 +501,7 @@ namespace Pillar {
             scene.LampGrid = glm::vec4(float(LampGrid::Columns) / size.Width, float(LampGrid::Rows) / size.Height, data.Grid.GetCount(), samples);
             scene.LampDepth = glm::vec4(data.Grid.GetSliceFormula(), 0.0f);
             scene.Shadows = data.Shadows.GetConstants();
+            scene.LampShadows = data.LampMaps.GetConstants();
             buffers.Constants->SetData(&scene, sizeof(scene));
             return buffers;
         }
@@ -501,7 +532,7 @@ namespace Pillar {
         }
 
         // Draws everything in Order. Neighbours that only differ in their record share a draw call.
-        void DrawSorted(Data& data, CommandList& commands, uint32_t image, const Pipeline* (*getPipeline)(uint32_t, uint32_t),
+        void DrawSorted(Data& data, CommandList& commands, uint32_t set, const Pipeline* (*getPipeline)(uint32_t, uint32_t),
                         const std::shared_ptr<const DescriptorSet>& scene,
                         const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
         {
@@ -520,7 +551,7 @@ namespace Pillar {
                 const bool newPipeline = !last || last->Pipeline != draw.Pipeline;
                 if (newPipeline)
                 {
-                    const Pipeline* pipeline = getPipeline(draw.Pipeline, image);
+                    const Pipeline* pipeline = getPipeline(draw.Pipeline, set);
                     ready = pipeline != nullptr;
                     if (pipeline)
                     {
@@ -548,8 +579,8 @@ namespace Pillar {
             }
         }
 
-        // Finds out where the shadow map has to look, and what it will see there. Fills ShadowOrder
-        // and ShadowRecords with one part after the other.
+        // Finds out where the sun's shadow map has to look, and what each map will show. Fills ShadowOrder
+        // and ShadowRecords with one map after the other: the parts of the sun's, then those of lamps.
         void PrepareShadows(Data& data, uint32_t height)
         {
             const glm::vec3 forward = data.Forward, position = data.Eye;
@@ -566,7 +597,7 @@ namespace Pillar {
                 data.Shadows.PlaceFlat(data.View, nearest, farthest);
             }
 
-            if (!data.Shadows.GetCount())
+            if (!data.Shadows.GetCount() && !data.LampMaps.GetCount())
                 return;
 
             ParallelFor(data.ListCount, [&](size_t listIndex) {
@@ -583,35 +614,40 @@ namespace Pillar {
                     const bool cutout = draw.GetPass() == CutoutPass;
                     const uint64_t material = cutout ? draw.Look->GetNumber() & 0xffff : 0;
                     int visibleLevel = -1; // Not known yet
-                    for (uint32_t cascade = 0; cascade < data.Shadows.GetCount(); ++cascade)
-                    {
-                        if (!data.Shadows.Touches(cascade, glm::vec3(sphere), sphere.w))
-                            continue;
-                        list.Shadows.Include(cascade, glm::vec3(sphere), sphere.w);
+                    const auto add = [&](uint32_t map, float pixelSize) {
                         // The map can be coarser than the picture. Then a simpler version will do. A
                         // finer one than the picture's would shade the surface that it sticks out of.
                         if (visibleLevel < 0)
                             visibleLevel = ChooseLevel(data, *draw.MeshData, sphere, glm::dot(glm::vec3(sphere) - position, forward), height);
                         const uint16_t level = std::max(static_cast<uint16_t>(visibleLevel),
-                            ChooseLevel(data, *draw.MeshData, sphere.w, 1.0f / data.Shadows.GetPixelSize(cascade), 0.5f * data.Options.DetailError));
+                            ChooseLevel(data, *draw.MeshData, sphere.w, 1.0f / pixelSize, 0.5f * data.Options.DetailError));
                         const uint64_t mesh = (draw.MeshData->GetNumber() * 64 + level * 16 + draw.SubMesh) & 0xffffffff;
-                        list.ShadowOrder.push_back({ uint64_t(cascade) << 60 | uint64_t(cutout) << 56 | uint64_t(draw.Bends()) << 55 | material << 32 | mesh, i,
+                        list.ShadowOrder.push_back({ uint64_t(map) << 60 | uint64_t(cutout) << 56 | uint64_t(draw.Bends()) << 55 | material << 32 | mesh, i,
                                                      static_cast<uint16_t>(listIndex), level });
-                    }
+                    };
+                    for (uint32_t cascade = 0; cascade < data.Shadows.GetCount(); ++cascade)
+                        if (data.Shadows.Touches(cascade, glm::vec3(sphere), sphere.w))
+                        {
+                            list.Shadows.Include(cascade, glm::vec3(sphere), sphere.w);
+                            add(cascade, data.Shadows.GetPixelSize(cascade));
+                        }
+                    for (uint32_t map = 0; map < data.LampMaps.GetCount(); ++map)
+                        if (data.LampMaps.Touches(map, glm::vec3(sphere), sphere.w))
+                            add(SunShadows::MaxCascades + map, data.LampMaps.GetPixelSize(map, glm::vec3(sphere), sphere.w));
                 }
             });
             for (size_t i = 0; i < data.ListCount; ++i)
                 data.Shadows.Include(data.Lists[i].Shadows);
             data.Join(data.ShadowOrder, &MeshList::ShadowOrder);
-            if (data.ShadowOrder.empty())
-            {
-                data.Shadows.Clear();
-                return;
-            }
             SortByKey(data.ShadowOrder, data.Scratch);
-            for (uint32_t cascade = 0; cascade <= data.Shadows.GetCount(); ++cascade)
-                data.CascadeStarts[cascade] = static_cast<uint32_t>(std::lower_bound(data.ShadowOrder.begin(), data.ShadowOrder.end(), cascade,
+            for (uint32_t map = 0; map <= MaxShadowMaps; ++map)
+                data.MapStarts[map] = static_cast<uint32_t>(std::lower_bound(data.ShadowOrder.begin(), data.ShadowOrder.end(), map,
                     [](const SortItem& item, uint32_t wanted) { return item.Key >> 60 < wanted; }) - data.ShadowOrder.begin());
+            // Nothing casts a shadow there.
+            if (data.MapStarts[SunShadows::MaxCascades] == 0)
+                data.Shadows.Clear();
+            if (data.MapStarts[SunShadows::MaxCascades] == data.ShadowOrder.size())
+                data.LampMaps.Clear();
             data.CopyRecords(data.ShadowRecords, data.ShadowOrder);
         }
 
@@ -623,7 +659,60 @@ namespace Pillar {
             return Framebuffer::Create(spec);
         }
 
-        // Records the pass that draws the shadow map.
+        // Draws everything that PrepareShadows has found for one map into its part of the current target.
+        void DrawShadowMap(Data& data, CommandList& commands, uint32_t map, const glm::mat4& toMap, const SunShadows::Rect& tile, uint32_t firstRecord,
+                           const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
+        {
+            commands.SetScissor(tile.X, tile.Y, tile.Size, tile.Size);
+            ShadowConstants constants{ toMap, glm::vec4(0.0f), glm::vec4(0.0f) };
+
+            const Draw* last = nullptr;
+            bool lastCutout = false, lastBends = false;
+            for (size_t i = data.MapStarts[map], end; i < data.MapStarts[map + 1]; i = end)
+            {
+                const Draw& draw = data.GetDraw(data.ShadowOrder[i]);
+                const uint32_t level = data.ShadowOrder[i].Level;
+                const bool cutout = draw.GetPass() == CutoutPass, bends = draw.Bends();
+                const auto isSame = [&](const SortItem& item) {
+                    const Draw& other = data.GetDraw(item);
+                    return other.MeshData == draw.MeshData && other.SubMesh == draw.SubMesh && item.Level == level &&
+                           (other.GetPass() == CutoutPass) == cutout && other.Bends() == bends && (!cutout || other.Look == draw.Look);
+                };
+                end = i + 1;
+                while (data.Options.Instancing && end < data.MapStarts[map + 1] && isSame(data.ShadowOrder[end]))
+                    ++end;
+
+                if (!last || lastCutout != cutout || lastBends != bends)
+                {
+                    const Pipeline* pipeline = GetShadowPipeline(cutout, bends);
+                    if (!pipeline)
+                        break;
+                    commands.BindPipeline(*pipeline);
+                    if (!cutout)
+                        commands.SetPushConstants(constants);
+                    if (bends)
+                        commands.BindDescriptorSet(cutout ? 1 : 0, data.Bones.Set);
+                    last = nullptr;
+                }
+                if (cutout && (!last || last->Look != draw.Look || last->MeshData != draw.MeshData))
+                {
+                    const MaterialConstants look = GetConstants(*draw.Look, *draw.MeshData);
+                    constants.TexCoord = look.TexCoord;
+                    constants.Cutout = { look.BaseColor.a, look.Emissive.w, 0.0f, 0.0f };
+                    commands.BindDescriptorSet(0, getTextures(*draw.Look));
+                    commands.SetPushConstants(constants);
+                }
+                if (!last || last->MeshData != draw.MeshData)
+                    cutout ? draw.MeshData->Bind(commands) : draw.MeshData->BindPositions(commands);
+                last = &draw;
+                lastCutout = cutout;
+                lastBends = bends;
+                draw.MeshData->Draw(commands, draw.SubMesh, level, static_cast<uint32_t>(end - i), firstRecord + static_cast<uint32_t>(i));
+                ++data.Stats.ShadowDrawCalls;
+            }
+        }
+
+        // Records the passes that draw the shadow maps.
         void DrawShadows(Data& data, CommandList& commands, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
         {
             RenderPassInfo pass;
@@ -636,65 +725,29 @@ namespace Pillar {
                 commands.BeginRenderPass(pass);
                 commands.EndRenderPass();
             }
-            if (!data.Shadows.GetCount())
+            if (!data.Shadows.GetCount() && !data.LampMaps.GetCount())
                 return;
-            pass.Target = data.ShadowMap.get();
-            commands.BeginRenderPass(pass);
 
             const uint32_t firstRecord = data.Instances->Upload(data.ShadowRecords.data(), static_cast<uint32_t>(data.ShadowRecords.size()));
-            commands.BindVertexBuffer(data.Instances->GetBuffer(), 2);
-            for (uint32_t cascade = 0; cascade < data.Shadows.GetCount(); ++cascade)
+            if (data.Shadows.GetCount())
             {
-                const auto [x, y, size] = data.Shadows.GetTile(cascade);
-                commands.SetScissor(x, y, size, size);
-                ShadowConstants constants{ data.Shadows.GetMatrix(cascade), glm::vec4(0.0f), glm::vec4(0.0f) };
-
-                const Draw* last = nullptr;
-                bool lastCutout = false, lastBends = false;
-                for (size_t i = data.CascadeStarts[cascade], end; i < data.CascadeStarts[cascade + 1]; i = end)
-                {
-                    const Draw& draw = data.GetDraw(data.ShadowOrder[i]);
-                    const uint32_t level = data.ShadowOrder[i].Level;
-                    const bool cutout = draw.GetPass() == CutoutPass, bends = draw.Bends();
-                    const auto isSame = [&](const SortItem& item) {
-                        const Draw& other = data.GetDraw(item);
-                        return other.MeshData == draw.MeshData && other.SubMesh == draw.SubMesh && item.Level == level &&
-                               (other.GetPass() == CutoutPass) == cutout && other.Bends() == bends && (!cutout || other.Look == draw.Look);
-                    };
-                    end = i + 1;
-                    while (data.Options.Instancing && end < data.CascadeStarts[cascade + 1] && isSame(data.ShadowOrder[end]))
-                        ++end;
-
-                    if (!last || lastCutout != cutout || lastBends != bends)
-                    {
-                        const Pipeline* pipeline = GetShadowPipeline(cutout, bends);
-                        if (!pipeline)
-                            break;
-                        commands.BindPipeline(*pipeline);
-                        if (!cutout)
-                            commands.SetPushConstants(constants);
-                        if (bends)
-                            commands.BindDescriptorSet(cutout ? 1 : 0, data.Bones.Set);
-                        last = nullptr;
-                    }
-                    if (cutout && (!last || last->Look != draw.Look || last->MeshData != draw.MeshData))
-                    {
-                        const MaterialConstants look = GetConstants(*draw.Look, *draw.MeshData);
-                        constants.TexCoord = look.TexCoord;
-                        constants.Cutout = { look.BaseColor.a, look.Emissive.w, 0.0f, 0.0f };
-                        commands.BindDescriptorSet(0, getTextures(*draw.Look));
-                        commands.SetPushConstants(constants);
-                    }
-                    if (!last || last->MeshData != draw.MeshData)
-                        cutout ? draw.MeshData->Bind(commands) : draw.MeshData->BindPositions(commands);
-                    last = &draw;
-                    lastCutout = cutout;
-                    lastBends = bends;
-                    draw.MeshData->Draw(commands, draw.SubMesh, level, static_cast<uint32_t>(end - i), firstRecord + static_cast<uint32_t>(i));
-                    ++data.Stats.ShadowDrawCalls;
-                }
+                pass.Target = data.ShadowMap.get();
+                commands.BeginRenderPass(pass);
+                commands.BindVertexBuffer(data.Instances->GetBuffer(), 2);
+                for (uint32_t cascade = 0; cascade < data.Shadows.GetCount(); ++cascade)
+                    DrawShadowMap(data, commands, cascade, data.Shadows.GetMatrix(cascade), data.Shadows.GetTile(cascade), firstRecord, getTextures);
+                commands.EndRenderPass();
             }
-            commands.EndRenderPass();
+            if (data.LampMaps.GetCount())
+            {
+                pass.Name = "Lamp shadows";
+                pass.Target = data.LampShadowMap.get();
+                commands.BeginRenderPass(pass);
+                commands.BindVertexBuffer(data.Instances->GetBuffer(), 2);
+                for (uint32_t map = 0; map < data.LampMaps.GetCount(); ++map)
+                    DrawShadowMap(data, commands, SunShadows::MaxCascades + map, data.LampMaps.GetMatrix(map), data.LampMaps.GetTile(map), firstRecord, getTextures);
+                commands.EndRenderPass();
+            }
         }
 
         void AddLists(Data& data, size_t count)
@@ -825,6 +878,8 @@ namespace Pillar {
         data.Shadows.Clear();
         if (data.Options.Shadows && light.CastsShadows && light.Intensity > 0.0f)
             data.Shadows.Begin(view, light.Direction, light.ShadowDistance, std::clamp(data.Options.ShadowMapSize, 256u, Framebuffer::MaxSize) & ~1u);
+        data.HasLampShadows = false;
+        data.LampMaps.Begin(view, data.Options.Shadows ? std::clamp(data.Options.LampShadowMapSize, 256u, Framebuffer::MaxSize) & ~1u : 0);
     }
 
     void Renderer3D::AddLamp(const SceneLamp& lamp)
@@ -835,6 +890,10 @@ namespace Pillar {
             PIL_CORE_ERROR("Renderer3D::AddLamp needs BeginScene");
             return;
         }
+        // Also those without light. So a torch gets its shaders when the scene is first drawn, and the
+        // game doesn't stop when somebody switches it on.
+        data.HasLampShadows |= data.Options.Shadows && lamp.CastsShadows && lamp.OuterAngle > 0.0f;
+        data.LampMaps.Add(lamp, static_cast<uint32_t>(data.Lamps.size()));
         data.Lamps.push_back(lamp);
     }
 
@@ -901,9 +960,9 @@ namespace Pillar {
                            uint32_t object, bool castsShadow)
     {
         list.Visible = !data.Options.Culling || data.Volume.Touches(center, radius);
-        list.CastsShadow = castsShadow && data.Shadows.IsActive();
+        list.CastsShadow = castsShadow && (data.Shadows.IsActive() || data.LampMaps.GetCount());
         // The shadow of something out of sight may still reach into the picture.
-        if (!list.Visible && !(list.CastsShadow && data.Shadows.TouchesAny(center, radius)))
+        if (!list.Visible && !(list.CastsShadow && (data.Shadows.TouchesAny(center, radius) || data.LampMaps.TouchesAny(center, radius))))
         {
             list.Meshes += parts;
             list.Culled += parts;
@@ -1057,14 +1116,16 @@ namespace Pillar {
         UploadBones(data);
         Sort(data, size.Height);
         PrepareShadows(data, size.Height);
-        if (data.Shadows.GetCount())
-        {
-            const uint32_t mapSize = data.Shadows.GetMapSize();
-            if (!data.ShadowMap || data.ShadowMap->GetWidth() != mapSize)
-                data.ShadowMap = CreateShadowMap(mapSize);
-            if (!data.ShadowMap)
-                data.Shadows.Clear();
-        }
+        const auto prepareMap = [](auto& shadows, std::shared_ptr<Framebuffer>& map, uint32_t mapSize) {
+            if (!shadows.GetCount())
+                return;
+            if (!map || map->GetWidth() != mapSize)
+                map = CreateShadowMap(mapSize);
+            if (!map)
+                shadows.Clear();
+        };
+        prepareMap(data.Shadows, data.ShadowMap, data.Shadows.GetMapSize());
+        prepareMap(data.LampMaps, data.LampShadowMap, data.LampMaps.GetImageSize());
         DrawShadows(data, commands, GetTextures);
         const bool seeThrough = data.Order.back().Key >> 60 >= SeeThroughPass; // They sort last.
         const bool smallTarget = data.Options.SmallTarget && !seeThrough;
@@ -1085,7 +1146,7 @@ namespace Pillar {
         pass.ClearColorValue = glm::vec4(0.0f);
         pass.ClearDepth = true;
         commands.BeginRenderPass(pass);
-        DrawSorted(data, commands, image, GetPipeline, scene.Set, GetTextures);
+        DrawSorted(data, commands, image + data.HasLampShadows * 4, GetPipeline, scene.Set, GetTextures);
         commands.EndRenderPass();
         data.ImageIsToneMapped = false;
 
@@ -1121,6 +1182,7 @@ namespace Pillar {
             return;
         CreateResources();
         data.Shadows.Clear();
+        data.LampMaps.Clear();
         UploadBones(data);
         Sort(data, size.Height);
         DrawSorted(data, commands, 0, GetNumberPipeline, UploadScene(data, size, 1).NumberSet, GetTextures);

@@ -342,7 +342,7 @@ stack.Process(sceneFramebuffer);
 
 All have `SetEnabled` and `SetIntensity`. With every effect off, the picture reaches the screen as it
 is. The stack follows the size of the picture, so only the framebuffer has to be resized.
-The sandbox shows them on a real scene: set `PILLAR_DEMO=matriarch`.
+The sandbox shows them on a real scene: set `PILLAR_DEMO=matriarch`. **F** switches on a torch there.
 
 To make a scene look like an ink drawing in a print, use these two in this order:
 
@@ -472,7 +472,7 @@ const Pillar::AssetID id = assets.Add(Pillar::Material::Create(brick));
 
 **Skin.** With `Translucency`, light spreads inside the surface. The edge between light and shadow gets soft, and light from behind shines through thin parts. On its way it fades, and what is left takes on `TranslucencyColor`. After `TranslucencyDepth` metres about a third is left: 0.02 suits people, and a giant of 17 metres needs about 0.4.
 
-How thin a place is comes from two sources. The sun's shadow map measures it, so fingers glow without any extra work. Lamps have no such map. For them, the blue of `MetallicRoughnessTexture` says it: **0 is thick, 1 is as thin as a membrane.** What light gets into is never metal, so blue is free for that. `Thinness` does the same for the whole thing, such as 1 for a leaf.
+How thin a place is comes from two sources. The shadow maps of the sun and of spots with `CastsShadows` measure it, so fingers glow without any extra work. Lamps without shadows have no such map. For them, the blue of `MetallicRoughnessTexture` says it: **0 is thick, 1 is as thin as a membrane.** What light gets into is never metal, so blue is free for that. `Thinness` does the same for the whole thing, such as 1 for a leaf.
 
 | Texture | Red | Green | Blue |
 |---|---|---|---|
@@ -511,8 +511,11 @@ Pillar::Renderer3D::Composite(commands);
 | `SmallTarget` | off | Half the bytes per pixel when nothing is see-through. Smooth gradients can show faint steps |
 | `Resolution` | 1 | Size of the 3D image, from 0.25 to 1. Sprites and text stay sharp |
 | `Samples` | 4 | Smooths the edges of meshes. 1 leaves them jagged and is faster |
-| `Shadows` | on | Shadows from the sun |
-| `ShadowMapSize` | 4096 | Pixels on a side, from 256 to 8192. More makes sharper shadows |
+| `Shadows` | on | Shadows from the sun, and from lamps with `CastsShadows` |
+| `ShadowMapSize` | 4096 | Pixels on a side of the sun's map, from 256 to 8192. More makes sharper shadows |
+| `LampShadowMapSize` | 2048 | The same for lamps. Each of the four gets a quarter of the picture |
+
+Add lamps that cast shadows before the meshes. A mesh out of sight is only kept if one of the lamps so far may need its shadow. The order of everything else doesn't matter.
 
 A mesh with a skin takes a list instead of one transform: where each of its bones is in the world. All bones of a frame go to the graphics card in one buffer, so people with the same mesh are drawn together even though each of them stands differently.
 
@@ -1092,12 +1095,17 @@ auto& lamp = torch.AddComponent<Pillar::LampComponent>();
 lamp.Shape = Pillar::LampShape::Spot;     // Point shines all around
 lamp.Intensity = 8.0f;                    // 1 is as bright at a distance of 1 as a sun of strength 1
 lamp.Range = 15.0f;                       // Nothing farther away is lit
+lamp.CastsShadows = true;                 // Only for spots
 ```
 
 - New cameras are orthographic. A scene without a sun gets light from above, with shadows.
 - The strongest `DirectionalLightComponent` is the sun. Others add light without shadows.
 - `ShadowDistance` (60) is how far from the camera there are shadows. Shorter makes near ones sharper.
-- `MeshRendererComponent::CastsShadows = false` leaves an object out of the shadows. See-through materials cast none, and neither do lamps.
+- Spots cast shadows with `CastsShadows`. Four can do it at a time: the brightest close to the camera. When a fifth one comes near, the weakest shadows fade out before their place goes to it. Point lamps cast none.
+- Things closer to a spot than `ShadowStart` (0.1) cast none, such as the housing of a street lamp or the hand around a torch.
+- `Size` is how large the glowing part of a lamp is. The light falls off with 1 / (distance² + size²), so somebody who walks through an unseen lamp of size 2 isn't burnt white. 0 is a tiny lamp.
+- Switch a torch off with an `Intensity` of 0 and leave `CastsShadows` on. Scenes with such a lamp use longer shaders, and this way they are ready before somebody switches it on.
+- `MeshRendererComponent::CastsShadows = false` leaves an object out of all shadows. See-through materials cast none.
 - Each part of the picture only pays for the lamps that reach it. 128 can light one picture; if there are more, the farthest go out.
 
 #### AnimationComponent
@@ -2236,6 +2244,7 @@ Common 2D math utilities (distance, angle, lerp, etc.).
 | | `AnimationComponent` | CurrentClipName, PlaybackSpeed, Playing |
 | | `MeshRendererComponent` | MeshID, MaterialIDs, CastsShadow |
 | | `CameraComponent` | OrthographicSize, Primary |
+| | `LampComponent` | Shape, Color, Intensity, Range, Size, InnerAngle, OuterAngle, CastsShadows, ShadowStart |
 | | `Light2DComponent` | Color, Intensity, Radius, CastShadows |
 | | `ShadowCaster2DComponent` | Points, Closed |
 | **Physics** | `RigidbodyComponent` | BodyType, FixedRotation, GravityScale |

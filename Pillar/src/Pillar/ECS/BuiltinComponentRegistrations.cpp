@@ -1216,8 +1216,11 @@ namespace Pillar {
 					{ "color", JsonHelpers::SerializeVec3(l.Color) },
 					{ "intensity", l.Intensity },
 					{ "range", l.Range },
+					{ "size", l.Size },
 					{ "innerAngle", l.InnerAngle },
-					{ "outerAngle", l.OuterAngle }
+					{ "outerAngle", l.OuterAngle },
+					{ "castsShadows", l.CastsShadows },
+					{ "shadowStart", l.ShadowStart }
 				};
 			},
 			[](Entity e, const json& j) {
@@ -1226,8 +1229,11 @@ namespace Pillar {
 				if (j.contains("color")) l.Color = JsonHelpers::DeserializeVec3(j["color"]);
 				l.Intensity = j.value("intensity", l.Intensity);
 				l.Range = j.value("range", l.Range);
+				l.Size = j.value("size", l.Size);
 				l.InnerAngle = j.value("innerAngle", l.InnerAngle);
 				l.OuterAngle = j.value("outerAngle", l.OuterAngle);
+				l.CastsShadows = j.value("castsShadows", l.CastsShadows);
+				l.ShadowStart = j.value("shadowStart", l.ShadowStart);
 			},
 			[](Entity src, Entity dst) {
 				if (src.HasComponent<LampComponent>())

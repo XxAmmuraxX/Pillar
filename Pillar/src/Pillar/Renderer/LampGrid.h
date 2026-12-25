@@ -31,7 +31,7 @@ namespace Pillar {
             {
                 glm::vec4 Place; // Position and 1 / range^2. For a sun the way to it and -1.
                 glm::vec4 Color; // And the offset of the beam
-                glm::vec4 Beam;  // Its direction and scale
+                glm::vec4 Beam;  // Its direction times its scale, and size^2 of the lamp
             };
             Lamp Lamps[MaxLamps];
             Mask Tiles[Rows * Columns];
@@ -39,8 +39,13 @@ namespace Pillar {
         };
         static_assert(sizeof(Constants) == 16384, "Must fit the smallest limit of uniform blocks");
 
-        // Replaces the content. Lamps the camera can't see the light of are left out.
-        void Build(const SceneView& view, const std::vector<SceneLamp>& lamps, bool cull);
+        // Replaces the content. Lamps the camera can't see the light of are left out. If there are too
+        // many, the first ones in the list and the nearest ones stay. The order stays as it is, at least
+        // of the first ones.
+        void Build(const SceneView& view, const std::vector<SceneLamp>& lamps, bool cull, uint32_t first = 0);
+
+        // The smallest ball around everything that the lamp lights: middle and radius.
+        static glm::vec4 FindSphere(const SceneLamp& lamp);
 
         uint32_t GetCount() const { return m_Count; }
         const Constants& GetConstants() const { return m_Constants; }

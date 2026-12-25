@@ -50,7 +50,7 @@ public:
             if (entity.HasComponent<DirectionalLightComponent>() && entity.GetComponent<TagComponent>().Tag == "Rim")
                 m_Rim = entity;
             if (IsPartOf(entity, street) && entity.HasComponent<LampComponent>())
-                m_FillLamps.emplace_back(entity, entity.GetComponent<LampComponent>().Intensity);
+                m_Lamps.emplace_back(entity, entity.GetComponent<LampComponent>().Intensity);
             if (!IsPartOf(entity, street) || !entity.HasComponent<MeshRendererComponent>())
                 continue;
             m_Street.push_back(entity);
@@ -68,32 +68,22 @@ public:
     // light of the model again.
     void SetSundownLight(bool on)
     {
-        if (on == m_HasSundownLight)
-            return;
-        m_HasSundownLight = on;
-        if (!on)
-        {
-            Give(Sun, m_ModelLight[0]);
-            Give(m_Rim, m_ModelLight[1]);
-            return;
-        }
-        const auto light = [](Light old, const glm::vec3& direction, const glm::vec3& color, float intensity) {
-            old.Rotation = glm::quatLookAt(glm::normalize(direction), glm::vec3(0.0f, 1.0f, 0.0f));
-            old.Component.Color = color;
-            old.Component.Intensity = intensity;
-            old.Component.AmbientColor = { 0.6f, 0.45f, 1.0f };
-            old.Component.AmbientIntensity = 0.25f;
-            return old;
-        };
-        Give(Sun, light(m_ModelLight[0], { 0.8f, -0.32f, 0.42f }, { 1.0f, 0.74f, 0.42f }, 3.0f));
-        Give(m_Rim, light(m_ModelLight[1], { -0.6f, -0.6f, 0.35f }, { 0.1f, 0.35f, 1.0f }, 2.0f));
+        if (on != std::exchange(m_HasSundownLight, on))
+            UpdateLight();
+    }
+
+    // Faint blue moonlight, and none of the lamps that stand in for the light of the sky.
+    void SetNight(bool on)
+    {
+        if (on != std::exchange(m_IsNight, on))
+            UpdateLight();
     }
 
     // The lamps that nobody can see, which brighten the dark sides of the model. In a wet road they leave streaks.
     void SwitchFillLamps(bool on)
     {
-        for (size_t i = 0; i < m_FillLamps.size(); ++i)
-            m_FillLamps[i].first.GetComponent<Pillar::LampComponent>().Intensity = on ? m_FillLamps[i].second : 0.0f;
+        if (on != std::exchange(m_HasFillLamps, on))
+            UpdateLight();
     }
 
     // Gives everything a shape for the physics, but leaves, what is only painted far away, and the road.
@@ -128,6 +118,30 @@ private:
         Pillar::DirectionalLightComponent Component;
         glm::quat Rotation;
     };
+    void UpdateLight()
+    {
+        for (auto& [lamp, intensity] : m_Lamps)
+            lamp.GetComponent<Pillar::LampComponent>().Intensity = m_IsNight || !m_HasFillLamps ? 0.0f : intensity;
+        if (!m_IsNight && !m_HasSundownLight)
+        {
+            Give(Sun, m_ModelLight[0]);
+            Give(m_Rim, m_ModelLight[1]);
+            return;
+        }
+        const glm::vec4 sky = m_IsNight ? glm::vec4(0.4f, 0.45f, 1.0f, 0.05f) : glm::vec4(0.6f, 0.45f, 1.0f, 0.25f);
+        const auto light = [&](Light old, const glm::vec3& direction, const glm::vec3& color, float intensity) {
+            old.Rotation = glm::quatLookAt(glm::normalize(direction), glm::vec3(0.0f, 1.0f, 0.0f));
+            old.Component.Color = color;
+            old.Component.Intensity = intensity;
+            old.Component.AmbientColor = glm::vec3(sky);
+            old.Component.AmbientIntensity = sky.w;
+            return old;
+        };
+        Give(Sun, m_IsNight ? light(m_ModelLight[0], { 0.5f, -0.7f, -0.4f }, { 0.35f, 0.45f, 1.0f }, 0.1f)
+                            : light(m_ModelLight[0], { 0.8f, -0.32f, 0.42f }, { 1.0f, 0.74f, 0.42f }, 3.0f));
+        Give(m_Rim, light(m_ModelLight[1], { -0.6f, -0.6f, 0.35f }, { 0.1f, 0.35f, 1.0f }, m_IsNight ? 0.09f : 2.0f));
+    }
+
     static Light Take(Pillar::Entity entity)
     {
         return { entity.GetComponent<Pillar::DirectionalLightComponent>(), entity.GetComponent<Pillar::TransformComponent>().Rotation };
@@ -162,8 +176,8 @@ private:
     }
 
     std::vector<Pillar::Entity> m_Street;
+    std::vector<std::pair<Pillar::Entity, float>> m_Lamps; // And how strong the model has them
     Pillar::Entity m_Rim;
-    std::vector<std::pair<Pillar::Entity, float>> m_FillLamps; // And how bright they are
     std::array<Light, 2> m_ModelLight; // Of the sun and of the rim light
-    bool m_HasSundownLight = false;
+    bool m_HasSundownLight = false, m_IsNight = false, m_HasFillLamps = true;
 };

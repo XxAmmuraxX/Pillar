@@ -599,10 +599,12 @@ PIL_UNIFORM_BUFFER(0, 0) Scene
     vec4 u_Forward;      // Its dot product with (position, 1) is the distance along the view.
     vec4 u_LampGrid;     // Tiles per pixel, whether there are any lamps, and samples per pixel.
     vec4 u_LampDepth;    // Distance to slice: x * log2(distance) + y * distance + z
-    vec4 u_ShadowRows[3];   // The rest is SunShadows::Constants.
+    vec4 u_ShadowRows[3];   // This and the next three are SunShadows::Constants.
     vec4 u_ShadowPlaces[4];
     vec4 u_ShadowTiles[4];
     vec4 u_ShadowInfo;
+    vec4 u_LampMaps[3 * 4]; // The rest is LampShadows::Constants. The first lamps have these maps.
+    vec4 u_LampMapInfo;
 };
 
 PIL_PUSH_CONSTANTS Material
@@ -687,7 +689,8 @@ void main()
     constexpr const char* BentMeshNumberVertex = "#version 450 core\n#define OBJECT_NUMBERS\n#define BENDS 7\n#define BONES_SET 2\n" PIL_MESH_VERTEX;
 
     // SKIN is for materials with creases, pores, light that shines through them, or glassy edges.
-    // It is a shader of its own, so that all others don't pay for it.
+    // LAMP_SHADOWS is for scenes with lamps that cast shadows. Both make shaders of their own, so that
+    // all others don't pay for them.
 #define PIL_MESH_FRAGMENT PIL_MESH_BLOCKS R"(
 layout(location = 0) in vec2 v_TexCoord;
 layout(location = 1) in vec3 v_Position;
@@ -706,7 +709,7 @@ PIL_TEXTURE(1, 4) sampler2D u_DetailTexture;
 PIL_UNIFORM_BUFFER(0, 1) Lamps
 {
     // Each lamp: position and 1 / range^2, or below 0 for a sun and then the way to it;
-    // colour and offset of the beam; the way the beam goes and its scale.
+    // colour and offset of the beam; the way the beam goes times its scale, and size^2.
     vec4 u_Lamps[3 * 128];
     uvec4 u_LampTiles[32 * 18];
     uvec4 u_LampSlices[64];
@@ -716,6 +719,12 @@ PIL_TEXTURE(0, 2) sampler2DShadow u_ShadowMap;
 #ifdef SKIN
 PIL_TEXTURE(0, 3) sampler2D u_ShadowDepths; // The same picture, for measuring instead of comparing
 #endif
+#ifdef LAMP_SHADOWS
+PIL_TEXTURE(0, 4) sampler2DShadow u_LampShadowMap;
+#ifdef SKIN
+PIL_TEXTURE(0, 5) sampler2D u_LampShadowDepths;
+#endif
+#endif
 
 layout(location = 0) out vec4 o_Color;
 
@@ -724,21 +733,22 @@ vec3 ToLinear(vec3 color)
     return mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)), greaterThan(color, vec3(0.04045)));
 }
 
-// How much of the 5 x 5 pixels around a place in the shadow map leaves it in the sun. The middle
+// How much of the 5 x 5 pixels around a place in a shadow map leaves it in the light. The middle
 // counts most. Each read already blends 4 pixels, so 9 reads do (Castano, "Shadow Mapping Summary").
-float ReadShadowMap(vec2 place, float depth)
+// Size is that of a pixel, as a part of the map.
+float ReadShadowMap(sampler2DShadow map, float size, vec2 place, float depth)
 {
-    vec2 pixel = place / u_ShadowInfo.z + 0.5;
+    vec2 pixel = place / size + 0.5;
     vec2 corner = floor(pixel);
     vec2 f = pixel - corner;
-    corner = (corner - 0.5) * u_ShadowInfo.z;
+    corner = (corner - 0.5) * size;
     vec3 weightX = vec3(4.0 - 3.0 * f.x, 7.0, 1.0 + 3.0 * f.x), weightY = vec3(4.0 - 3.0 * f.y, 7.0, 1.0 + 3.0 * f.y);
-    vec3 x = vec3((3.0 - 2.0 * f.x) / weightX.x - 2.0, (3.0 + f.x) / 7.0, f.x / weightX.z + 2.0) * u_ShadowInfo.z;
-    vec3 y = vec3((3.0 - 2.0 * f.y) / weightY.x - 2.0, (3.0 + f.y) / 7.0, f.y / weightY.z + 2.0) * u_ShadowInfo.z;
+    vec3 x = vec3((3.0 - 2.0 * f.x) / weightX.x - 2.0, (3.0 + f.x) / 7.0, f.x / weightX.z + 2.0) * size;
+    vec3 y = vec3((3.0 - 2.0 * f.y) / weightY.x - 2.0, (3.0 + f.y) / 7.0, f.y / weightY.z + 2.0) * size;
     float sum = 0.0;
     for (int row = 0; row < 3; ++row)
         for (int column = 0; column < 3; ++column)
-            sum += weightX[column] * weightY[row] * textureLod(u_ShadowMap, vec3(corner + vec2(x[column], y[row]), depth), 0.0);
+            sum += weightX[column] * weightY[row] * textureLod(map, vec3(corner + vec2(x[column], y[row]), depth), 0.0);
     return sum / 144.0;
 }
 
@@ -769,7 +779,7 @@ float SunShadow(vec3 normal, float lift)
             continue;
         // Close to the edge, blend with the next, coarser one, so there is no visible line.
         float part = rest * min(edge * 10.0, 1.0);
-        light += part * ReadShadowMap(tile.xy + inside * tile.z, (place.z - area.z) * tile.w);
+        light += part * ReadShadowMap(u_ShadowMap, u_ShadowInfo.z, tile.xy + inside * tile.z, (place.z - area.z) * tile.w);
         rest -= part;
         if (rest <= 0.0)
             break;
@@ -777,9 +787,46 @@ float SunShadow(vec3 normal, float lift)
     return mix(1.0, light + rest, fade);
 }
 
+#ifdef LAMP_SHADOWS
+// The same for the light of a lamp that has a map. From is the way from the lamp to the surface.
+float LampShadow(int lamp, vec3 from, vec3 beam, vec3 normal, float lift)
+{
+    vec4 right = u_LampMaps[lamp * 3], up = u_LampMaps[lamp * 3 + 1], tile = u_LampMaps[lamp * 3 + 2];
+    // A little above the surface, as for the sun. Here a pixel of the map grows with the distance.
+    float flatness = dot(normal, beam);
+    from += normal * (2.0 * up.w * max(dot(from, beam), 0.0) * sqrt(clamp(1.0 - flatness * flatness, 0.0, 1.0)) + lift);
+    float along = max(dot(from, beam), 1e-4), edge = 1.0 - 3.0 * u_LampMapInfo.y / tile.z;
+    vec2 inside = clamp(vec2(dot(from, right.xyz), dot(from, up.xyz)) / along, -edge, edge);
+    return mix(1.0, ReadShadowMap(u_LampShadowMap, u_LampMapInfo.y, tile.xy + inside * tile.z, right.w / along), tile.w);
+}
+#endif
+
 #ifdef SKIN
-// How much of the sunlight gets through the body to this place, for each colour. The map knows how far
-// in front of it the light went in.
+// How much light is left after its way through the body to this place, on average for 3 x 3 pixels. The
+// map knows where the light went in. A * depth + b is how long the way was, as a part of how far light
+// gets. For lamps it is a / depth + b.
+float LightLeft(sampler2D map, vec2 spot, float a, float b, bool isLamp)
+{
+    vec2 middle = floor(spot + 0.5), f = spot - middle;
+    vec3 weightX = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
+    vec3 weightY = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
+    float left = 0.0;
+    for (int row = 0; row < 3; ++row)
+        for (int column = 0; column < 3; ++column)
+        {
+            float depth = texelFetch(map, ivec2(middle) + ivec2(column - 1, row - 1), 0).r;
+            left += weightX[column] * weightY[row] * exp(-max(a * (isLamp ? 1.0 / max(depth, 1e-9) : depth) + b, 0.0));
+        }
+    return left;
+}
+
+// The longer the way, the less is left of all colours, and the more it takes on that of the inside.
+vec3 ColorThrough(float left)
+{
+    return pow(vec3(max(left, 1e-4)), 1.0 - log(max(u_Through.rgb, 0.001))) * u_Skin.w;
+}
+
+// How much of the sunlight gets through the body to this place, for each colour.
 vec3 SunThrough(vec3 normal, float thin)
 {
     // It gets much farther through a membrane with water behind it than through flesh.
@@ -798,31 +845,38 @@ vec3 SunThrough(vec3 normal, float thin)
 
         // Looks a little inside the outline that the sun sees. On the outline, the map is all steps.
         vec2 spot = (tile.xy + inside * tile.z) / u_ShadowInfo.z - 2.0 * aside - 0.5;
-        vec2 middle = floor(spot + 0.5), f = spot - middle;
-        vec3 weightX = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
-        vec3 weightY = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
-        float depth = (place.z - area.z) * tile.w, fade = -1.0 / (tile.w * reach);
-        left = 0.0;
-        for (int row = 0; row < 3; ++row)
-            for (int column = 0; column < 3; ++column)
-                left += weightX[column] * weightY[row] *
-                        exp(fade * max(texelFetch(u_ShadowDepths, ivec2(middle) + ivec2(column - 1, row - 1), 0).r - depth, 0.0));
+        float scale = 1.0 / (tile.w * reach);
+        left = LightLeft(u_ShadowDepths, spot, scale, -(place.z - area.z) * tile.w * scale, false);
     }
     // Beyond the map, only the material says how thick things are.
     float distance = dot(u_Forward, vec4(v_Position, 1.0));
     float known = left < 0.0 ? 0.0 : clamp((u_ShadowInfo.y - distance) * 10.0 / u_ShadowInfo.y, 0.0, 1.0);
-    // The longer the way, the less is left of all colours, and the more it takes on that of the inside.
-    vec3 measured = pow(vec3(max(left, 1e-4)), 1.0 - log(max(u_Through.rgb, 0.001)));
-    return mix(u_Through.rgb * thin, measured, known) * u_Skin.w;
+    return mix(u_Through.rgb * (thin * u_Skin.w), ColorThrough(left), known);
 }
+
+#ifdef LAMP_SHADOWS
+// The same for a lamp that has a map.
+vec3 LampThrough(int lamp, vec3 from, vec3 beam, vec3 normal, float thin)
+{
+    vec4 right = u_LampMaps[lamp * 3], up = u_LampMaps[lamp * 3 + 1], tile = u_LampMaps[lamp * 3 + 2];
+    float along = max(dot(from, beam), 1e-4), edge = 1.0 - 5.0 * u_LampMapInfo.y / tile.z;
+    vec2 inside = clamp(vec2(dot(from, right.xyz), dot(from, up.xyz)) / along, -edge, edge);
+    vec2 aside = vec2(dot(normal, right.xyz), dot(normal, up.xyz)) * inversesqrt(dot(right.xyz, right.xyz));
+    vec2 spot = (tile.xy + inside * tile.z) / u_LampMapInfo.y - 2.0 * aside - 0.5;
+    float scale = length(from) / (along * u_Through.w * (1.0 + 7.0 * thin));
+    return mix(u_Through.rgb * (thin * u_Skin.w), ColorThrough(LightLeft(u_LampShadowDepths, spot, -right.w * scale, along * scale, true)), tile.w);
+}
+#endif
 #endif
 
 struct Surface
 {
     vec3 Normal, ToCamera, Diffuse, Mirrored;
+    vec3 Flat;   // The normal without the bumps of the normal map
     float ToEye; // dot(Normal, ToCamera)
     float Roughness;
 #ifdef SKIN
+    float Thin;   // From 0 to 1
     vec3 Soft;    // How far light of each colour gets around the edge of the lit side
     vec3 Through; // How much light comes out here that went in on the other side
     float Open;   // 1 / sine of how far the folds around this place lean over it
@@ -859,7 +913,7 @@ vec3 Reflect(Surface s, vec3 direction, float lit)
 
     // On the side away from the light, all of it has come through. It keeps some of its direction, so
     // it is brightest towards the light (Barre-Brisebois, "Approximating Translucency").
-    float away = smoothstep(0.0, 0.4, -facing);
+    float away = smoothstep(0.0, 0.25, -facing);
     float ahead = clamp(-(dot(s.ToCamera, direction) + 0.2 * s.ToEye) * inversesqrt(1.04 + 0.4 * facing), 0.0, 1.0);
     ahead *= ahead;
     vec3 behind = s.Through * (away * (0.25 + 0.5 * clamp(-facing, 0.0, 1.0) + ahead * ahead));
@@ -869,6 +923,47 @@ vec3 Reflect(Surface s, vec3 direction, float lit)
 #endif
 }
 
+#ifdef SKIN
+// Close to the edge of the lit side, the surface itself is in the way of light that would have spread
+// there. Looking from a little above it leaves that out. This is how far, in metres.
+float GetLift(float facing) { return 0.5 * u_Skin.w * u_Through.w * clamp(1.0 - facing / 0.3, 0.0, 1.0); }
+// Whether light that gets into the surface may come out here
+bool IsReached(Surface s, float facing) { return facing > -max(s.Soft.r, max(s.Soft.g, s.Soft.b)); }
+#endif
+
+// How bright a lamp is here that has a place, and which way it is. Range is 1 / range^2.
+float LampStrength(vec3 way, float range, vec4 beam, float offset, out vec3 direction)
+{
+    float squared = dot(way, way);
+    // Light gets weaker with the square of the distance. The window takes it to 0 at the range.
+    float window = clamp(1.0 - squared * squared * range * range, 0.0, 1.0);
+    direction = way * inversesqrt(max(squared, 1e-12));
+    float inBeam = clamp(dot(-direction, beam.xyz) + offset, 0.0, 1.0);
+    return window * window * inBeam * inBeam / max(squared + beam.w, 1e-4);
+}
+
+#ifdef LAMP_SHADOWS
+// The light of a spot that has a shadow map
+vec3 ShadowedLamp(Surface s, int lamp)
+{
+    vec4 place = u_Lamps[lamp * 3], color = u_Lamps[lamp * 3 + 1], beam = u_Lamps[lamp * 3 + 2];
+    vec3 way = place.xyz - v_Position, forward = normalize(beam.xyz), direction;
+    float strength = LampStrength(way, place.w, beam, color.w, direction), facing = dot(s.Normal, direction);
+#ifdef SKIN
+    if (strength <= 0.0)
+        return vec3(0.0);
+    float lit = IsReached(s, facing) ? LampShadow(lamp, -way, forward, s.Flat, GetLift(facing)) : 0.0;
+    if (u_Skin.w > 0.0 && (lit < 1.0 || facing < 0.0))
+        s.Through = LampThrough(lamp, -way, forward, s.Flat, s.Thin);
+#else
+    if (strength <= 0.0 || facing <= 0.0)
+        return vec3(0.0);
+    float lit = LampShadow(lamp, -way, forward, s.Flat, 0.0);
+#endif
+    return Reflect(s, direction, lit) * color.rgb * strength;
+}
+#endif
+
 vec3 LampLight(Surface s)
 {
     float distance = dot(u_Forward, vec4(v_Position, 1.0));
@@ -877,6 +972,12 @@ vec3 LampLight(Surface s)
     uvec4 lamps = u_LampTiles[tile.y * 32 + tile.x] & u_LampSlices[slice];
 
     vec3 sum = vec3(0.0);
+#ifdef LAMP_SHADOWS
+    uint maps = uint(u_LampMapInfo.x);
+    for (uint bits = lamps.x & maps; bits != 0u; bits &= bits - 1u)
+        sum += ShadowedLamp(s, findLSB(bits));
+    lamps.x &= ~maps;
+#endif
     for (int word = 0; word < 4; ++word)
     {
         for (uint bits = lamps[word]; bits != 0u; bits &= bits - 1u)
@@ -888,13 +989,8 @@ vec3 LampLight(Surface s)
                 sum += Reflect(s, place.xyz, 1.0) * color.rgb;
                 continue;
             }
-            vec3 way = place.xyz - v_Position;
-            float squared = dot(way, way);
-            // Light gets weaker with the square of the distance. The window takes it to 0 at the range.
-            float window = clamp(1.0 - squared * squared * place.w * place.w, 0.0, 1.0);
-            vec3 direction = way * inversesqrt(max(squared, 1e-12));
-            float inBeam = clamp(dot(-direction, beam.xyz) * beam.w + color.w, 0.0, 1.0);
-            float strength = window * window * inBeam * inBeam / max(squared, 1e-4);
+            vec3 direction;
+            float strength = LampStrength(place.xyz - v_Position, place.w, beam, color.w, direction);
             if (strength > 0.0)
                 sum += Reflect(s, direction, 1.0) * color.rgb * strength;
         }
@@ -997,22 +1093,19 @@ void main()
         alpha = mix(alpha, hidden, u_Skin.y);
         shine *= mix(1.0, 1.0 / max(alpha, 1e-3), u_Skin.y);
 #endif
-        vec3 through = u_Through.rgb * (thin * u_Skin.w); // Of lamps and the sky, which no map measures
-        Surface s = Surface(normal, toCamera, diffuse, mirrored, toEye, roughness,
+        vec3 through = u_Through.rgb * (thin * u_Skin.w); // Of light that no map measures
+        Surface s = Surface(normal, toCamera, diffuse, mirrored, flatNormal, toEye, roughness, thin,
                             0.4 * u_Skin.w * sqrt(u_Through.rgb), through, inversesqrt(1.0 - min(open, 0.999)), shine);
         if (u_ShadowInfo.x > 0.0)
         {
-            // Close to the edge of the lit side, the surface itself is in the way of light that would
-            // have spread there. Looking from a little above it leaves that out.
-            float lift = 0.5 * u_Skin.w * u_Through.w * clamp(1.0 - facing / 0.3, 0.0, 1.0);
-            lit = facing > -max(s.Soft.r, max(s.Soft.g, s.Soft.b)) ? SunShadow(flatNormal, lift) : 0.0;
+            lit = IsReached(s, facing) ? SunShadow(flatNormal, GetLift(facing)) : 0.0;
             if (u_Skin.w > 0.0 && (lit < 1.0 || facing < 0.0)) // Everywhere else it makes no difference.
                 s.Through = SunThrough(flatNormal, thin);
         }
         vec3 direct = Reflect(s, u_ToLight.xyz, lit) * u_LightColor.rgb;
         s.Through = through;
 #else
-        Surface s = Surface(normal, toCamera, diffuse, mirrored, toEye, roughness);
+        Surface s = Surface(normal, toCamera, diffuse, mirrored, flatNormal, toEye, roughness);
         if (u_ShadowInfo.x > 0.0 && facing > 0.0)
             lit = SunShadow(flatNormal, 0.0);
         vec3 direct = Reflect(s, u_ToLight.xyz, lit) * u_LightColor.rgb;
@@ -1057,6 +1150,13 @@ void main()
     constexpr const char* SkinCutoutFragment = "#version 450 core\n#define SKIN\n#define CUTOUT\n" PIL_MESH_FRAGMENT;
     constexpr const char* SkinSeeThroughFragment = "#version 450 core\n#define SKIN\n#define SEE_THROUGH\n" PIL_MESH_FRAGMENT;
 
+    constexpr const char* LampShadowSolidFragment = "#version 450 core\n#define LAMP_SHADOWS\n" PIL_MESH_FRAGMENT;
+    constexpr const char* LampShadowCutoutFragment = "#version 450 core\n#define LAMP_SHADOWS\n#define CUTOUT\n" PIL_MESH_FRAGMENT;
+    constexpr const char* LampShadowSeeThroughFragment = "#version 450 core\n#define LAMP_SHADOWS\n#define SEE_THROUGH\n" PIL_MESH_FRAGMENT;
+    constexpr const char* LampShadowSkinSolidFragment = "#version 450 core\n#define LAMP_SHADOWS\n#define SKIN\n" PIL_MESH_FRAGMENT;
+    constexpr const char* LampShadowSkinCutoutFragment = "#version 450 core\n#define LAMP_SHADOWS\n#define SKIN\n#define CUTOUT\n" PIL_MESH_FRAGMENT;
+    constexpr const char* LampShadowSkinSeeThroughFragment = "#version 450 core\n#define LAMP_SHADOWS\n#define SKIN\n#define SEE_THROUGH\n" PIL_MESH_FRAGMENT;
+
     constexpr const char* MeshNumberFragment = "#version 450 core\n" PIL_MESH_BLOCKS R"(
 layout(location = 0) in vec2 v_TexCoord;
 layout(location = 1) flat in int v_Object;
@@ -1073,7 +1173,7 @@ void main()
 }
 )";
 
-    // Fills the sun's shadow map. Nothing but depth comes out.
+    // Fills the shadow maps of the sun and of lamps. Nothing but depth comes out.
 #define PIL_MESH_SHADOW_CONSTANTS R"(
 PIL_PUSH_CONSTANTS Shadow
 {

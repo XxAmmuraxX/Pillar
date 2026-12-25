@@ -19,20 +19,6 @@ namespace Pillar {
             return length > 0.0f ? direction / length : glm::vec3(0.0f, 0.0f, -1.0f);
         }
 
-        // The smallest ball around everything that the lamp lights.
-        glm::vec4 FindSphere(const SceneLamp& lamp)
-        {
-            const float angle = lamp.OuterAngle;
-            if (angle <= 0.0f || angle >= glm::half_pi<float>())
-                return { lamp.Position, lamp.Range };
-            const float side = std::sin(angle), along = std::cos(angle);
-            // A narrow cone touches the ball with its tip and its far edge. A wide one lies in it
-            // with the far edge around the middle.
-            const float distance = angle > glm::quarter_pi<float>() ? lamp.Range * along : lamp.Range * 0.5f / along;
-            const float radius = angle > glm::quarter_pi<float>() ? lamp.Range * side : distance;
-            return { lamp.Position + Normalize(lamp.Direction) * distance, radius };
-        }
-
         // Which of the evenly spaced columns (or rows) between -1 and 1 the ball reaches. They are
         // separated by flat walls that all go through the camera, or are parallel without
         // perspective. Returns the first one and the one after the last.
@@ -66,12 +52,25 @@ namespace Pillar {
                 scale = 1.0f / std::max(inner - outer, 0.001f);
                 offset = -outer * scale;
             }
-            return { glm::vec4(lamp.Position, 1.0f / (lamp.Range * lamp.Range)), glm::vec4(color, offset), glm::vec4(direction, scale) };
+            return { glm::vec4(lamp.Position, 1.0f / (lamp.Range * lamp.Range)), glm::vec4(color, offset), glm::vec4(direction * scale, lamp.Size * lamp.Size) };
         }
 
     }
 
-    void LampGrid::Build(const SceneView& view, const std::vector<SceneLamp>& lamps, bool cull)
+    glm::vec4 LampGrid::FindSphere(const SceneLamp& lamp)
+    {
+        const float angle = lamp.OuterAngle;
+        if (angle <= 0.0f || angle >= glm::half_pi<float>())
+            return { lamp.Position, lamp.Range };
+        const float side = std::sin(angle), along = std::cos(angle);
+        // A narrow cone touches the ball with its tip and its far edge. A wide one lies in it
+        // with the far edge around the middle.
+        const float distance = angle > glm::quarter_pi<float>() ? lamp.Range * along : lamp.Range * 0.5f / along;
+        const float radius = angle > glm::quarter_pi<float>() ? lamp.Range * side : distance;
+        return { lamp.Position + Normalize(lamp.Direction) * distance, radius };
+    }
+
+    void LampGrid::Build(const SceneView& view, const std::vector<SceneLamp>& lamps, bool cull, uint32_t first)
     {
         const glm::mat4 viewProjection = view.GetViewProjection();
         const ViewVolume volume(viewProjection);
@@ -97,7 +96,7 @@ namespace Pillar {
             if (!warned)
                 PIL_CORE_WARN("{} lamps in view at once. Only the nearest {} light the picture", m_Items.size(), MaxLamps);
             warned = true;
-            std::nth_element(m_Items.begin(), m_Items.begin() + MaxLamps, m_Items.end(),
+            std::nth_element(m_Items.begin() + first, m_Items.begin() + MaxLamps, m_Items.end(),
                 [](const Item& a, const Item& b) { return a.Near < b.Near; });
             m_Items.resize(MaxLamps);
         }

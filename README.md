@@ -74,8 +74,8 @@ ctest --preset windows-debug
 
 ### The Matriarch demo
 
-A street at sunset, drawn as a grainy print in a few inks. It is an ordinary scene: two models of the
-sample project with their own sun, lamps and shadows, and screen effects over them. After building
+A street at sunset, printed in a few inks with dark lines around everything. It is an ordinary scene: two
+models of the sample project with their own sun, lamps and shadows, and screen effects over them. After building
 Sandbox, double-click [`scripts/View-Matriarch.cmd`](scripts/View-Matriarch.cmd), or:
 
 ```powershell
@@ -84,9 +84,10 @@ $env:PILLAR_DEMO = "matriarch"
 Remove-Item Env:PILLAR_DEMO
 ```
 
-**F1** opens a panel for the inks, the grain and the other effects. **G** switches the print and **T**
-the three-colour version. **H** hides the street. The arrow keys turn the view, **W/S** move nearer
-and farther, **R** resets everything and **Esc** closes.
+**F1** opens a panel for the inks, the lines and the other effects. **P** switches the print in dots, **L** the
+ink lines, **G** a smoother, grainy print and **T** a version in three colours. **F** makes it night and lights a
+torch that points at the mouse. **H** hides the street. The arrow keys turn the view, **W/S** move nearer and
+farther, **R** resets everything and **Esc** closes.
 
 ### The 3D physics demo
 
