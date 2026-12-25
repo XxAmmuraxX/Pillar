@@ -1,10 +1,8 @@
 #pragma once
 
 #include "Chapter.h"
+#include "MotherLog.h"
 #include "MotherMind.h"
-
-#include <cstdio>
-#include <cstdlib>
 
 // She walks down the street. Her small arms never stop feeling around, and her head stays perfectly still.
 class ChapterWalk final : public Chapter
@@ -21,13 +19,6 @@ public:
 			TreadOnFences(stage, m_Mother);
 		}
 		LookFrom({ 7.5f, 1.8f, -18.0f }, { 0.0f, 8.0f, 6.0f });
-		if (const char* file = std::getenv("BROOD_LOG"))
-			m_Log = std::fopen(file, "w");
-	}
-	~ChapterWalk() override
-	{
-		if (m_Log)
-			std::fclose(m_Log);
 	}
 
 	void OnUpdate(float dt) override
@@ -56,8 +47,7 @@ public:
 		m_Mind.Update(dt);
 		m_Mother.Update(dt);
 		stage.Update(dt);
-		if (m_Log)
-			WriteLog(dt);
+		m_Log.Write(dt, stage, m_Mother, m_Mind);
 	}
 
 	void OnGui() override
@@ -75,20 +65,6 @@ public:
 	const char* GetHint() const override { return "1 to 7: go along with her.  Space: stand still.  F2 walk, F3 crawl, F4 hunt, F5 rest.\nP: like the drawing or plain.  Right mouse button + W A S D Q E: fly"; }
 
 private:
-	// For measuring how she walks: her body, her head and all feet in every picture
-	void WriteLog(float dt)
-	{
-		Stage& stage = *World.Level;
-		const glm::vec3 body = m_Mother.GetPlace(), head = m_Mother.GetFace(), gaze = m_Mother.GetGaze(), ahead = m_Mother.GetForward();
-		std::fprintf(m_Log, "%f,%d,%d,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f", dt, static_cast<int>(m_Mind.GetMode()), stage.Bodies.GetNeck(m_Mother.Head).IsGliding ? 1 : 0, body.x, body.y, body.z, head.x, head.y, head.z, gaze.x, gaze.y, gaze.z, ahead.x, ahead.z);
-		for (Pillar::Entity sole : m_Mother.Soles)
-		{
-			const glm::vec3 foot = stage.Level.GetWorldPosition(sole), wanted = stage.Creatures.GetFootPosition(sole);
-			std::fprintf(m_Log, ",%d,%f,%f,%f,%f", stage.Creatures.IsPlanted(sole) ? 1 : 0, foot.x, foot.y, foot.z, glm::length(foot - wanted));
-		}
-		std::fprintf(m_Log, "\n");
-	}
-
 	MotherBody m_Mother;
 	MotherMind m_Mind;
 	Followers m_Cameras{ {
@@ -102,5 +78,5 @@ private:
 	} };
 	float m_Goes = 1.0f;
 	bool m_Stands = false;
-	std::FILE* m_Log = nullptr;
+	MotherLog m_Log;
 };

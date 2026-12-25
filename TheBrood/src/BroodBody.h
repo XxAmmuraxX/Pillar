@@ -33,7 +33,8 @@ public:
 
 	glm::vec3 GetForward() const;
 	glm::vec3 GetPlace() const; // Of the middle of the body
-	glm::vec3 GetFace() const;  // Between the eyes, more or less
+	glm::vec3 GetEyes() const;  // The place between them
+	glm::vec3 GetFace() const;  // Its middle, between the eyes and the mouth
 	glm::vec3 GetGaze() const;  // Which way the face looks
 
 	Pillar::Entity Root; // Holds the meshes and the bones.

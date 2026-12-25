@@ -19,6 +19,8 @@ public:
 	virtual void OnGui() {}
 	virtual Pillar::SceneView GetView() const { return World.Camera.GetView(); }
 	virtual const char* GetHint() const { return ""; }
+	// Which way the light of the low sun goes, when the picture looks like a drawing. 0: as usual
+	virtual glm::vec3 GetSunlight() const { return glm::vec3(0.0f); }
 
 	struct
 	{

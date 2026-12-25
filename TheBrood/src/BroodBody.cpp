@@ -184,6 +184,11 @@ glm::vec3 BroodBody::GetPlace() const
 
 glm::vec3 BroodBody::GetFace() const
 {
+	return glm::mix(GetEyes(), Root.GetScene()->GetWorldPosition(m_Jaw.Entity), 0.6f);
+}
+
+glm::vec3 BroodBody::GetEyes() const
+{
 	// The bones of the lids turn around the eyes.
 	Scene& scene = *Root.GetScene();
 	return (scene.GetWorldPosition(m_Lids[0].Entity) + scene.GetWorldPosition(m_Lids[1].Entity)) * 0.5f;

@@ -29,6 +29,7 @@ public:
 	{
 		glm::vec3 Place{ 0.0f }, Normal{ 1.0f, 0.0f, 0.0f }; // The middle of the pane, and the way out of the house
 		glm::vec3 Roof{ 0.0f }; // Where her other hand holds on. 0: nowhere
+		float Aside = 0.0f;     // She stands this many metres to the right of it, so that her neck bends to the left.
 	};
 
 	void Wake(Stage& stage, MotherBody& body);
@@ -45,16 +46,19 @@ public:
 	// Her eyes. Only one of these counts, the last one.
 	void LookAhead();                        // Looks around a little by herself
 	void LookAt(const glm::vec3& place, float reach = 0.0f, float distance = 0.0f, float roll = 0.0f); // reach: 1 puts her head right in front of it
+	// Puts her head in one place, and looks at another one from there.
+	void PoseHead(const glm::vec3& head, const glm::vec3& target, float roll = 0.0f);
 	// Walks there, lowers her head to it, looks in, and after a while turns her head upside down
 	void LookInto(const Window& window);
-	bool IsLookingInto() const { return m_Window.has_value() && m_WindowTime > 0.0f; }
-	float GetWindowTime() const { return m_WindowTime; } // Seconds since her face arrived there
-	bool IsUpsideDown() const { return m_WindowTime > s_TurnsAfter; }
+	// Comes and brings her face this close to somebody. Call it in every picture with the place of their eyes. One of
+	// her hands reaches for them. After a while she turns her head upside down here too.
+	void LookClosely(const glm::vec3& eyes, float distance = 2.3f);
+	float GetCloseTime() const { return m_CloseTime; } // Seconds since her face arrived there. 0: it hasn't yet
+	bool IsUpsideDown() const { return m_CloseTime > TurnsAfter; }
 
 	float SpeedShare = 1.0f; // Slows her down, or lets her hurry
 	bool HoldsBelly = true;
-
-	static constexpr float s_WindowDistance = 11.8f; // From the window to the middle of her body
+	float TurnsAfter = 5.0f; // Seconds of looking at something close until she turns her head
 
 private:
 	struct Gait
@@ -77,13 +81,20 @@ private:
 	glm::vec3 m_Facing{ 0.0f };
 	bool m_IsThere = true;
 
-	enum class Eyes { Ahead, Place, Window } m_Eyes = Eyes::Ahead;
+	enum class Eyes { Ahead, Place, Posed, Close } m_Eyes = Eyes::Ahead;
+	glm::vec3 m_HeadPlace{ 0.0f };
 	glm::vec3 m_Place{ 0.0f };
 	float m_Reach = 0.0f, m_Distance = 0.0f, m_Roll = 0.0f;
 	float m_GlanceTime = 3.0f;
 	std::optional<glm::vec3> m_Glance;
-	std::optional<Window> m_Window;
-	float m_WindowTime = 0.0f, m_TapTime = 0.0f;
+	struct Closeup // Something that she looks at from close by
+	{
+		Window At;
+		float Distance = 2.6f;
+		bool IsSomebody = false;
+	};
+	void ComeClose();
+	std::optional<Closeup> m_Close;
+	float m_CloseTime = 0.0f, m_TapTime = 0.0f;
 	glm::vec3 m_Tap{ 0.0f };
-	static constexpr float s_TurnsAfter = 5.0f;
 };

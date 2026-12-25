@@ -3,6 +3,7 @@
 #include "Pillar/EntryPoint.h"
 #include "Platform/Environment.h"
 
+#include "ChapterLook.h"
 #include "ChapterWalk.h"
 #include "ChildBody.h"
 
@@ -138,8 +139,7 @@ public:
 			m_ShowsText = false;
 			Pillar::Application::Get().GetWindow().SetVSync(false);
 		}
-		m_Chapter = std::make_unique<ChapterWalk>();
-		ShowAsDrawing(true);
+		Play(m_Number);
 	}
 	void OnDetach() override
 	{
@@ -193,6 +193,18 @@ public:
 	}
 
 private:
+	void Play(int number)
+	{
+		m_Chapter.reset(); // The last one has to be gone first.
+		m_Number = number;
+		switch (number)
+		{
+		case 2: m_Chapter = std::make_unique<ChapterLook>(); break;
+		default: m_Chapter = std::make_unique<ChapterWalk>(); break;
+		}
+		ShowAsDrawing(true);
+	}
+
 	// Ink lines, dots in a few colours, and the light of a sundown: like the drawings that this began with
 	void ShowAsDrawing(bool on)
 	{
@@ -200,8 +212,11 @@ private:
 		stage.Effects.Gradient->SetEnabled(false);
 		stage.Effects.Stipple->SetEnabled(on);
 		stage.Effects.InkLines->SetEnabled(on);
-		if (stage.HasStreet)
-			stage.Street.SetSundownLight(on);
+		if (!stage.HasStreet)
+			return;
+		stage.Street.SetSundownLight(on);
+		if (const glm::vec3 way = m_Chapter->GetSunlight(); on && glm::length(way) > 0.0f)
+			stage.Street.Sun.GetComponent<Pillar::TransformComponent>().Rotation = glm::quatLookAt(glm::normalize(way), glm::vec3(0.0f, 1.0f, 0.0f));
 	}
 
 	std::unique_ptr<Chapter> m_Chapter;
@@ -216,11 +231,11 @@ class TheBrood : public Pillar::Application
 public:
 	TheBrood()
 	{
-		const char* room = std::getenv("BROOD_ROOM");
+		const char* room = std::getenv("BROOD_ROOM"); // "model", or the number of a chapter
 		if (room && std::string(room) == "model")
 			PushLayer(new ModelRoom());
 		else
-			PushLayer(new ChapterRoom(1));
+			PushLayer(new ChapterRoom(room ? std::max(std::atoi(room), 1) : 1));
 	}
 };
 
