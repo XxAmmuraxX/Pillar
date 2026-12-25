@@ -1270,6 +1270,9 @@ and `GetJointRotation` say where it is now.
 |-----------|-------------|
 | `CreatureComponent` | Makes a body walk on the legs below it. Each foot finds its own place |
 | `LegComponent` | Goes on every foot |
+| `NeckComponent` | Goes on the head. It stays perfectly still in the world while the body moves |
+| `ArmComponent` | Goes on a hand. It wanders about, feels for things around it, or holds on to something |
+| `SoftComponent` | Goes on a bone that swings after the body, such as a belly or loose skin |
 | `MuscleComponent` | Makes it walk with motors in its joints, and a trained brain |
 
 #### CreatureComponent and LegComponent
@@ -1302,8 +1305,31 @@ spider.GetComponent<Pillar::CreatureComponent>().Move = { 2.0f, 0.0f, 0.0f };  /
 A body with dynamic physics is held up by its feet like by springs: it dips, leans, and catches itself
 when it is pushed. Any other body is moved by the game, and the feet follow. The legs need no physics.
 
-`LegComponent` has `Rhythm` (when in the cycle it steps, below 0 Pillar decides), `LiesFlat` (turns the foot
-the way the ground leans) and `Thickness` (counts when the leg is limp or has muscles).
+| `LegComponent` | Default | Meaning |
+|---|---|---|
+| `Rhythm` | -1 | When in the cycle it steps, from 0 to 1. Below 0, Pillar decides |
+| `LiesFlat` | false | Turns the foot the way the ground leans, and keeps it from turning while it stands. For feet, not for tips |
+| `Thickness` | 0.05 | Of the leg, from the middle. Counts when it is limp or has muscles |
+| `Parts` | 0 | How many of the objects above the foot are the leg. 0: all up to the body |
+| `FootParts` | 0 | How many of those belong to a foot that lies flat |
+| `StepTime`, `StepHeight` | 0 | For legs that are slower or lift higher than the others. 0: like the others |
+| `Share` | 0 | How much of the weight it carries. 2 is twice as much as the others. 0: as much as them |
+
+**Models.** The bones of a skinned model are objects too, so it can walk on them. Its legs often begin at a bone
+of the back, and its ankles are above the soles. Say so with `Parts` and `FootParts`, and add an empty object on the
+ground below each ankle for the `LegComponent`:
+
+```cpp
+// Body > Spine1 > Spine2 > Thigh > Shin > Ankle > Sole
+auto& leg = sole.AddComponent<Pillar::LegComponent>();
+leg.Parts = 3;      // Thigh, Shin and Ankle
+leg.FootParts = 1;  // The ankle stays above the sole.
+leg.LiesFlat = true;
+```
+
+The game may bend the bones of the back while the creature walks. Its feet stay where they stand, and step when
+their hips have gone too far. Toes, which are rows of two or more bones below the ankle or the sole, bend to the ground
+by themselves and spread out in the air.
 
 #### MuscleComponent
 
@@ -1320,6 +1346,95 @@ limps on when it has lost a leg.
 
 Without a brain it does only what Pillar works out, which is enough for calm walks on six or more legs.
 Muscles take about twenty times as long as springy feet, 0.04 ms each, so use them for a few big creatures.
+
+#### NeckComponent
+
+**Header:** `Pillar/ECS/Components/Creatures/BodyPartComponents.h`
+
+Carries a head like a bird does. It stays perfectly still in the world while the body walks, sways and breathes
+below it. When the neck can't make up for that any more, the head glides to its next place, and is still again.
+Put it on the head. The objects above it are the neck, which becomes one smooth curve. `BodySystem` does the work.
+
+```cpp
+auto& neck = head.AddComponent<Pillar::NeckComponent>();
+neck.Parts = 12;                  // Bones of the neck. Without this, it takes those of the back along.
+neck.Looks = true;
+neck.LookAtUUID = window.GetUUID();
+neck.LookFrom = { 0, 0, 1 };      // The way the window looks
+neck.Reach = 1.0f;                // Go there.
+neck.Roll = glm::pi<float>();     // Upside down. The whole neck shares the twist.
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Parts` | 0 | How many of the objects above the head are the neck, up to 16. 0: all up to the body |
+| `Looks`, `LookAt`, `LookAtUUID` | false | Looks at a place in the world, or at a place seen from an object. If not, it looks ahead, as it was built |
+| `LookFrom` | 0 | The side of it that the head goes to. 0: the side where it is anyway |
+| `Reach` | 0 | 0 stays above the body and only turns, 1 goes there if the neck is long enough |
+| `Distance` | 0 | How close it gets, in metres. 0: twice the size of the head |
+| `Roll` | 0 | Turns the head around the way it looks, in radians |
+| `Stillness` | 1 | 1 is perfectly still, 0 goes along with the body |
+| `Slack` | 0.2 | How far the body may get away before the head follows. 1 is the length of the neck |
+| `GlideTime` | 0 | Seconds that a glide takes. 0: Pillar goes by the length of the neck, and of the way |
+| `Face` | 0 | Which way the face looks, seen from the head. 0: the way the body looked when it was built |
+| `HeadSize` | 0 | How far the head reaches to all sides, in metres. 0: Pillar goes by the neck |
+| `GroundMask` | all | The categories of things that it doesn't go through |
+
+The head keeps out of the ground and of walls, and the neck goes around them. When the head has been turned around and
+around, it comes back the other way before the neck is wrung out.
+
+#### ArmComponent
+
+**Header:** `Pillar/ECS/Components/Creatures/BodyPartComponents.h`
+
+Goes on a hand. The objects above it are the arm, and rows of two or more bones below it are its fingers. They bend
+to fit what the hand lies on.
+
+| `Mode` | What the hand does |
+|---|---|
+| `Rests` | Wanders about a little, close to how it was built. No two hands ever keep step |
+| `Feels` | Looks for walls, ceilings and things around it, lays its palm flat on them, and moves on |
+| `Holds` | Lays its palm on the target and stays exactly there, also while that moves |
+| `Reaches` | Stretches its fingers out to the target |
+
+```cpp
+arm.Mode = Pillar::ArmMode::Holds;   // Her hand on her belly, wherever that swings
+arm.TargetUUID = belly.GetUUID();
+arm.Target = { 0, 0, -1.2f };        // Seen from the belly
+arm.TargetNormal = { 0, 0, -1 };     // Which way its skin looks there
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Parts` | 2 | How many of the objects above the hand are the arm, up to 8. 0: all up to the body |
+| `Target`, `TargetUUID` | 0 | A place in the world, or seen from that object |
+| `TargetNormal` | 0 | Which way the surface there looks. 0: the hand stays as it comes |
+| `Grip` | 0 | How far the fingers close, from 0 to 1 |
+| `Restless` | 1 | How far it wanders, and how soon a feeling hand moves on. 0 keeps still |
+| `MoveTime` | 0 | Seconds that it takes to get somewhere. 0: Pillar goes by its length, and by the way |
+| `Palm` | 0 | Which way the palm looks, seen from the hand. 0: Pillar goes by how the fingers are bent |
+| `Thickness` | 0 | Of the hand, from its bones to the palm, in metres. 0: Pillar goes by its length |
+| `TouchMask` | all | The categories of things that it can touch |
+| `OnTouch` | none | A function that gets a `HandTouch` when a feeling hand lands, for sounds and marks. Not saved |
+
+A hand can hold another hand, also that of somebody else. Only one of the two may do that.
+
+#### SoftComponent
+
+**Header:** `Pillar/ECS/Components/Creatures/BodyPartComponents.h`
+
+Makes a bone swing after what carries it, and sag when that leans. It never drifts away from its place, looks the
+same at any frame rate, and sleeps when nothing moves. The game can still scale it, for breathing.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Firmness` | 1.5 | How quickly it swings, in swings per second. Heavy and soft things are slow |
+| `Bounce` | 0.5 | 0 settles at once, 1 goes on swinging for ever |
+| `Limit` | 0.25 | How far it gets away from its place at most, in metres |
+| `Middle` | 0 | Where its weight sits, seen from the bone. 0: the whole bone moves, such as a belly. Anything else hangs: the bone stays where it is attached, and turns |
+
+Necks, arms and soft parts are measured when the system first sees them. How they are built is how they rest, and
+metres are those of a body that isn't scaled. They work on any objects, with or without a `CreatureComponent` above.
 
 ### Character Components
 
@@ -1466,6 +1581,7 @@ Systems process entities with specific components. Use the built-in systems or c
 |--------|-------------|
 | `PhysicsSystem` | Physics for flat and 3D objects in one world, by Jolt |
 | `CreatureSystem` | Walks everything with a `CreatureComponent` |
+| `BodySystem` | Moves everything with a `NeckComponent`, an `ArmComponent` or a `SoftComponent` |
 | `MotionSystem` | Moves the bones of everything with an `AnimatorComponent` |
 | `PersonSystem` | Real bodies for everyone with a `PersonComponent`, when they are hit |
 | `AnimationSystem` | Animation playback |
@@ -1561,6 +1677,29 @@ creatures.OnUpdate(deltaTime);
 
 Creatures that stand still fall asleep and cost next to nothing. They wake up when they are pushed, when
 they should move, and when their ground moves.
+
+#### BodySystem
+
+**Header:** `Pillar/ECS/Systems/BodySystem.h`
+
+```cpp
+Pillar::BodySystem bodies(&physics);
+bodies.OnAttach(&scene);
+
+// In the game loop. What the game does to bones itself, such as breathing, comes before the physics.
+physics.OnUpdate(deltaTime);
+creatures.OnUpdate(deltaTime);
+bodies.OnUpdate(deltaTime);
+```
+
+| Function | What it does |
+|---|---|
+| `GetNeck(head)` | Whether the head glides or is still, whether it has arrived where it should look from, how sharply its neck is bent, and where it is |
+| `GetArm(hand)` | Whether it touches something, and what. Whether it is where it should be, or too short for that. Where its palm is |
+| `GetStats` | How many necks, arms and soft parts there are, and how long it all took |
+
+It only bends bones. Nothing that it moves pushes anything. A giant with 8 legs, 6 arms that feel around, a neck of
+12 bones and 20 soft parts takes 0.04 ms, and that includes its legs. `GiantSpeed` in the tests measures it.
 
 #### MotionSystem
 
@@ -2179,6 +2318,9 @@ Common 2D math utilities (distance, angle, lerp, etc.).
 | | `FeetComponent` | Feet, Reach, Share |
 | | `PersonComponent` | BrainID, HitAt, IsLimp, State |
 | **Creatures** | `CreatureComponent` | Move, Turn, IsLimp |
+| | `NeckComponent` | Looks, LookAt, Reach, Roll |
+| | `ArmComponent` | Mode, Target, TargetUUID |
+| | `SoftComponent` | Firmness, Bounce, Limit |
 | | `LegComponent` | Rhythm, LiesFlat, Thickness |
 | | `MuscleComponent` | BrainID, Strength |
 | **Gameplay** | `ParticleEmitterComponent` | EmissionRate, Shape, Speed, Lifetime |
@@ -2198,6 +2340,7 @@ Common 2D math utilities (distance, angle, lerp, etc.).
 | `MotionSystem` | Animator, Feet | Moves the bones of characters |
 | `PersonSystem` | Person, Animator, Character | Real bodies for people who are hit |
 | `CreatureSystem` | Creature, Leg, Muscle | Creatures that find their own steps |
+| `BodySystem` | Neck, Arm, Soft | Still heads, feeling hands and swinging bellies |
 | `SpriteRenderSystem` | Transform, Sprite | Batched sprite rendering |
 | `ParticleEmitterSystem` | ParticleEmitter | Particle spawning |
 | `ParticleSystem` | Particle | Particle simulation |

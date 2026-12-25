@@ -68,6 +68,7 @@ namespace PillarEditor {
         m_VelocitySystem = std::make_unique<Pillar::VelocityIntegrationSystem>();
         m_PhysicsSystem = std::make_unique<Pillar::PhysicsSystem>();
         m_CreatureSystem = std::make_unique<Pillar::CreatureSystem>(m_PhysicsSystem.get());
+        m_BodySystem = std::make_unique<Pillar::BodySystem>(m_PhysicsSystem.get());
         m_MotionSystem = std::make_unique<Pillar::MotionSystem>();
         m_PersonSystem = std::make_unique<Pillar::PersonSystem>(m_PhysicsSystem.get());
         m_BulletCollisionSystem = std::make_unique<Pillar::BulletCollisionSystem>(m_PhysicsSystem.get()); // Needs PhysicsSystem
@@ -168,6 +169,8 @@ namespace PillarEditor {
                 m_PhysicsSystem->OnUpdate(deltaTime);
             if (m_CreatureSystem)
                 m_CreatureSystem->OnUpdate(deltaTime);
+            if (m_BodySystem) // After the creatures, because necks and arms hang from bodies that walk
+                m_BodySystem->OnUpdate(deltaTime);
             if (m_MotionSystem) // After the physics, so that feet find the ground where the character is now
                 m_MotionSystem->OnUpdate(deltaTime);
 
@@ -2355,6 +2358,8 @@ namespace PillarEditor {
             m_PhysicsSystem->OnAttach(m_ActiveScene.get());
         if (m_CreatureSystem)
             m_CreatureSystem->OnAttach(m_ActiveScene.get());
+        if (m_BodySystem)
+            m_BodySystem->OnAttach(m_ActiveScene.get());
         if (m_MotionSystem)
             m_MotionSystem->OnAttach(m_ActiveScene.get());
         if (m_PersonSystem)
@@ -2403,6 +2408,8 @@ namespace PillarEditor {
             m_PersonSystem->OnDetach();
         if (m_MotionSystem)
             m_MotionSystem->OnDetach();
+        if (m_BodySystem)
+            m_BodySystem->OnDetach();
         if (m_CreatureSystem)
             m_CreatureSystem->OnDetach();
         if (m_PhysicsSystem)

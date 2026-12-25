@@ -6,6 +6,7 @@
 #include "Pillar/ECS/Systems/AnimationSystem.h"
 #include "Pillar/ECS/Systems/VelocityIntegrationSystem.h"
 #include "Pillar/ECS/Systems/PhysicsSystem.h"
+#include "Pillar/ECS/Systems/BodySystem.h"
 #include "Pillar/ECS/Systems/CreatureSystem.h"
 #include "Pillar/ECS/Systems/MotionSystem.h"
 #include "Pillar/ECS/Systems/PersonSystem.h"
@@ -111,6 +112,7 @@ namespace PillarEditor {
         AnimationLibraryManager& GetAnimationLibraryManager() { return m_AnimationLibraryManager; }
         AnimationEditorPanel& GetAnimationEditorPanel() { return *m_AnimationEditorPanel; }
         Pillar::AnimationSystem* GetAnimationSystem() { return m_AnimationSystem.get(); }
+        const Pillar::BodySystem* GetBodySystem() const { return m_BodySystem.get(); }
         float GetLastFrameTime() const { return m_LastFrameTime; }
         void OpenCreaturePanel() { m_CreaturePanel->Open(); }
         // While playing: a push against the chest, from where the camera looks
@@ -163,6 +165,7 @@ namespace PillarEditor {
         std::unique_ptr<Pillar::VelocityIntegrationSystem> m_VelocitySystem;
         std::unique_ptr<Pillar::PhysicsSystem> m_PhysicsSystem;
         std::unique_ptr<Pillar::CreatureSystem> m_CreatureSystem;
+        std::unique_ptr<Pillar::BodySystem> m_BodySystem;
         std::unique_ptr<Pillar::MotionSystem> m_MotionSystem;
         std::unique_ptr<Pillar::PersonSystem> m_PersonSystem;
         std::unique_ptr<Pillar::AudioSystem> m_AudioSystem;
