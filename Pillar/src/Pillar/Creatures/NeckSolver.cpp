@@ -6,6 +6,8 @@
 
 namespace Pillar {
 
+	static constexpr float Eagerness = 0.8f; // How much of the way to even bends it goes in one round
+
 	glm::vec3 NeckSolver::ToVector(const glm::quat& turn)
 	{
 		const float sign = turn.w < 0.0f ? -1.0f : 1.0f; // The short way round
@@ -44,19 +46,17 @@ namespace Pillar {
 			const float around = i == 0 ? m_Lengths[0] : i == m_Count ? m_Lengths[m_Count - 1] : 0.5f * (m_Lengths[i - 1] + m_Lengths[i]);
 			m_Stiffness[i] = usual / around * (i == 0 ? 2.0f : i == m_Count ? 0.6f : 1.0f);
 		}
-		for (uint32_t i = 0; i < m_Count; ++i)
-			m_Pivots[i] = m_Stiffness[i] + m_Stiffness[i + 1] - (i > 0 ? m_Stiffness[i] * m_Stiffness[i] / m_Pivots[i - 1] : 0.0f);
 	}
 
 	// Finds how far each bone turns when these torques act on them. All joints pull at their neighbours only, so
 	// that takes one way down and one way up.
-	void NeckSolver::Relax(std::array<glm::vec3, MostParts>& values) const
+	void NeckSolver::Relax(const std::array<float, MostParts>& pivots, Bones& values) const
 	{
 		for (uint32_t i = 1; i < m_Count; ++i)
-			values[i] += values[i - 1] * (m_Stiffness[i] / m_Pivots[i - 1]);
-		values[m_Count - 1] /= m_Pivots[m_Count - 1];
+			values[i] += values[i - 1] * (m_Stiffness[i] * pivots[i - 1]);
+		values[m_Count - 1] *= pivots[m_Count - 1];
 		for (uint32_t i = m_Count - 1; i-- > 0;)
-			values[i] = (values[i] + values[i + 1] * m_Stiffness[i + 1]) / m_Pivots[i];
+			values[i] = (values[i] + values[i + 1] * m_Stiffness[i + 1]) * pivots[i];
 	}
 
 	void NeckSolver::Place(float size, Pose& pose) const
@@ -71,6 +71,7 @@ namespace Pillar {
 		const glm::vec3 way = ToVector(head * glm::conjugate(trunk));
 		for (uint32_t i = 0; i < m_Count; ++i)
 			pose.Turns[i] = glm::normalize(FromVector(way * ((i + 1.0f) / (m_Count + 1.0f))) * trunk);
+		pose.Tension.fill(0.0f);
 		Place(1.0f, pose);
 	}
 
@@ -124,14 +125,19 @@ namespace Pillar {
 				continue;
 			}
 
-			std::array<glm::vec3, MostParts> even; // The turns that would make all bends even, if nothing held the end
+			// All springs together. What is under tension is also held by the pull, or it would swing around its place.
+			std::array<float, MostParts> pivots;
 			for (uint32_t i = 0; i < m_Count; ++i)
-				even[i] = bends[i + 1] * m_Stiffness[i + 1] - bends[i] * m_Stiffness[i];
-			Relax(even);
+				pivots[i] = 1.0f / (m_Stiffness[i] + m_Stiffness[i + 1] + pose.Tension[i] - (i > 0 ? m_Stiffness[i] * m_Stiffness[i] * pivots[i - 1] : 0.0f));
+
+			Bones even; // The turns that would make all bends even, if nothing held the end
+			for (uint32_t i = 0; i < m_Count; ++i)
+				even[i] = (bends[i + 1] * m_Stiffness[i + 1] - bends[i] * m_Stiffness[i]) * Eagerness;
+			Relax(pivots, even);
 
 			// How the end and the joints at walls move when a bone turns, and which turns move them with the least effort
 			uint32_t rows = 3 + wallCount;
-			std::array<std::array<glm::vec3, MostParts>, MostRows> moves, efforts;
+			std::array<Bones, MostRows> moves, efforts;
 			std::array<float, MostRows> wanted;
 			std::array<uint32_t, MostRows> kinds;
 			for (uint32_t row = 0; row < rows; ++row)
@@ -147,7 +153,7 @@ namespace Pillar {
 				for (uint32_t i = 0; i < m_Count; ++i)
 					moves[row][i] = i < last ? glm::cross(pose.Turns[i] * m_Ways[i], way) * (m_Lengths[i] * size) : glm::vec3(0.0f);
 				efforts[row] = moves[row];
-				Relax(efforts[row]);
+				Relax(pivots, efforts[row]);
 				wanted[row] = isWall ? walls[row - 3].Height - glm::dot(walls[row - 3].Normal, pose.Points[last]) : missing[row];
 				for (uint32_t i = 0; i < m_Count; ++i)
 					wanted[row] -= glm::dot(moves[row][i], even[i]);
@@ -171,7 +177,7 @@ namespace Pillar {
 					most = std::max(most, table[a][a]);
 				}
 				for (uint32_t a = 0; a < rows; ++a)
-					table[a][a] += most * (kinds[a] >= 3 ? 1e-3f : 1e-6f) + 1e-12f;
+					table[a][a] += most * (kinds[a] >= 3 ? 2e-5f : 1e-6f) + 1e-12f;
 				for (uint32_t a = 0; a < rows; ++a)
 					for (uint32_t b = a + 1; b < rows; ++b)
 					{
@@ -198,6 +204,15 @@ namespace Pillar {
 				for (uint32_t a = worst; a + 1 < rows; ++a)
 					kinds[a] = kinds[a + 1];
 				--rows;
+			}
+
+			for (uint32_t i = 0; i < m_Count; ++i)
+			{
+				glm::vec3 force(pull[0], pull[1], pull[2]);
+				for (uint32_t row = 3; row < rows; ++row)
+					if (i < walls[kinds[row] - 3].Joint)
+						force += walls[kinds[row] - 3].Normal * pull[row];
+				pose.Tension[i] = std::max(glm::dot(force, pose.Turns[i] * m_Ways[i]) * m_Lengths[i] * size, 0.0f);
 			}
 
 			float furthest = 0.0f;

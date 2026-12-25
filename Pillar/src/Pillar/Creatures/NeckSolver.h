@@ -31,6 +31,7 @@ namespace Pillar {
 			std::array<glm::vec3, MostParts + 1> Points{}; // All joints, seen from the first one
 			float Strain = 0.0f;                           // The sharpest bend between two bones, in radians
 			glm::vec3 Winding{ 0.0f };                     // How far the head is turned compared to the trunk. Can be more than half a turn
+			std::array<float, MostParts> Tension{};        // How hard each bone is pulled, for the next picture
 		};
 
 		NeckSolver() = default;
@@ -55,12 +56,12 @@ namespace Pillar {
 
 	private:
 		void Place(float size, Pose& pose) const;
-		void Relax(std::array<glm::vec3, MostParts>& values) const;
+		using Bones = std::array<glm::vec3, MostParts>;
+		void Relax(const std::array<float, MostParts>& pivots, Bones& values) const;
 
 		std::array<glm::vec3, MostParts> m_Ways{};
 		std::array<float, MostParts> m_Lengths{};
 		std::array<float, MostParts + 1> m_Stiffness{}; // Of the joint before each bone, and the one at the head
-		std::array<float, MostParts> m_Pivots{};        // The matrix of all springs, taken apart in advance
 		uint32_t m_Count = 0;
 		float m_Length = 0.0f;
 		glm::vec3 m_End{ 0.0f };
