@@ -238,6 +238,8 @@ namespace {
     {
         GrayscaleEffect().Init();
         GrainGradientEffect().Init();
+        InkLinesEffect().Init();
+        StippleEffect().Init();
         ThresholdEffect().Init();
         VignetteEffect().Init();
         ChromaticAberrationEffect().Init();

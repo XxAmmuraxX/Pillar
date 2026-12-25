@@ -410,6 +410,9 @@ namespace PillarEditor {
         {
             Label("Glassy", "0 fades everything with alpha, like paint on a window.\n1 is like glass, water or wet skin: highlights stay strong,\nand edges hide more of what is behind them.");
             done(ImGui::SliderFloat("##Glassy", &data.Glassy, 0.0f, 1.0f, "%.2f"));
+            Label("Counts as solid", "For what is drawn later: ink lines go around it and not around\nwhat is inside, and sprites behind it are hidden.");
+            if (ImGui::Checkbox("##SolidDepth", &data.SolidDepth))
+                changed = finished = true;
         }
         combo("Light", "##Shading", data.Shading, "Lit\0Unlit\0", "Unlit shows the colour whatever the light");
         Label("Two-sided", "Also draw the back of each triangle, such as for leaves and flags");

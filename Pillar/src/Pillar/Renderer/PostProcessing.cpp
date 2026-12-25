@@ -1,14 +1,21 @@
 #include "PostProcessing.h"
 #include "Pillar/Renderer/Renderer.h"
+#include "Pillar/Renderer/Renderer3D.h"
 #include "Pillar/Renderer/EmbeddedShaders.h"
+#include "Pillar/Renderer/Texture.h"
 #include "Pillar/Logger.h"
 #include <algorithm>
+#include <cmath>
+#include <numeric>
+#include <random>
 
 namespace Pillar {
 
     namespace {
 
         const DescriptorSetLayout InputLayout{ { 0, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+        const DescriptorSetLayout InputAndDepthLayout{ { 0, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                                       { 1, DescriptorType::SampledTexture, ShaderStage::Fragment } };
 
         // Push-constant structs mirror the std140 parameter blocks in EmbeddedShaders.h.
         struct alignas(16) GrayscaleParams
@@ -23,6 +30,26 @@ namespace Pillar {
             float GrainSize;
             float Exposure;
             std::array<glm::vec4, 7> Stops;
+        };
+
+        struct alignas(16) StippleParams
+        {
+            float Intensity;
+            float Exposure;
+            float Contrast;
+            float Strength;
+            float DotSize;
+            float Cool;
+            float Warm;
+        };
+
+        struct alignas(16) InkLinesParams
+        {
+            glm::mat4 ToWorld;
+            glm::vec4 Camera;
+            glm::vec4 Lines;
+            glm::vec4 Ink;
+            glm::vec4 World;
         };
 
         struct alignas(16) ThresholdParams
@@ -45,10 +72,66 @@ namespace Pillar {
             float Offset;
         };
 
+        const DescriptorSetLayout StippleLayout{ { 0, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                                 { 1, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+        constexpr int DotPixels = 256; // On a side
+
+        // Each pixel becomes the average of those around it. What leaves on one side comes back on the
+        // other, so that the image can be repeated.
+        std::vector<float> Blur(const std::vector<float>& image, float radius)
+        {
+            const int reach = static_cast<int>(std::ceil(3.0f * radius));
+            std::vector<float> weights;
+            for (int i = -reach; i <= reach; ++i)
+                weights.push_back(std::exp(-0.5f * i * i / (radius * radius)));
+            const float sum = std::accumulate(weights.begin(), weights.end(), 0.0f);
+            std::vector<float> rows(image.size()), result(image.size());
+            for (const bool down : { false, true })
+                for (int y = 0; y < DotPixels; ++y)
+                    for (int x = 0; x < DotPixels; ++x)
+                    {
+                        float value = 0.0f;
+                        for (int i = -reach; i <= reach; ++i)
+                            value += weights[i + reach] * (down ? rows[((y + i) & (DotPixels - 1)) * DotPixels + x] : image[y * DotPixels + ((x + i) & (DotPixels - 1))]);
+                        (down ? result : rows)[y * DotPixels + x] = value / sum;
+                    }
+            return result;
+        }
+
+        // Noise of which only the details of one size are left, which look like short worms. Then every
+        // value from 0 to 255 gets as many pixels as any other.
+        std::vector<uint32_t> CreateDots()
+        {
+            std::mt19937 random(3); // The same numbers on every computer
+            std::vector<float> dots(DotPixels * DotPixels);
+            for (float& dot : dots)
+                dot = static_cast<float>(random() / 4294967295.0 - 0.5);
+            for (int round = 0; round < 2; ++round)
+            {
+                const auto fine = Blur(dots, 0.75f), coarse = Blur(dots, 2.0f);
+                float squares = 0.0f;
+                for (size_t i = 0; i < dots.size(); ++i)
+                {
+                    dots[i] = fine[i] - coarse[i];
+                    squares += dots[i] * dots[i];
+                }
+                // Between the rounds, strong dots become weaker. That spreads them more evenly.
+                if (round == 0)
+                    for (float& dot : dots)
+                        dot = std::tanh(1.2f * dot / std::sqrt(squares / dots.size()));
+            }
+            std::vector<uint32_t> order(dots.size()), pixels(dots.size());
+            std::iota(order.begin(), order.end(), 0u);
+            std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return dots[a] < dots[b]; });
+            for (size_t i = 0; i < order.size(); ++i)
+                pixels[order[i]] = 0xff000000u | static_cast<uint32_t>(i * 256 / order.size()) * 0x010101u;
+            return pixels;
+        }
+
     }
 
     std::shared_ptr<Pipeline> PostProcessEffect::CreateFullscreenPipeline(const std::shared_ptr<Shader>& shader, const std::string& debugName,
-                                                                          uint32_t pushConstantSize)
+                                                                          uint32_t pushConstantSize, bool usesDepth, const DescriptorSetLayout& own)
     {
         if (!shader)
         {
@@ -59,7 +142,9 @@ namespace Pillar {
         PipelineSpecification spec;
         spec.DebugName = debugName;
         spec.ShaderProgram = shader;
-        spec.Layout.Sets = { InputLayout };
+        spec.Layout.Sets = { usesDepth ? InputAndDepthLayout : InputLayout };
+        if (!own.GetBindings().empty())
+            spec.Layout.Sets.push_back(own);
         if (pushConstantSize)
             spec.Layout.PushConstants = { pushConstantSize, ShaderStage::Fragment };
         spec.VertexLayout = {
@@ -124,6 +209,139 @@ namespace Pillar {
         for (size_t i = 0; i < params.Stops.size(); ++i)
             params.Stops[i] = glm::vec4(m_Palette.Stops[i], 1.0f);
         cmd.SetPushConstants(params);
+        DrawFullscreen(cmd);
+    }
+
+    // ========================================================================
+    // InkLinesEffect
+    // ========================================================================
+
+    InkLinesEffect::~InkLinesEffect() = default;
+
+    void InkLinesEffect::Init()
+    {
+        m_Pipeline = CreateFullscreenPipeline(
+            Shader::Create(EmbeddedShaders::FullscreenVertex, EmbeddedShaders::InkLinesFragment),
+            "InkLinesEffect", sizeof(InkLinesParams), true);
+
+        if (m_Pipeline)
+            PIL_CORE_INFO("PostProcessing: InkLinesEffect initialized");
+    }
+
+    void InkLinesEffect::SetView(const SceneView& view)
+    {
+        const glm::mat4& projection = view.Projection;
+        const float height = 2.0f / std::abs(projection[1][1]); // Of what the camera sees, at a distance of 1
+        const bool perspective = view.IsPerspective();
+        m_ToWorld = glm::inverse(view.GetViewProjection());
+        m_Camera = perspective ? glm::vec4(1.0f / projection[3][2], projection[2][2] / projection[3][2], height, 0.0f)
+                               : glm::vec4(1.0f, 0.0f, 0.0f, std::abs(projection[2][2]) * height);
+        m_World = { height, perspective, 0.0f, 0.0f };
+    }
+
+    void InkLinesEffect::Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)
+    {
+        if (!IsEnabled() || !m_Pipeline)
+            return;
+
+        cmd.BindPipeline(*m_Pipeline);
+        cmd.BindDescriptorSet(0, input);
+        cmd.SetPushConstants(InkLinesParams{ m_ToWorld, m_Camera,
+            glm::vec4(m_Thickness, m_World.y / m_HalfDistance, m_Folds, m_Unevenness), glm::vec4(m_Color, GetIntensity()), m_World });
+        DrawFullscreen(cmd);
+    }
+
+    // ========================================================================
+    // StippleEffect
+    // ========================================================================
+
+    StippleLook StippleLook::Sundown()
+    {
+        const auto color = [](int red, int green, int blue) { return glm::vec3(red, green, blue) / 255.0f; };
+        StippleLook look;
+        look.Inks = { { { 0.0f, color(27, 12, 56), color(26, 13, 52), color(23, 10, 48) },
+                        { 0.13f, color(48, 40, 135), color(62, 34, 102), color(64, 34, 80) },
+                        { 0.27f, color(18, 88, 220), color(98, 60, 156), color(134, 58, 90) },
+                        { 0.39f, color(92, 104, 205), color(152, 86, 156), color(194, 78, 68) },
+                        { 0.51f, color(176, 126, 150), color(224, 112, 104), color(238, 110, 26) },
+                        { 0.66f, color(236, 164, 92), color(248, 158, 52), color(255, 162, 10) },
+                        { 0.92f, color(254, 240, 175), color(254, 240, 168), color(254, 240, 160) } } };
+        look.Contrast = 0.7f;
+        return look;
+    }
+
+    StippleEffect::~StippleEffect() = default;
+
+    void StippleEffect::Init()
+    {
+        m_Pipeline = CreateFullscreenPipeline(
+            Shader::Create(EmbeddedShaders::FullscreenVertex, EmbeddedShaders::StippleFragment),
+            "StippleEffect", sizeof(StippleParams), false, StippleLayout);
+        if (!m_Pipeline)
+            return;
+
+        static const std::vector<uint32_t> dots = CreateDots();
+        TextureSettings settings;
+        settings.Magnification = TextureFilter::Linear;
+        m_Dots = Texture2D::Create(DotPixels, DotPixels, settings);
+        if (m_Dots)
+            m_Dots->SetData(dots.data(), static_cast<uint32_t>(dots.size() * sizeof(uint32_t)));
+        MixInks();
+        PIL_CORE_INFO("PostProcessing: StippleEffect initialized");
+    }
+
+    void StippleEffect::SetLook(const StippleLook& look)
+    {
+        // So that a game can fade the exposure without a new texture for every picture
+        const bool sameInks = std::equal(look.Inks.begin(), look.Inks.end(), m_Look.Inks.begin(), [](const StippleLook::Ink& a, const StippleLook::Ink& b) {
+            return a.Brightness == b.Brightness && a.Cool == b.Cool && a.Neutral == b.Neutral && a.Warm == b.Warm;
+        });
+        m_Look = look;
+        if (!sameInks)
+            MixInks();
+    }
+
+    // Puts the inks into a texture, so that the shader finds the right mixture in one step.
+    void StippleEffect::MixInks()
+    {
+        if (!m_Pipeline)
+            return;
+        constexpr int width = 256;
+        std::vector<uint8_t> pixels;
+        for (const auto ink : { &StippleLook::Ink::Cool, &StippleLook::Ink::Neutral, &StippleLook::Ink::Warm })
+            for (int x = 0; x < width; ++x)
+            {
+                const float brightness = x / float(width - 1);
+                size_t next = 0;
+                while (next < m_Look.Inks.size() && m_Look.Inks[next].Brightness <= brightness)
+                    ++next;
+                const auto &from = m_Look.Inks[next > 0 ? next - 1 : 0], &to = m_Look.Inks[std::min(next, m_Look.Inks.size() - 1)];
+                const float length = to.Brightness - from.Brightness;
+                const glm::vec3 color = glm::mix(from.*ink, to.*ink, length > 0.0f ? (brightness - from.Brightness) / length : 0.0f);
+                for (int i = 0; i < 3; ++i)
+                    pixels.push_back(static_cast<uint8_t>(glm::clamp(color[i], 0.0f, 1.0f) * 255.0f + 0.5f));
+                pixels.push_back(255);
+            }
+        TextureSettings settings;
+        settings.Magnification = TextureFilter::Linear;
+        // A new one each time, because the GPU may still be reading the last one.
+        const auto inks = Texture2D::Create(width, 3, settings);
+        if (!inks || !m_Dots)
+            return;
+        inks->SetData(pixels.data(), static_cast<uint32_t>(pixels.size()));
+        m_Textures = DescriptorSet::Create(StippleLayout, { DescriptorWrite::Sampled(0, m_Dots), DescriptorWrite::Sampled(1, inks) });
+    }
+
+    void StippleEffect::Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)
+    {
+        if (!IsEnabled() || !m_Pipeline || !m_Textures)
+            return;
+
+        cmd.BindPipeline(*m_Pipeline);
+        cmd.BindDescriptorSet(0, input);
+        cmd.BindDescriptorSet(1, m_Textures);
+        cmd.SetPushConstants(StippleParams{ GetIntensity(), m_Look.Exposure, m_Look.Contrast, m_Look.Dots,
+                                            std::max(m_Look.DotSize, 0.01f), m_Look.Cool, std::max(m_Look.Warm, m_Look.Cool + 0.001f) });
         DrawFullscreen(cmd);
     }
 
@@ -311,9 +529,10 @@ namespace Pillar {
         if (!inputFramebuffer || !m_Enabled || !m_Commands)
             return;
 
+        const bool hasDepth = inputFramebuffer->GetSpecification().Attachments.DepthStencil != RenderFormat::None;
         std::vector<PostProcessEffect*> effects;
         for (const auto& effect : m_Effects)
-            if (effect->IsEnabled())
+            if (effect->IsEnabled() && (hasDepth || !effect->UsesDepth()))
                 effects.push_back(effect.get());
         if (effects.empty())
             effects.push_back(m_Copy.get());
@@ -342,7 +561,10 @@ namespace Pillar {
             pass.ClearDepth = pass.ClearStencil = pass.DiscardDepth = outputFB != nullptr;
             cmd.BeginRenderPass(pass);
 
-            auto input = DescriptorSet::Create(InputLayout, { DescriptorWrite::ColorAttachment(0, currentInput) });
+            std::vector<DescriptorWrite> writes{ DescriptorWrite::ColorAttachment(0, currentInput) };
+            if (effects[i]->UsesDepth())
+                writes.push_back(DescriptorWrite::DepthAttachment(1, inputFramebuffer));
+            auto input = DescriptorSet::Create(effects[i]->UsesDepth() ? InputAndDepthLayout : InputLayout, std::move(writes));
             cmd.BindVertexBuffer(*m_QuadVertices);
             cmd.BindIndexBuffer(*m_QuadIndices);
 

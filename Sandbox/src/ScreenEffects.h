@@ -21,7 +21,7 @@ public:
     {
         m_Stack.Init(16, 16); // It takes the size of the picture later.
         for (const std::shared_ptr<Pillar::PostProcessEffect>& effect :
-             std::initializer_list<std::shared_ptr<Pillar::PostProcessEffect>>{ Backdrop, Gradient, Threshold, Grayscale, Fringes, Vignette })
+             std::initializer_list<std::shared_ptr<Pillar::PostProcessEffect>>{ Backdrop, InkLines, Gradient, Stipple, Threshold, Grayscale, Fringes, Vignette })
         {
             m_Stack.AddEffect(effect);
             effect->SetEnabled(false);
@@ -54,13 +54,67 @@ public:
             return;
         pass.Target = m_Picture.get();
         SceneRenderer::Render(scene, view, pass);
+        InkLines->SetView(view);
         m_Stack.Process(m_Picture);
+    }
+
+    // Switches one of the two prints on or off. One over the other would only show the last one.
+    void SwitchPrint(const Pillar::PostProcessEffect& print)
+    {
+        const bool stipple = &print == Stipple.get() && !Stipple->IsEnabled();
+        const bool gradient = &print == Gradient.get() && !Gradient->IsEnabled();
+        Stipple->SetEnabled(stipple);
+        Gradient->SetEnabled(gradient);
     }
 
     // Inside a window of ImGui. The backdrop is up to the caller.
     void DrawControls()
     {
         using namespace Pillar;
+        if (Toggle("Ink lines (L)", *InkLines))
+        {
+            float thickness = InkLines->GetThickness(), distance = InkLines->GetHalfDistance();
+            float folds = InkLines->GetFolds(), unevenness = InkLines->GetUnevenness();
+            glm::vec3 color = InkLines->GetColor();
+            if (ImGui::SliderFloat("Thickness", &thickness, 0.5f, 10.0f, "%.1f pixels"))
+                InkLines->SetThickness(thickness);
+            if (ImGui::SliderFloat("Half as thick", &distance, 2.0f, 300.0f, "%.0f m away", ImGuiSliderFlags_Logarithmic))
+                InkLines->SetHalfDistance(distance);
+            if (ImGui::SliderFloat("Folds", &folds, 0.0f, 1.0f, "%.2f"))
+                InkLines->SetFolds(folds);
+            if (ImGui::SliderFloat("Unevenness", &unevenness, 0.0f, 1.0f, "%.2f"))
+                InkLines->SetUnevenness(unevenness);
+            if (ImGui::ColorEdit3("Ink", &color.x, ImGuiColorEditFlags_DisplayHex))
+                InkLines->SetColor(color);
+        }
+        const bool stippled = Stipple->IsEnabled(), printed = Gradient->IsEnabled();
+        if (Toggle("Print in dots (P)", *Stipple))
+        {
+            StippleLook look = Stipple->GetLook();
+            bool changed = false;
+            const auto inks = [&](const char* name, glm::vec3 StippleLook::Ink::* ink) {
+                ImGui::PushID(name);
+                for (size_t i = 0; i < look.Inks.size(); ++i)
+                {
+                    ImGui::PushID(static_cast<int>(i));
+                    changed |= ImGui::ColorEdit3("##ink", &(look.Inks[i].*ink).x, ImGuiColorEditFlags_NoInputs);
+                    ImGui::PopID();
+                    ImGui::SameLine();
+                }
+                ImGui::PopID();
+                ImGui::TextUnformatted(name);
+            };
+            inks("cool", &StippleLook::Ink::Cool);
+            inks("grey", &StippleLook::Ink::Neutral);
+            inks("warm", &StippleLook::Ink::Warm);
+            changed |= ImGui::SliderFloat("Brightness", &look.Exposure, 0.4f, 1.8f, "%.2f");
+            changed |= ImGui::SliderFloat("Contrast", &look.Contrast, 0.0f, 2.0f, "%.2f");
+            changed |= ImGui::SliderFloat("Dots", &look.Dots, 0.0f, 2.0f, "%.2f");
+            changed |= ImGui::SliderFloat("Size of the dots", &look.DotSize, 0.5f, 4.0f, "%.1f");
+            changed |= ImGui::DragFloatRange2("Cool to warm", &look.Cool, &look.Warm, 0.01f, -1.0f, 1.0f, "%.2f");
+            if (changed)
+                Stipple->SetLook(look);
+        }
         if (Toggle("Print in a few inks (G)", *Gradient))
         {
             GrainGradientPalette palette = Gradient->GetPalette();
@@ -82,9 +136,13 @@ public:
                 Gradient->SetGrain(grain);
             if (ImGui::SliderFloat("Grain size", &size, 1.0f, 5.0f, "%.1f pixels"))
                 Gradient->SetGrainSize(size);
-            if (ImGui::SliderFloat("Brightness", &exposure, 0.4f, 1.8f, "%.2f"))
+            if (ImGui::SliderFloat("Brightness##gradient", &exposure, 0.4f, 1.8f, "%.2f"))
                 Gradient->SetExposure(exposure);
         }
+        if (stippled && Gradient->IsEnabled())
+            Stipple->SetEnabled(false);
+        else if (printed && Stipple->IsEnabled())
+            Gradient->SetEnabled(false);
         if (Toggle("Three colours (T)", *Threshold))
         {
             ThresholdPalette colors = Threshold->GetPalette();
@@ -109,6 +167,13 @@ public:
     // The colours and sliders, not which effects are on.
     void ResetLook()
     {
+        const Pillar::InkLinesEffect lines;
+        InkLines->SetThickness(lines.GetThickness());
+        InkLines->SetHalfDistance(lines.GetHalfDistance());
+        InkLines->SetFolds(lines.GetFolds());
+        InkLines->SetUnevenness(lines.GetUnevenness());
+        InkLines->SetColor(lines.GetColor());
+        Stipple->SetLook(Pillar::StippleLook::Sundown());
         const Pillar::GrainGradientEffect gradient;
         Gradient->SetPalette(gradient.GetPalette());
         Gradient->SetGrain(gradient.GetGrain());
@@ -123,7 +188,9 @@ public:
 
     // In the order they are applied.
     const std::shared_ptr<SunsetBackdrop> Backdrop = std::make_shared<SunsetBackdrop>();
+    const std::shared_ptr<Pillar::InkLinesEffect> InkLines = std::make_shared<Pillar::InkLinesEffect>();
     const std::shared_ptr<Pillar::GrainGradientEffect> Gradient = std::make_shared<Pillar::GrainGradientEffect>();
+    const std::shared_ptr<Pillar::StippleEffect> Stipple = std::make_shared<Pillar::StippleEffect>();
     const std::shared_ptr<Pillar::ThresholdEffect> Threshold = std::make_shared<Pillar::ThresholdEffect>();
     const std::shared_ptr<Pillar::GrayscaleEffect> Grayscale = std::make_shared<Pillar::GrayscaleEffect>();
     const std::shared_ptr<Pillar::ChromaticAberrationEffect> Fringes = std::make_shared<Pillar::ChromaticAberrationEffect>();

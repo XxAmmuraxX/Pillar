@@ -12,6 +12,7 @@
 #include "Pillar/Renderer/Material.h"
 #include "Pillar/Utils/AssetManager.h"
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -44,13 +45,44 @@ public:
             Entity entity(handle, &scene);
             if (entity.HasComponent<DirectionalLightComponent>() && entity.GetComponent<TagComponent>().Tag == "Last light")
                 Sun = entity;
+            if (entity.HasComponent<DirectionalLightComponent>() && entity.GetComponent<TagComponent>().Tag == "Rim")
+                m_Rim = entity;
             if (!IsPartOf(entity, street) || !entity.HasComponent<MeshRendererComponent>())
                 continue;
             m_Street.push_back(entity);
             if (entity.GetComponent<TagComponent>().Tag == "Road | Puddles")
                 MakeRoad(entity);
         }
-        return static_cast<bool>(Sun);
+        if (!Sun || !m_Rim)
+            return false;
+        m_ModelLight = { Take(Sun), Take(m_Rim) };
+        return true;
+    }
+
+    // Light for a print in the colours of a sundown (see StippleLook::Sundown): a low orange sun from
+    // the left, blue light from behind on the right, and violet shadows. Switched off, everything has the
+    // light of the model again.
+    void SetSundownLight(bool on)
+    {
+        if (on == m_HasSundownLight)
+            return;
+        m_HasSundownLight = on;
+        if (!on)
+        {
+            Give(Sun, m_ModelLight[0]);
+            Give(m_Rim, m_ModelLight[1]);
+            return;
+        }
+        const auto light = [](Light old, const glm::vec3& direction, const glm::vec3& color, float intensity) {
+            old.Rotation = glm::quatLookAt(glm::normalize(direction), glm::vec3(0.0f, 1.0f, 0.0f));
+            old.Component.Color = color;
+            old.Component.Intensity = intensity;
+            old.Component.AmbientColor = { 0.6f, 0.45f, 1.0f };
+            old.Component.AmbientIntensity = 0.25f;
+            return old;
+        };
+        Give(Sun, light(m_ModelLight[0], { 0.8f, -0.32f, 0.42f }, { 1.0f, 0.74f, 0.42f }, 3.0f));
+        Give(m_Rim, light(m_ModelLight[1], { -0.6f, -0.6f, 0.35f }, { 0.1f, 0.35f, 1.0f }, 2.0f));
     }
 
     // Gives everything a shape for the physics, but leaves, what is only painted far away, and the road.
@@ -80,6 +112,21 @@ public:
     std::vector<Pillar::Entity> Models; // The street is the last one.
 
 private:
+    struct Light
+    {
+        Pillar::DirectionalLightComponent Component;
+        glm::quat Rotation;
+    };
+    static Light Take(Pillar::Entity entity)
+    {
+        return { entity.GetComponent<Pillar::DirectionalLightComponent>(), entity.GetComponent<Pillar::TransformComponent>().Rotation };
+    }
+    static void Give(Pillar::Entity entity, const Light& light)
+    {
+        entity.GetComponent<Pillar::DirectionalLightComponent>() = light.Component;
+        entity.GetComponent<Pillar::TransformComponent>().Rotation = light.Rotation;
+    }
+
     static bool IsPartOf(Pillar::Entity entity, const Pillar::Entity& parent)
     {
         while (entity && entity != parent)
@@ -104,4 +151,7 @@ private:
     }
 
     std::vector<Pillar::Entity> m_Street;
+    Pillar::Entity m_Rim;
+    std::array<Light, 2> m_ModelLight; // Of the sun and of the rim light
+    bool m_HasSundownLight = false;
 };

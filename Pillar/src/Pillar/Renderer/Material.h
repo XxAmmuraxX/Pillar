@@ -74,6 +74,9 @@ namespace Pillar {
         // glass, water or a wet skin: highlights stay strong however clear it is, and where the
         // surface is seen at a flat angle, it hides more of what is behind it.
         float Glassy = 0.0f;
+        // SeeThrough only: counts as solid for everything that is drawn after the meshes. Ink lines go
+        // around it and not around what is inside, and sprites behind it are hidden.
+        bool SolidDepth = false;
 
         // Repeats and shifts every texture of the material.
         glm::vec2 TexCoordScale{ 1.0f };

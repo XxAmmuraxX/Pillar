@@ -31,6 +31,7 @@ namespace {
         data.TranslucencyDepth = 0.4f;
         data.Thinness = 0.55f;
         data.Glassy = 0.85f;
+        data.SolidDepth = true;
         data.Emissive = { 0.8f, 0.9f, 1.0f };
         data.EmissiveStrength = 4.0f;
         data.EmissiveTexture = Add("wood_e.png", 4);
@@ -61,6 +62,7 @@ namespace {
         EXPECT_EQ(loaded->TranslucencyDepth, data.TranslucencyDepth);
         EXPECT_EQ(loaded->Thinness, data.Thinness);
         EXPECT_EQ(loaded->Glassy, data.Glassy);
+        EXPECT_EQ(loaded->SolidDepth, data.SolidDepth);
         EXPECT_EQ(loaded->Emissive, data.Emissive);
         EXPECT_EQ(loaded->EmissiveStrength, data.EmissiveStrength);
         EXPECT_EQ(loaded->EmissiveTexture, data.EmissiveTexture);

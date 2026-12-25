@@ -23,7 +23,7 @@ public:
         m_Ready = m_Street.Load(*m_Scene);
         m_Effects.Init();
         Reset();
-        PIL_INFO("Matriarch: F1 panel, G print, T three colours, H street, arrows turn, W/S nearer and farther, R reset, Esc close");
+        PIL_INFO("Matriarch: F1 panel, P print in dots, L ink lines, G smooth print, T three colours, H street, arrows turn, W/S nearer and farther, R reset, Esc close");
     }
 
     void OnDetach() override
@@ -43,6 +43,7 @@ public:
         if (width == 0.0f || height == 0.0f)
             return;
         const Pillar::SceneView view = GetView(m_Yaw, m_Pitch, m_Distance, width / height);
+        m_Street.SetSundownLight(m_Effects.Stipple->IsEnabled());
         m_Effects.Backdrop->SetView(view, m_ShowStreet);
         m_Effects.Render(*m_Scene, view, glm::vec4(0.0f));
     }
@@ -94,8 +95,12 @@ private:
             Pillar::Application::Get().Close();
         if (Input::IsKeyJustPressed(PIL_KEY_F1))
             m_ShowPanel = !m_ShowPanel;
+        if (Input::IsKeyJustPressed(PIL_KEY_L))
+            m_Effects.InkLines->SetEnabled(!m_Effects.InkLines->IsEnabled());
+        if (Input::IsKeyJustPressed(PIL_KEY_P))
+            m_Effects.SwitchPrint(*m_Effects.Stipple);
         if (Input::IsKeyJustPressed(PIL_KEY_G))
-            m_Effects.Gradient->SetEnabled(!m_Effects.Gradient->IsEnabled());
+            m_Effects.SwitchPrint(*m_Effects.Gradient);
         if (Input::IsKeyJustPressed(PIL_KEY_T))
             m_Effects.Threshold->SetEnabled(!m_Effects.Threshold->IsEnabled());
         if (Input::IsKeyJustPressed(PIL_KEY_H))
@@ -117,7 +122,9 @@ private:
         m_Street.ShowStreet(m_ShowStreet = true);
         m_Effects.ResetLook();
         m_Effects.Backdrop->SetEnabled(true);
-        m_Effects.Gradient->SetEnabled(true);
+        m_Effects.InkLines->SetEnabled(true);
+        m_Effects.Stipple->SetEnabled(true);
+        m_Effects.Gradient->SetEnabled(false);
     }
 
     std::unique_ptr<Pillar::Scene> m_Scene;

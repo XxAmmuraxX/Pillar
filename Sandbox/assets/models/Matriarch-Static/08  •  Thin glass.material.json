@@ -26,6 +26,7 @@
   "emissiveStrength": 1.0,
   "emissiveTexture": "0000000000000000",
   "emissiveTexturePath": "",
+  "solidDepth": true,
   "alphaCutoff": 0.5,
   "texCoordScale": [
     1.0,
