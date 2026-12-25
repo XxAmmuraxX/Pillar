@@ -49,6 +49,7 @@ public:
 		float EyeHeight = 1.4f, Tilt = 0.0f;
 	};
 	void Hold(const std::optional<Posture>& posture) { m_Posture = posture; }
+	bool OnlyHead = false; // While it stares, its body doesn't turn along.
 	void Jerk(float strength) { m_Jerk = strength; } // Its body jumps, such as when it coughs.
 
 	float Energy = 1.0f; // How quickly everything happens

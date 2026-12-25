@@ -13,7 +13,7 @@ public:
 	{
 		Stage& stage = *World.Level;
 		stage.LoadStreet();
-		if (m_Mother.Load(stage.Level, { 4.5f, 0.0f, -32.0f }, glm::radians(148.0f)))
+		if (m_Mother.Load(stage.Level, { 1.0f, 0.0f, -35.0f }, glm::radians(120.0f)))
 		{
 			m_Mother.Wake();
 			m_Mind.Wake(stage, m_Mother);

@@ -61,7 +61,8 @@ void Finale::Gather(const glm::vec3& you)
 		mind.Hold({});
 		if (HasNoticed())
 		{
-			// All at once
+			// All at once, and nothing but their heads
+			mind.OnlyHead = true;
 			mind.Watch(you);
 			mind.SetMode(ChildMode::Stares);
 			continue;

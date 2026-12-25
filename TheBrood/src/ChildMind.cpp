@@ -119,7 +119,7 @@ void ChildMind::Update(float dt)
 	case ChildMode::Stares:
 		// Its body goes along with its head, but its legs only fold so far.
 		walk.Height += ((m_Posture ? std::clamp(0.92f + 0.55f * (m_Posture->EyeHeight / m_Body->GetSize() - 1.38f), 0.55f, 1.12f) : 0.92f) - walk.Height) * (1.0f - std::exp(-dt * 3.0f));
-		if (m_Watched)
+		if (m_Watched && !OnlyHead)
 			m_Body->TurnTo(*m_Watched - place, 0.8f);
 		else
 			m_Body->Steer(glm::vec3(0.0f), 0.0f, 0.0f);
