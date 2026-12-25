@@ -24,6 +24,10 @@ enable_testing()
 
 # Create test executable
 add_executable(PillarTests
+    # The parts of The Brood that need no window
+    src/Brood/StandingTests.cpp
+    ${PROJECT_SOURCE_DIR}/TheBrood/src/Standing.cpp
+
     # ===================
     # Core Engine Tests
     # ===================
@@ -178,7 +182,7 @@ add_executable(PillarTests
 )
 
 # Render the Sandbox scenes on each backend.
-target_include_directories(PillarTests PRIVATE ${PROJECT_SOURCE_DIR}/Sandbox/src)
+target_include_directories(PillarTests PRIVATE ${PROJECT_SOURCE_DIR}/Sandbox/src ${PROJECT_SOURCE_DIR}/TheBrood/src)
 
 # Set output directory
 set_target_properties(PillarTests PROPERTIES

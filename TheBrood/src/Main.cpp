@@ -3,6 +3,7 @@
 #include "Pillar/EntryPoint.h"
 #include "Platform/Environment.h"
 
+#include "ChapterChild.h"
 #include "ChapterHunt.h"
 #include "ChapterLook.h"
 #include "ChapterWalk.h"
@@ -214,6 +215,7 @@ private:
 		{
 		case 2: m_Chapter = std::make_unique<ChapterLook>(); break;
 		case 3: m_Chapter = std::make_unique<ChapterHunt>(); break;
+		case 4: m_Chapter = std::make_unique<ChapterChild>(); break;
 		default: m_Chapter = std::make_unique<ChapterWalk>(); break;
 		}
 		ShowAsDrawing(true);

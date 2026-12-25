@@ -3,11 +3,13 @@ add_executable(TheBrood
     src/Main.cpp
     src/BroodBody.cpp
     src/ChildBody.cpp
+    src/ChildMind.cpp
     src/Fences.cpp
     src/Film.cpp
     src/MotherBody.cpp
     src/MotherMind.cpp
     src/Stage.cpp
+    src/Standing.cpp
 )
 set_target_properties(TheBrood PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${BINARY_OUTPUT_DIR}/TheBrood")
 target_link_libraries(TheBrood PRIVATE Pillar)
