@@ -22,7 +22,7 @@
 - **Entity Component System** - EnTT-based ECS with scene management and component architecture
 - **Physics** - Things fall, bounce, stack and get pushed. Flat and 3D objects live in one world, by Jolt Physics. Nothing flies through walls, objects can tell what hit them, and the physics can work while the picture is drawn. Models from Blender become solid by themselves
 - **Walking character** - A player who climbs stairs and slopes, rides on lifts, crouches, jumps and pushes crates, in three lines of code
-- **Creatures** - Give anything legs, and it finds its own steps over any ground, in 2D and 3D. No animation needed. Big ones can have real muscles and a trained brain, and limp on when they lose a leg
+- **Creatures** - Give anything legs, and it finds its own steps over any ground, in 2D and 3D. No animation needed. Big ones can have real muscles and a trained brain, and limp on when they lose a leg. Giants climb over houses, hang between them, and keep their heads perfectly still in the air
 - **People and animals with bones** - Import characters with their motions from Blender. They walk, run and wave, blend from one into the other, hold things, and put their feet on stairs and stones. A thousand of them at once. When something hits them, they get real weight and muscles: they stagger, catch themselves or fall, and get up again
 - **Event System** - Type-safe event dispatching with keyboard, mouse, window, and audio events
 - **Layer Architecture** - Stackable layers for modular game logic
@@ -88,6 +88,21 @@ Remove-Item Env:PILLAR_DEMO
 ink lines, **G** a smoother, grainy print and **T** a version in three colours. **F** makes it night and lights a
 torch that points at the mouse. **H** hides the street. The arrow keys turn the view, **W/S** move nearer and
 farther, **R** resets everything and **Esc** closes.
+
+### The Brood
+
+A program of its own, about two kinds of creatures. The Matriarch is twelve metres high and walks through a street
+on eight limbs. She climbs over houses, hangs between them, and looks through windows. Her children live in a house
+there and copy whatever you do. Not one of their movements is an animation. Build the target `TheBrood` in Release,
+then double-click [`scripts/Play-TheBrood.cmd`](scripts/Play-TheBrood.cmd), or:
+
+```powershell
+.\bin\Release-x64\TheBrood\TheBrood.exe
+```
+
+Pick **Move her yourself** first. **F2** to **F8** say how she moves, a click on the road or on a roof says where to,
+and **B** pushes her. **X** draws what the systems do over the picture. Everything else is in
+[its own readme](TheBrood/README.md).
 
 ### The 3D physics demo
 
@@ -213,6 +228,8 @@ Pillar/
 │           └── OpenAL/      # OpenAL audio backend
 ├── PillarEditor/    # Visual scene editor application
 ├── Sandbox/         # Example application
+├── TheBrood/        # Demo of creatures that decide for themselves
+├── Art/             # Scripts for Blender and Python that make its models and sounds
 ├── Tests/           # Unit tests (Google Test)
 ├── docs/            # Documentation
 ├── scripts/         # Build and utility scripts

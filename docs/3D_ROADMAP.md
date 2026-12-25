@@ -568,7 +568,7 @@ Ideas for flat games, collected while Box2D was replaced. None is needed for the
 
 A render graph, which is worth revisiting once there are several drawing passes.
 
-Good next steps: shadows from lamps. Slug text can be added at any time. If bloom is built, use a chain of half-size images.
+Good next steps: shadows from lamps that shine all around. Spots have them by now. Slug text can be added at any time. If bloom is built, use a chain of half-size images.
 
 Skip for now: everything marked Skip in Group C of the report.
 
