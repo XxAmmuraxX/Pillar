@@ -4,6 +4,8 @@
 #include "Stage.h"
 #include "Standing.h"
 
+#include "Pillar/Ways/WayMap.h"
+
 #include <cstdint>
 #include <optional>
 #include <random>
@@ -15,6 +17,7 @@ enum class ChildMode
 	Stares,  // Has seen somebody, and only its head moves
 	Creeps,  // Comes closer, slowly and low
 	Flees,   // Away from something, as fast as it can
+	Goes,    // Somewhere, because it wants something there
 	Stands   // Tries to stand upright like you do. It is terrible at it, and learns.
 };
 const char* GetName(ChildMode mode);
@@ -33,6 +36,20 @@ public:
 	void PlayAround(const glm::vec3& middle, float radius) { m_Home = middle, m_Radius = radius; }
 	// Somebody's eyes, for staring and creeping
 	void Watch(const std::optional<glm::vec3>& eyes) { m_Watched = eyes; }
+	// Where it can walk. Without a map it goes straight ahead, which is good enough for a street.
+	void UseWays(const Pillar::WayMap* ways) { m_Ways = ways; }
+	// For Goes: in metres per second. It looks where it goes.
+	void GoTo(const glm::vec3& place, float speed);
+	bool IsThere() const { return m_IsThere; }
+
+	// While it stares, it holds its head as high above the ground as this, and tilted this far to its right (in
+	// radians). So it can copy how somebody else holds theirs. Without it: as it likes
+	struct Posture
+	{
+		float EyeHeight = 1.4f, Tilt = 0.0f;
+	};
+	void Hold(const std::optional<Posture>& posture) { m_Posture = posture; }
+	void Jerk(float strength) { m_Jerk = strength; } // Its body jumps, such as when it coughs.
 
 	float Energy = 1.0f; // How quickly everything happens
 
@@ -49,6 +66,9 @@ public:
 private:
 	float Pick(float low, float high) { return std::uniform_real_distribution<float>(low, high)(m_Luck); }
 	void Play(float dt);
+	// Along the map, around corners. Returns whether it is there.
+	bool Follow(const glm::vec3& target, float speed, float turnSpeed, float dt);
+	void HoldHead(float dt);
 	void UpdateHead(float dt);
 	void TryToStand(float dt);
 	void Row(float share); // Its arms, for balance
@@ -64,6 +84,15 @@ private:
 	// Playing: it either runs to a goal or has stopped.
 	glm::vec3 m_Goal{ 0.0f };
 	float m_Runs = 0.0f, m_Waits = 0.5f, m_Speed = 0.0f; // Seconds that are left, and metres per second
+	// Its way
+	const Pillar::WayMap* m_Ways = nullptr;
+	std::vector<glm::vec3> m_Way;
+	size_t m_Corner = 0;
+	glm::vec3 m_WayTo{ 0.0f }, m_GoesTo{ 0.0f }, m_StuckAt{ 0.0f };
+	float m_WayAge = 0.0f, m_GoesAt = 1.0f, m_StuckFor = 0.0f;
+	bool m_IsThere = true;
+	std::optional<Posture> m_Posture;
+	float m_Jerk = 0.0f;
 	// Its head
 	glm::vec3 m_LooksAt{ 0.0f };
 	float m_NextLook = 0.0f, m_Tilt = 0.0f, m_Loose = 0.0f;

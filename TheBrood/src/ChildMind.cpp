@@ -9,7 +9,7 @@ using namespace Pillar;
 
 const char* GetName(ChildMode mode)
 {
-	static const char* names[] = { "plays", "stares", "creeps", "flees", "tries to stand" };
+	static const char* names[] = { "plays", "stares", "creeps", "flees", "goes somewhere", "tries to stand" };
 	return names[static_cast<size_t>(mode)];
 }
 
@@ -29,6 +29,62 @@ void ChildMind::SetMode(ChildMode mode)
 		return;
 	m_Mode = mode;
 	m_Runs = m_Waits = m_NextLook = 0.0f;
+	m_Way.clear();
+}
+
+void ChildMind::GoTo(const glm::vec3& place, float speed)
+{
+	SetMode(ChildMode::Goes);
+	if (glm::distance(place, m_GoesTo) > 0.3f)
+		m_IsThere = false;
+	m_GoesTo = place;
+	m_GoesAt = speed;
+}
+
+bool ChildMind::Follow(const glm::vec3& target, float speed, float turnSpeed, float dt)
+{
+	const glm::vec3 place = m_Body->GetPlace(), ground = place - glm::vec3(0.0f, 1.3f * m_Body->GetSize(), 0.0f);
+	const auto flat = [](const glm::vec3& a, const glm::vec3& b) { return glm::length(glm::vec2(a.x - b.x, a.z - b.z)); };
+	glm::vec3 next = target;
+	if (m_Ways)
+	{
+		m_WayAge += dt;
+		if (m_Way.empty() || glm::distance(target, m_WayTo) > 0.7f || m_WayAge > 2.5f)
+		{
+			m_Way = m_Ways->Find(ground, target, 2.5f);
+			m_WayTo = target;
+			m_WayAge = 0.0f;
+			m_Corner = 0;
+			if (m_Way.empty()) // There is no way. A little closer is better than nothing.
+				if (const auto nearest = m_Ways->FindNearest(target, 4.0f))
+					m_Way = { *nearest };
+		}
+		while (m_Corner + 1 < m_Way.size() && flat(m_Way[m_Corner], place) < 0.45f)
+			++m_Corner;
+		if (m_Corner < m_Way.size())
+			next = m_Way[m_Corner];
+	}
+	const bool isLast = !m_Ways || m_Corner + 1 >= m_Way.size();
+	const float left = flat(next, place);
+	if (isLast && left < 0.4f)
+	{
+		m_Body->Steer(glm::vec3(0.0f), 0.0f, 0.0f);
+		return true;
+	}
+	// When it is stuck, it takes a step aside and thinks again.
+	m_StuckFor = glm::distance(place, m_StuckAt) > 0.25f ? 0.0f : m_StuckFor + dt;
+	if (m_StuckFor == 0.0f)
+		m_StuckAt = place;
+	glm::vec3 way = next - place;
+	if (m_StuckFor > 0.9f)
+	{
+		way = glm::vec3(way.z, 0.0f, -way.x) * (std::fmod(m_StuckFor, 2.4f) < 1.2f ? 1.0f : -1.0f) - way * 0.3f;
+		m_WayAge = 10.0f;
+		if (m_StuckFor > 3.5f)
+			m_StuckFor = 0.0f, m_StuckAt = place;
+	}
+	m_Body->Steer(way, isLast ? std::min(speed, 0.3f + left * 3.0f) : speed, turnSpeed);
+	return false;
 }
 
 void ChildMind::Update(float dt)
@@ -52,8 +108,17 @@ void ChildMind::Update(float dt)
 	case ChildMode::Plays:
 		Play(dt);
 		break;
+	case ChildMode::Goes:
+	{
+		const float hurry = std::clamp((m_GoesAt - 0.8f) / 2.6f, 0.0f, 1.0f);
+		walk.Height += (0.84f + 0.1f * hurry - walk.Height) * (1.0f - std::exp(-dt * 3.0f));
+		walk.StepTime = 0.34f - 0.18f * hurry;
+		m_IsThere = Follow(m_GoesTo, m_GoesAt * Energy, 3.5f, dt);
+		break;
+	}
 	case ChildMode::Stares:
-		walk.Height += (0.92f - walk.Height) * (1.0f - std::exp(-dt * 3.0f));
+		// Its body goes along with its head, but its legs only fold so far.
+		walk.Height += ((m_Posture ? std::clamp(0.92f + 0.55f * (m_Posture->EyeHeight / m_Body->GetSize() - 1.38f), 0.55f, 1.12f) : 0.92f) - walk.Height) * (1.0f - std::exp(-dt * 3.0f));
 		if (m_Watched)
 			m_Body->TurnTo(*m_Watched - place, 0.8f);
 		else
@@ -63,17 +128,59 @@ void ChildMind::Update(float dt)
 		walk.Height += (0.62f - walk.Height) * (1.0f - std::exp(-dt * 2.0f));
 		walk.StepTime = 0.42f;
 		if (m_Watched && glm::distance(glm::vec2(m_Watched->x, m_Watched->z), glm::vec2(place.x, place.z)) > 2.2f)
-			m_Body->Steer(*m_Watched - place, 0.7f * Energy, 1.4f);
+			Follow(*m_Watched - glm::vec3(0.0f, 1.2f, 0.0f), 0.7f * Energy, 1.4f, dt);
 		else
 			m_Body->Steer(glm::vec3(0.0f), 0.0f, 0.0f);
 		break;
 	case ChildMode::Flees:
 		walk.Height += (0.85f - walk.Height) * (1.0f - std::exp(-dt * 5.0f));
 		walk.StepTime = 0.13f;
-		m_Body->Steer(place - m_Watched.value_or(m_Home), 4.6f * Energy, 5.0f);
+		if (m_Ways && (m_Way.empty() || m_IsThere))
+		{
+			// The place that is farthest away from whoever it was
+			const glm::vec3 from = m_Watched.value_or(m_Home);
+			float farthest = -1.0f;
+			for (const glm::vec3& there : m_Ways->FindAround(place - glm::vec3(0.0f, 1.3f * m_Body->GetSize(), 0.0f), 14.0f))
+				if (const float away = glm::distance(there, from) * Pick(0.8f, 1.2f); away > farthest)
+					farthest = away, m_GoesTo = there;
+			m_IsThere = farthest < 0.0f;
+		}
+		if (m_Ways)
+			m_IsThere = Follow(m_GoesTo, 4.6f * Energy, 5.0f, dt);
+		else
+			m_Body->Steer(place - m_Watched.value_or(m_Home), 4.6f * Energy, 5.0f);
 		break;
 	}
+	if (m_Jerk > 0.0f) // Everything goes up at once, and comes down again.
+	{
+		walk.Height += m_Jerk * 0.22f;
+		m_Jerk = std::max(m_Jerk - dt * 6.0f, 0.0f);
+	}
 	UpdateHead(dt);
+	if (m_Mode == ChildMode::Stares && m_Posture && m_Watched)
+		HoldHead(dt);
+	else
+	{
+		auto& neck = m_Body->Neck();
+		neck.LookFrom = glm::vec3(0.0f);
+		neck.Distance = 0.0f;
+	}
+}
+
+// Its eyes are exactly as high as yours. That is what makes it so unpleasant.
+void ChildMind::HoldHead(float dt)
+{
+	auto& neck = m_Body->Neck();
+	const float size = m_Body->GetSize();
+	const glm::vec3 place = m_Body->GetPlace(), ahead = m_Body->GetForward();
+	glm::vec3 eyes = place + ahead * (1.7f * size);
+	const auto ground = m_Stage->Physics.Raycast(eyes, eyes - glm::vec3(0.0f, 4.0f, 0.0f), Stage::GroundBit);
+	eyes.y = (ground ? ground.Point.y : place.y - 1.6f * size) + std::max(m_Posture->EyeHeight, 0.42f * size);
+	neck.LookFrom = eyes - *m_Watched;
+	neck.Distance = glm::length(neck.LookFrom);
+	neck.Reach += (1.0f - neck.Reach) * (1.0f - std::exp(-dt * 3.0f));
+	neck.Roll += (m_Posture->Tilt - neck.Roll) * (1.0f - std::exp(-dt * 4.0f));
+	neck.GlideTime = 0.55f; // It is slow about it, and thorough.
 }
 
 void ChildMind::TryToStand(float dt)
@@ -173,7 +280,10 @@ void ChildMind::Play(float dt)
 	if (m_Runs > 0.0f)
 	{
 		m_Runs -= dt;
-		m_Body->Steer(way, std::min(m_Speed, glm::length(way) * 3.0f), 4.5f * Energy);
+		if (m_Ways)
+			m_IsThere = Follow(m_Goal, m_Speed, 4.5f * Energy, dt);
+		else
+			m_Body->Steer(way, std::min(m_Speed, glm::length(way) * 3.0f), 4.5f * Energy);
 		if (m_Runs <= 0.0f || glm::length(way) < 0.4f)
 		{
 			m_Runs = 0.0f;
@@ -187,8 +297,18 @@ void ChildMind::Play(float dt)
 	if (m_Waits > 0.0f)
 		return;
 	// On to the next thing. Now and then it goes on tiptoe instead of running.
+	std::vector<glm::vec3> around;
+	if (m_Ways)
+		around = m_Ways->FindAround(place - glm::vec3(0.0f, 1.3f * m_Body->GetSize(), 0.0f), 7.0f);
 	for (int tries = 0; tries < 8; ++tries)
 	{
+		if (!around.empty())
+		{
+			m_Goal = around[std::min(static_cast<size_t>(Pick(0.0f, static_cast<float>(around.size()))), around.size() - 1)];
+			if (glm::distance(m_Goal, m_Home) < m_Radius && glm::distance(m_Goal, place) > 1.2f)
+				break;
+			continue;
+		}
 		const float angle = Pick(0.0f, glm::two_pi<float>()), far = Pick(1.5f, 5.5f);
 		m_Goal = place + glm::vec3(std::cos(angle), 0.0f, std::sin(angle)) * far;
 		const glm::vec3 from = m_Goal - m_Home;

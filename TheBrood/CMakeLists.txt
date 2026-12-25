@@ -6,10 +6,12 @@ add_executable(TheBrood
     src/Copycat.cpp
     src/ChildBody.cpp
     src/ChildMind.cpp
+    src/ChildWill.cpp
     src/Fences.cpp
     src/Film.cpp
     src/MotherBody.cpp
     src/MotherMind.cpp
+    src/MotherWill.cpp
     src/Player.cpp
     src/Senses.cpp
     src/Stage.cpp

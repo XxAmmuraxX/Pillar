@@ -174,6 +174,10 @@ void ChildVoice::Update(float dt, const ChildMind& mind)
 	case ChildMode::Flees:
 		Say("child_cry", 1.0f, 90.0f);
 		break;
+	case ChildMode::Goes:
+		if (luck < 0.5f)
+			Say("child_babble", 0.5f, 30.0f);
+		break;
 	case ChildMode::Stands:
 		Say(isUpright ? (luck < 0.6f ? "child_giggle" : "child_surprise") : (luck < 0.7f ? "child_whimper" : "child_babble"), 0.65f);
 		break;
