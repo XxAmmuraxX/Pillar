@@ -1375,6 +1375,7 @@ spider.GetComponent<Pillar::CreatureComponent>().Move = { 2.0f, 0.0f, 0.0f };  /
 | `Firmness`, `Bounce` | 3, 0.35 | How quickly the legs bring the body back to where it belongs, and how much it swings |
 | `Strength` | 2.5 | How many times its own weight the legs can push |
 | `FollowsGround` | 0.7 | 1 leans the way the ground does, 0 stays level |
+| `Heft` | 0 | How much of its weight you see. 0 glides along evenly. 1 leans over the feet that carry it, and every step pushes it on. See [Weight](#weight) |
 | `Clearance` | 0 | How far something hangs down below its middle, such as a belly. It glides over everything with it. 0: nothing does |
 | `SeenFromAbove` | false | For flat games without gravity. Every place is good for a foot |
 | `Climbs` | false | Walks up walls and along ceilings. 3D only |
@@ -1431,6 +1432,30 @@ leg.LiesFlat = true;
 The game may bend the bones of the back while the creature walks. Its feet stay where they stand, and step when
 their hips have gone too far. Toes, which are rows of two or more bones below the ankle or the sole, bend to the ground
 by themselves and spread out in the air.
+
+#### Weight
+
+By itself, a body glides along at an even speed while the legs look for their places. That is fine for a spider. Something
+of twenty tons looks like a balloon that way. `Heft` gives it weight that you can see:
+
+```cpp
+giant.GetComponent<Pillar::CreatureComponent>().Heft = 1.0f;
+if (creatures.GetLoad(hugeHand) > 0.3f) // Now it leans on this hand.
+	dust.Emit();
+```
+
+- Before a foot lifts, the body leans over the feet that stay. A foot that has just landed takes its share a moment later.
+- Every step pushes the body on, and between two steps it gets slower. On average it is as fast as without.
+- With few feet on the ground it sinks a little, mostly on the side where nothing carries it.
+- `Share` of a leg says how much it can carry. The body leans further for a foot with a large one.
+
+Pillar knows when each foot will lift and land. From that it works out where the weight rests during the whole next cycle
+of steps, and moves the body the way a stick would move that is balanced on exactly these feet. So a body with a `Heft` of
+1 stays above the feet that carry it, also in a slow crawl.
+
+`Heft` works at any time and may change slowly, for example down to 0 while something hangs from a roof. The heavier and
+slower a creature is, the more there is to see. Small ones are so quick that nearly nothing changes. Muscles feel real
+weight already and ignore it.
 
 #### Lying down
 
@@ -1850,6 +1875,7 @@ creatures.OnUpdate(deltaTime);
 | `GetState(creature)` | How many legs it has and how many of them carry it, whether it is limp or asleep, whether it walks with muscles and a brain, and its top speed |
 | `GetFootPosition(foot)`, `IsPlanted(foot)` | About one foot. Takes the object with the `LegComponent` |
 | `IsHolding(foot)` | Whether it is at the place that it should [hold on](#holding-on) to |
+| `GetLoad(foot)` | How much of the weight of its body is on this foot now, from 0 to 1. All feet together carry 1 |
 | `TearOff(foot)` | Tears a leg off. It falls down as a limp chain, and the creature goes on without it |
 | `GetStats` | How many there are, how many stand still, and how long it all took |
 

@@ -620,6 +620,7 @@ namespace Pillar {
 					{ "bounce", c.Bounce },
 					{ "strength", c.Strength },
 					{ "followsGround", c.FollowsGround },
+					{ "heft", c.Heft },
 					{ "clearance", c.Clearance },
 					{ "seenFromAbove", c.SeenFromAbove },
 					{ "climbs", c.Climbs },
@@ -644,6 +645,7 @@ namespace Pillar {
 				c.Bounce = j.value("bounce", c.Bounce);
 				c.Strength = j.value("strength", c.Strength);
 				c.FollowsGround = j.value("followsGround", c.FollowsGround);
+				c.Heft = j.value("heft", c.Heft);
 				c.Clearance = j.value("clearance", c.Clearance);
 				c.SeenFromAbove = j.value("seenFromAbove", c.SeenFromAbove);
 				c.Climbs = j.value("climbs", c.Climbs);

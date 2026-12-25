@@ -52,6 +52,10 @@ namespace Pillar {
 		float Bounce = 0.35f;      // 0 settles at once, 1 goes on swinging for ever.
 		float Strength = 2.5f;     // How many times its own weight the legs can push
 		float FollowsGround = 0.7f; // 1 leans the way the ground does, 0 stays level.
+		// How much of its weight you see. 0: it glides along evenly, whatever its feet do. 1: it moves over the feet that stay
+		// before another one lifts, every step pushes it on, and it sinks where a foot is missing. More exaggerates. It gets where
+		// it wants to go just as quickly. The larger the creature, the more it does. For bodies with dynamic physics
+		float Heft = 0.0f;
 		// How far something hangs down below the middle of the body, such as a belly, in metres. The body then never comes
 		// closer to the ground than this. It feels what is below it and ahead of it, rises calmly and in good time, and sinks
 		// again when it is past. How high it stands no longer depends on which feet are down, so it glides over roofs

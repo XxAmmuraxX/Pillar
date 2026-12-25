@@ -21,6 +21,8 @@ bool MotherBody::Load(Scene& scene, const glm::vec3& place, float yaw)
 	if (!LoadModel(scene, "Mother", place, yaw, 1.0f))
 		return false;
 	m_Belly = Remember("Belly");
+	m_Chest = Remember("Chest");
+	m_Hips = Remember("Hips");
 	for (int i = 1; Has("Young" + std::to_string(i) + ".Body"); ++i)
 	{
 		const std::string name = "Young" + std::to_string(i) + ".";
@@ -158,6 +160,28 @@ void MotherBody::SetGiantSteps(float seconds, float height) const
 		leg.StepTime = seconds * (i == 0 ? 0.95f : 1.05f);
 		leg.StepHeight = height;
 	}
+}
+
+void MotherBody::BendBack(const glm::vec2& loads, const glm::vec2& ahead, float amount, float dt)
+{
+	// What they carry on average. Without any, the limb hangs.
+	const glm::vec2 lacks = glm::clamp(1.0f - loads / glm::vec2(0.20f, 0.27f), -0.7f, 1.0f), reaches = glm::clamp(ahead / 1.8f, -1.0f, 1.0f);
+	const glm::vec4 wanted = glm::vec4(0.14f * lacks.x, 0.11f * lacks.y, 0.035f * reaches.x, 0.030f * reaches.y) * amount;
+	// Like something heavy on a spring: it arrives a moment later, and goes a little too far.
+	constexpr float beats = 2.0f * glm::pi<float>() * 0.55f, damping = 0.55f;
+	for (float left = std::min(dt, 0.1f); left > 0.0f; left -= 1.0f / 120.0f)
+	{
+		const float step = std::min(left, 1.0f / 120.0f);
+		m_BendSpeed += ((wanted - m_Bend) * beats * beats - m_BendSpeed * (2.0f * damping * beats)) * step;
+		m_Bend += m_BendSpeed * step;
+	}
+	// Both hang on her left. Her chest points ahead along Y with X to the right, and her hips point back.
+	const auto turn = [](const Rest& bone, float side, float around) {
+		if (Pillar::Entity entity = bone.Entity)
+			entity.GetComponent<TransformComponent>().Rotation = bone.Rotation * glm::angleAxis(side, glm::vec3(0.0f, 1.0f, 0.0f)) * glm::angleAxis(around, glm::vec3(0.0f, 0.0f, 1.0f));
+	};
+	turn(m_Chest, -m_Bend.x, -m_Bend.z);
+	turn(m_Hips, m_Bend.y, -m_Bend.w);
 }
 
 void MotherBody::HoldBelly(bool holds) const

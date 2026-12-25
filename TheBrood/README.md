@@ -50,11 +50,16 @@ Use headphones if you have some. You hear where they are.
 | **Space** | She stands still, or goes on |
 | **B** | Pushes her, as if a truck had hit her. She catches herself |
 | **C** | Two of her children play around her |
+| **H** | Takes her weight away, and gives it back. Without it, her body only glides along. The slider *Weight* does more |
 | **1** to **7** | Cameras that go along: beside her, her other side, her belly, her face, in front, behind, above |
 | Right mouse button + **W A S D Q E** | Fly around |
 
 Try the box *Stays still while her body moves* in the panel. With it, her head stays where it is in the air while her
 body walks on below it, like the head of a bird. Without it, you see how much it would shake.
+
+Press **H** while she walks, and once more after a few steps. With her weight, she leans over the feet that stay before a
+heavy one lifts, every step pushes her on, and her shoulder sinks while the huge arm hangs from it. Together with the X-ray
+you see how much each foot carries.
 
 ### One of her children, and the street
 
@@ -78,7 +83,8 @@ and feels for you with her long hand.
 
 | Colour | What it means |
 |---|---|
-| Green | A limb that carries weight, and the area between all of them. While her middle is above that area, she is in balance |
+| Green | A limb that carries weight, and the area between all of them. While her middle is above that area, she is in balance. The larger the dot below a foot, the more it carries |
+| Green with a white middle | The point where all of her weight rests. It pushes her away from itself, along the dashed line |
 | White | A limb in the air with the curve that it follows, or a head on its way |
 | Light blue | A head that is perfectly still, and what it looks at |
 | Pink | An arm that feels around. A dot: it touches something |
@@ -93,7 +99,7 @@ Those in the upper table belong to the engine, so every game can use them. They 
 
 | In `Pillar` | What it does |
 |---|---|
-| `CreatureSystem` | Legs. Finds a place for every foot, lifts one after the other, and keeps the body up. Limbs can hold on to walls and roofs, and a hand can be a foot for a while |
+| `CreatureSystem` | Legs. Finds a place for every foot, lifts one after the other, keeps the body up, and shifts its weight from foot to foot. Limbs can hold on to walls and roofs, and a hand can be a foot for a while |
 | `BodySystem` | Necks that hold a head still, arms that feel, reach and hold, and soft parts that swing |
 | `LegSolver`, `NeckSolver` | Bend a row of bones so that its end is where it has to be |
 | `WayMap` | Finds the way through a house, around corners and up the stairs |

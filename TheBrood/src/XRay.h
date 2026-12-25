@@ -23,7 +23,8 @@ public:
 		glm::vec3 Color{ 1.0f };
 		const char* Meaning = "";
 	};
-	static constexpr Ink Carries{ { 0.35f, 1.0f, 0.50f }, "a limb that carries, and the area in which she is in balance" };
+	static constexpr Ink Carries{ { 0.35f, 1.0f, 0.50f }, "a limb that carries: the larger its dot, the more. And the area in which she is in balance" };
+	static constexpr Ink Rests{ { 0.35f, 1.0f, 0.50f }, "the dot with a white middle: there rests all of her weight, and it pushes her along the dashes" };
 	static constexpr Ink Moves{ { 1.0f, 1.0f, 1.0f }, "a limb in the air, or a head on its way" };
 	static constexpr Ink IsStill{ { 0.30f, 0.95f, 1.0f }, "a head that is perfectly still, and what it looks at" };
 	static constexpr Ink Feels{ { 1.0f, 0.42f, 0.78f }, "an arm that feels around. A dot: it touches something" };

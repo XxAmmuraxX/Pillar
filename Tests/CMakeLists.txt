@@ -162,6 +162,7 @@ add_executable(PillarTests
     src/Physics/SpreadTests.cpp
     src/Physics/StepTests.cpp
     src/Physics/HoldTests.cpp
+    src/Physics/WeightShiftTests.cpp
     src/Physics/BodySpeed.cpp
     src/Physics/Physics3DSpeed.cpp
 

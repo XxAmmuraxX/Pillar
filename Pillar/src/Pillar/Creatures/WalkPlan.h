@@ -47,8 +47,9 @@ namespace Pillar {
 		std::vector<Leg> Legs;
 
 		// Call this after changing the legs. The settings are those of a CreatureComponent. Legs with weight
-		// can't swing as quickly as those that are only drawn.
-		void WorkOut(const glm::vec3& scale, float height = 1.0f, float maxSpeed = 0.0f, float stepTime = 0.0f, bool hasWeight = false, float spread = 1.0f);
+		// can't swing as quickly as those that are only drawn. A heavy one (heft above 0) lifts a foot only when the one before
+		// carries, so it can't walk quite as fast.
+		void WorkOut(const glm::vec3& scale, float height = 1.0f, float maxSpeed = 0.0f, float stepTime = 0.0f, bool hasWeight = false, float spread = 1.0f, float heft = 0.0f);
 
 		// The order the legs should have: from front to back, and from left to right. It only depends on how the
 		// creature is built. A trained brain tells legs apart by their number, and the order in which a scene
@@ -61,6 +62,8 @@ namespace Pillar {
 		float GetRadius() const { return m_Radius; }        // How far out the feet are
 		float GetHalfStride() const { return m_HalfStride; } // The furthest that a foot gets from its home
 		float GetStepTime() const { return m_StepTime; }    // How long a foot is in the air
+		// How long a foot has to stand until the next one may lift, in seconds. 0: it needn't wait.
+		float GetTransferTime(size_t leg) const { return m_Transfer * (Legs[leg].WantedStepTime > 0.0f ? Legs[leg].WantedStepTime : m_StepTime); }
 		float GetTopSpeed() const { return m_TopSpeed; }
 
 		// How far a step goes at this pace, and how long a foot then stays on the ground
@@ -88,9 +91,10 @@ namespace Pillar {
 		glm::vec3 FromPlan(const glm::vec3& v) const;
 
 	private:
-		void PickRhythm();
+		void PickRhythm(bool isHeavy);
 
 		float m_Length = 1.0f, m_HalfStride = 0.3f, m_Stand = 1.0f, m_Built = 1.0f, m_Radius = 0.5f, m_StepTime = 0.2f, m_TopSpeed = 1.0f;
+		float m_Transfer = 0.0f; // As a share of the time that a foot is in the air
 		float m_LeastStance = 0.2f, m_MostStance = 1.5f; // How long feet stay on the ground when it runs, and when it hardly moves
 	};
 

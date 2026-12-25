@@ -30,6 +30,7 @@ namespace Pillar {
 		bool HasBrain = false;   // One that fits is moving the muscles.
 		float TopSpeed = 0.0f; // What its legs can do, in metres per second
 		glm::vec3 Up{ 0.0f, 1.0f, 0.0f };
+		glm::vec3 Shift{ 0.0f }; // How far it is from where it would be if it glided. See CreatureComponent::Heft.
 	};
 
 	// Looks after everything with a CreatureComponent.
@@ -53,6 +54,8 @@ namespace Pillar {
 		// Where the foot is in the world, also while it is in the air. Takes the object with the LegComponent.
 		glm::vec3 GetFootPosition(entt::entity foot) const;
 		bool IsPlanted(entt::entity foot) const;
+		// How much of the weight of its body is on this foot right now, from 0 to 1. All feet together carry 1.
+		float GetLoad(entt::entity foot) const;
 		// Whether it is at the place that it should hold on to. See LegComponent::Holds.
 		bool IsHolding(entt::entity foot) const;
 

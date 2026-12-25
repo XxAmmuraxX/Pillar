@@ -165,9 +165,10 @@ public:
 			m_Chosen = -1;
 		if (m_Chosen < 0)
 			return false;
-		// It follows softly, so that her steps don't shake the picture.
-		const float share = m_IsNew ? 1.0f : 1.0f - std::exp(-dt * 2.5f);
-		m_Place = glm::mix(m_Place, glm::vec3(below.x, std::max(below.y, 0.0f), below.z), share);
+		// It follows softly, so that their steps don't shake the picture. Up and down even more so, or nobody would see how a
+		// heavy body sinks.
+		const float share = m_IsNew ? 1.0f : 1.0f - std::exp(-dt * 2.5f), rises = m_IsNew ? 1.0f : 1.0f - std::exp(-dt * 0.6f);
+		m_Place = glm::mix(m_Place, glm::vec3(below.x, std::max(below.y, 0.0f), below.z), glm::vec3(share, rises, share));
 		m_Forward = glm::normalize(glm::mix(m_Forward, forward, share));
 		m_IsNew = false;
 		const glm::vec3 back = glm::normalize(glm::vec3(-m_Forward.x, 0.0f, -m_Forward.z)), right(back.z, 0.0f, -back.x);

@@ -37,7 +37,9 @@ public:
 		if (!m_Mother)
 			return;
 		Stage& stage = *World.Level;
-		if (!m_Cameras.Update(World.Camera, stage, m_Mother.GetPlace() - glm::vec3(0.0f, MotherBody::BuiltHeight * m_Mother.Walk().Height + 0.6f, 0.0f), m_Mother.GetForward(), dt))
+		// They go along evenly. So you see how her weight moves to and fro.
+		const glm::vec3 below = m_Mother.GetPlace() - stage.Creatures.GetState(m_Mother.Walker).Shift - glm::vec3(0.0f, MotherBody::BuiltHeight * m_Mother.Walk().Height + 0.6f, 0.0f);
+		if (!m_Cameras.Update(World.Camera, stage, below, m_Mother.GetForward(), dt))
 			World.Camera.OnUpdate(dt);
 		for (size_t i = 0; i < s_Modes.size(); ++i)
 			if (Keys::JustPressed(PIL_KEY_F2 + static_cast<int>(i)))
@@ -48,6 +50,8 @@ public:
 			ShowChildren(!m_HasChildren);
 		if (Keys::JustPressed(PIL_KEY_B))
 			Push();
+		if (Keys::JustPressed(PIL_KEY_H))
+			m_Mind.Heft = m_Mind.Heft > 0.0f ? 0.0f : 1.0f;
 		if (const auto click = Keys::Clicked())
 			if (const auto hit = FindAt(*click, Stage::GroundBit))
 			{
@@ -92,6 +96,9 @@ public:
 				ImGui::SetTooltip("F%d: %s", static_cast<int>(i) + 2, s_Modes[i].What);
 		}
 		ImGui::SliderFloat("Pace", &m_Mind.SpeedShare, 0.3f, 2.0f, "%.1f");
+		ImGui::SliderFloat("Weight (H)", &m_Mind.Heft, 0.0f, 3.0f, m_Mind.Heft > 0.0f ? "%.1f" : "0: she glides");
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip("How much of her weight shows in her steps. 0: her body glides along, whatever her feet do.\n1: she leans over the limbs that carry her, and every step pushes her on. H switches it on and off.");
 
 		ImGui::SeparatorText("Where she goes. Click on the road or on a roof");
 		int order = static_cast<int>(m_Order);
@@ -131,7 +138,7 @@ public:
 		else
 			ImGui::Text("%u of %u feet have a firm place, her head %s", state.Planted, state.Legs, stage.Bodies.GetNeck(m_Mother.Head).IsGliding ? "is on its way" : "is perfectly still");
 	}
-	const char* GetHint() const override { return "F2 to F8: how she moves.  Space: stand still.  B: push her.  C: children.  1 to 7: go along with her"; }
+	const char* GetHint() const override { return "F2 to F8: how she moves.  Space: stand still.  H: her weight on and off.  B: push her.  C: children.  1 to 7: go along with her"; }
 
 	void AddToXRay(XRay& xray) const override
 	{

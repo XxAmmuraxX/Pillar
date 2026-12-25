@@ -19,6 +19,10 @@ public:
 	void HoldBelly(bool holds) const;
 	// How long her two huge limbs are in the air, in seconds, and how high. They are slower than the thin ones.
 	void SetGiantSteps(float seconds, float height) const;
+	// Her back gives way to what her two huge limbs do. A shoulder sinks while a limb of some tons hangs from it, and is pushed
+	// up again when it carries. It also goes along forwards and back. loads: how much of her weight is on the hand and on the
+	// foot now. ahead: how far they are in front of the middle of their step, in metres. amount: 0 keeps her back straight.
+	void BendBack(const glm::vec2& loads, const glm::vec2& ahead, float amount, float dt);
 	static const std::vector<std::string>& GetArmNames();
 
 	static constexpr float BellyDepth = 5.2f;   // How far her belly hangs below her middle
@@ -30,7 +34,8 @@ public:
 	void HideYoung(size_t number);
 
 private:
-	Rest m_Belly;
+	Rest m_Belly, m_Chest, m_Hips;
+	glm::vec4 m_Bend{ 0.0f }, m_BendSpeed{ 0.0f }; // Chest and hips to their side, and chest and hips forwards. In radians
 	struct Young
 	{
 		Rest Body, Head;

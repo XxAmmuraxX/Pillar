@@ -43,7 +43,7 @@ namespace Pillar {
 
 	// Neighbours take turns: left and right, and front and back. At a run, every second foot moves at the same
 	// time. At a stroll, they go one after the other from back to front, as animals do it.
-	void WalkPlan::PickRhythm()
+	void WalkPlan::PickRhythm(bool isHeavy)
 	{
 		std::vector<uint32_t> order;
 		for (uint32_t i = 0; i < Legs.size(); ++i)
@@ -56,7 +56,9 @@ namespace Pillar {
 		std::stable_sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return ahead(a) < ahead(b); });
 
 		const bool hasSides = std::any_of(order.begin(), order.end(), [&](uint32_t i) { return std::abs(side(i)) > 0.02f * Legs[i].Solver.GetLength(); });
-		uint32_t rows[2] = {};
+		uint32_t rows[2] = {}, all[2] = {};
+		for (uint32_t place = 0; place < count; ++place)
+			++all[hasSides ? (side(order[place]) > 0.0f ? 1u : 0u) : place % 2];
 		for (uint32_t place = 0; place < count; ++place)
 		{
 			Leg& leg = Legs[order[place]];
@@ -74,14 +76,19 @@ namespace Pillar {
 			const uint32_t row = rows[onSide]++;
 			leg.Rhythm = Fraction(row * 0.5f + onSide * 0.5f);
 			leg.SlowRhythm = Fraction(row * (1.0f / count) + onSide * 0.5f);
+			// If there are more than two on a side, a heavy one never lifts two of them that stand next to each other. They would
+			// leave a gap on that side, and it would fall into it.
+			if (isHeavy && std::min(all[0], all[1]) > 2)
+				leg.SlowRhythm = Fraction((row + onSide * 0.5f) / all[onSide]);
 		}
 	}
 
-	void WalkPlan::WorkOut(const glm::vec3& scale, float height, float maxSpeed, float stepTime, bool hasWeight, float spread)
+	void WalkPlan::WorkOut(const glm::vec3& scale, float height, float maxSpeed, float stepTime, bool hasWeight, float spread, float heft)
 	{
 		if (Legs.empty())
 			return;
-		PickRhythm();
+		PickRhythm(heft > 0.0f);
+		m_Transfer = 0.16f * glm::clamp(heft, 0.0f, 1.0f);
 		const float size = Kind == WalkKind::Solid ? (std::abs(scale.x) + std::abs(scale.y) + std::abs(scale.z)) / 3.0f : (std::abs(scale.x) + std::abs(scale.y)) * 0.5f;
 		m_Length = m_Stand = m_Built = m_Radius = 0.0f;
 		m_HalfStride = 1e9f;
@@ -132,7 +139,7 @@ namespace Pillar {
 		float slowest = m_StepTime;
 		for (const Leg& leg : Legs)
 			slowest = std::max(slowest, leg.WantedStepTime);
-		m_LeastStance = 2.0f * slowest - m_StepTime;
+		m_LeastStance = 2.0f * slowest * (1.0f + m_Transfer) - m_StepTime;
 		m_TopSpeed = stride / m_LeastStance;
 		if (maxSpeed > 0.0f)
 		{

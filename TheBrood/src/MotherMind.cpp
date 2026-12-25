@@ -19,14 +19,14 @@ const char* GetName(MotherMode mode)
 const MotherMind::Gait& MotherMind::GetGait(MotherMode mode)
 {
 	static const std::array<Gait, 7> gaits{ {
-		// Height spread speed step  lift  firm  turn  breaths depth still
-		{ 0.40f, 0.55f, 0.0f, 1.20f, 0.06f, 0.7f, 0.20f, 4.5f, 1.60f, 1.0f },
-		{ 0.88f, 1.00f, 1.8f, 1.05f, 0.13f, 0.9f, 0.30f, 8.0f, 1.00f, 1.0f },
-		{ 0.50f, 1.12f, 1.3f, 1.10f, 0.08f, 0.9f, 0.25f, 7.0f, 0.80f, 1.0f },
-		{ 0.80f, 1.08f, 1.2f, 1.05f, 0.12f, 0.8f, 0.30f, 5.0f, 0.60f, 1.0f },
-		{ 0.85f, 1.00f, 1.3f, 1.25f, 0.16f, 0.8f, 0.25f, 12.0f, 1.40f, 1.0f },
-		{ 0.62f, 1.10f, 7.0f, 0.46f, 0.11f, 1.7f, 0.95f, 26.0f, 2.00f, 0.55f },
-		{ 0.90f, 1.12f, 0.0f, 1.20f, 0.12f, 0.7f, 0.20f, 9.0f, 1.90f, 1.0f },
+		// Height spread speed step  lift  firm  turn  breaths depth still heft
+		{ 0.40f, 0.55f, 0.0f, 1.20f, 0.06f, 0.7f, 0.20f, 4.5f, 1.60f, 1.0f, 0.0f },
+		{ 0.88f, 1.00f, 1.8f, 1.05f, 0.13f, 0.9f, 0.30f, 8.0f, 1.00f, 1.0f, 1.0f },
+		{ 0.50f, 1.12f, 1.3f, 1.10f, 0.08f, 0.9f, 0.25f, 7.0f, 0.80f, 1.0f, 1.0f },
+		{ 0.80f, 1.08f, 1.2f, 1.05f, 0.12f, 0.8f, 0.30f, 5.0f, 0.60f, 1.0f, 0.6f },
+		{ 0.85f, 1.00f, 1.3f, 1.25f, 0.16f, 0.8f, 0.25f, 12.0f, 1.40f, 1.0f, 0.5f },
+		{ 0.62f, 1.10f, 7.0f, 0.46f, 0.11f, 1.7f, 0.95f, 26.0f, 2.00f, 0.55f, 1.0f },
+		{ 0.90f, 1.12f, 0.0f, 1.20f, 0.12f, 0.7f, 0.20f, 9.0f, 1.90f, 1.0f, 0.0f },
 	} };
 	return gaits[static_cast<size_t>(mode)];
 }
@@ -155,6 +155,7 @@ void MotherMind::Update(float dt)
 	}
 	HoldOn();
 	UpdateGait(dt);
+	ShowWeight(dt);
 	UpdateWay(dt);
 	UpdateEyes(dt);
 	UpdateHands(dt);
@@ -273,7 +274,7 @@ void MotherMind::UpdateGait(float dt)
 	const bool hurries = want.Speed > m_Now.Speed + 0.5f;
 	const float share = 1.0f - std::exp(-dt * (hurries ? 3.5f : 0.9f));
 	const auto blend = [&](float Gait::* value) { m_Now.*value += (want.*value - m_Now.*value) * share; };
-	for (float Gait::* value : { &Gait::Height, &Gait::Spread, &Gait::Speed, &Gait::StepTime, &Gait::StepHeight, &Gait::Firmness, &Gait::Turn, &Gait::Breaths, &Gait::Depth, &Gait::Stillness })
+	for (float Gait::* value : { &Gait::Height, &Gait::Spread, &Gait::Speed, &Gait::StepTime, &Gait::StepHeight, &Gait::Firmness, &Gait::Turn, &Gait::Breaths, &Gait::Depth, &Gait::Stillness, &Gait::Heft })
 		blend(value);
 
 	auto& walk = m_Body->Walk();
@@ -296,13 +297,31 @@ void MotherMind::UpdateGait(float dt)
 	const float rises = (height - walk.Height) * (1.0f - std::exp(-dt * (height > walk.Height ? 1.6f : 0.9f))), most = dt * (m_Mode == MotherMode::Hunt ? 0.40f : 0.12f);
 	walk.Height += std::clamp(rises, -most, most);
 	walk.Spread = m_Now.Spread;
+	// Up on the roofs, or with her hand in somebody's window, she is careful.
+	const float heft = m_Hangs || m_Reaching || (m_Close && m_IsThere) ? 0.0f : Heft * m_Now.Heft;
+	walk.Heft += (heft - walk.Heft) * (1.0f - std::exp(-dt * 2.0f));
+	if (heft == 0.0f && walk.Heft < 0.01f)
+		walk.Heft = 0.0f;
 	walk.StepTime = m_Now.StepTime;
 	walk.StepHeight = m_Now.StepHeight;
 	walk.Firmness = m_Now.Firmness;
-	m_Body->SetGiantSteps(m_Now.StepTime * 1.55f, m_Now.StepHeight * 0.75f);
+	// Heavy as she is, one huge limb waits until the other one carries. So that she is as quick as before, both step a little faster.
+	m_Body->SetGiantSteps(m_Now.StepTime * (1.55f - 0.2f * std::min(walk.Heft, 1.0f)), m_Now.StepHeight * 0.75f);
 	m_Body->BreathsPerMinute = m_Now.Breaths;
 	m_Body->BreathDepth = m_Now.Depth;
 	m_Body->Neck().Stillness = HoldsHeadStill ? m_Now.Stillness : 0.0f;
+}
+
+void MotherMind::ShowWeight(float dt)
+{
+	const glm::vec3 place = m_Body->GetPlace() - m_Stage->Creatures.GetState(m_Body->Walker).Shift, forward = m_Body->GetForward();
+	glm::vec2 loads(0.0f), ahead(0.0f);
+	for (int i = 0; i < 2 && i < static_cast<int>(m_Body->Soles.size()); ++i)
+	{
+		loads[i] = m_Stage->Creatures.GetLoad(m_Body->Soles[i]);
+		ahead[i] = glm::dot(m_Stage->Creatures.GetFootPosition(m_Body->Soles[i]) - place, forward) - (i == 0 ? 10.3f : -5.3f);
+	}
+	m_Body->BendBack(loads, ahead, m_Body->Walk().Heft, dt);
 }
 
 void MotherMind::UpdateWay(float dt)

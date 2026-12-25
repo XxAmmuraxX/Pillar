@@ -70,14 +70,17 @@ namespace {
 	};
 
 	// She turns and is pushed, so she often thinks again about where a foot goes, between houses that are as high as a third
-	// of her legs. A foot once was nearly five metres higher in the next picture.
-	TEST_F(StepTests, NoFootOfAGiantJumps)
+	// of her legs. A foot once was nearly five metres higher in the next picture. Once she glides, and once she is heavy.
+	class GiantSteps : public StepTests, public ::testing::WithParamInterface<float> {};
+	INSTANTIATE_TEST_SUITE_P(Heft, GiantSteps, ::testing::Values(0.0f, 1.0f), [](const auto& info) { return std::string(info.param > 0.0f ? "Heavy" : "Gliding"); });
+	TEST_P(GiantSteps, NoFootOfAGiantJumps)
 	{
 		Build({ 0.0f, -1.0f, 0.0f }, { 200.0f, 1.0f, 200.0f });
 		for (int i = 0; i < 12; ++i)
 			for (const float side : { -1.0f, 1.0f })
 				Build({ side * (9.0f + 1.7f * (i % 3)), 1.5f + 0.6f * (i % 4), 8.0f - 9.0f * i }, { 3.0f, 1.5f + 0.6f * (i % 4), 2.8f });
 		Walker her = MatriarchLegs::Make(*this, { 0.0f, 0.0f, 20.0f });
+		her.Settings().Heft = GetParam();
 		Play(1.0f);
 		const Watched seen = Watch(her, 60.0f, [&](float time) {
 			auto& walk = her.Settings();

@@ -78,6 +78,7 @@ public:
 	const std::optional<glm::vec3>& GetTap() const { return m_Tapped; } // Where her finger has just touched a window
 
 	float SpeedShare = 1.0f; // Slows her down, or lets her hurry
+	float Heft = 1.0f;       // How much of her weight shows in her steps. 0: she glides
 	bool HoldsBelly = true; // If not, whoever changes it says what these two hands do.
 	// For comparing her with and without them
 	bool HoldsHeadStill = true, FeelsAround = true;
@@ -89,10 +90,11 @@ public:
 private:
 	struct Gait
 	{
-		float Height, Spread, Speed, StepTime, StepHeight, Firmness, Turn, Breaths, Depth, Stillness;
+		float Height, Spread, Speed, StepTime, StepHeight, Firmness, Turn, Breaths, Depth, Stillness, Heft;
 	};
 	static const Gait& GetGait(MotherMode mode);
 	void UpdateGait(float dt);
+	void ShowWeight(float dt); // In her back
 	void UpdateWay(float dt);
 	void UpdateEyes(float dt);
 	void UpdateHands(float dt);

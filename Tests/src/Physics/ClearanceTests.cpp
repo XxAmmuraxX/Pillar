@@ -152,6 +152,25 @@ namespace {
 		EXPECT_NEAR(Height(), 0.85f * 12.0f, 0.3f); // And it stands as before.
 	}
 
+	// The same with a body that moves its weight to and fro, and sinks with every step
+	TEST_F(GiantOnTheWay, KeepsItsBellyOutOfTheRoofAlsoIfItIsHeavy)
+	{
+		MakeFloor();
+		House house;
+		Build(house);
+		BuildWire(-9.0f, 7.5f);
+		Start();
+		Walk().Heft = 0.6f; // As the Matriarch does it while she climbs
+		Walk().Move = { 0.0f, 0.0f, -1.3f };
+		const Trip over = Go(20.0f, &house), down = Go(16.0f, &house);
+		std::printf("heavy over a house: %.2f to %.2f m high, up to %.2f m/s up and %.2f down, a leg was straight for %.1f s\n", over.Lowest, over.Highest, std::max(over.Up, down.Up), std::min(over.Down, down.Down), std::max(over.Stick, down.Stick));
+		EXPECT_EQ(over.Touches + down.Touches, 0);
+		EXPECT_GT(over.Highest, 12.9f);
+		EXPECT_EQ(over.StandsInside + down.StandsInside, 0);
+		EXPECT_LT(std::max(over.Stick, down.Stick), 0.5f);
+		EXPECT_LT(Place(Big.Body).z, -38.0f);
+	}
+
 	TEST_F(GiantOnTheWay, DoesntJumpWhenAHeavyFootFindsARoof)
 	{
 		// A long flat roof below its two huge legs. They carry more than the other six together.

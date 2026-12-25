@@ -169,6 +169,8 @@ void XRay::AddCreatures(Stage& stage, float dt)
 	{
 		std::vector<glm::vec2> Feet;
 		float Height = 0.0f;
+		glm::vec3 Rests{ 0.0f }; // In the middle of all feet, by how much they carry
+		float Load = 0.0f;
 	};
 	std::unordered_map<entt::entity, Stand> stands;
 	for (const entt::entity foot : registry.view<LegComponent>())
@@ -185,7 +187,8 @@ void XRay::AddCreatures(Stage& stage, float dt)
 			AddLine(limb[i - 1], limb[i], ink, 3.4f);
 			AddDot(limb[i], ink, 7.0f);
 		}
-		AddDot(limb[0], ink, carries ? 14.0f : 9.0f);
+		const float load = stage.Creatures.GetLoad(foot);
+		AddDot(limb[0], ink, carries ? 9.0f + 34.0f * std::sqrt(load) : 9.0f);
 		Follow(foot, limb[0], dt, 1.2f);
 		if (!carries)
 			AddTrail(foot, Moves, 1.2f);
@@ -194,6 +197,8 @@ void XRay::AddCreatures(Stage& stage, float dt)
 			Stand& stand = stands[creature];
 			stand.Feet.push_back({ limb[0].x, limb[0].z });
 			stand.Height += limb[0].y;
+			stand.Rests += limb[0] * load;
+			stand.Load += load;
 		}
 	}
 
@@ -215,8 +220,15 @@ void XRay::AddCreatures(Stage& stage, float dt)
 		}
 		// Whatever has its middle above that area doesn't fall over.
 		const glm::vec3 below(middle.x, height, middle.z);
-		AddDashes(middle, below, IsWithin(area, { middle.x, middle.z }) ? Carries : Moves, 0.25f);
-		AddDot(below, IsWithin(area, { middle.x, middle.z }) ? Carries : Moves, 9.0f);
+		const Ink& ink = IsWithin(area, { middle.x, middle.z }) ? Carries : Moves;
+		AddLine(middle, below, ink, 1.6f, 0.7f);
+		AddDot(below, ink, 9.0f);
+		if (stand->second.Load < 0.5f)
+			continue;
+		const glm::vec3 rests = stand->second.Rests / stand->second.Load + glm::vec3(0.0f, 0.1f, 0.0f);
+		AddDashes(rests, middle, Rests, 0.25f);
+		AddDot(rests, Rests, 26.0f);
+		AddDot(rests, Moves, 11.0f);
 	}
 
 	for (const entt::entity head : registry.view<NeckComponent>())
@@ -280,7 +292,7 @@ void XRay::Draw(const SceneView& view, Framebuffer* target) const
 			const glm::vec4 color = isRim ? glm::vec4(0.05f, 0.02f, 0.15f, 0.55f * mark.Color.a) : mark.Color;
 			const float pixels = (mark.Pixels + (isRim ? 2.5f : 0.0f)) * grows;
 			if (mark.IsDot) // A ring that is as thick as half of its width has no hole.
-				Renderer2D::DrawCircle(toScreen(a), pixels * 0.25f, color, 12, pixels * 0.5f);
+				Renderer2D::DrawCircle(toScreen(a), pixels * 0.25f, color, mark.Pixels > 12.0f ? 40 : 12, pixels * 0.5f);
 			else
 				Renderer2D::DrawLine(toScreen(a), toScreen(b), color, pixels);
 		}

@@ -170,6 +170,8 @@ add_library(Pillar STATIC
     src/Pillar/Creatures/WalkingSchool.h
     src/Pillar/Creatures/WalkPlan.cpp
     src/Pillar/Creatures/WalkPlan.h
+    src/Pillar/Creatures/WeightShift.cpp
+    src/Pillar/Creatures/WeightShift.h
     src/Pillar/ECS/Systems/BodySystem.cpp
     src/Pillar/ECS/Systems/BodySystem.h
     src/Pillar/ECS/Systems/CreatureSystem.cpp

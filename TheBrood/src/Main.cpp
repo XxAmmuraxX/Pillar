@@ -170,7 +170,7 @@ public:
 		if (m_HasXRay)
 		{
 			ImGui::Checkbox("With their skin (V)", &m_HasSkin);
-			for (const XRay::Ink& ink : { XRay::Carries, XRay::Moves, XRay::IsStill, XRay::Feels, XRay::Wants, XRay::Goes, XRay::You, XRay::Noises })
+			for (const XRay::Ink& ink : { XRay::Carries, XRay::Rests, XRay::Moves, XRay::IsStill, XRay::Feels, XRay::Wants, XRay::Goes, XRay::You, XRay::Noises })
 				ImGui::TextColored({ ink.Color.r, ink.Color.g, ink.Color.b, 1.0f }, "%s", ink.Meaning);
 		}
 		ImGui::SeparatorText("What it costs");

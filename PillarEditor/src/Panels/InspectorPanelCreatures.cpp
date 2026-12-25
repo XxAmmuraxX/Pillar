@@ -320,6 +320,8 @@ namespace PillarEditor {
             ImGui::SliderFloat("##Strength", &creature.Strength, 1.0f, 8.0f, "%.1f", flags);
             Label("Leans with", "How much it leans the way the ground does. 0 stays level.");
             ImGui::SliderFloat("##FollowsGround", &creature.FollowsGround, 0.0f, 1.0f, "%.2f", flags);
+            Label("Heft", "How much of its weight you see. 0 glides along evenly. With 1 it leans over the feet that carry it, and every step pushes it on. The larger it is, the more you see of it.");
+            ImGui::SliderFloat("##Heft", &creature.Heft, 0.0f, 3.0f, "%.1f", flags);
 
             Label("From above", "For flat games that are seen from above. There is no ground to look for.");
             ImGui::Checkbox("##SeenFromAbove", &creature.SeenFromAbove);
