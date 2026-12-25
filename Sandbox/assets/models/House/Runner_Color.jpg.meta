@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Runner_Color.jpg",
+    "hash": "40f32606dd0cd74f"
+  },
+  "formatVersion": 1,
+  "id": "db96a9ebc93dd448",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

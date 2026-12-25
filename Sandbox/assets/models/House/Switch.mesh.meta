@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Switch.mesh",
+    "hash": "16b6ba43c1ed13a2"
+  },
+  "formatVersion": 1,
+  "id": "8993b34fbe7f2e81",
+  "type": "mesh"
+}

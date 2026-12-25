@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Bare wall.material.json",
+    "hash": "23a8c595c7bc50c0"
+  },
+  "formatVersion": 1,
+  "id": "768625f392a081fb",
+  "type": "material"
+}

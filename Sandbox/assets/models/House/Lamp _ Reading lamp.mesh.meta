@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Lamp | Reading lamp.mesh",
+    "hash": "3fff5f8f946313bb"
+  },
+  "formatVersion": 1,
+  "id": "2d8ebfdfe2fc2d6d",
+  "type": "mesh"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Wall_Tiles_Surface.jpg (data)",
+    "hash": "bf70329005612265"
+  },
+  "formatVersion": 1,
+  "id": "d909c899ae1aed11",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

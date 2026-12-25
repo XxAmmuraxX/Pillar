@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Flower_Paper_Normal.jpg (normal map)",
+    "hash": "2f3dd6493492fdbc"
+  },
+  "formatVersion": 1,
+  "id": "1faaf5a6f3ff2088",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

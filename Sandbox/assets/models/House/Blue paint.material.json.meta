@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Blue paint.material.json",
+    "hash": "cfdaaa42595fecf0"
+  },
+  "formatVersion": 1,
+  "id": "c238c3f2e35f15c4",
+  "type": "material"
+}

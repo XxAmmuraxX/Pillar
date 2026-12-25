@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Cloth_Normal.jpg (normal map)",
+    "hash": "e263e060ac72dc6e"
+  },
+  "formatVersion": 1,
+  "id": "cc9b052351a92247",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

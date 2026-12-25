@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Outside | Bricks.mesh",
+    "hash": "9cbbb32f598a4d76"
+  },
+  "formatVersion": 1,
+  "id": "a10fb0c223da6a66",
+  "type": "mesh"
+}

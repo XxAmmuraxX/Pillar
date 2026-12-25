@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Milky glass.material.json",
+    "hash": "f19bf68d2a9d00cc"
+  },
+  "formatVersion": 1,
+  "id": "2a56f37ebee6f2e3",
+  "type": "material"
+}

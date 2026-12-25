@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Prop | Ball.mesh",
+    "hash": "cfde6a70810063c2"
+  },
+  "formatVersion": 1,
+  "id": "539de8143ea1a9c2",
+  "type": "mesh"
+}

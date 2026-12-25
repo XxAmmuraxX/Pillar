@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Bottle glass.material.json",
+    "hash": "a35c60a952decc02"
+  },
+  "formatVersion": 1,
+  "id": "d85bae5ec0d6a3c7",
+  "type": "material"
+}

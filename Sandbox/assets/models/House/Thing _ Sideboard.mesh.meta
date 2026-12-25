@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Sideboard.mesh",
+    "hash": "8503d01435897578"
+  },
+  "formatVersion": 1,
+  "id": "5113490f40232d75",
+  "type": "mesh"
+}

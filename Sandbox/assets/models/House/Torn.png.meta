@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Torn.png",
+    "hash": "30b28af78ad27b22"
+  },
+  "formatVersion": 1,
+  "id": "73e85bfc23e85f4a",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Curtain.material.json",
+    "hash": "95eae8c38bf09b62"
+  },
+  "formatVersion": 1,
+  "id": "83cffbf37c953966",
+  "type": "material"
+}

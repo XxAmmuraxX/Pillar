@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Siding_Normal.jpg (normal map)",
+    "hash": "1021ecc4ddcdffd8"
+  },
+  "formatVersion": 1,
+  "id": "173ac8ef5a5fd3df",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

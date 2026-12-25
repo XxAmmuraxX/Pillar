@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Paper_Color.jpg",
+    "hash": "7e2bfdd080a82194"
+  },
+  "formatVersion": 1,
+  "id": "6c4c1f2de3e33e69",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

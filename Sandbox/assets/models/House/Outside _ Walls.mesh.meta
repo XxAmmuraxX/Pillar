@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Outside | Walls.mesh",
+    "hash": "61e37d7e6782af7c"
+  },
+  "formatVersion": 1,
+  "id": "2eac50dcd32b8f7b",
+  "type": "mesh"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shingles_Color.jpg",
+    "hash": "64ac32d9e9625cf6"
+  },
+  "formatVersion": 1,
+  "id": "4579729cfd374256",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

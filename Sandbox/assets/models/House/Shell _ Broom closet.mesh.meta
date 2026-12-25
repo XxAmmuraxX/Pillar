@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shell | Broom closet.mesh",
+    "hash": "7c387fd3712efe54"
+  },
+  "formatVersion": 1,
+  "id": "1b6b239f3e4331ef",
+  "type": "mesh"
+}

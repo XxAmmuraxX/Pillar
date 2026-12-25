@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Nightstand.mesh",
+    "hash": "1f0f9e08282f1c9d"
+  },
+  "formatVersion": 1,
+  "id": "852167940e9078da",
+  "type": "mesh"
+}

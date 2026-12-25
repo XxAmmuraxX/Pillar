@@ -25,9 +25,11 @@ enable_testing()
 # Create test executable
 add_executable(PillarTests
     # The parts of The Brood that need no window
+    src/Brood/HouseTests.cpp
     src/Brood/SensesTests.cpp
     src/Brood/StandingTests.cpp
     ${PROJECT_SOURCE_DIR}/TheBrood/src/Copycat.cpp
+    ${PROJECT_SOURCE_DIR}/TheBrood/src/HouseBody.cpp
     ${PROJECT_SOURCE_DIR}/TheBrood/src/Senses.cpp
     ${PROJECT_SOURCE_DIR}/TheBrood/src/Standing.cpp
 

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Planks_Color.jpg",
+    "hash": "0d342d8ae2f21618"
+  },
+  "formatVersion": 1,
+  "id": "2fce12308aa0d5a3",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

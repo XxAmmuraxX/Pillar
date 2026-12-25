@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Small door right 0.90.mesh",
+    "hash": "ca860c24dc18470f"
+  },
+  "formatVersion": 1,
+  "id": "bf62cd056341717b",
+  "type": "mesh"
+}

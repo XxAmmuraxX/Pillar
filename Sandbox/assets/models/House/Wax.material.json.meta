@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Wax.material.json",
+    "hash": "e36b3ee6e8709721"
+  },
+  "formatVersion": 1,
+  "id": "f2e786c49decdfaa",
+  "type": "material"
+}

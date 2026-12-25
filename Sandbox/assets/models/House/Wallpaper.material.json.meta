@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Wallpaper.material.json",
+    "hash": "5331eb46ca24eea3"
+  },
+  "formatVersion": 1,
+  "id": "b0220fee010904d9",
+  "type": "material"
+}

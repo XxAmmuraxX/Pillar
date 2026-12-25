@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Paper_Normal.jpg (normal map)",
+    "hash": "4358279d892728b6"
+  },
+  "formatVersion": 1,
+  "id": "0433f902591d3fe7",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

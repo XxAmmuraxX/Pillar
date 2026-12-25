@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Prop | Music box.mesh",
+    "hash": "5b4118844b5c9073"
+  },
+  "formatVersion": 1,
+  "id": "202d1a76f0e24191",
+  "type": "mesh"
+}

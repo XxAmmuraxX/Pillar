@@ -62,6 +62,7 @@ private:
 	std::string m_Text;
 	float m_TextTime = 0.0f, m_TextFor = 0.0f;
 	std::string m_Title;
+	glm::vec3 m_Bed{ 0.0f }; // Of a child, in the house. On the floor below its pillow
 	bool m_IsLocked = false; // The mouse looks around.
 	bool m_IsOver = false;
 	static constexpr glm::vec3 s_Bed{ 6.4f, 0.05f, 9.0f };

@@ -17,6 +17,12 @@ ChapterGame::ChapterGame()
 	Stage& stage = *World.Level;
 	stage.LoadStreet();
 	m_You.Load(stage, s_Bed, 0.0f);
+	if (stage.House)
+	{
+		stage.House.SetDoor(stage.House.FindDoor("Child's room"), 0.0f);
+		m_Bed = stage.House.Turn * glm::vec3(2.12f, 3.5f, 3.55f) + stage.House.Root.GetComponent<TransformComponent>().Position;
+		m_You.PutAt(m_Bed + stage.House.Turn * glm::vec3(0.95f, 0.05f, -0.4f), glm::radians(60.0f));
+	}
 	if (const char* from = std::getenv("BROOD_FROM")) // "x z": begins there, for trying out something at the other end
 	{
 		glm::vec3 place{ 0.0f, 0.05f, 0.0f };

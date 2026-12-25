@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Glass | below.mesh",
+    "hash": "cc2399e4257573c8"
+  },
+  "formatVersion": 1,
+  "id": "c3c1594ad303c334",
+  "type": "mesh"
+}

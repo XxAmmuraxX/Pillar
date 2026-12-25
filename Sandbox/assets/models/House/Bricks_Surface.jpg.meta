@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Bricks_Surface.jpg (data)",
+    "hash": "cb354bfc0134d42e"
+  },
+  "formatVersion": 1,
+  "id": "3c4b4efcffb7bdc0",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

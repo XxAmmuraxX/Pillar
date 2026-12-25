@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Flakes.material.json",
+    "hash": "53114b0c8331900c"
+  },
+  "formatVersion": 1,
+  "id": "695b563bc4a3ac02",
+  "type": "material"
+}

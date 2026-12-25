@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Toy chest.mesh",
+    "hash": "041e8e595c7217de"
+  },
+  "formatVersion": 1,
+  "id": "aa3efad849aa3c21",
+  "type": "mesh"
+}

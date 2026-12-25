@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Painted_Wood_Color.jpg",
+    "hash": "596ba39cf0c0071d"
+  },
+  "formatVersion": 1,
+  "id": "303b9d5f8e153512",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

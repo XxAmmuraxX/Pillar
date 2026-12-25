@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Black.material.json",
+    "hash": "87dca99a3b3e0473"
+  },
+  "formatVersion": 1,
+  "id": "07537ce4b2fa2a94",
+  "type": "material"
+}

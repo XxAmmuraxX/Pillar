@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Child's bed.mesh",
+    "hash": "e47f6e305e359260"
+  },
+  "formatVersion": 1,
+  "id": "6daa727bdb7b8f80",
+  "type": "mesh"
+}

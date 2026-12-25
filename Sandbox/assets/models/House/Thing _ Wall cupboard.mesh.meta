@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Wall cupboard.mesh",
+    "hash": "61f06b08fbab47d6"
+  },
+  "formatVersion": 1,
+  "id": "b98f4424f08cb0dc",
+  "type": "mesh"
+}

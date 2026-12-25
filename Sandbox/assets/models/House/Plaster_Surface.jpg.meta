@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Plaster_Surface.jpg (data)",
+    "hash": "062ba2cf2822a1e2"
+  },
+  "formatVersion": 1,
+  "id": "b87381b0958c6e59",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

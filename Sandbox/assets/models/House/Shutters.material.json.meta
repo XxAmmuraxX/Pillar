@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shutters.material.json",
+    "hash": "c4a057f09c49b641"
+  },
+  "formatVersion": 1,
+  "id": "90d5ab8b7ca19201",
+  "type": "material"
+}

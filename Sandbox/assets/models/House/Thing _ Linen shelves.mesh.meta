@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Linen shelves.mesh",
+    "hash": "08aa88f8a1f132af"
+  },
+  "formatVersion": 1,
+  "id": "40e811c75917641c",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Cardboard.material.json",
+    "hash": "dda8aa78fa237eff"
+  },
+  "formatVersion": 1,
+  "id": "c9bceddec675c57c",
+  "type": "material"
+}

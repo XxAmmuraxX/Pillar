@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shell | Linen closet.mesh",
+    "hash": "9fd35e1915b32666"
+  },
+  "formatVersion": 1,
+  "id": "1c37d21055ffd3eb",
+  "type": "mesh"
+}

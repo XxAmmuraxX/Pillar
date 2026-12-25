@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Ceiling_Normal.jpg (normal map)",
+    "hash": "2b870b1f819acfeb"
+  },
+  "formatVersion": 1,
+  "id": "5fbdd846e80683f1",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

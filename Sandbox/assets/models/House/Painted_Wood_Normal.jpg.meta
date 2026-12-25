@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Painted_Wood_Normal.jpg (normal map)",
+    "hash": "59017219b354ef49"
+  },
+  "formatVersion": 1,
+  "id": "6bd4ac5c78ed9971",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

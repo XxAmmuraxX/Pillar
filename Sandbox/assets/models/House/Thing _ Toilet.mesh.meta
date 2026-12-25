@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Toilet.mesh",
+    "hash": "d09295a285d1b33c"
+  },
+  "formatVersion": 1,
+  "id": "61834b9572147cb8",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Prop | Knife.mesh",
+    "hash": "baab9c976c53de37"
+  },
+  "formatVersion": 1,
+  "id": "e524e967fe10377d",
+  "type": "mesh"
+}

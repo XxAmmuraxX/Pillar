@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Dark wood.material.json",
+    "hash": "6a5fc95920ba0e2e"
+  },
+  "formatVersion": 1,
+  "id": "404c2c7fba7cf9b4",
+  "type": "material"
+}

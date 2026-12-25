@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Bath water.mesh",
+    "hash": "e06f8581d88b3728"
+  },
+  "formatVersion": 1,
+  "id": "aecb7b2c5112b7e0",
+  "type": "mesh"
+}

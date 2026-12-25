@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Living paper.material.json",
+    "hash": "6198c2c8b3ca313f"
+  },
+  "formatVersion": 1,
+  "id": "b28ebcf0140ebba9",
+  "type": "material"
+}

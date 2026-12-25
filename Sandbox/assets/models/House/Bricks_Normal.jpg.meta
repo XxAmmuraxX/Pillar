@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Bricks_Normal.jpg (normal map)",
+    "hash": "0e0ec29d99217e68"
+  },
+  "formatVersion": 1,
+  "id": "2a8483a6938359a1",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

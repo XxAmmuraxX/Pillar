@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Bear.mesh",
+    "hash": "7844394b8e100779"
+  },
+  "formatVersion": 1,
+  "id": "19a8574ddd1c20c4",
+  "type": "mesh"
+}

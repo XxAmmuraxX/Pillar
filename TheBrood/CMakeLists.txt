@@ -12,6 +12,7 @@ add_executable(TheBrood
     src/Fences.cpp
     src/Film.cpp
     src/Finale.cpp
+    src/HouseBody.cpp
     src/MotherBody.cpp
     src/MotherMind.cpp
     src/MotherWill.cpp

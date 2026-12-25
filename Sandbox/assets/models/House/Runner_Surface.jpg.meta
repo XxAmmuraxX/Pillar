@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Runner_Surface.jpg (data)",
+    "hash": "2d58e3d8b7ee5a4c"
+  },
+  "formatVersion": 1,
+  "id": "81fd1c8cb9c7cb49",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -2,6 +2,7 @@
 
 #include "DemoCamera.h"
 #include "Fences.h"
+#include "HouseBody.h"
 #include "MatriarchStreet.h"
 #include "ScreenEffects.h"
 #include "Senses.h"
@@ -42,7 +43,10 @@ public:
 	void ShowAsDrawing(bool on, const glm::vec3& sunlight = glm::vec3(0.0f));
 
 	// Fades the whole picture to the darkest ink: 0 not at all, 1 completely
-	void SetDarkness(float share);
+	void SetDarkness(float share) { m_Dark = share; }
+	// Where somebody looks from. Inside of the house there is less light, and eyes get used to it. Call it in every picture.
+	void SetEye(const glm::vec3& eye, float dt);
+	float GetInside() const { return m_Inside; } // 0 to 1
 
 	// The windows of all houses that look at the road, from the near end of the street to the far one
 	struct Pane
@@ -70,8 +74,8 @@ public:
 	void MakeNoise(const glm::vec3& place, float reach, Noise::Kind what, Noise::By who = Noise::By::You) { m_NewNoises.push_back({ place, reach, what, who }); }
 	const std::vector<Noise>& GetNoises() const { return m_Noises; }
 
-	// Whether a place is inside a house that one can enter
-	std::function<bool(const glm::vec3&)> IsInside = [](const glm::vec3&) { return false; };
+	// Whether a place is inside the house that one can enter
+	bool IsInside(const glm::vec3& place) const { return House && House.IsInside(place); }
 
 	Pillar::Scene Level{ "The Brood" };
 	Pillar::PhysicsSystem Physics;
@@ -82,12 +86,19 @@ public:
 	Voices Sounds;
 	Pillar::Entity Car;
 	Fences Garden;
+	HouseBody House; // The first one on the left. Its door is open to everybody.
 	bool HasStreet = false;
 
 private:
 	void BuildFences();
 	void FindPanes();
+	void BuildHouse();
+	void ShadeWindows(float dt);
 	float m_Seconds = 0.0f; // For the clouds
+	float m_Dark = 0.0f, m_Inside = 0.0f, m_SkyLight = -1.0f;
+	std::vector<std::pair<Pillar::Entity, float>> m_LampsOutside; // They don't know that walls are in their way.
+	size_t m_NextWindow = 0;
+	std::vector<float> m_Shaded; // How much of the sun each window of the house gets
 	std::vector<Noise> m_Noises, m_NewNoises;
 
 	Pillar::AssetID m_WarmGlass;

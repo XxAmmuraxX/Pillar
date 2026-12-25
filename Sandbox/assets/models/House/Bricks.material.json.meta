@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Bricks.material.json",
+    "hash": "3a4a44eec1fe670a"
+  },
+  "formatVersion": 1,
+  "id": "2301bc8142e1351f",
+  "type": "material"
+}

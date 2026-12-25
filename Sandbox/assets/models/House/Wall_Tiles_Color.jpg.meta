@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Wall_Tiles_Color.jpg",
+    "hash": "77819ab3128f449d"
+  },
+  "formatVersion": 1,
+  "id": "268b5c8095d2b3bd",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

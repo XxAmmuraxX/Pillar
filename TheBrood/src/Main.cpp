@@ -147,7 +147,10 @@ private:
 
 	void ShowAsDrawing(bool on)
 	{
-		m_Chapter->World.Level->ShowAsDrawing(on, m_Chapter->GetSunlight());
+		glm::vec3 sunlight = m_Chapter->GetSunlight();
+		if (const char* other = std::getenv("BROOD_SUN")) // "x y z", for trying out the light
+			std::istringstream(other) >> sunlight.x >> sunlight.y >> sunlight.z;
+		m_Chapter->World.Level->ShowAsDrawing(on, sunlight);
 	}
 
 	std::unique_ptr<Chapter> m_Chapter;

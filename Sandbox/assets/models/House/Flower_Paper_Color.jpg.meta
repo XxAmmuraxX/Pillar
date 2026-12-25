@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Flower_Paper_Color.jpg",
+    "hash": "12c12fd084d50a1f"
+  },
+  "formatVersion": 1,
+  "id": "6972b25fa8222da4",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

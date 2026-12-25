@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Fireplace.mesh",
+    "hash": "bccc767595cacb8b"
+  },
+  "formatVersion": 1,
+  "id": "309cac4583892341",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Picture | flowers.mesh",
+    "hash": "2e8ec52b91e47cff"
+  },
+  "formatVersion": 1,
+  "id": "76595ff83ec4d863",
+  "type": "mesh"
+}

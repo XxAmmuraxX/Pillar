@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Prop | Mug.mesh",
+    "hash": "74592b0b3fbbdcf2"
+  },
+  "formatVersion": 1,
+  "id": "5a83da0bfc57046e",
+  "type": "mesh"
+}

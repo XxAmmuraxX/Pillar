@@ -62,6 +62,7 @@ public:
 			const float near = std::max(1.0f - glm::distance(step.Place, eye) / 30.0f, 0.0f);
 			m_Shake = std::min(m_Shake + 0.75f * step.Weight * near * near, 1.0f);
 		}
+		stage.SetEye(eye, dt);
 		if (stage.HasStreet)
 			m_Evening.Update(dt, stage, eye, GetFear());
 		stage.Sounds.Update(dt, eye, -glm::normalize(glm::vec3(fromView[2])));

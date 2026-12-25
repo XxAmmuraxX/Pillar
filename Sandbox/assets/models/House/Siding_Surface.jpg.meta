@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Siding_Surface.jpg (data)",
+    "hash": "ea7e738d28b8278a"
+  },
+  "formatVersion": 1,
+  "id": "840ca4db4759f135",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Prop | Candle.mesh",
+    "hash": "32c0f73d3484f5b2"
+  },
+  "formatVersion": 1,
+  "id": "5455482789d09dd7",
+  "type": "mesh"
+}

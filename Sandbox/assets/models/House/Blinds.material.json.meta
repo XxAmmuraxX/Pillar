@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Blinds.material.json",
+    "hash": "119cb4286ad22b77"
+  },
+  "formatVersion": 1,
+  "id": "13b01ceeb9a9b2da",
+  "type": "material"
+}

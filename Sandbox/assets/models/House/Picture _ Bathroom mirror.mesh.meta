@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Picture | Bathroom mirror.mesh",
+    "hash": "2cf9fe71190310d5"
+  },
+  "formatVersion": 1,
+  "id": "d4a10af3790bad09",
+  "type": "mesh"
+}

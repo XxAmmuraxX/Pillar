@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Hall table.mesh",
+    "hash": "2b3ff9b3ea5d07d4"
+  },
+  "formatVersion": 1,
+  "id": "bcf6067dbaf2f889",
+  "type": "mesh"
+}

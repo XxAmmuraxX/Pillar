@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Star_Paper_Surface.jpg (data)",
+    "hash": "b5ff36313d92e2b7"
+  },
+  "formatVersion": 1,
+  "id": "0b487276c7280eb7",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

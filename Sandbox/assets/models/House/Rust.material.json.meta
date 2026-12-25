@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Rust.material.json",
+    "hash": "38fe5c1264800d32"
+  },
+  "formatVersion": 1,
+  "id": "d2b67bab28eb8864",
+  "type": "material"
+}

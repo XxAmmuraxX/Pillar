@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Torn paper.material.json",
+    "hash": "80e446ab31ac064e"
+  },
+  "formatVersion": 1,
+  "id": "d5b0966904489283",
+  "type": "material"
+}

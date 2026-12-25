@@ -168,6 +168,7 @@ bool Stage::LoadStreet()
 	AddBlock({ 0.0f, -1.0f, 0.0f }, { 400.0f, 1.0f, 400.0f }); // The road
 
 	BuildFences();
+	BuildHouse();
 	FindPanes();
 
 	// The car is one thing of a ton and a half, with a few simple shapes. The other parts are only drawn.
@@ -208,6 +209,78 @@ bool Stage::LoadStreet()
 			if (part.HasComponent<Collider3DComponent>() && part.GetComponent<Collider3DComponent>().CategoryBits != LooseBit)
 				part.RemoveComponent<Collider3DComponent>();
 	return true;
+}
+
+// The first house on the left has rooms. All others are only made to be looked at.
+void Stage::BuildHouse()
+{
+	if (!House.Load(Level, HouseBody::PlaceInStreet()))
+		return;
+	Street.Remove(Level, "West | House 01");
+	Street.Remove(Level, "Roof glint"); // This lamp was made for the old roof, and would shine on the new wall.
+	House.OnSound = [this](const HouseBody::Door& door, HouseBody::DoorSound sound) {
+		const glm::vec3 place = door.Middle + glm::vec3(0.0f, 1.1f, 0.0f);
+		const bool isSmall = door.Kind == HouseBody::DoorKind::Cupboard;
+		switch (sound)
+		{
+		case HouseBody::DoorSound::Handle: Sounds.Play(isSmall ? "wardrobe" : "door_open", place, { 0.7f, 1.0f, 26.0f }); break;
+		case HouseBody::DoorSound::Creak: Sounds.Play("board_creak", place, { 0.30f, 1.15f, 18.0f }); break;
+		case HouseBody::DoorSound::Stop: break;
+		case HouseBody::DoorSound::Shut: Sounds.Play(isSmall ? "wardrobe" : "door_shut", place, { 0.6f, 1.0f, 26.0f }); break;
+		case HouseBody::DoorSound::Slam: Sounds.Play("door_shut", place, { 1.3f, 0.9f, 60.0f }); break;
+		}
+		const float reach = sound == HouseBody::DoorSound::Slam ? 30.0f : sound == HouseBody::DoorSound::Stop ? 0.0f : 9.0f;
+		if (reach > 0.0f)
+			MakeNoise(place, reach, Noise::Kind::Thing, Noise::By::Nobody);
+	};
+	m_Shaded.assign(House.GetWindows().size(), 1.0f);
+}
+
+// When she stands in front of a window, it gets dark in the room. That is how you know.
+void Stage::ShadeWindows(float dt)
+{
+	const auto& windows = House.GetWindows();
+	if (windows.empty() || !Street.Sun)
+		return;
+	const glm::vec3 toSun = -glm::normalize(Street.Sun.GetComponent<TransformComponent>().Rotation * glm::vec3(0.0f, 0.0f, -1.0f));
+	// One window is looked at in every picture.
+	m_NextWindow = (m_NextWindow + 1) % windows.size();
+	const HouseBody::Window& window = windows[m_NextWindow];
+	const glm::vec3 from = window.Middle + window.Normal * 0.4f;
+	const glm::vec3 way = glm::normalize(toSun + window.Normal * 0.6f);
+	const float wanted = Physics.Raycast(from, from + way * 40.0f, MotherBit) ? 0.12f : 1.0f;
+	float& shaded = m_Shaded[m_NextWindow];
+	shaded += (wanted - shaded) * (1.0f - std::exp(-dt * 4.0f * static_cast<float>(windows.size())));
+	if (std::abs(shaded - window.Sun) > 0.004f)
+		House.SetSun(m_NextWindow, shaded);
+}
+
+void Stage::SetEye(const glm::vec3& eye, float dt)
+{
+	StippleLook look = Effects.Stipple->GetLook();
+	if (House)
+	{
+		if (m_LampsOutside.empty())
+			for (const entt::entity handle : Level.GetRegistry().view<LampComponent>())
+			{
+				Entity lamp(handle, &Level);
+				const std::string& name = lamp.GetComponent<TagComponent>().Tag;
+				if (name == "Light from the window")
+					m_LampsOutside.push_back({ lamp, lamp.GetComponent<LampComponent>().Intensity });
+			}
+		m_Inside += ((IsInside(eye) ? 1.0f : 0.0f) - m_Inside) * (1.0f - std::exp(-dt * 3.0f));
+		House.SetEye(eye);
+		if (m_SkyLight >= 0.0f)
+			Street.Sun.GetComponent<DirectionalLightComponent>().AmbientIntensity = m_SkyLight * glm::mix(1.0f, 0.5f, m_Inside);
+		for (auto& [lamp, strength] : m_LampsOutside)
+			lamp.GetComponent<LampComponent>().Intensity = strength * (1.0f - m_Inside);
+	}
+	const float exposure = (1.0f - m_Dark) * glm::mix(1.0f, 2.1f, m_Inside);
+	if (std::abs(look.Exposure - exposure) > 1e-4f)
+	{
+		look.Exposure = exposure;
+		Effects.Stipple->SetLook(look);
+	}
 }
 
 void Stage::FindPanes()
@@ -271,6 +344,11 @@ void Stage::Update(float dt)
 	m_Seconds += dt;
 	m_Noises = std::exchange(m_NewNoises, {});
 	Footfalls.clear();
+	if (House)
+	{
+		House.Update(dt);
+		ShadeWindows(dt);
+	}
 	Physics.OnUpdate(dt);
 	Creatures.OnUpdate(dt);
 	Bodies.OnUpdate(dt);
@@ -288,6 +366,7 @@ void Stage::ShowAsDrawing(bool on, const glm::vec3& sunlight)
 	StippleLook look = Effects.Stipple->GetLook();
 	look.DotSize = 0.6f;
 	Effects.Stipple->SetLook(look);
+	m_SkyLight = -1.0f;
 	if (!HasStreet)
 		return;
 	Street.SwitchFillLamps(!on);
@@ -297,19 +376,9 @@ void Stage::ShowAsDrawing(bool on, const glm::vec3& sunlight)
 		return;
 	// Soft enough that a round belly goes from cream over orange to violet, and isn't cream all over
 	Street.Sun.GetComponent<DirectionalLightComponent>().Intensity = 1.7f;
+	m_SkyLight = Street.Sun.GetComponent<DirectionalLightComponent>().AmbientIntensity;
 	if (glm::length(sunlight) > 0.0f)
 		Street.Sun.GetComponent<TransformComponent>().Rotation = glm::quatLookAt(glm::normalize(sunlight), glm::vec3(0.0f, 1.0f, 0.0f));
-}
-
-void Stage::SetDarkness(float share)
-{
-	StippleLook look = Effects.Stipple->GetLook();
-	const float exposure = 1.0f - share;
-	if (look.Exposure != exposure)
-	{
-		look.Exposure = exposure;
-		Effects.Stipple->SetLook(look);
-	}
 }
 
 void Stage::Render(const SceneView& view)

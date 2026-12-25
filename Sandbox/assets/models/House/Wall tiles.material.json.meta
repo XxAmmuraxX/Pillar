@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Wall tiles.material.json",
+    "hash": "9155e0afb1ef9278"
+  },
+  "formatVersion": 1,
+  "id": "c9f3afc68605e707",
+  "type": "material"
+}

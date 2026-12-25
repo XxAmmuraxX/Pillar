@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Bookcase.mesh",
+    "hash": "5b19565c2c95af0d"
+  },
+  "formatVersion": 1,
+  "id": "ff8809e814c0614a",
+  "type": "mesh"
+}

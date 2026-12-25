@@ -13,6 +13,7 @@
 #include "Pillar/Renderer/Material.h"
 #include "Pillar/Utils/AssetManager.h"
 
+#include <algorithm>
 #include <array>
 #include <string>
 #include <utility>
@@ -59,6 +60,7 @@ public:
         }
         if (!Sun || !m_Rim)
             return false;
+        m_Rim.GetComponent<DirectionalLightComponent>().CastsShadows = false; // However strong it is, it isn't the sun.
         m_ModelLight = { Take(Sun), Take(m_Rim) };
         return true;
     }
@@ -112,6 +114,17 @@ public:
         for (Pillar::Entity model : Models)
             count += Pillar::MakeSolid(model, isSolid);
         return count;
+    }
+
+    // Takes a part of the street away for good, such as a house, because something else stands there now.
+    void Remove(Pillar::Scene& scene, const char* name)
+    {
+        const Pillar::Entity part = scene.FindEntityByName(name);
+        if (!part)
+            return;
+        m_Street.erase(std::remove(m_Street.begin(), m_Street.end(), part), m_Street.end());
+        m_Lamps.erase(std::remove_if(m_Lamps.begin(), m_Lamps.end(), [&](const auto& lamp) { return lamp.first == part; }), m_Lamps.end());
+        scene.DestroyEntity(part);
     }
 
     void ShowStreet(bool visible)

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Shell | Hallway below.mesh",
+    "hash": "1619dd9048b35da7"
+  },
+  "formatVersion": 1,
+  "id": "c85542c1436957fd",
+  "type": "mesh"
+}

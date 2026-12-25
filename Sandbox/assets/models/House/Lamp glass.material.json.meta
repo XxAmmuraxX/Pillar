@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Lamp glass.material.json",
+    "hash": "5630d2894bde51ff"
+  },
+  "formatVersion": 1,
+  "id": "3ae18911bd3f1d77",
+  "type": "material"
+}

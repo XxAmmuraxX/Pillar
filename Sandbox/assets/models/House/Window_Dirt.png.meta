@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Window_Dirt.png",
+    "hash": "8d257b812d55d266"
+  },
+  "formatVersion": 1,
+  "id": "0e7501ec7cb680fe",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

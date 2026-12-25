@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Lamp | Hallway below.mesh",
+    "hash": "ee6117928be302a3"
+  },
+  "formatVersion": 1,
+  "id": "f92246deb29ffe8d",
+  "type": "mesh"
+}

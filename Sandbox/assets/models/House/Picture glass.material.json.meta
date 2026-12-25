@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Picture glass.material.json",
+    "hash": "b133434d61800a7e"
+  },
+  "formatVersion": 1,
+  "id": "47f95d6334c83823",
+  "type": "material"
+}

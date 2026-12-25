@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Enamel_Surface.jpg (data)",
+    "hash": "d1878cc3aae88f6b"
+  },
+  "formatVersion": 1,
+  "id": "01d6b2f80e3a608e",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Rocking horse.mesh",
+    "hash": "bff71275138cca05"
+  },
+  "formatVersion": 1,
+  "id": "0ebc28f05c5e5698",
+  "type": "mesh"
+}

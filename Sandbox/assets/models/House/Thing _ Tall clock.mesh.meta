@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Tall clock.mesh",
+    "hash": "c6570c1f6d5c2efe"
+  },
+  "formatVersion": 1,
+  "id": "bbe06b6e7d159f9c",
+  "type": "mesh"
+}

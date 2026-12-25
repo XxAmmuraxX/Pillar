@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Flower_Paper_Surface.jpg (data)",
+    "hash": "da2b1193eaca52ee"
+  },
+  "formatVersion": 1,
+  "id": "2fd02cdfafc450df",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

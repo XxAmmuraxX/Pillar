@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Thing | Pram.mesh",
+    "hash": "235f3c4996bda7c0"
+  },
+  "formatVersion": 1,
+  "id": "b07e8e1ebd067de8",
+  "type": "mesh"
+}

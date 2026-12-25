@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "House.glb",
+    "part": "Dark bricks.material.json",
+    "hash": "a18a737446b8a289"
+  },
+  "formatVersion": 1,
+  "id": "8bf0b71b3e7ec183",
+  "type": "material"
+}
