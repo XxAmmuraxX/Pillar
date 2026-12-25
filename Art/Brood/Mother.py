@@ -653,6 +653,8 @@ def membrane(art, rings=30, around=96):
 YOUNG = ((-2.45, -0.05, 0.10, 0.4, 0.90), (-1.25, 0.62, 0.25, 2.1, 1.12), (-0.75, -0.80, 0.10, -0.7, 1.18), (0.45, 0.85, 0.20, 3.6, 1.22), (0.75, -0.62, 0.05, 1.2, 1.15))
 # Places where they can push the skin out from the inside
 PUSHES = ((-1.9, 0.35), (-0.4, -0.75), (0.75, 0.55))
+# Where her hands lie on it, as bones that point away from the skin
+HOLDS = {"Cradle.A": (-1.25, 0.10), "Cradle.B": (-0.85, -1.40)}
 
 
 def make_young():
@@ -776,6 +778,9 @@ def build(folder, blender, quick, make_):
         bones[f"Push.{i + 1}"] = dict(parent="Belly", start=near - out * 0.35, end=near, up=(0, 1, 0))
         pushes.append(0.85 * np.exp(-1.5 * (np.linalg.norm(points - near, axis=1) / 0.42) ** 2) * (depth < 0.93))
     pushes = np.array(pushes).T
+    for name, (l, h) in HOLDS.items():
+        near = points[np.argmin(np.hypot((points - POUCH) @ POUCH_LONG - l, (points - POUCH) @ POUCH_HIGH - h))]
+        bones[f"Hold.{name}"] = dict(parent="Belly", start=near, end=near + unit(near - [0.9, -3.15, 11.8]) * 0.3, up=(0, 1, 0))
     more = pushes.sum(1, keepdims=True)
     skin_names = names + [f"Push.{i + 1}" for i in range(len(PUSHES))]
     skin_weights = np.concatenate([weights * (1 - np.minimum(more, 1)), pushes], 1)

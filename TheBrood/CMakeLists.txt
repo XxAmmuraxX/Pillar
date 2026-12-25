@@ -1,7 +1,10 @@
 # The Brood: a horror game made with Pillar. See README.md.
 add_executable(TheBrood
     src/Main.cpp
+    src/BroodBody.cpp
+    src/ChildBody.cpp
     src/MotherBody.cpp
+    src/Stage.cpp
 )
 set_target_properties(TheBrood PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${BINARY_OUTPUT_DIR}/TheBrood")
 target_link_libraries(TheBrood PRIVATE Pillar)

@@ -3,15 +3,14 @@
 #include "Pillar/EntryPoint.h"
 #include "Platform/Environment.h"
 
-#include "DemoCamera.h"
-#include "MatriarchStreet.h"
-#include "MotherBody.h"
-#include "ScreenEffects.h"
+#include "ChapterWalk.h"
 
 #include <imgui.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <memory>
+#include <string>
 
 // Shows her from all sides, for looking at the model
 class ModelRoom : public Pillar::Layer
@@ -23,10 +22,7 @@ public:
 	{
 		using namespace Pillar;
 		m_Scene = std::make_unique<Scene>("Model");
-		if (m_HasStreet = m_Street.Load(*m_Scene); m_HasStreet)
-			for (Entity entity : m_Scene->GetEntityAndDescendants(m_Street.Models[0]))
-				if (entity.HasComponent<MeshRendererComponent>())
-					entity.GetComponent<MeshRendererComponent>().Visible = false; // The old model
+		m_HasStreet = m_Street.Load(*m_Scene, false);
 		// Across the road and looking to the left, like in the drawing
 		m_Mother.Load(*m_Scene, glm::vec3(0.0f), glm::radians(90.0f));
 		m_Effects.Init();
@@ -94,10 +90,60 @@ private:
 	bool m_HasStreet = false, m_ShowStreet = true;
 };
 
+// Plays one chapter.
+class ChapterRoom : public Pillar::Layer
+{
+public:
+	explicit ChapterRoom(int number) : Layer("ChapterRoom"), m_Number(number) {}
+
+	void OnAttach() override { m_Chapter = std::make_unique<ChapterWalk>(); }
+	void OnDetach() override
+	{
+		m_Chapter->World.Camera.SetLooking(false);
+		m_Chapter.reset();
+	}
+
+	void OnUpdate(float dt) override
+	{
+		using namespace Pillar;
+		if (Input::IsKeyJustPressed(PIL_KEY_ESCAPE))
+			Application::Get().Close();
+		if (Input::IsKeyJustPressed(PIL_KEY_G))
+			m_Chapter->World.Level->Effects.Gradient->SetEnabled(!m_Chapter->World.Level->Effects.Gradient->IsEnabled());
+		m_Chapter->OnUpdate(std::min(dt, 0.1f));
+		m_Chapter->World.Level->Render(m_Chapter->GetView());
+	}
+
+	void OnImGuiRender() override
+	{
+		if (Pillar::Input::IsKeyJustPressed(PIL_KEY_F1))
+			m_ShowsText = !m_ShowsText;
+		if (!m_ShowsText)
+			return;
+		ImGui::SetNextWindowPos({ 16.0f, 16.0f }, ImGuiCond_FirstUseEver);
+		ImGui::Begin("The Brood", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
+		m_Chapter->OnGui();
+		ImGui::TextDisabled("%s", m_Chapter->GetHint());
+		ImGui::End();
+	}
+
+private:
+	std::unique_ptr<Chapter> m_Chapter;
+	int m_Number;
+	bool m_ShowsText = true;
+};
+
 class TheBrood : public Pillar::Application
 {
 public:
-	TheBrood() { PushLayer(new ModelRoom()); }
+	TheBrood()
+	{
+		const char* room = std::getenv("BROOD_ROOM");
+		if (room && std::string(room) == "model")
+			PushLayer(new ModelRoom());
+		else
+			PushLayer(new ChapterRoom(1));
+	}
 };
 
 Pillar::Application* Pillar::CreateApplication()
