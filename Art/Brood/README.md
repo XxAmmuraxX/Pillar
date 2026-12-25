@@ -15,6 +15,8 @@ and lines that press wrinkles into the skin. Change a number, run a program, and
 | `Bake.py` | Calculates the textures: colour, wrinkles, shade, and how thin the flesh is |
 | `Flatten.py` | The two things that Blender does: leave out triangles, and lay the skin flat |
 | `Glb.py` | Writes the `.glb` file |
+| `Sounds.py` | All sounds of the game: what each is made of, how long and how loud it is |
+| `Acoustics.py` | The workshop of the sounds: voices, things that are hit, things that creak, rooms |
 
 ## Making a model
 
@@ -61,3 +63,40 @@ its back, so a finger bends around X.
 - Soft parts: `Belly`, `Curtain`, `Fold.1`, `Breast.L`, `Dewlap.1` ... They have nothing to do but swing.
 - `Breath.L` and `Breath.R` move her sides out and in. `Push.1` to `Push.3` press against the membrane from inside.
 - `Young1.Body` to `Young5.Body` are the ones that aren't born yet.
+
+## Sounds
+
+Nobody recorded them either. One program calculates all 152 files in about a minute, and needs only numpy and scipy:
+
+```
+python Art/Brood/Sounds.py
+python Art/Brood/Sounds.py mother_step
+```
+
+The second line makes only those whose name begins like that. They go to `Sandbox/assets/audio/brood`. To change one, look
+for its name in the table at the end of `Sounds.py`: it says which function makes it, how long it is and how loud.
+
+- **Voices** are made as in a throat. Folds open and shut, and each pulse rings through a mouth that moves. Hers is up to
+  three times as long as a woman's, and there are always two voices in it. Under each child's voice is another one that is
+  too deep, and sometimes it comes through.
+- **Things that are hit** ring in dozens of tones at once, which fade as fast as the material wants: wood soon, glass late.
+  Grit, splinters and leaves are thousands of tiny knocks.
+- **Things that creak** stick, give way, and stick again. The skin of the mother does the same, only more slowly.
+- **Rooms.** What is outside echoes from the houses, what is inside from wooden walls.
+- **Loops** are calculated on a circle, so there is no place where they begin.
+
+Only the music, `house_hum` and `night_wind` are stereo. Everything else is mono, because it has a place in the world.
+
+Moments that the game may want to meet, in seconds:
+
+| File | What happens |
+|---|---|
+| all steps | The foot touches at 0.005. Only `mother_step_thin_5` begins with its claws, and the bone follows at 0.05 |
+| `mother_step_giant_1` to `_4` | The ground gives way until 0.04, 0.05, 0.02, 0.10. In `_1` her fingers follow at 0.16, 0.23, 0.32 and 0.44, in `_2` and `_4` the front of her foot at 0.27 and 0.17 |
+| `mother_breath_in_1` to `_3` | Her lungs are full after 1.90, 2.44, 1.76 |
+| `mother_breath_out_1` to `_3` | They are empty after 2.35, 2.95, 2.15 |
+| `mother_hum` | Five notes: 0.45, 2.70, 4.05, 7.55, 9.35. She breathes in at 6.35 to 7.50 and 12.75 to 13.90 |
+| `mother_hum_birth` | The pain is worst at 1.6 and 6.0 |
+| `player_cough_1`, `_2` | Coughs begin at 0.02, 0.43 and at 0.02, 0.29, 0.63. `child_cough_1` and `_2` have the same rhythm |
+| `heartbeat` | 0.01 and 0.29 |
+| `sting_seen` | The strings stop at 2.45 |
