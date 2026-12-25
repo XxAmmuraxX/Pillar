@@ -10,6 +10,7 @@
 #include "ChapterMenu.h"
 #include "ChapterModels.h"
 #include "ChapterStreet.h"
+#include "ChapterTwin.h"
 #include "ChapterMoves.h"
 
 #include <imgui.h>
@@ -198,6 +199,7 @@ private:
 		case 5: m_Chapter = std::make_unique<ChapterStreet>(); break;
 		case 6: m_Chapter = std::make_unique<ChapterBirth>(); break;
 		case 7: m_Chapter = std::make_unique<ChapterModels>(); break;
+		case 8: m_Chapter = std::make_unique<ChapterTwin>(); break;
 		case 1: m_Chapter = std::make_unique<ChapterMoves>(); break;
 		default: m_Chapter = std::make_unique<ChapterMenu>(); break;
 		}

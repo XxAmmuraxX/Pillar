@@ -2,7 +2,11 @@
 
 #include "Stage.h"
 
+#include "Pillar/Assets/AssetRegistry.h"
+#include "Pillar/ECS/Components/Core/HierarchyComponent.h"
+#include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/PrefabSerializer.h"
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
 #include "Pillar/Utils/Random.h"
@@ -12,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 using namespace Pillar;
 
@@ -62,15 +67,18 @@ const std::vector<std::string>& MotherBody::GetArmNames()
 	return names;
 }
 
-void MotherBody::Wake()
+void MotherBody::Wake(bool hasMuscles)
 {
 	if (!Body || Walker)
 		return;
+	m_HasMuscles = hasMuscles;
 	// Only her trunk is solid. The rest finds its way by itself.
 	Collider3DComponent trunk = Collider3DComponent::Capsule(2.2f, 10.5f);
 	trunk.Rotation = glm::angleAxis(glm::half_pi<float>(), glm::vec3(1.0f, 0.0f, 0.0f));
 	trunk.Offset = { 0.0f, 0.9f, -0.4f };
 	trunk.CategoryBits = Stage::MotherBit;
+	if (hasMuscles) // Her legs are solid then, and so thick that they would get stuck on her own belly.
+		trunk.MaskBits = static_cast<uint16_t>(~Stage::MotherBit);
 	AddWalker(trunk, 20000.0f);
 	auto& walk = Walk();
 	walk.GroundMask = Stage::GroundBit;
@@ -81,18 +89,29 @@ void MotherBody::Wake()
 	walk.Clearance = BellyDepth; // Up in good time, and never with her belly in a roof
 
 	// The two huge limbs carry most of her, and are slow. The thin ones step lightly in between.
-	auto& hand = AddLeg("Giant.Hand", 1.3f, 5, 0.6f); // Hip, thigh, two parts below the knee, and the foot itself
+	// Hip, thigh, two parts below the knee, and the foot itself. With muscles, the short hip is a part of her back.
+	const uint32_t parts = hasMuscles ? 4 : 5;
+	auto& hand = AddLeg("Giant.Hand", 1.3f, parts, 0.6f);
 	hand.StepTime = 1.55f;
 	hand.StepHeight = 0.10f;
 	hand.Share = 3.5f;
 	hand.LeastSpread = 0.7f; // These two stand right beside her belly.
-	auto& foot = AddLeg("Giant.Foot", 0.25f, 5, 1.0f);
+	auto& foot = AddLeg("Giant.Foot", 0.25f, parts, 1.0f);
 	foot.StepTime = 1.80f;
 	foot.StepHeight = 0.09f;
 	foot.Share = 4.5f;
 	foot.LeastSpread = 0.93f;
 	for (int i = 1; i <= 6; ++i)
-		AddLeg("Stilt" + std::to_string(i) + ".Foot", 0.0f, 5, 0.16f);
+		AddLeg("Stilt" + std::to_string(i) + ".Foot", 0.0f, parts, 0.16f);
+	if (hasMuscles) // What a brain has learned only fits a body that stays the same.
+	{
+		walk.Clearance = 0.0f;
+		walk.Height = 0.88f;
+		walk.StepTime = 1.05f;
+		walk.Heft = 1.0f; // So does the example that she follows.
+		SetGiantSteps(1.42f, 0.10f);
+		Walker.AddComponent<MuscleComponent>().BrainID = AssetRegistry::Get().FindByPath("brains/matriarch.brain");
+	}
 
 	auto& neck = Head.AddComponent<NeckComponent>();
 	neck.Face = { 0.0f, 0.0f, 1.0f }; // The back of its bone. The face was built looking up a little.
@@ -160,6 +179,35 @@ void MotherBody::SetGiantSteps(float seconds, float height) const
 		leg.StepTime = seconds * (i == 0 ? 0.95f : 1.05f);
 		leg.StepHeight = height;
 	}
+}
+
+bool MotherBody::SaveLegs(const std::string& file) const
+{
+	if (!m_HasMuscles)
+		return false;
+	Scene only("Her legs");
+	const std::function<bool(Entity)> leads = [&](Entity part) {
+		if (part.HasComponent<LegComponent>())
+			return true;
+		const auto children = part.GetChildren();
+		return std::any_of(children.begin(), children.end(), leads);
+	};
+	const std::function<Entity(Entity)> copy = [&](Entity from) {
+		Entity to = only.CreateEntity(from.GetComponent<TagComponent>().Tag);
+		to.GetComponent<TransformComponent>() = from.GetComponent<TransformComponent>();
+		if (from.HasComponent<LegComponent>())
+			to.AddComponent<LegComponent>(from.GetComponent<LegComponent>());
+		for (Entity child : from.GetChildren())
+			if (leads(child))
+				only.SetParent(copy(child), to, false);
+		return to;
+	};
+	Entity trunk = copy(Walker);
+	trunk.GetComponent<TransformComponent>().Rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+	trunk.AddComponent<Collider3DComponent>(Walker.GetComponent<Collider3DComponent>());
+	trunk.AddComponent<Rigidbody3DComponent>(Walker.GetComponent<Rigidbody3DComponent>());
+	trunk.AddComponent<CreatureComponent>(Walker.GetComponent<CreatureComponent>());
+	return PrefabSerializer(&only).SerializeToFile(trunk, file);
 }
 
 void MotherBody::BendBack(const glm::vec2& loads, const glm::vec2& ahead, float amount, float dt)

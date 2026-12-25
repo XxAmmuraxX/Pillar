@@ -3,6 +3,7 @@
 #include "MotherMind.h"
 #include "MotherWill.h"
 #include "Pillar/Assets/AssetRegistry.h"
+#include "Pillar/ECS/PrefabSerializer.h"
 #include "Pillar/Utils/AssetManager.h"
 #include "Stage.h"
 
@@ -395,6 +396,118 @@ TEST_P(MatriarchTests, GetsYouOutOfAHouse)
 }
 
 // With shut eyes she sees nothing. But she has good ears.
+TEST_P(MatriarchTests, HerTwinOnlyHasHerMuscles)
+{
+	ASSERT_TRUE(Body.Load(World->Level, { 0.0f, 0.0f, 30.0f }));
+	Body.WakeWithMuscles();
+	ASSERT_TRUE(Body.HasMuscles());
+	Mind.Wake(*World, Body);
+	Mind.Stand();
+	Play(3.0f);
+	EXPECT_EQ(World->Creatures.GetState(Body.Walker).Planted, 8u);
+	EXPECT_TRUE(World->Creatures.GetState(Body.Walker).HasBrain); // The demo finds it, and it fits.
+	Mind.SpeedShare = 1.4f / 1.8f;
+	Mind.GoTo({ 0.0f, 0.0f, -50.0f });
+	Play(6.0f); // Until she is on her way
+	const glm::vec3 from = Body.GetPlace();
+	float tilt = 0.0f, low = from.y, high = from.y;
+	Play(15.0f, [&] {
+		tilt = std::max(tilt, GetTilt());
+		low = std::min(low, Body.GetPlace().y);
+		high = std::max(high, Body.GetPlace().y);
+		return false;
+	});
+	const glm::vec3 way = Body.GetPlace() - from;
+	std::printf("Her twin walks %.2f m/s, leans by up to %.1f degrees, %.2f to %.2f m high\n", -way.z / 15.0f, glm::degrees(tilt), low, high);
+	EXPECT_NEAR(-way.z / 15.0f, 1.4f, 0.2f);
+	EXPECT_LT(std::abs(way.x), 1.0f);
+	EXPECT_LT(tilt, glm::radians(6.0f));
+	EXPECT_LT(high - low, 0.6f);
+}
+
+// Twenty tons get up slowly. The springs in her feet used to throw her 30 m into the air, because her muscles took over on the way up.
+TEST_P(MatriarchTests, HerTwinGetsUpAgain)
+{
+	ASSERT_TRUE(Body.Load(World->Level, { 0.0f, 0.0f, 12.0f }));
+	Body.WakeWithMuscles();
+	Body.Walker.GetComponent<MuscleComponent>().BrainID = AssetID(); // Or she wouldn't fall.
+	Mind.Wake(*World, Body);
+	Mind.SpeedShare = 1.4f / 1.8f;
+	const auto walk = [&] { Mind.GoTo({ 0.0f, 0.0f, Body.GetPlace().z - 25.0f }); return false; };
+	Play(6.0f, walk);
+	World->Push(Body.Walker, { -8.0f, 0.0f, 0.0f });
+	float tilt = 0.0f, low = 99.0f, high = 0.0f;
+	Play(25.0f, [&] {
+		walk();
+		tilt = std::max(tilt, GetTilt());
+		low = std::min(low, Body.GetPlace().y);
+		high = std::max(high, Body.GetPlace().y);
+		return false;
+	});
+	const float z = Body.GetPlace().z;
+	Play(4.0f, walk);
+	std::printf("She fell to %.1f m, was never higher than %.1f m, and walks on with %.2f m/s, %.1f m high\n", low, high, (z - Body.GetPlace().z) / 4.0f, Body.GetPlace().y);
+	EXPECT_GT(tilt, glm::radians(80.0f)); // Otherwise this says nothing.
+	EXPECT_LT(low, 4.0f);
+	EXPECT_LT(high, 15.0f);
+	EXPECT_LT(GetTilt(), glm::radians(6.0f));
+	EXPECT_NEAR(Body.GetPlace().y, 10.9f, 0.5f);
+	EXPECT_NEAR((z - Body.GetPlace().z) / 4.0f, 1.4f, 0.3f);
+}
+
+// Her twin's brain practises with a skeleton in a file of its own. If the model or her settings change, that has to be written
+// again (BROOD_SAVE_LEGS), and she has to practise again.
+TEST_P(MatriarchTests, TheSkeletonForSchoolIsHers)
+{
+	ASSERT_TRUE(Body.Load(World->Level, glm::vec3(0.0f)));
+	Body.WakeWithMuscles();
+	const auto file = std::filesystem::temp_directory_path() / "pillar_mother_legs.prefab.json";
+	ASSERT_TRUE(Body.SaveLegs(file.string()));
+	Scene hers("Hers"), learned("In school");
+	const Entity now = PrefabSerializer(&hers).DeserializeFromFile(file.string());
+	const Entity then = PrefabSerializer(&learned).DeserializeFromFile((Assets / "models/Mother/MotherLegs.prefab.json").string());
+	std::filesystem::remove(file);
+	ASSERT_TRUE(now && then);
+	const auto &walks = now.GetComponent<CreatureComponent>(), &walked = then.GetComponent<CreatureComponent>();
+	EXPECT_FLOAT_EQ(walks.Height, walked.Height);
+	EXPECT_FLOAT_EQ(walks.StepTime, walked.StepTime);
+	EXPECT_FLOAT_EQ(walks.StepHeight, walked.StepHeight);
+	EXPECT_FLOAT_EQ(walks.MaxSpeed, walked.MaxSpeed);
+	EXPECT_FLOAT_EQ(walks.Heft, walked.Heft);
+	EXPECT_TRUE(now.GetComponent<Rigidbody3DComponent>() == then.GetComponent<Rigidbody3DComponent>());
+	EXPECT_TRUE(now.GetComponent<Collider3DComponent>() == then.GetComponent<Collider3DComponent>());
+	int parts = 0, feet = 0;
+	const std::function<void(Entity, Entity)> compare = [&](Entity a, Entity b) {
+		const auto as = a.GetChildren(), bs = b.GetChildren();
+		ASSERT_EQ(as.size(), bs.size()) << a.GetComponent<TagComponent>().Tag;
+		for (size_t i = 0; i < as.size(); ++i)
+		{
+			Entity part = as[i], same = bs[i];
+			ASSERT_EQ(part.GetComponent<TagComponent>().Tag, same.GetComponent<TagComponent>().Tag);
+			const auto &here = part.GetComponent<TransformComponent>(), &there = same.GetComponent<TransformComponent>();
+			EXPECT_LT(glm::distance(here.Position, there.Position), 0.01f) << part.GetComponent<TagComponent>().Tag;
+			EXPECT_GT(std::abs(glm::dot(here.Rotation, there.Rotation)), 0.99999f) << part.GetComponent<TagComponent>().Tag;
+			++parts;
+			if (part.HasComponent<LegComponent>())
+			{
+				ASSERT_TRUE(same.HasComponent<LegComponent>());
+				const auto &leg = part.GetComponent<LegComponent>(), &older = same.GetComponent<LegComponent>();
+				EXPECT_EQ(leg.Parts, older.Parts);
+				EXPECT_EQ(leg.FootParts, older.FootParts);
+				EXPECT_FLOAT_EQ(leg.Share, older.Share);
+				EXPECT_FLOAT_EQ(leg.Thickness, older.Thickness);
+				EXPECT_FLOAT_EQ(leg.StepTime, older.StepTime);
+				EXPECT_FLOAT_EQ(leg.StepHeight, older.StepHeight);
+				++feet;
+			}
+			compare(part, same);
+		}
+	};
+	compare(now, then);
+	EXPECT_EQ(feet, 8);
+	EXPECT_GT(parts, 30);
+}
+
 TEST_P(MatriarchTests, OnlyHearsWhileSheSleeps)
 {
 	AddHer({ 0.0f, 0.0f, 0.0f });

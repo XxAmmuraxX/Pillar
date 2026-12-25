@@ -455,6 +455,25 @@ Try them in `scripts/View-Physics.cmd`: keys 6 to 9 and 0. For shapes from model
 
 Half of them walk on bumps here and everyone gets pushed. The numbers vary by about a third from draw to draw. A dog on three legs still falls now and then, and gets up again.
 
+**Giants** need more than larger numbers. The twin of the Matriarch in The Brood weighs 20 tons, and her legs are eleven times as long as the spider's:
+
+- Whatever is large falls slowly. All corrections, the brain's answers and the times in school get slower with the root of the length of the legs (`WalkPlan::GetSlowness`).
+- Thin rods that carry tons tremble. `Rigidbody3DComponent::Bulk` makes them harder to turn, without more weight.
+- The legs of a model are a little crooked, so its knees are balls in a socket instead of hinges.
+- The example shifts its weight like the creature that is worked out.
+- She gets up slowly, and the muscles only take over once she stands still.
+
+Her muscles alone walk at the speed that was asked for, 1.43 m/s, and stand pushes of up to 5 m/s. The brain is for what is harder. She practised for 1,600 lessons (182 hours in 47 minutes) with pushes 2.5 times as strong as usual, because she hardly ever fell in the usual school and learned nearly nothing in 275 lessons there.
+
+| | Without a brain | With her brain |
+|---|---|---|
+| Falls after a push of 7 m/s to the side of her huge limbs, in the street | 12 of 12 | 0 of 12 |
+| Falls in a minute, all eight legs | 0.14 | 0.03 |
+| Falls in a minute, a quarter without a leg or two | 0.55 | 0.15 |
+| Falls in a minute, everyone without a leg or two | 1.4 | 0.6 |
+
+The score of the school is no better with it (0.810 and 0.812), because it takes points off for every foot that isn't where the example has it, and such steps are how she catches herself. So her brain was chosen by pushing her. With a brain she bobs by about 25 cm as she walks, and by 8 without.
+
 Legs are numbered by where they are on the body, because a scene lists its objects in another order once some were deleted. That mistake made good brains fall, and has a test now.
 
 Try them in `scripts/View-Creatures.cmd`. `scripts/Train-Brain.cmd` trains, and `scripts/View-Training.cmd` shows how it goes.
@@ -536,6 +555,8 @@ Try it in `scripts/View-People.cmd`, keys 4 to 6. `scripts/Train-Brain.cmd perso
 - [x] [The Brood](../TheBrood/README.md): the Matriarch, 12 metres high, and her children. Eyes and ears, a will, copying the
   player, learning to stand, and an X-ray that draws all of it over the picture.
 - [x] Models and sounds that are made by programs ([Art/Brood](../Art/Brood/README.md)).
+- [x] A body that shifts its weight from foot to foot before they lift (`Heft`), and how much each foot carries (`GetLoad`).
+- [x] A twin of the Matriarch with real muscles and a trained brain, who walks beside the one that is worked out.
 - [ ] Left for later: better plants for the street, and hands for the player. Both have been begun on branches of their own.
 
 It is a demo of movement and of the systems behind it, not a game. Every way of moving, from strolling to hunting to
@@ -650,4 +671,7 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-25 | The Brood is a pure demo of movement and systems, without story, cutscenes or an ending | That is what it is for. The time goes into how they move |
 | 2026-12-25 | All ways of moving are one walk with other numbers | Changes between them come for free: she can go from strolling to climbing in the middle of a step |
 | 2026-12-25 | Heads are held in the world, not on the body | People find a still head on a moving body uncanny, and it lets eyes look exactly at something |
+| 2026-12-25 | How a heavy body shifts its weight is worked out from the timetable of its feet, with the maths of a balanced stick | It leans before a foot lifts, as real ones do. With springs it would only react, and come too late |
+| 2026-12-25 | The Matriarch stays worked out. Only her twin has muscles | Muscles have only learned to walk. The other one also climbs, hangs and hunts, and never trips |
+| 2026-12-25 | Muscles, their brain and its school get slower with the size of a body | A giant falls slowly. With the hurry of a small animal, its own corrections threw it over |
 | 2026-12-25 | A child learns from a diary of what the player does, and only what it could see or hear | Nothing is staged. What it copies, and when, comes from what really happened |

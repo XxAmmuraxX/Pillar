@@ -278,6 +278,14 @@ void MotherMind::UpdateGait(float dt)
 		blend(value);
 
 	auto& walk = m_Body->Walk();
+	if (m_Body->HasMuscles())
+	{
+		// Her brain has learned one way to walk, so nothing about it changes.
+		m_Body->BreathsPerMinute = m_Now.Breaths;
+		m_Body->BreathDepth = m_Now.Depth;
+		m_Body->Neck().Stillness = HoldsHeadStill ? m_Now.Stillness : 0.0f;
+		return;
+	}
 	float height = m_Now.Height;
 	if (m_Mode == MotherMode::Birth)
 		height = m_Hangs ? glm::mix(0.66f, 0.47f, Lowers) - 0.05f * Strains : 0.88f;
@@ -314,6 +322,8 @@ void MotherMind::UpdateGait(float dt)
 
 void MotherMind::ShowWeight(float dt)
 {
+	if (m_Body->HasMuscles()) // Her legs hang from it.
+		return;
 	const glm::vec3 place = m_Body->GetPlace() - m_Stage->Creatures.GetState(m_Body->Walker).Shift, forward = m_Body->GetForward();
 	glm::vec2 loads(0.0f), ahead(0.0f);
 	for (int i = 0; i < 2 && i < static_cast<int>(m_Body->Soles.size()); ++i)

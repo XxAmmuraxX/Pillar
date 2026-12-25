@@ -184,6 +184,9 @@ progress as curves. Add the same name there, such as `dog`. The editor can do it
 rarely need it, because the one in `Sandbox/assets/brains` works for people of all sizes. `View-Training.cmd person`
 shows its curves, but not the people.
 
+`scripts/Train-Brain.cmd matriarch` trains the giant of [The Brood](TheBrood/README.md) in about an hour, and
+`View-Training.cmd matriarch` shows how she walks so far.
+
 ### Optional Vulkan backend
 
 OpenGL remains the default. To build both backends, install the x64 Vulkan SDK with

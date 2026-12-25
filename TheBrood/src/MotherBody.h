@@ -12,7 +12,11 @@ public:
 	bool Load(Pillar::Scene& scene, const glm::vec3& place = glm::vec3(0.0f), float yaw = 0.0f);
 	// Gives her legs that walk, a neck, hands that feel, and everything soft. Until then she is a statue. The scene
 	// needs the systems of a Stage for this. Call it once, right after Load.
-	void Wake();
+	void Wake() { Wake(false); }
+	// The same body, but real physics: every bone of her legs weighs something, and only muscles in the joints hold her up.
+	// They need the brain in assets/brains/matriarch.brain to be good at that. She only walks along then.
+	void WakeWithMuscles() { Wake(true); }
+	bool HasMuscles() const { return m_HasMuscles; }
 	void Update(float dt); // Before the stage's
 
 	// Lays the two hands on her belly that belong there, or lets go of it.
@@ -33,7 +37,13 @@ public:
 	void CarryYoung(size_t number, const glm::vec3& place, const glm::quat& turn, float share, float size) const;
 	void HideYoung(size_t number);
 
+	// Writes only her trunk and her legs into a file, for training that brain. Call it after WakeWithMuscles. See
+	// scripts/Train-Brain.cmd.
+	bool SaveLegs(const std::string& file) const;
+
 private:
+	void Wake(bool hasMuscles);
+	bool m_HasMuscles = false;
 	Rest m_Belly, m_Chest, m_Hips;
 	glm::vec4 m_Bend{ 0.0f }, m_BendSpeed{ 0.0f }; // Chest and hips to their side, and chest and hips forwards. In radians
 	struct Young

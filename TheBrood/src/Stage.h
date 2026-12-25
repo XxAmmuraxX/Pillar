@@ -34,7 +34,8 @@ public:
 	Stage& operator=(const Stage&) = delete;
 
 	// The street with its houses, all solid, and a car that can be pushed. False if the models are missing.
-	bool LoadStreet();
+	// The houses on the right (along X) and on the left can stand further away, in metres, so that two of her fit next to each other.
+	bool LoadStreet(float right = 0.0f, float left = 0.0f);
 	// Physics first, then whoever walks, then what hangs on them. Bones have to be moved before this.
 	void Update(float dt);
 	void Render(const Pillar::SceneView& view);
@@ -104,9 +105,9 @@ public:
 	bool HasStreet = false;
 
 private:
-	void BuildFences();
+	void BuildFences(float right, float left);
 	void FindPanes();
-	void BuildHouse();
+	void BuildHouse(float left);
 	void ShadeWindows(float dt);
 	float m_Seconds = 0.0f; // For the clouds
 	float m_Dark = 0.0f, m_Inside = 0.0f, m_SkyLight = -1.0f, m_RimLight = 0.0f;

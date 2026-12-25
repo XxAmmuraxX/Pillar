@@ -23,6 +23,7 @@ Use headphones if you have some. You hear where they are.
 | Scene | What it shows |
 |---|---|
 | **Move her yourself** | You tell the Matriarch where to go, how to move and what to look at. **Begin here** |
+| **Her twin with real muscles** | Two of her walk down the street. One is worked out, and the other only has her own muscles and a brain that has practised |
 | **She looks at you** | She comes along, notices you, and brings her face to yours |
 | **She climbs onto a house, and hunts** | She settles on a roof, sees you, and you run |
 | **One of her children** | You stand in a dark hallway with two of them. They watch you and copy you |
@@ -60,6 +61,26 @@ body walks on below it, like the head of a bird. Without it, you see how much it
 Press **H** while she walks, and once more after a few steps. With her weight, she leans over the feet that stay before a
 heavy one lifts, every step pushes her on, and her shoulder sinks while the huge arm hangs from it. Together with the X-ray
 you see how much each foot carries.
+
+### Her twin with real muscles
+
+One of them is the Matriarch as everywhere else in this demo. Pillar works out where her body is, and her legs follow.
+Nothing can throw her over, because nothing really holds her up.
+
+Her twin has a weight in every bone and a motor in every joint, 33 bodies altogether. Only her feet hold her
+up. If they stood in the wrong place, twenty tons would fall over. If she does fall, she gets up again after a while.
+
+| Key | What it does |
+|---|---|
+| **Space** | They stand still, or go on |
+| **B** | Pushes both from the side. At 7 metres per second (the slider *How hard*), the twin catches herself with her brain, and falls over without it |
+| **N** | Takes the twin's brain away, and gives it back. Without it, her muscles only follow the walk that Pillar works out |
+| **H** | Takes the weight of the other one away, and gives it back |
+| **R** | They begin again |
+| **1** to **7** | Cameras: in front, from the side, between them, each of them, behind, above |
+
+The panel compares how fast they walk, how much they sway and lean, and how often they have fallen. Press **X** to see how
+much each foot carries.
 
 ### One of her children, and the street
 
@@ -103,6 +124,7 @@ Those in the upper table belong to the engine, so every game can use them. They 
 | `BodySystem` | Necks that hold a head still, arms that feel, reach and hold, and soft parts that swing |
 | `LegSolver`, `NeckSolver` | Bend a row of bones so that its end is where it has to be |
 | `WayMap` | Finds the way through a house, around corners and up the stairs |
+| `Muscles`, `WalkingSchool` | Legs with real weight and motors, and the school in which they learn to walk |
 | `BrainTrainer`, `Brain` | Small brains that learn by trying |
 | `PhysicsSystem` | Everything that falls, stands and gets pushed |
 | `InkLinesEffect`, `StippleEffect` | The look of a drawing: dark lines around everything, and dots in a few colours |
@@ -158,7 +180,7 @@ These are read when the program starts:
 
 | Variable | What it does |
 |---|---|
-| `BROOD_ROOM` | Begins with this scene, 1 to 7 |
+| `BROOD_ROOM` | Begins with this scene, 1 to 8 |
 | `BROOD_SPOT` | Where you stand in *Walk around among them*: 1 the street, 2 a room upstairs, 3 the hallway |
 | `BROOD_KEYS` | Presses keys: `"5 X 0.1;8 @0.3,0.6"` presses X after five seconds for 0.1 seconds, and clicks after eight |
 | `BROOD_FILM` | Writes a film with sound into this file. Needs [ffmpeg](https://ffmpeg.org) |
@@ -166,7 +188,9 @@ These are read when the program starts:
 | `BROOD_FILM_HEIGHT` | How high its picture is. A multiple of 180 |
 | `BROOD_FILM_EYE` | `"x y z x y z"`: looks from the first place to the second one |
 | `BROOD_SUN` | `"x y z"`: another direction for the light |
-| `BROOD_LOG` | Writes down where her body, her head and her feet are, one line for each picture |
+| `BROOD_LOG`, `BROOD_LOG2` | Writes down where her body, her head and her feet are, one line for each picture. The second one is for her twin |
+| `BROOD_BRAIN` | Another brain for her twin, such as one that is still in training |
+| `BROOD_SAVE_LEGS` | Writes the skeleton of her twin into this file. `TrainBrain matriarch` practises with it |
 | `BROOD_TELL` | `1`: says every second what everybody does and what it costs |
 | `BROOD_RACE` | `1`: as many pictures per second as possible |
 

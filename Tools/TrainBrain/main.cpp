@@ -2,12 +2,14 @@
 //
 //   TrainBrain spider                         One of the ready-made creatures: spider, crab, dog, strider
 //   TrainBrain person                         The person that comes with the Sandbox
+//   TrainBrain matriarch                      The giant of The Brood, twenty tons and eight legs
 //   TrainBrain assets/prefabs/boss.prefab.json   Or your own, saved as a prefab. With an AnimatorComponent
 //                                             that has motions for standing and walking, it is a person.
 //
-// Options: --lessons 900  --pupils 512  --folder training/spider  --from older.brain  --keep 20
+// Options: --lessons 900 (0: only tests what --from knows)  --pupils 512  --folder training/spider  --from older.brain  --keep 20
 //          --lost 0.35  --bumps 0.12  --pushes 1   How hard the school is: how many miss a leg, how high the bumps
 //                                                  are, and how hard they get pushed
+//          --hurry 0.8                            How fast they learn to walk. 1 is as fast as their legs allow
 //          --assets Sandbox/assets                Where the motions of people are
 //          --motions models/Person/Crouch.motion+models/Person/CrouchWalk.motion   More motions for people to practise
 //          --hardness 0.5                         People get more to do the better they are. This is where they start, from 0 to 1.
@@ -46,7 +48,7 @@ int main(int count, char** words)
 {
 	using namespace Pillar;
 	Options options{ { "--lessons", "" }, { "--pupils", "" }, { "--folder", "" }, { "--from", "" }, { "--keep", "20" }, { "--seed", "1" },
-		{ "--lost", "" }, { "--bumps", "" }, { "--pushes", "" }, { "--assets", "Sandbox/assets" }, { "--hardness", "" }, { "--motions", "" } };
+		{ "--lost", "" }, { "--bumps", "" }, { "--pushes", "" }, { "--hurry", "" }, { "--assets", "Sandbox/assets" }, { "--hardness", "" }, { "--motions", "" } };
 	std::string who;
 	for (int i = 1; i < count; ++i)
 	{
@@ -63,9 +65,9 @@ int main(int count, char** words)
 	}
 	if (who.empty())
 	{
-		std::printf("Say who should learn: spider, crab, dog, strider, person, or the file of a prefab.\n"
+		std::printf("Say who should learn: spider, crab, dog, strider, person, matriarch, or the file of a prefab.\n"
 			"Options: --lessons 900  --pupils 512  --folder training/spider  --from older.brain  --keep 20\n"
-			"         --lost 0.35  --bumps 0.12  --pushes 1  --assets Sandbox/assets  --hardness 0\n"
+			"         --lost 0.35  --bumps 0.12  --pushes 1  --hurry 0.8  --assets Sandbox/assets  --hardness 0\n"
 			"         --motions models/Person/Crouch.motion+models/Person/CrouchWalk.motion\n");
 		return 1;
 	}
@@ -76,6 +78,8 @@ int main(int count, char** words)
 	std::string file = who;
 	if (std::filesystem::is_directory(std::filesystem::u8path(options["--assets"])))
 		AssetRegistry::Get().Open(std::filesystem::u8path(options["--assets"]));
+	if (who == "matriarch")
+		file = options["--assets"] + "/models/Mother/MotherLegs.prefab.json";
 	if (who == "person")
 		file = options["--assets"] + "/models/Person/Person.prefab.json";
 	const char* shapes[] = { "spider", "crab", "dog", "strider" };
@@ -127,11 +131,19 @@ int main(int count, char** words)
 		return Teach(school, who, settings.Pupils, options);
 	}
 	SchoolSettings settings;
+	if (who == "matriarch") // Streets are flat, but her muscles alone already stand up to usual pushes.
+	{
+		settings.LostLegs = 0.25f;
+		settings.Bumps = 0.02f;
+		settings.Pushes = 2.5f;
+		settings.Hurry = 1.0f;
+	}
 	settings.Pupils = pupilsOr(512);
 	settings.Seed = seed;
 	set("--lost", settings.LostLegs);
 	set("--bumps", settings.Bumps);
 	set("--pushes", settings.Pushes);
+	set("--hurry", settings.Hurry);
 	if (options["--lessons"].empty())
 		options["--lessons"] = "900";
 	WalkingSchool school(creature, settings);
@@ -156,6 +168,17 @@ static int Teach(School& school, const std::string& who, uint32_t pupils, Option
 			return 1;
 		}
 	}
+
+	const auto examine = [&]
+	{
+		const auto before = school.Examine(nullptr, 20.0f);
+		const auto after = school.Examine(school.GetBrain().get(), 20.0f);
+		std::printf("Test without a brain: score %.3f, %.2f falls a minute, speed off by %.2f m/s\n", before.Reward, before.Falls, before.SpeedOff);
+		std::printf("Test with the brain:  score %.3f, %.2f falls a minute, speed off by %.2f m/s\n", after.Reward, after.Falls, after.SpeedOff);
+		return 0;
+	};
+	if (options["--lessons"] == "0") // Only the test
+		return examine();
 
 	std::filesystem::path folder = options["--folder"].empty() ? std::filesystem::path("training") / std::filesystem::u8path(who).stem().stem() : std::filesystem::u8path(options["--folder"]);
 	std::error_code error;
@@ -203,9 +226,5 @@ static int Teach(School& school, const std::string& who, uint32_t pupils, Option
 			std::printf("    hardness %.2f, wildness %.3f\n", school.GetHardness(), report.Wildness);
 		std::fflush(stdout);
 	}
-	const auto before = school.Examine(nullptr, 20.0f);
-	const auto after = school.Examine(school.GetBrain().get(), 20.0f);
-	std::printf("Test without a brain: score %.3f, %.2f falls a minute, speed off by %.2f m/s\n", before.Reward, before.Falls, before.SpeedOff);
-	std::printf("Test with the brain:  score %.3f, %.2f falls a minute, speed off by %.2f m/s\n", after.Reward, after.Falls, after.SpeedOff);
-	return 0;
+	return examine();
 }

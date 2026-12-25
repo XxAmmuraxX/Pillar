@@ -10,9 +10,9 @@
 class MotherLog
 {
 public:
-	MotherLog()
+	explicit MotherLog(const char* variable = "BROOD_LOG")
 	{
-		if (const char* file = std::getenv("BROOD_LOG"))
+		if (const char* file = std::getenv(variable))
 			m_File = std::fopen(file, "w");
 	}
 	~MotherLog()

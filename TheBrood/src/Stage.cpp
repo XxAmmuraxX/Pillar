@@ -89,7 +89,7 @@ void Stage::LightWindow(const Pane& window)
 	lamp.Size = 1.1f;
 }
 
-bool Stage::LoadStreet()
+bool Stage::LoadStreet(float right, float left)
 {
 	HasStreet = Street.Load(Level, false);
 	if (!HasStreet)
@@ -97,8 +97,20 @@ bool Stage::LoadStreet()
 	Effects.Backdrop->SetEnabled(true);
 	AddBlock({ 0.0f, -1.0f, 0.0f }, { 400.0f, 1.0f, 400.0f }); // The road
 
-	BuildFences();
-	BuildHouse();
+	const auto isPartOf = [](const std::string& name, const std::string& side) { return name.rfind(side + " |", 0) == 0 || (name.size() > 6 && name.compare(name.size() - 6, 6, "| " + side) == 0); };
+	if (right > 0.0f || left > 0.0f)
+		for (Entity part : Level.GetEntityAndDescendants(Street.Models.back()))
+		{
+			const std::string& name = part.GetComponent<TagComponent>().Tag;
+			if (isPartOf(name, "East"))
+				part.GetComponent<TransformComponent>().Position.x += right;
+			else if (isPartOf(name, "West"))
+				part.GetComponent<TransformComponent>().Position.x -= left;
+			else if (name.rfind("Sedan | 1978", 0) == 0) // Out of their way, behind both of them
+				part.GetComponent<TransformComponent>().Position = { (right - left) * 0.5f, 0.0f, 36.0f };
+		}
+	BuildFences(right, left);
+	BuildHouse(left);
 	FindPanes();
 
 	// The car is one thing of a ton and a half, with a few simple shapes. The other parts are only drawn.
@@ -145,9 +157,9 @@ bool Stage::LoadStreet()
 }
 
 // The first house on the left has rooms. All others are only made to be looked at.
-void Stage::BuildHouse()
+void Stage::BuildHouse(float left)
 {
-	if (!House.Load(Level, HouseBody::PlaceInStreet()))
+	if (!House.Load(Level, HouseBody::PlaceInStreet() - glm::vec3(left, 0.0f, 0.0f)))
 		return;
 	Street.Remove(Level, "West | House 01");
 	Street.Remove(Level, "Roof glint"); // This lamp was made for the old roof, and would shine on the new wall.
@@ -343,7 +355,7 @@ void Stage::FindPanes()
 	std::sort(Panes.begin(), Panes.end(), [](const Pane& x, const Pane& y) { return x.Place.z != y.Place.z ? x.Place.z > y.Place.z : x.Place.y < y.Place.y; });
 }
 
-void Stage::BuildFences()
+void Stage::BuildFences(float right, float left)
 {
 	auto& assets = AssetRegistry::Get();
 	for (Entity part : Level.GetEntityAndDescendants(Street.Models.back()))
@@ -369,9 +381,9 @@ void Stage::BuildFences()
 		const bool isWest = name.rfind("West | House", 0) == 0, isEast = name.rfind("East | House", 0) == 0;
 		if (!isWest && !isEast)
 			continue;
-		const float side = isWest ? -1.0f : 1.0f, middle = part.GetComponent<TransformComponent>().Position.z;
-		Garden.Add(Level, { side * 10.66f, 0.05f, middle - 6.4f }, { side * 10.66f, 0.05f, middle - 1.1f });
-		Garden.Add(Level, { side * 10.66f, 0.05f, middle + 1.1f }, { side * 10.66f, 0.05f, middle + 6.4f });
+		const float side = isWest ? -10.66f - left : 10.66f + right, middle = part.GetComponent<TransformComponent>().Position.z;
+		Garden.Add(Level, { side, 0.05f, middle - 6.4f }, { side, 0.05f, middle - 1.1f });
+		Garden.Add(Level, { side, 0.05f, middle + 1.1f }, { side, 0.05f, middle + 6.4f });
 	}
 }
 
