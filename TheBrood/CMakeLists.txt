@@ -3,7 +3,10 @@ add_executable(TheBrood
     src/Main.cpp
     src/BroodBody.cpp
     src/ChildBody.cpp
+    src/Fences.cpp
+    src/Film.cpp
     src/MotherBody.cpp
+    src/MotherMind.cpp
     src/Stage.cpp
 )
 set_target_properties(TheBrood PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${BINARY_OUTPUT_DIR}/TheBrood")

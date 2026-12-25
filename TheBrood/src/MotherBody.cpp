@@ -3,9 +3,11 @@
 #include "Stage.h"
 
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
+#include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
 #include "Pillar/Utils/Random.h"
 
 #include <glm/gtc/constants.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -101,6 +103,45 @@ void MotherBody::Wake()
 	AddSoft("Dewlap.1", 1.3f, 0.50f, 0.28f, 1.1f);
 	AddSoft("Dewlap.2", 1.5f, 0.50f, 0.25f, 0.9f);
 	AddSoft("Dewlap.3", 1.7f, 0.50f, 0.20f, 0.7f);
+
+	// Bones point along Y, and capsules stand along Y.
+	AddPusher("Giant.Hand", Collider3DComponent::Box({ 1.35f, 1.7f, 0.55f }), { 0.0f, 1.2f, 0.0f });
+	AddPusher("Giant.Arm.Wrist", Collider3DComponent::Capsule(0.75f, 3.0f), { 0.0f, 0.6f, 0.0f });
+	AddPusher("Giant.Foot", Collider3DComponent::Capsule(1.35f, 3.4f), { 0.0f, 0.5f, 0.0f });
+	for (int i = 1; i <= 6; ++i)
+		AddPusher("Stilt" + std::to_string(i) + ".Foot", Collider3DComponent::Capsule(0.24f, 2.4f), { 0.0f, 0.0f, 0.0f });
+	MovePushers();
+}
+
+void MotherBody::AddPusher(const std::string& bone, const Collider3DComponent& shape, const glm::vec3& along, const glm::quat& turned)
+{
+	Entity object = Root.GetScene()->CreateEntity(bone + ".Pusher");
+	auto& collider = object.AddComponent<Collider3DComponent>(shape);
+	collider.CategoryBits = Stage::MotherBit;
+	collider.MaskBits = Stage::LooseBit | Stage::PlayerBit;
+	collider.Friction = 0.7f;
+	object.AddComponent<Rigidbody3DComponent>(BodyType::Kinematic);
+	m_Pushers.push_back({ object, Bone(bone), glm::translate(glm::mat4(1.0f), along) * glm::mat4_cast(turned) });
+}
+
+void MotherBody::MovePushers()
+{
+	Scene& scene = *Root.GetScene();
+	for (const Pusher& pusher : m_Pushers)
+	{
+		Entity object = pusher.Object;
+		object.GetComponent<TransformComponent>().SetFromMatrix(scene.ComputeWorldTransform(pusher.Bone) * pusher.FromBone);
+	}
+}
+
+void MotherBody::SetGiantSteps(float seconds, float height) const
+{
+	for (size_t i = 0; i < 2 && i < Soles.size(); ++i)
+	{
+		auto& leg = Entity(Soles[i]).GetComponent<LegComponent>();
+		leg.StepTime = seconds * (i == 0 ? 0.95f : 1.05f);
+		leg.StepHeight = height;
+	}
 }
 
 void MotherBody::HoldBelly(bool holds) const
@@ -120,6 +161,7 @@ void MotherBody::Update(float dt)
 {
 	if (!Body)
 		return;
+	MovePushers();
 	m_Time += dt;
 	const float breath = UpdateFace(dt, 0.15f);
 	if (!Walker)

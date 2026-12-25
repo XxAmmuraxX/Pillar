@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DemoCamera.h"
+#include "Fences.h"
 #include "MatriarchStreet.h"
 #include "ScreenEffects.h"
 
@@ -34,6 +35,14 @@ public:
 	// Something solid without a picture
 	Pillar::Entity AddBlock(const glm::vec3& middle, const glm::vec3& halfSize);
 
+	// Somebody heavy has put a foot down.
+	struct Footfall
+	{
+		glm::vec3 Place{ 0.0f };
+		float Weight = 1.0f; // 1 is one of the Matriarch's huge limbs.
+	};
+	std::vector<Footfall> Footfalls; // Of the last update
+
 	Pillar::Scene Level{ "The Brood" };
 	Pillar::PhysicsSystem Physics;
 	Pillar::CreatureSystem Creatures{ &Physics };
@@ -41,5 +50,9 @@ public:
 	MatriarchStreet Street;
 	ScreenEffects Effects;
 	Pillar::Entity Car;
+	Fences Garden;
 	bool HasStreet = false;
+
+private:
+	void BuildFences();
 };

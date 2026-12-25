@@ -1,0 +1,152 @@
+#include "Film.h"
+
+#include "Pillar/Input.h"
+#include "Pillar/KeyCodes.h"
+#include "Pillar/Logger.h"
+#include "Pillar/Renderer/GraphicsDevice.h"
+#include "Pillar/Renderer/Renderer.h"
+
+#include <algorithm>
+#include <sstream>
+
+using namespace Pillar;
+
+std::vector<Keys::Press> Keys::s_Presses;
+float Keys::s_Time = 0.0f;
+
+bool Keys::JustPressed(int key)
+{
+	return Input::IsKeyJustPressed(key) || std::any_of(s_Presses.begin(), s_Presses.end(), [&](const Press& press) { return press.Key == key && press.IsDown && !press.WasDown; });
+}
+
+bool Keys::Down(int key)
+{
+	return Input::IsKeyDown(key) || std::any_of(s_Presses.begin(), s_Presses.end(), [&](const Press& press) { return press.Key == key && press.IsDown; });
+}
+
+void Keys::Read(const std::string& script)
+{
+	const std::pair<const char*, int> names[] = { { "SPACE", PIL_KEY_SPACE }, { "SHIFT", PIL_KEY_LEFT_SHIFT }, { "CTRL", PIL_KEY_LEFT_CONTROL }, { "TAB", PIL_KEY_TAB }, { "ENTER", PIL_KEY_ENTER },
+		{ "LEFT", PIL_KEY_LEFT }, { "RIGHT", PIL_KEY_RIGHT }, { "UP", PIL_KEY_UP }, { "DOWN", PIL_KEY_DOWN } };
+	std::stringstream entries(script);
+	for (std::string entry; std::getline(entries, entry, ';');)
+	{
+		std::stringstream words(entry);
+		Press press;
+		std::string name;
+		if (!(words >> press.Time >> name))
+			continue;
+		words >> press.Length;
+		press.Length = std::max(press.Length, 0.05f);
+		std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+		if (name.size() == 1)
+			press.Key = name[0]; // Letters and numbers have the same codes as in ASCII.
+		else if (name[0] == 'F' && std::isdigit(static_cast<unsigned char>(name[1])))
+			press.Key = PIL_KEY_F1 + std::stoi(name.substr(1)) - 1;
+		else
+			for (const auto& [word, key] : names)
+				if (name == word)
+					press.Key = key;
+		if (press.Key)
+			s_Presses.push_back(press);
+		else
+			PIL_WARN("No key is called {}", name);
+	}
+}
+
+void Keys::Update(float dt)
+{
+	s_Time += dt;
+	for (Press& press : s_Presses)
+	{
+		press.WasDown = press.IsDown;
+		press.IsDown = s_Time >= press.Time && (s_Time < press.Time + press.Length || !press.WasDown && s_Time < press.Time + press.Length + dt);
+	}
+}
+
+void Film::Start(const std::string& file, int picturesPerSecond)
+{
+	Stop();
+	m_File = file;
+	m_Rate = picturesPerSecond;
+	m_Count = 0;
+	m_IsRunning = true;
+	m_Commands = CommandList::Create();
+	m_Window.Init(16, 16);
+}
+
+const std::shared_ptr<Framebuffer>& Film::GetPicture()
+{
+	const uint32_t width = Renderer::GetFrameWidth(), height = Renderer::GetFrameHeight();
+	// The size stays the same for the whole film.
+	if (!m_Picture && width > 0 && height > 0)
+		m_Picture = Framebuffer::Create({ width, height });
+	return m_Picture;
+}
+
+void Film::Add()
+{
+	if (!m_IsRunning || !m_Picture)
+		return;
+	if (m_Commands->Begin())
+	{
+		if (auto pixels = m_Commands->ReadPixels(*m_Picture, 0, 0, m_Picture->GetWidth(), m_Picture->GetHeight()))
+			m_Waiting.push_back(std::move(pixels));
+		m_Commands->End();
+		Renderer::Submit(*m_Commands);
+	}
+	m_Window.Process(m_Picture);
+	++m_Count;
+	// Pictures arrive a few frames later, in order.
+	while (!m_Waiting.empty() && m_Waiting.front()->IsReady())
+	{
+		Write(*m_Waiting.front());
+		m_Waiting.pop_front();
+	}
+}
+
+void Film::Write(const PixelReadback& picture)
+{
+	if (!m_Pipe)
+	{
+		std::ostringstream command;
+		command << "ffmpeg -hide_banner -loglevel error -y -f rawvideo -pixel_format rgba -video_size " << picture.Size.Width << "x" << picture.Size.Height << " -framerate " << m_Rate
+		        << " -i - -vf vflip -c:v libx264 -preset veryfast -crf 17 -pix_fmt yuv420p \"" << m_File << "\"";
+#ifdef _WIN32
+		m_Pipe = _popen(command.str().c_str(), "wb");
+#else
+		m_Pipe = popen(command.str().c_str(), "w");
+#endif
+		if (!m_Pipe)
+		{
+			PIL_ERROR("Can't start ffmpeg, so there is no film");
+			m_IsRunning = false;
+			return;
+		}
+	}
+	std::fwrite(picture.Data.data(), 1, picture.Data.size(), m_Pipe);
+}
+
+void Film::Stop()
+{
+	if (!m_IsRunning)
+		return;
+	m_IsRunning = false;
+	if (Renderer::GetDevice())
+		Renderer::GetDevice()->WaitIdle();
+	for (const auto& picture : m_Waiting)
+		if (picture->IsReady() && m_Pipe)
+			Write(*picture);
+	m_Waiting.clear();
+	if (m_Pipe)
+#ifdef _WIN32
+		_pclose(m_Pipe);
+#else
+		pclose(m_Pipe);
+#endif
+	m_Pipe = nullptr;
+	m_Window.Shutdown();
+	m_Commands.reset();
+	m_Picture.reset();
+	PIL_INFO("The film {} is done: {} pictures", m_File, m_Count);
+}

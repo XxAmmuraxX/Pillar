@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Film.h"
 #include "MotherBody.h"
 #include "Stage.h"
 
@@ -18,6 +19,8 @@ public:
 	virtual void OnGui() {}
 	virtual Pillar::SceneView GetView() const { return World.Camera.GetView(); }
 	virtual const char* GetHint() const { return ""; }
+	// Which way the light of the low sun goes, when the picture looks like a drawing. 0: as usual
+	virtual glm::vec3 GetSunlight() const { return glm::vec3(0.0f); }
 
 	struct
 	{
@@ -26,6 +29,15 @@ public:
 	} World;
 
 protected:
+	// Lets her steps flatten the fences, and shakes the camera a little when one of her huge limbs comes down.
+	void TreadOnFences(Stage& stage, MotherBody& mother)
+	{
+		mother.Walk().OnStep = [&stage, &mother](const Pillar::Footstep& step) {
+			const bool isGiant = step.Foot == mother.Soles[0] || step.Foot == mother.Soles[1];
+			stage.Footfalls.push_back({ step.Point, isGiant ? 1.0f : 0.25f });
+		};
+	}
+
 	// Turns the camera to look from one place to another.
 	void LookFrom(const glm::vec3& eye, const glm::vec3& target)
 	{
@@ -50,12 +62,11 @@ public:
 	// Returns whether it has moved the camera.
 	bool Update(DemoCamera& camera, const glm::vec3& place, const glm::vec3& forward, float dt)
 	{
-		using Pillar::Input;
 		for (int i = 0; i < static_cast<int>(m_Shots.size()); ++i)
-			if (Input::IsKeyJustPressed(PIL_KEY_1 + i))
+			if (Keys::JustPressed(PIL_KEY_1 + i))
 				m_Chosen = i, m_IsNew = true;
 		for (const int key : { PIL_KEY_W, PIL_KEY_A, PIL_KEY_S, PIL_KEY_D })
-			if (Input::IsKeyDown(key))
+			if (Keys::Down(key))
 				m_Chosen = -1;
 		if (camera.IsLooking())
 			m_Chosen = -1;
