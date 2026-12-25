@@ -10,6 +10,7 @@
 #include "Components/Physics/CharacterComponent.h"
 #include "Components/Physics/Collider3DComponent.h"
 #include "Components/Physics/JointComponent.h"
+#include "Components/Creatures/BodyPartComponents.h"
 #include "Components/Creatures/CreatureComponent.h"
 #include "Components/Creatures/PersonComponent.h"
 #include "Components/Motion/AnimatorComponent.h"
@@ -659,18 +660,140 @@ namespace Pillar {
 			[](Entity e) -> json {
 				if (!e.HasComponent<LegComponent>()) return nullptr;
 				const auto& c = e.GetComponent<LegComponent>();
-				return json{ { "rhythm", c.Rhythm }, { "liesFlat", c.LiesFlat }, { "thickness", c.Thickness } };
+				return json{
+					{ "rhythm", c.Rhythm }, { "liesFlat", c.LiesFlat }, { "thickness", c.Thickness },
+					{ "parts", c.Parts }, { "footParts", c.FootParts },
+					{ "stepTime", c.StepTime }, { "stepHeight", c.StepHeight }, { "share", c.Share }
+				};
 			},
 			[](Entity e, const json& j) {
 				LegComponent c;
 				c.Rhythm = j.value("rhythm", c.Rhythm);
 				c.LiesFlat = j.value("liesFlat", c.LiesFlat);
 				c.Thickness = j.value("thickness", c.Thickness);
+				c.Parts = j.value("parts", c.Parts);
+				c.FootParts = j.value("footParts", c.FootParts);
+				c.StepTime = j.value("stepTime", c.StepTime);
+				c.StepHeight = j.value("stepHeight", c.StepHeight);
+				c.Share = j.value("share", c.Share);
 				e.AddComponent<LegComponent>(c);
 			},
 			[](Entity src, Entity dst) {
 				if (!src.HasComponent<LegComponent>()) return;
 				dst.AddComponent<LegComponent>(src.GetComponent<LegComponent>());
+			}
+		);
+
+		registry.Register<NeckComponent>("neck",
+			[](Entity e) -> json {
+				if (!e.HasComponent<NeckComponent>()) return nullptr;
+				const auto& c = e.GetComponent<NeckComponent>();
+				return json{
+					{ "parts", c.Parts },
+					{ "looks", c.Looks },
+					{ "lookAt", JsonHelpers::SerializeVec3(c.LookAt) },
+					{ "lookAtUUID", c.LookAtUUID },
+					{ "lookFrom", JsonHelpers::SerializeVec3(c.LookFrom) },
+					{ "reach", c.Reach },
+					{ "distance", c.Distance },
+					{ "roll", c.Roll },
+					{ "stillness", c.Stillness },
+					{ "slack", c.Slack },
+					{ "glideTime", c.GlideTime },
+					{ "face", JsonHelpers::SerializeVec3(c.Face) },
+					{ "headSize", c.HeadSize },
+					{ "groundMask", c.GroundMask }
+				};
+			},
+			[](Entity e, const json& j) {
+				NeckComponent c;
+				c.Parts = j.value("parts", c.Parts);
+				c.Looks = j.value("looks", c.Looks);
+				if (j.contains("lookAt"))
+					c.LookAt = JsonHelpers::DeserializeVec3(j["lookAt"]);
+				c.LookAtUUID = j.value("lookAtUUID", c.LookAtUUID);
+				if (j.contains("lookFrom"))
+					c.LookFrom = JsonHelpers::DeserializeVec3(j["lookFrom"]);
+				c.Reach = j.value("reach", c.Reach);
+				c.Distance = j.value("distance", c.Distance);
+				c.Roll = j.value("roll", c.Roll);
+				c.Stillness = j.value("stillness", c.Stillness);
+				c.Slack = j.value("slack", c.Slack);
+				c.GlideTime = j.value("glideTime", c.GlideTime);
+				if (j.contains("face"))
+					c.Face = JsonHelpers::DeserializeVec3(j["face"]);
+				c.HeadSize = j.value("headSize", c.HeadSize);
+				c.GroundMask = j.value("groundMask", c.GroundMask);
+				e.AddComponent<NeckComponent>(c);
+			},
+			[](Entity src, Entity dst) {
+				if (!src.HasComponent<NeckComponent>()) return;
+				dst.AddComponent<NeckComponent>(src.GetComponent<NeckComponent>());
+			}
+		);
+
+		registry.Register<ArmComponent>("arm",
+			[](Entity e) -> json {
+				if (!e.HasComponent<ArmComponent>()) return nullptr;
+				const auto& c = e.GetComponent<ArmComponent>();
+				const char* modes[] = { "rests", "feels", "holds", "reaches" };
+				return json{
+					{ "parts", c.Parts },
+					{ "mode", modes[static_cast<int>(c.Mode)] },
+					{ "target", JsonHelpers::SerializeVec3(c.Target) },
+					{ "targetNormal", JsonHelpers::SerializeVec3(c.TargetNormal) },
+					{ "targetUUID", c.TargetUUID },
+					{ "grip", c.Grip },
+					{ "restless", c.Restless },
+					{ "moveTime", c.MoveTime },
+					{ "palm", JsonHelpers::SerializeVec3(c.Palm) },
+					{ "thickness", c.Thickness },
+					{ "touchMask", c.TouchMask }
+				};
+			},
+			[](Entity e, const json& j) {
+				ArmComponent c;
+				const std::string mode = j.value("mode", "rests");
+				c.Mode = mode == "feels" ? ArmMode::Feels : mode == "holds" ? ArmMode::Holds : mode == "reaches" ? ArmMode::Reaches : ArmMode::Rests;
+				c.Parts = j.value("parts", c.Parts);
+				if (j.contains("target"))
+					c.Target = JsonHelpers::DeserializeVec3(j["target"]);
+				if (j.contains("targetNormal"))
+					c.TargetNormal = JsonHelpers::DeserializeVec3(j["targetNormal"]);
+				c.TargetUUID = j.value("targetUUID", c.TargetUUID);
+				c.Grip = j.value("grip", c.Grip);
+				c.Restless = j.value("restless", c.Restless);
+				c.MoveTime = j.value("moveTime", c.MoveTime);
+				if (j.contains("palm"))
+					c.Palm = JsonHelpers::DeserializeVec3(j["palm"]);
+				c.Thickness = j.value("thickness", c.Thickness);
+				c.TouchMask = j.value("touchMask", c.TouchMask);
+				e.AddComponent<ArmComponent>(c);
+			},
+			[](Entity src, Entity dst) {
+				if (!src.HasComponent<ArmComponent>()) return;
+				dst.AddComponent<ArmComponent>(src.GetComponent<ArmComponent>());
+			}
+		);
+
+		registry.Register<SoftComponent>("soft",
+			[](Entity e) -> json {
+				if (!e.HasComponent<SoftComponent>()) return nullptr;
+				const auto& c = e.GetComponent<SoftComponent>();
+				return json{ { "firmness", c.Firmness }, { "bounce", c.Bounce }, { "limit", c.Limit }, { "middle", JsonHelpers::SerializeVec3(c.Middle) } };
+			},
+			[](Entity e, const json& j) {
+				SoftComponent c;
+				c.Firmness = j.value("firmness", c.Firmness);
+				c.Bounce = j.value("bounce", c.Bounce);
+				c.Limit = j.value("limit", c.Limit);
+				if (j.contains("middle"))
+					c.Middle = JsonHelpers::DeserializeVec3(j["middle"]);
+				e.AddComponent<SoftComponent>(c);
+			},
+			[](Entity src, Entity dst) {
+				if (!src.HasComponent<SoftComponent>()) return;
+				dst.AddComponent<SoftComponent>(src.GetComponent<SoftComponent>());
 			}
 		);
 

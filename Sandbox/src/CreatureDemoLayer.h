@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BodyShowcase.h"
 #include "CreatureShowcases.h"
 #include "StreetShowcase.h"
 
@@ -8,7 +9,8 @@
 #include <algorithm>
 #include <memory>
 
-// Creatures that work out their own steps, joints with motors, and muscles with a trained brain
+// Creatures that work out their own steps, joints with motors, muscles with a trained brain, and a body with
+// a still head, feeling hands and a soft belly
 // (see CreatureShowcases.h for the scenes)
 class CreatureDemoLayer : public Pillar::Layer
 {
@@ -70,7 +72,7 @@ public:
 		ImGui::SetNextWindowPos({ 12.0f, 12.0f }, ImGuiCond_FirstUseEver);
 		if (ImGui::Begin("Creatures", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 		{
-			const char* names[] = { "1 Path", "2 Crowd", "3 Climbing", "4 Knock over", "5 Flat games", "6 Motors", "7 Muscles", "8 Street" };
+			const char* names[] = { "1 Path", "2 Crowd", "3 Climbing", "4 Knock over", "5 Flat games", "6 Motors", "7 Muscles", "8 Street", "9 Body" };
 			for (int i = 0; i < Count; ++i)
 			{
 				if (i % 4 > 0)
@@ -97,7 +99,7 @@ public:
 	}
 
 private:
-	static constexpr int Count = 8;
+	static constexpr int Count = 9;
 
 	void Build(int scene)
 	{
@@ -113,7 +115,8 @@ private:
 		case 4: m_Showcase = std::make_unique<FlatShowcase>(); break;
 		case 5: m_Showcase = std::make_unique<MotorsShowcase>(); break;
 		case 6: m_Showcase = std::make_unique<MusclesShowcase>(); break;
-		default: m_Showcase = std::make_unique<StreetShowcase>(); break;
+		case 7: m_Showcase = std::make_unique<StreetShowcase>(); break;
+		default: m_Showcase = std::make_unique<BodyShowcase>(); break;
 		}
 		m_Camera.Yaw = m_Camera.Pitch = 0.0f;
 		m_Followed = {};

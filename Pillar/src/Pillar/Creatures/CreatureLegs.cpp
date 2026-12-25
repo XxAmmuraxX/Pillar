@@ -49,24 +49,35 @@ namespace Pillar {
 		}
 	}
 
-	bool MeasureLeg(Scene& scene, entt::entity body, entt::entity tip, WalkKind kind, LegChain& chain, WalkPlan::Leg& plan)
+	bool MeasureLeg(Scene& scene, entt::entity body, entt::entity tip, WalkKind kind, LegChain& chain, WalkPlan::Leg& plan, uint32_t footParts)
 	{
 		entt::registry& registry = scene.GetRegistry();
+		const LegComponent& own = registry.get<LegComponent>(tip);
 		std::vector<entt::entity> parts;
 		for (Entity above = scene.GetParent(Entity(tip, &scene)); above && above != Entity(body, &scene); above = above.GetParent())
 			parts.push_back(above);
 		std::reverse(parts.begin(), parts.end());
+		// The bones between the body and the leg are its back.
+		const size_t back = own.Parts > 0 && own.Parts < parts.size() ? parts.size() - own.Parts : 0;
+		glm::mat4 matrix(1.0f);
+		glm::quat turn(1.0f, 0.0f, 0.0f, 0.0f);
+		for (size_t i = 0; i < back; ++i)
+		{
+			const auto& local = registry.get<TransformComponent>(parts[i]);
+			matrix = matrix * local.GetTransform();
+			turn = glm::normalize(turn * local.Rotation);
+		}
+		chain.Root = back > 0 ? parts[back - 1] : body;
+		parts.erase(parts.begin(), parts.begin() + back);
 		if (parts.empty() || parts.size() > LegSolver::MostParts)
 		{
-			PIL_CORE_WARN("A creature's leg needs 1 to {} parts between the body and the foot, but one has {}. It is left out.", LegSolver::MostParts, parts.size());
+			PIL_CORE_WARN("A creature's leg needs 1 to {} parts between the body and the foot, but one has {}. It is left out. For a leg that begins at a bone of the back, LegComponent::Parts says how many parts it has.", LegSolver::MostParts, parts.size());
 			return false;
 		}
 
 		chain.Tip = tip;
 		chain.Count = static_cast<uint32_t>(parts.size());
 		std::array<glm::vec3, LegSolver::MostParts + 1> points;
-		glm::mat4 matrix(1.0f);
-		glm::quat turn(1.0f, 0.0f, 0.0f, 0.0f);
 		for (uint32_t i = 0; i <= chain.Count; ++i)
 		{
 			const auto& local = registry.get<TransformComponent>(i < chain.Count ? parts[i] : tip);
@@ -82,8 +93,11 @@ namespace Pillar {
 			chain.BuiltPlaces[i] = local.Position;
 			chain.BuiltTurns[i] = turn;
 		}
-		plan.Solver = LegSolver(points.data(), chain.Count + 1, { 0.0f, 1.0f, 0.0f }, kind != WalkKind::Solid);
-		plan.WantedRhythm = registry.get<LegComponent>(tip).Rhythm;
+		const uint32_t bending = chain.Count - std::min(footParts, chain.Count - 1);
+		plan.Solver = LegSolver(points.data(), bending + 1, { 0.0f, 1.0f, 0.0f }, kind != WalkKind::Solid);
+		plan.Sole = points[chain.Count] - points[bending];
+		plan.WantedRhythm = own.Rhythm;
+		plan.WantedStepTime = own.StepTime;
 		return true;
 	}
 
@@ -95,10 +109,15 @@ namespace Pillar {
 		const glm::vec3 speed = physics.GetLinearVelocity(creature), spin = physics.GetAngularVelocity(creature), middle = physics.GetCenterOfMass(creature);
 		const float thickness = std::max(registry.get<LegComponent>(chain.Tip).Thickness, 0.01f);
 		chain.AddedBodies = 0;
+		chain.BackTurn = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+		for (Entity bone(chain.Root, &scene); bone && bone != Entity(creature, &scene); bone = bone.GetParent())
+			chain.BackTurn = glm::normalize(registry.get<TransformComponent>(bone).Rotation * chain.BackTurn);
 		for (uint32_t i = 0; i < chain.Count; ++i)
 		{
 			const entt::entity part = chain.Parts[i];
 			chain.StartTurns[i] = registry.get<TransformComponent>(part).Rotation;
+			if (i == 0 && chain.Root != creature)
+				chain.StartTurns[i] = glm::normalize(chain.BackTurn * chain.StartTurns[i]);
 			const glm::vec3 bone = registry.get<TransformComponent>(i + 1 < chain.Count ? chain.Parts[i + 1] : chain.Tip).Position;
 			const float length = glm::length(bone);
 			if (length < 1e-4f || registry.any_of<Rigidbody3DComponent, RigidbodyComponent, Collider3DComponent, ColliderComponent, JointComponent>(part))

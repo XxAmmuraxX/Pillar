@@ -4,6 +4,7 @@
 #include "Pillar/Assets/AssetRegistry.h"
 #include "Pillar/Brains/Brain.h"
 #include "Pillar/Creatures/CreatureLegs.h"
+#include "Pillar/Creatures/Fingers.h"
 #include "Pillar/Creatures/Muscles.h"
 #include "Pillar/ECS/Components/Core/HierarchyComponent.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
@@ -43,9 +44,43 @@ namespace Pillar {
 			Dangling  // There is nothing to stand on.
 		};
 
+		// A bone between the body and its legs. The game may move it at any time.
+		struct BackBone
+		{
+			entt::entity Entity = entt::null;
+			int32_t Above = -1; // In the same list. -1: the body
+			glm::mat4 Built{ 1.0f }, Unbuilt{ 1.0f }; // Seen from the body, and back
+			glm::quat BuiltTurn{ 1.0f, 0.0f, 0.0f, 0.0f };
+			TransformComponent Last;
+			glm::mat4 Now{ 1.0f };
+			glm::mat4 Shift{ 1.0f }; // Takes what hangs from it from where it was built to where it is now.
+			bool HasMoved = true;
+		};
+
+		// A foot that keeps its angle to the ground, with everything that is stiff above the sole, and its toes
+		struct Sole
+		{
+			LegSolver Whole; // For muscles, which don't know stiff feet
+			std::array<glm::quat, 3> Turn{}; // In the world after the last three steps, compared to how it was built. The newest one first
+			glm::quat From{ 1.0f, 0.0f, 0.0f, 0.0f }, To{ 1.0f, 0.0f, 0.0f, 0.0f };
+			glm::quat OnGround{ 1.0f, 0.0f, 0.0f, 0.0f }; // In the space of what it stands on
+			glm::vec3 Ahead{ 0.0f, 0.0f, -1.0f }; // Towards its toes, as it was built. Level
+			float Front = 0.0f; // How far they reach from the middle of the sole, as built
+			float ToeSize = 1.0f; // How much bigger things are for the body than for the toes
+			Fingers Toes;
+			std::array<glm::vec3, Fingers::Most> Tips{}; // Of the toes, seen from the sole as it was built
+			std::array<float, Fingers::Most> Depth{};
+			std::array<std::array<float, Fingers::Most>, 3> Bend{}; // Like Turn
+			std::array<float, Fingers::Most> FitBefore{}, Fit{};    // What the ground asks for, before this step and after it
+			std::array<float, 3> Spread{};
+			std::array<float, Fingers::Most + 1> Drawn{};
+		};
+
 		struct Leg : LegChain
 		{
 			uint32_t Number = 0; // Of its part in the plan
+			int32_t Back = -1, Sole = -1; // Which one of the creature, if any
+			float Share = 1.0f, StepHeight = 0.0f; // From its component
 			glm::vec3 Home{ 0.0f }, Hip{ 0.0f }; // From the plan
 			float Length = 1.0f;
 			Foot State = Foot::Dangling;
@@ -70,6 +105,10 @@ namespace Pillar {
 			WalkPlan Plan;
 			bool IsDriven = false; // Its body is dynamic, so the legs move it.
 			std::vector<Leg> Legs;
+			std::vector<BackBone> Back; // Those further up come first
+			std::vector<Sole> Soles;
+			uint32_t BackVersion = 0, PosedBack = 0, NextCheck = 0;
+			bool HasShares = false; // Its legs carry differently much.
 			glm::vec3 Scale{ 1.0f };
 			float BuiltHeight = -1.0f, BuiltMaxSpeed = -1.0f, BuiltStepTime = -1.0f; // The settings that the next line was worked out with
 
@@ -142,6 +181,11 @@ namespace Pillar {
 		void Measure(Creature& creature, uint32_t slot, const std::vector<entt::entity>& feet);
 		bool IsWhole(const Creature& creature) const;
 		bool IsWhole(const Creature& creature, const Leg& leg) const;
+		void MeasureBack(Creature& creature);
+		void MeasureSole(Creature& creature, Leg& leg, const LegComponent& own);
+		void FollowBack(Creature& creature) const;
+		void PlaceHips(Creature& creature) const;
+		void ReadLeg(Creature& creature, size_t number) const;
 
 		void TakeStep(float seconds, uint32_t& looks);
 		void Think(Creature& creature, float seconds);
@@ -152,6 +196,8 @@ namespace Pillar {
 		Hold Look(Creature& creature, const CreatureComponent& settings, const Frame& frame, const Leg& leg, const glm::vec3& spot, const glm::vec3& hip, const glm::vec3& way);
 		Hold LookOnce(Creature& creature, const CreatureComponent& settings, const Frame& frame, const Leg& leg, const glm::vec3& spot, const glm::vec3& hip);
 		RaycastHit Cast(Creature& creature, const CreatureComponent& settings, const glm::vec3& from, const glm::vec3& to) const;
+		void FitSole(Creature& creature, const CreatureComponent& settings, const Frame& frame, Leg& leg, float turned) const;
+		void SwingSole(Creature& creature, Leg& leg, float lift) const;
 
 		void GoLimp(Creature& creature);
 		void GetUp(Creature& creature);
@@ -159,7 +205,8 @@ namespace Pillar {
 		void ChooseBrain(Creature& creature, const MuscleComponent& muscles);
 		void UseMuscles(Creature& creature, const CreatureComponent& settings, float seconds);
 		bool IsDriven(const Creature& creature) const;
-		void Bend(Creature& creature, const CreatureComponent& settings, float share);
+		void Bend(Creature& creature, float share);
+		static void BendToes(entt::registry& registry, Sole& sole, size_t newest, float share);
 		BodyPose PoseOf(entt::entity entity) const;
 	};
 
@@ -251,10 +298,17 @@ namespace Pillar {
 		entt::entity below = leg.Tip;
 		for (uint32_t i = leg.Count + 1; i-- > 0;)
 		{
-			const entt::entity above = i > 0 ? leg.Parts[i - 1] : creature.Entity;
+			const entt::entity above = i > 0 ? leg.Parts[i - 1] : leg.Root;
 			if (!relatives->contains(below) || relatives->get(below).Parent != above || !transforms->contains(below))
 				return false;
 			below = above;
+		}
+		for (int32_t i = leg.Back; i >= 0; i = creature.Back[i].Above)
+		{
+			const BackBone& bone = creature.Back[i];
+			const entt::entity above = bone.Above >= 0 ? creature.Back[bone.Above].Entity : creature.Entity;
+			if (!relatives->contains(bone.Entity) || relatives->get(bone.Entity).Parent != above || !transforms->contains(bone.Entity))
+				return false;
 		}
 		return true;
 	}
@@ -272,10 +326,7 @@ namespace Pillar {
 		for (size_t i = 0; i < creature.Legs.size(); ++i)
 		{
 			const Leg& leg = creature.Legs[i];
-			Creature alone;
-			alone.Entity = creature.Entity;
-			alone.Legs.push_back(leg);
-			if (IsWhole(alone))
+			if (IsWhole(creature, leg))
 			{
 				kept.push_back(leg);
 				plans.push_back(creature.Plan.Legs[i]);
@@ -294,7 +345,8 @@ namespace Pillar {
 		{
 			Leg leg;
 			WalkPlan::Leg plan;
-			if (!MeasureLeg(Level, creature.Entity, tip, creature.Plan.Kind, leg, plan))
+			const LegComponent& own = registry.get<LegComponent>(tip);
+			if (!MeasureLeg(Level, creature.Entity, tip, creature.Plan.Kind, leg, plan, isAbove ? 0 : own.FootParts))
 			{
 				registry.emplace_or_replace<LegLink>(tip, LegLink{ ~0u }); // Don't ask again.
 				continue;
@@ -302,6 +354,8 @@ namespace Pillar {
 			registry.emplace_or_replace<LegLink>(tip, LegLink{ slot });
 			creature.Legs.push_back(leg);
 			creature.Plan.Legs.push_back(plan);
+			if ((own.LiesFlat || own.FootParts > 0) && !isAbove)
+				MeasureSole(creature, creature.Legs.back(), own);
 			creature.HasStarted = false;
 			creature.MusclePlan.Legs.clear(); // Another body: everything about it has to be worked out again.
 		}
@@ -317,8 +371,159 @@ namespace Pillar {
 			creature.Legs = std::move(legs);
 			creature.Plan.Legs = std::move(planned);
 		}
+		std::vector<Sole> soles; // Without those of legs that are gone
+		for (Leg& leg : creature.Legs)
+			if (leg.Sole >= 0)
+			{
+				soles.push_back(std::move(creature.Soles[leg.Sole]));
+				leg.Sole = static_cast<int32_t>(soles.size()) - 1;
+			}
+		creature.Soles = std::move(soles);
+		MeasureBack(creature);
+		for (size_t i = 0; i < creature.Legs.size(); ++i)
+			ReadLeg(creature, i);
 		creature.BuiltHeight = -1.0f;
 		creature.IsPosed = false;
+	}
+
+	// The bones between the body and the legs. Those that were there before may have moved since, so they are
+	// only measured once.
+	void CreatureSystem::World::MeasureBack(Creature& creature)
+	{
+		const std::vector<BackBone> before = std::move(creature.Back);
+		creature.Back.clear();
+		const entt::registry& registry = Level.GetRegistry();
+		const std::function<int32_t(entt::entity)> add = [&](entt::entity entity) -> int32_t
+		{
+			if (entity == creature.Entity || entity == entt::null)
+				return -1;
+			const auto isIt = [&](const BackBone& bone) { return bone.Entity == entity; };
+			const auto there = std::find_if(creature.Back.begin(), creature.Back.end(), isIt);
+			if (there != creature.Back.end())
+				return static_cast<int32_t>(there - creature.Back.begin());
+			const int32_t above = add(Level.GetParent(Entity(entity, &Level)));
+			BackBone bone;
+			const auto old = std::find_if(before.begin(), before.end(), isIt);
+			if (old != before.end())
+				bone = *old;
+			else
+			{
+				const auto& local = registry.get<TransformComponent>(entity);
+				bone.Entity = entity;
+				bone.Built = (above >= 0 ? creature.Back[above].Built : glm::mat4(1.0f)) * local.GetTransform();
+				bone.Unbuilt = glm::inverse(bone.Built);
+				bone.BuiltTurn = glm::normalize((above >= 0 ? creature.Back[above].BuiltTurn : glm::quat(1.0f, 0.0f, 0.0f, 0.0f)) * local.Rotation);
+			}
+			bone.Above = above;
+			bone.Last.Scale = glm::vec3(0.0f); // Work out where it is.
+			creature.Back.push_back(bone);
+			return static_cast<int32_t>(creature.Back.size()) - 1;
+		};
+		for (Leg& leg : creature.Legs)
+			leg.Back = add(leg.Root);
+	}
+
+	void CreatureSystem::World::MeasureSole(Creature& creature, Leg& leg, const LegComponent& own)
+	{
+		entt::registry& registry = Level.GetRegistry();
+		const WalkPlan::Leg& plan = creature.Plan.Legs.back();
+		Sole sole;
+		LegChain chain;
+		WalkPlan::Leg whole;
+		if (own.FootParts > 0 && MeasureLeg(Level, creature.Entity, leg.Tip, creature.Plan.Kind, chain, whole))
+			sole.Whole = whole.Solver;
+
+		// Toes hang below the ankle, or below the sole itself.
+		entt::entity hand = own.FootParts > 0 ? leg.Parts[leg.Count - 1] : leg.Tip;
+		sole.Toes.Find(Level, hand, leg.Tip);
+		if (sole.Toes.GetCount() == 0 && hand != leg.Tip)
+			sole.Toes.Find(Level, hand = leg.Tip);
+		glm::mat4 matrix(1.0f);
+		for (entt::entity above = hand; above != creature.Entity; above = registry.get<HierarchyComponent>(above).Parent)
+			matrix = registry.get<TransformComponent>(above).GetTransform() * matrix;
+		const glm::vec3 palm = glm::inverse(glm::mat3(matrix)) * glm::vec3(0.0f, -1.0f, 0.0f);
+		sole.Toes.SetPalm(NormalOr(palm, { 0.0f, -1.0f, 0.0f }));
+		glm::vec3 ahead(0.0f);
+		for (uint32_t i = 0; i < sole.Toes.GetCount(); ++i)
+		{
+			sole.Tips[i] = glm::vec3(matrix * glm::vec4(sole.Toes.GetTip(i), 1.0f)) - plan.GetFoot();
+			sole.Depth[i] = sole.Toes.GetDepth(i, 0.0f);
+			ahead += sole.Tips[i];
+		}
+		sole.ToeSize = 1.0f / std::max(glm::length(palm), 1e-6f);
+		if (sole.Toes.GetCount() == 0)
+			ahead = plan.Sole;
+		ahead.y = 0.0f;
+		sole.Ahead = glm::length(ahead) > 0.02f * plan.Solver.GetLength() ? glm::normalize(ahead) : creature.Plan.Kind == Kind::Side ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 0.0f, -1.0f);
+		sole.Front = std::max(own.Thickness, 0.01f);
+		for (uint32_t i = 0; i < sole.Toes.GetCount(); ++i)
+			sole.Front = std::max(sole.Front, glm::dot(sole.Tips[i], sole.Ahead));
+		leg.Sole = static_cast<int32_t>(creature.Soles.size());
+		creature.Soles.push_back(std::move(sole));
+	}
+
+	// Where the bones of its back are now, seen from the body
+	void CreatureSystem::World::FollowBack(Creature& creature) const
+	{
+		const entt::registry& registry = Level.GetRegistry();
+		bool hasChanged = false;
+		for (BackBone& bone : creature.Back)
+		{
+			const TransformComponent& local = registry.get<TransformComponent>(bone.Entity);
+			bone.HasMoved = local != bone.Last || (bone.Above >= 0 && creature.Back[bone.Above].HasMoved);
+			if (!bone.HasMoved)
+				continue;
+			hasChanged = true;
+			bone.Last = local;
+			bone.Now = bone.Above >= 0 ? creature.Back[bone.Above].Now * local.GetTransform() : local.GetTransform();
+			bone.Shift = bone.Now * bone.Unbuilt;
+		}
+		creature.BackVersion += hasChanged;
+	}
+
+	// Legs go where their back takes them. The feet belong below their hips, and as low as ever.
+	void CreatureSystem::World::PlaceHips(Creature& creature) const
+	{
+		for (Leg& leg : creature.Legs)
+		{
+			if (leg.Back < 0)
+				continue;
+			const WalkPlan::Leg& plan = creature.Plan.Legs[leg.Number];
+			const glm::mat4& shift = creature.Back[leg.Back].Shift;
+			leg.Hip = creature.Plan.ToPlan(glm::vec3(shift * glm::vec4(plan.Solver.GetHip(), 1.0f)) * creature.Scale);
+			glm::vec2 out = glm::vec2(plan.Home) - glm::vec2(plan.Hip);
+			if (creature.Plan.Kind == Kind::Solid)
+			{
+				const glm::vec2 back(shift[2].x, shift[2].z); // Which way its back looks now, level
+				if (glm::length(back) > 0.3f)
+				{
+					const glm::vec2 way = glm::normalize(back);
+					out = { out.x * way.y + out.y * way.x, out.y * way.y - out.x * way.x };
+				}
+			}
+			leg.Home = { leg.Hip.x + out.x, leg.Hip.y + out.y, plan.Home.z };
+		}
+	}
+
+	// What the component of a leg says now
+	void CreatureSystem::World::ReadLeg(Creature& creature, size_t number) const
+	{
+		Leg& leg = creature.Legs[number];
+		WalkPlan::Leg& plan = creature.Plan.Legs[number];
+		const LegComponent& own = Level.GetRegistry().get<LegComponent>(leg.Tip);
+		leg.StepHeight = own.StepHeight;
+		const float share = own.Share > 0.0f ? own.Share : 1.0f;
+		if (share != leg.Share)
+		{
+			leg.Share = share;
+			creature.HasShares = std::any_of(creature.Legs.begin(), creature.Legs.end(), [](const Leg& one) { return one.Share != 1.0f; });
+		}
+		if (own.Rhythm != plan.WantedRhythm || own.StepTime != plan.WantedStepTime)
+		{
+			plan.WantedRhythm = own.Rhythm;
+			plan.WantedStepTime = own.StepTime;
+			creature.BuiltHeight = -1.0f; // Work the plan out again.
+		}
 	}
 
 	// ------------------------------------------------------------------
@@ -366,6 +571,8 @@ namespace Pillar {
 		if (creature.Plan.Kind == Kind::Above || !Physics)
 			return { true, level + frame.Up * (creature.Plan.Kind == Kind::Above ? glm::dot(frame.Pose.Position, frame.Up) : usual), frame.Up, entt::null };
 
+		// The leg only has to reach the ankle of a stiff foot.
+		const glm::vec3 raise = leg.Sole >= 0 ? frame.Pose.Position - frame.ToWorld(creature.Plan.ToPlan(creature.Plan.Legs[leg.Number].Sole * creature.Scale)) : glm::vec3(0.0f);
 		// 0 is perfect. From 1 on it can't be used.
 		const auto judge = [&](const Hold& hold, const glm::vec3& wanted)
 		{
@@ -373,7 +580,7 @@ namespace Pillar {
 				return 10.0f;
 			const float steep = glm::dot(hold.Normal, frame.Up), height = glm::dot(hold.Point, frame.Up);
 			float cost = 0.35f * glm::length(frame.Level(hold.Point - wanted)) / leg.Length;
-			const float reach = glm::distance(hold.Point, hip) / leg.Length;
+			const float reach = glm::distance(hold.Point + raise, hip) / leg.Length;
 			if (reach > 0.97f)
 				cost += 1.0f + reach;
 			if (settings.Climbs)
@@ -454,13 +661,91 @@ namespace Pillar {
 			leg.Ground = hold.Ground;
 			leg.LastCycle = static_cast<int>(std::floor(creature.Clock + creature.Plan.Legs[leg.Number].Rhythm));
 			leg.GroundMoves = false;
+			if (leg.Sole >= 0)
+			{
+				Sole& sole = creature.Soles[leg.Sole];
+				leg.To = leg.At[0];
+				leg.ToNormal = hold.Normal;
+				leg.HasPlace = hold.IsThere;
+				FitSole(creature, settings, frame, leg, 0.0f);
+				leg.At.fill(leg.To);
+				sole.Turn.fill(sole.To);
+				sole.Bend.fill(sole.Fit);
+				sole.Spread.fill(0.0f);
+				sole.OnGround = sole.To;
+			}
 			if (hold.Ground != entt::null)
 			{
 				const BodyPose ground = PoseOf(hold.Ground);
-				leg.OnGround = glm::conjugate(ground.Rotation) * (hold.Point - ground.Position);
+				leg.OnGround = glm::conjugate(ground.Rotation) * (leg.At[0] - ground.Position);
+				if (leg.Sole >= 0)
+					creature.Soles[leg.Sole].OnGround = glm::conjugate(ground.Rotation) * creature.Soles[leg.Sole].To;
 			}
 		}
 	}
+
+	// ------------------------------------------------------------------
+	// Feet that lie flat
+
+	// How the foot will lie on the ground that it is about to step on, and how far each toe has to bend to
+	// reach the ground there. The body will have turned a little until then.
+	void CreatureSystem::World::FitSole(Creature& creature, const CreatureComponent& settings, const Frame& frame, Leg& leg, float turned) const
+	{
+		Sole& sole = creature.Soles[leg.Sole];
+		glm::quat heading = glm::quat_cast(glm::mat3(frame.A, frame.Up, frame.B));
+		if (leg.Back >= 0 && creature.Plan.Kind == Kind::Solid)
+		{
+			const glm::vec3 back = creature.Back[leg.Back].Shift[2];
+			if (std::abs(back.x) + std::abs(back.z) > 0.3f)
+				turned += std::atan2(back.x, back.z);
+		}
+		if (creature.Plan.Kind == Kind::Solid)
+			heading = glm::angleAxis(turned, frame.Up) * heading;
+		sole.To = glm::normalize(TurnBetween(frame.Up, leg.ToNormal) * heading);
+		sole.Fit.fill(0.0f);
+		if (!Physics || creature.Plan.Kind != Kind::Solid || !leg.HasPlace)
+			return;
+
+		const float size = (creature.Scale.x + creature.Scale.y + creature.Scale.z) / 3.0f;
+		const glm::vec3 up = leg.ToNormal;
+		std::array<float, Fingers::Most> drops{};
+		float highest = 0.0f;
+		for (uint32_t i = 0; i < sole.Toes.GetCount(); ++i)
+		{
+			// Where the ground would be below this toe, if it was as flat as where the creature was built
+			const glm::vec3 tip = sole.Tips[i] * creature.Scale;
+			const glm::vec3 below = leg.To + sole.To * glm::vec3(tip.x, 0.0f, tip.z);
+			const float length = sole.Toes.GetLength(i) * sole.ToeSize * size;
+			const RaycastHit hit = Cast(creature, settings, below + up * 0.8f * length, below - up * 0.8f * length);
+			drops[i] = hit ? glm::dot(below - hit.Point, up) : 0.8f * length;
+			highest = std::max(highest, -drops[i] - 0.4f * length);
+		}
+		leg.To += up * highest; // Toes can't bend up any further, so the whole foot stands on what is below them.
+		for (uint32_t i = 0; i < sole.Toes.GetCount(); ++i)
+		{
+			const float drop = drops[i] + highest, length = sole.Toes.GetLength(i) * sole.ToeSize * size;
+			sole.Fit[i] = std::abs(drop) < 0.03f * length ? 0.0f : sole.Toes.Reach(i, sole.Depth[i] + drop / (sole.ToeSize * size));
+		}
+	}
+
+	// A foot in the air: the heel comes up first, then the toes. It reaches for the ground with its front, and the
+	// toes spread out before they touch it.
+	void CreatureSystem::World::SwingSole(Creature& creature, Leg& leg, float lift) const
+	{
+		Sole& sole = creature.Soles[leg.Sole];
+		const float t = leg.Progress, size = (creature.Scale.x + creature.Scale.y + creature.Scale.z) / 3.0f;
+		const float room = 0.7f * lift / std::max(sole.Front * size, 0.03f * leg.Length); // Or its front would dip into the ground.
+		const float droop = glm::clamp(glm::mix(0.5f, -0.22f, glm::smoothstep(0.3f, 0.8f, t)), -room, room);
+		const glm::quat turn = glm::slerp(sole.From, sole.To, Smooth(glm::clamp((t - 0.1f) / 0.8f, 0.0f, 1.0f)));
+		sole.Turn[0] = glm::normalize(turn * glm::angleAxis(droop, glm::vec3(sole.Ahead.z, 0.0f, -sole.Ahead.x)));
+		const float free = std::sin(Pi * t), push = std::max(droop, 0.0f) * (1.0f - glm::smoothstep(0.1f, 0.45f, t));
+		const float relaxed = glm::mix(0.2f, -0.2f, glm::smoothstep(0.45f, 0.85f, t)) * free;
+		for (uint32_t i = 0; i < sole.Toes.GetCount(); ++i)
+			sole.Bend[0][i] = glm::mix(sole.FitBefore[i], sole.Fit[i], Smooth(t)) + relaxed - push * 0.4f;
+		sole.Spread[0] = 0.35f * free * glm::smoothstep(0.3f, 0.7f, t);
+	}
+
+	// ------------------------------------------------------------------
 
 	// May run on any thread, so it only changes the creature itself.
 	void CreatureSystem::World::Think(Creature& creature, float seconds)
@@ -471,6 +756,7 @@ namespace Pillar {
 			return;
 		const entt::registry& registry = Level.GetRegistry();
 		const CreatureComponent& settings = registry.get<CreatureComponent>(creature.Entity);
+		ReadLeg(creature, creature.NextCheck++ % creature.Legs.size()); // One leg in each step is enough.
 		if (settings.Height != creature.BuiltHeight || settings.MaxSpeed != creature.BuiltMaxSpeed || settings.StepTime != creature.BuiltStepTime)
 		{
 			creature.BuiltHeight = settings.Height;
@@ -484,11 +770,28 @@ namespace Pillar {
 				creature.Legs[i].Hip = creature.Plan.Legs[i].Hip;
 				creature.Legs[i].Length = creature.Plan.Legs[i].Length;
 			}
+			PlaceHips(creature);
+		}
+		if (!creature.Back.empty())
+		{
+			const uint32_t before = creature.BackVersion;
+			FollowBack(creature);
+			if (creature.BackVersion != before)
+				PlaceHips(creature);
 		}
 		for (Leg& leg : creature.Legs)
 		{
 			leg.At[2] = leg.At[1];
 			leg.At[1] = leg.At[0];
+		}
+		for (Sole& sole : creature.Soles)
+		{
+			sole.Turn[2] = sole.Turn[1];
+			sole.Turn[1] = sole.Turn[0];
+			sole.Bend[2] = sole.Bend[1];
+			sole.Bend[1] = sole.Bend[0];
+			sole.Spread[2] = sole.Spread[1];
+			sole.Spread[1] = sole.Spread[0];
 		}
 
 		const BodyPose pose = PoseOf(creature.Entity);
@@ -530,7 +833,15 @@ namespace Pillar {
 			}
 			return true;
 		};
-		if (creature.IsAsleep && wantsNothing && creature.HasStarted && !wasPut && !Physics->IsAwake(creature.Entity) && groundIsStill())
+		// It can breathe and look around in its sleep, but not lean so far that it has to step.
+		const auto standsWell = [&]
+		{
+			if (creature.Back.empty())
+				return true;
+			const Frame frame = FrameOf(creature, pose);
+			return std::all_of(creature.Legs.begin(), creature.Legs.end(), [&](const Leg& leg) { return leg.Back < 0 || glm::length(frame.Level(leg.At[0] - frame.ToWorld(leg.Home))) < 0.12f * leg.Length; });
+		};
+		if (creature.IsAsleep && wantsNothing && creature.HasStarted && !wasPut && !Physics->IsAwake(creature.Entity) && groundIsStill() && standsWell())
 			return;
 		creature.IsAsleep = false;
 
@@ -548,10 +859,13 @@ namespace Pillar {
 		// What it stands on may move.
 		glm::vec3 base(0.0f);
 		uint32_t planted = 0, swinging = 0;
+		float allShares = 0.0f, inTheAir = 0.0f; // Of the weight
 		bool onMoving = false;
 		for (Leg& leg : creature.Legs)
 		{
 			swinging += leg.State == Foot::Swinging;
+			allShares += leg.Share;
+			inTheAir += leg.State != Foot::Planted ? leg.Share : 0.0f;
 			if (leg.State != Foot::Planted)
 				continue;
 			if (leg.Ground != entt::null)
@@ -570,6 +884,8 @@ namespace Pillar {
 					leg.At[0] = now;
 					onMoving = true;
 				}
+				if (leg.Sole >= 0)
+					creature.Soles[leg.Sole].Turn[0] = glm::normalize(ground.Rotation * creature.Soles[leg.Sole].OnGround);
 			}
 			++planted;
 		}
@@ -592,6 +908,16 @@ namespace Pillar {
 		// Pushed too fast, the next foot has to land further out to catch it.
 		const float fall = std::sqrt(std::max(creature.Plan.GetStandHeight(), 0.1f * creature.Plan.GetLegLength()) / 9.81f);
 		const uint32_t count = static_cast<uint32_t>(creature.Legs.size()), mostSwinging = std::max(count / 2, 1u);
+		// Legs that carry differently much are weighed, and not counted.
+		const auto canLift = [&](const Leg& leg, uint32_t most, float share) { return creature.HasShares ? inTheAir == 0.0f || inTheAir + leg.Share <= share * allShares + 1e-4f : swinging < most; };
+		// Some legs take their own time.
+		const auto swingOf = [&](const Leg& leg) { return creature.Plan.GetStepTime(leg.Number, pace); };
+		// How far a leg is stretched. A stiff foot has its ankle well above the sole.
+		const auto stretchOf = [&](const Leg& leg)
+		{
+			const glm::vec3 hip = frame.ToWorld(leg.Hip);
+			return (leg.Sole < 0 ? glm::distance(leg.At[0], hip) : glm::distance(leg.At[0] - creature.Soles[leg.Sole].Turn[0] * (creature.Plan.Legs[leg.Number].Sole * creature.Scale), hip)) / leg.Length;
+		};
 
 		// Where a foot has to land, so that it stands still under a moving body and is halfway through its
 		// step when the body is right above
@@ -600,7 +926,7 @@ namespace Pillar {
 			const glm::vec3 arm = glm::angleAxis(turning * timeLeft, frame.Up) * (frame.A * leg.Home.x + frame.B * leg.Home.y);
 			glm::vec3 lead(0.0f);
 			if (isGoing)
-				lead = (speed * 0.5f + wanted * 0.5f + glm::cross(frame.Up * turning, arm)) * stance * 0.5f;
+				lead = (speed * 0.5f + wanted * 0.5f + glm::cross(frame.Up * turning, arm)) * creature.Plan.GetStanceTime(leg.Number, pace) * 0.5f;
 			lead += (speed - wanted) * fall * 0.6f;
 			return pose.Position + frame.Up * leg.Home.z + (speed + base) * timeLeft + arm + AtMost(lead, creature.Plan.GetHalfStride());
 		};
@@ -617,8 +943,16 @@ namespace Pillar {
 			leg.Progress = 0.0f;
 			leg.HasLookedTwice = false;
 			leg.State = Foot::Swinging;
+			inTheAir += leg.Share;
+			if (leg.Sole >= 0)
+			{
+				Sole& sole = creature.Soles[leg.Sole];
+				sole.From = sole.Turn[0];
+				sole.FitBefore = sole.Bend[0];
+				FitSole(creature, settings, frame, leg, turning * time);
+			}
 			const float climb = std::abs(glm::dot(leg.To - leg.From, frame.Up));
-			leg.Lift = std::max(settings.StepHeight, 0.02f) * leg.Length * (0.5f + 0.5f * glm::clamp(glm::distance(leg.From, leg.To) / (creature.Plan.GetHalfStride() + 1e-4f), 0.0f, 1.0f)) + climb * 0.35f;
+			leg.Lift = std::max(leg.StepHeight > 0.0f ? leg.StepHeight : settings.StepHeight, 0.02f) * leg.Length * (0.5f + 0.5f * glm::clamp(glm::distance(leg.From, leg.To) / (creature.Plan.GetHalfStride() + 1e-4f), 0.0f, 1.0f)) + climb * 0.35f;
 			++swinging;
 		};
 
@@ -628,7 +962,7 @@ namespace Pillar {
 			{
 				const float beat = creature.Clock + creature.Plan.GetRhythm(leg.Number, pace);
 				const int cycle = static_cast<int>(std::floor(beat));
-				const float stretch = glm::distance(leg.At[0], frame.ToWorld(leg.Hip)) / leg.Length;
+				const float stretch = stretchOf(leg);
 				const float astray = glm::length(frame.Level(leg.At[0] - frame.ToWorld(leg.Home)));
 				// A leg that is only stretched because the body bobs up gains nothing from a step.
 				const bool isTooFar = astray > creature.Plan.GetHalfStride() * 1.35f || (stretch > 0.97f && astray > 0.15f * leg.Length);
@@ -636,18 +970,18 @@ namespace Pillar {
 				if (cycle != leg.LastCycle && isGoing)
 				{
 					// Its turn. But a foot that is still in a good place can stay there.
-					if (Fraction(beat) < 0.5f && swinging < std::max(mostSwinging, (count + 1) / 2))
-						steps = glm::length(frame.Level(aim(leg, creature.Plan.GetStepTime()) - leg.At[0])) > 0.2f * stride;
+					if (Fraction(beat) < 0.5f && canLift(leg, std::max(mostSwinging, (count + 1) / 2), 0.55f))
+						steps = glm::length(frame.Level(aim(leg, swingOf(leg)) - leg.At[0])) > 0.2f * stride;
 					if (steps || Fraction(beat) >= 0.5f)
 						leg.LastCycle = cycle;
 				}
 				if (!steps && isTooFar)
-					steps = swinging < mostSwinging || stretch > 1.15f;
+					steps = canLift(leg, mostSwinging, 0.5f) || stretch > 1.15f;
 				if (!steps && !isGoing && astray > 0.12f * leg.Length) // Stand comfortably again.
-					steps = swinging < std::max(count / 4, 1u);
+					steps = canLift(leg, std::max(count / 4, 1u), 0.3f);
 				if (steps)
 				{
-					send(leg, creature.Plan.GetStepTime() * (isTooFar && !isGoing ? 0.8f : 1.0f));
+					send(leg, swingOf(leg) * (isTooFar && !isGoing ? 0.8f : 1.0f));
 					--planted;
 				}
 				else if (stretch > 1.1f) // The body has left the ground.
@@ -662,9 +996,22 @@ namespace Pillar {
 				const glm::vec3 hip = frame.ToWorld(leg.Hip), home = frame.ToWorld(leg.Home);
 				const Hold hold = Look(creature, settings, frame, leg, home, hip, way);
 				if (hold.IsThere && glm::distance(hold.Point, hip) < leg.Length)
+				{
+					inTheAir -= leg.Share;
 					send(leg, creature.Plan.GetStepTime() * 0.4f);
+				}
 				else
+				{
 					leg.At[0] = glm::mix(leg.At[0] + creature.Speed * seconds, hip + (home - hip) * 0.9f, 0.15f);
+					if (leg.Sole >= 0) // Its foot hangs loosely.
+					{
+						Sole& sole = creature.Soles[leg.Sole];
+						const glm::quat turn = glm::quat_cast(glm::mat3(frame.A, frame.Up, frame.B)) * glm::angleAxis(0.6f, glm::vec3(sole.Ahead.z, 0.0f, -sole.Ahead.x));
+						sole.Turn[0] = glm::normalize(glm::slerp(sole.Turn[0], turn, 0.1f));
+						for (float& bend : sole.Bend[0])
+							bend = glm::mix(bend, 0.15f, 0.1f);
+					}
+				}
 			}
 
 			if (leg.State != Foot::Swinging)
@@ -685,11 +1032,13 @@ namespace Pillar {
 					{
 						const float done = Smooth(leg.Progress);
 						const glm::vec3 now = glm::mix(leg.From, leg.To, done);
-						leg.From = done < 0.95f ? (now - hold.Point * done) / (1.0f - done) : leg.From; // It carries on from where it is.
 						leg.To = hold.Point;
 						leg.ToNormal = hold.Normal;
 						leg.Ground = hold.Ground;
 						leg.HasPlace = true;
+						if (leg.Sole >= 0)
+							FitSole(creature, settings, frame, leg, turning * timeLeft);
+						leg.From = done < 0.95f ? (now - leg.To * done) / (1.0f - done) : leg.From; // It carries on from where it is.
 					}
 				}
 			}
@@ -701,9 +1050,12 @@ namespace Pillar {
 			const float arch = std::sin(Pi * std::pow(t, 0.8f));
 			leg.At[0] = frame.Level(glm::mix(leg.From, leg.To, forward)) + frame.Up * (glm::mix(from, to, rise) + leg.Lift * arch);
 			leg.Normal = NormalOr(glm::mix(leg.Normal, leg.ToNormal, 0.2f), frame.Up);
+			if (leg.Sole >= 0)
+				SwingSole(creature, leg, leg.Lift * arch);
 			if (leg.Progress < 1.0f)
 				continue;
 			--swinging;
+			inTheAir -= leg.HasPlace ? leg.Share : 0.0f;
 			leg.State = leg.HasPlace ? Foot::Planted : Foot::Dangling;
 			if (!leg.HasPlace)
 				continue;
@@ -713,6 +1065,8 @@ namespace Pillar {
 			{
 				const BodyPose ground = Physics->GetPose(leg.Ground);
 				leg.OnGround = glm::conjugate(ground.Rotation) * (leg.To - ground.Position);
+				if (leg.Sole >= 0)
+					creature.Soles[leg.Sole].OnGround = glm::conjugate(ground.Rotation) * creature.Soles[leg.Sole].To;
 			}
 			if (settings.OnStep)
 				creature.Steps.push_back({ leg.Tip, leg.Ground, leg.To, leg.Normal });
@@ -755,30 +1109,33 @@ namespace Pillar {
 		// How far the ground under the feet is from where it should be, and how it leans. That is a plane
 		// through all feet, also through the places that swinging ones are heading for.
 		float weight = 0.0f, sum = 0.0f, sumA = 0.0f, sumB = 0.0f, lifted = 0.0f;
-		uint32_t planted = 0;
+		float planted = 0.0f, all = 0.0f; // By how much each leg carries
 		glm::vec3 lean(0.0f), normals(0.0f);
 		for (const Leg& leg : creature.Legs)
 		{
+			all += leg.Share;
 			if (leg.State == Foot::Dangling || (leg.State == Foot::Swinging && !leg.HasPlace))
 				continue;
 			const bool isPlanted = leg.State == Foot::Planted;
-			planted += isPlanted;
+			planted += isPlanted ? leg.Share : 0.0f;
 			const float off = glm::dot((isPlanted ? leg.At[0] : leg.To) - frame.Pose.Position, frame.Up) - leg.Home.z;
-			weight += 1.0f;
-			sum += off;
-			sumA += leg.Home.x;
-			sumB += leg.Home.y;
-			normals += leg.Normal;
+			weight += leg.Share;
+			sum += off * leg.Share;
+			sumA += leg.Home.x * leg.Share;
+			sumB += leg.Home.y * leg.Share;
+			normals += leg.Normal * leg.Share;
 			if (!isPlanted)
 			{
 				// It gives way a little on the side of a foot that is in the air.
-				const float high = std::sin(Pi * leg.Progress);
+				const float high = std::sin(Pi * leg.Progress) * leg.Share;
 				lifted += high;
 				lean += (frame.A * leg.Home.x + frame.B * leg.Home.y) * (high * 0.035f / std::max(creature.Plan.GetRadius(), 0.05f));
 			}
 		}
-		if (planted == 0 || weight == 0.0f)
+		if (planted == 0.0f || weight == 0.0f)
 			return;
+		if (creature.HasShares) // A leg that carries nearly everything would make it roll like a ship.
+			lean = AtMost(lean * (creature.Legs.size() / all), 0.05f);
 		const float meanA = sumA / weight, meanB = sumB / weight, mean = sum / weight;
 		float aa = 0.02f * creature.Plan.GetLegLength() * creature.Plan.GetLegLength() * weight, bb = aa, ab = 0.0f, ay = 0.0f, by = 0.0f, rough = 0.0f;
 		for (const Leg& leg : creature.Legs)
@@ -787,11 +1144,11 @@ namespace Pillar {
 				continue;
 			const float a = leg.Home.x - meanA, b = leg.Home.y - meanB;
 			const float y = glm::dot((leg.State == Foot::Planted ? leg.At[0] : leg.To) - frame.Pose.Position, frame.Up) - leg.Home.z - mean;
-			aa += a * a;
-			bb += b * b;
-			ab += a * b;
-			ay += a * y;
-			by += b * y;
+			aa += a * a * leg.Share;
+			bb += b * b * leg.Share;
+			ab += a * b * leg.Share;
+			ay += a * y * leg.Share;
+			by += b * y * leg.Share;
 			rough = std::max(rough, std::abs(y));
 		}
 		const float determinant = aa * bb - ab * ab;
@@ -805,10 +1162,10 @@ namespace Pillar {
 			if (const RaycastHit below = Cast(creature, settings, frame.Pose.Position, frame.Pose.Position - frame.Up * stand))
 				away = std::max(away, (stand - below.Distance) * 0.9f);
 		}
-		away -= 0.02f * creature.Plan.GetLegLength() * lifted / creature.Legs.size() * (1.0f + settings.Bounce);
+		away -= 0.02f * creature.Plan.GetLegLength() * lifted / all * (1.0f + settings.Bounce);
 
 		// Half of the feet can carry everything.
-		const float held = std::min(planted / std::max(creature.Legs.size() * 0.5f, 1.0f), 1.0f);
+		const float held = std::min(planted / std::max(all * 0.5f, all / creature.Legs.size()), 1.0f);
 		const float pull = std::max(glm::length(gravity), 1.0f), most = std::max(settings.Strength, 0.0f) * pull * seconds;
 		const float beats = 2.0f * Pi * glm::clamp(settings.Firmness, 0.1f, 15.0f), damping = 1.0f - glm::clamp(settings.Bounce, 0.0f, 1.0f);
 		const float rise = Spring(away, glm::dot(speed - base, frame.Up), beats, damping, seconds);
@@ -857,9 +1214,9 @@ namespace Pillar {
 		if (creature.Push == glm::vec3(0.0f))
 			return;
 		// What pushes the body up pushes the ground down. A plank bends towards a creature that walks on it.
-		uint32_t planted = 0;
+		float planted = 0.0f;
 		for (const Leg& leg : creature.Legs)
-			planted += leg.State == Foot::Planted;
+			planted += leg.State == Foot::Planted ? leg.Share : 0.0f;
 		const entt::registry& registry = Level.GetRegistry();
 		float mass = -1.0f;
 		for (const Leg& leg : creature.Legs)
@@ -868,7 +1225,7 @@ namespace Pillar {
 				continue;
 			if (mass < 0.0f)
 				mass = Physics->GetMass(creature.Entity);
-			Physics->AddImpulse(leg.Ground, creature.Push * (-mass / planted), leg.At[0]);
+			Physics->AddImpulse(leg.Ground, creature.Push * (-mass * leg.Share / planted), leg.At[0]);
 		}
 	}
 
@@ -976,6 +1333,16 @@ namespace Pillar {
 			leg.SwingTime = creature.Plan.GetStepTime() * 1.5f;
 			leg.Lift = 0.1f * leg.Length;
 			leg.HasLookedTwice = false;
+			if (leg.Sole >= 0)
+			{
+				Sole& sole = creature.Soles[leg.Sole];
+				TransformComponent world;
+				world.SetFromMatrix(Level.ComputeWorldTransform(leg.Tip));
+				sole.From = glm::normalize(world.Rotation * glm::conjugate(leg.BuiltTip));
+				sole.Turn.fill(sole.From);
+				sole.FitBefore = sole.Bend[0];
+				FitSole(creature, registry.get<CreatureComponent>(creature.Entity), frame, leg, 0.0f);
+			}
 		}
 	}
 
@@ -997,7 +1364,14 @@ namespace Pillar {
 		{
 			plan = creature.Plan;
 			for (uint32_t i = 0; i < creature.Legs.size(); ++i)
+			{
 				creature.Legs[i].MuscleNumber = i;
+				if (creature.Legs[i].Sole >= 0 && creature.Soles[creature.Legs[i].Sole].Whole.GetPartCount() > 0)
+				{
+					plan.Legs[i].Solver = creature.Soles[creature.Legs[i].Sole].Whole;
+					plan.Legs[i].Sole = glm::vec3(0.0f);
+				}
+			}
 		}
 		plan.WorkOut(creature.Scale, settings.Height, settings.MaxSpeed, settings.StepTime, true);
 		std::vector<LegChain*> chains(plan.Legs.size(), nullptr);
@@ -1069,13 +1443,16 @@ namespace Pillar {
 	// ------------------------------------------------------------------
 	// Bending the legs to where the feet are. Once per picture, on any thread
 
-	void CreatureSystem::World::Bend(Creature& creature, const CreatureComponent& settings, float share)
+	void CreatureSystem::World::Bend(Creature& creature, float share)
 	{
 		entt::registry& registry = Level.GetRegistry();
 		const TransformComponent& body = registry.get<TransformComponent>(creature.Entity);
-		if (creature.IsPosed && body == creature.PosedAt)
+		if (!creature.Back.empty())
+			FollowBack(creature);
+		if (creature.IsPosed && body == creature.PosedAt && creature.BackVersion == creature.PosedBack)
 			return; // Nothing has moved since.
 		creature.PosedAt = body;
+		creature.PosedBack = creature.BackVersion;
 		creature.IsPosed = creature.IsAsleep;
 
 		const glm::mat4 toWorld = registry.all_of<HierarchyComponent>(creature.Entity) ? Level.ComputeWorldTransform(creature.Entity) : body.GetTransform();
@@ -1089,12 +1466,27 @@ namespace Pillar {
 			glm::vec3 foot = glm::mix(leg.At[newest + 1], leg.At[newest], share);
 			if (creature.Plan.Kind != Kind::Solid)
 				foot.z = toWorld[3].z; // Its depth is only for drawing.
+			const WalkPlan::Leg& plan = creature.Plan.Legs[leg.Number];
+			// The leg is bent in the space in which it was built. Its back may have carried that away from the body.
+			const BackBone* back = leg.Back >= 0 ? &creature.Back[leg.Back] : nullptr;
+			const glm::mat4 toLeg = back ? glm::inverse(toWorld * back->Shift) : toBody;
+			glm::quat flat(1.0f, 0.0f, 0.0f, 0.0f), above = back ? back->BuiltTurn : flat;
+			if (leg.Sole >= 0)
+			{
+				Sole& sole = creature.Soles[leg.Sole];
+				const glm::quat turn = sole.Turn[newest + 1] == sole.Turn[newest] ? sole.Turn[newest] : glm::slerp(sole.Turn[newest + 1], sole.Turn[newest], share);
+				foot -= turn * (plan.Sole * creature.Scale); // To the ankle
+				TransformComponent space;
+				space.SetFromMatrix(back ? toWorld * back->Shift : toWorld);
+				flat = glm::normalize(glm::conjugate(space.Rotation) * turn);
+				BendToes(registry, sole, newest, share);
+			}
 			LegSolver::Pose pose;
-			creature.Plan.Legs[leg.Number].Solver.Solve(toBody * glm::vec4(foot, 1.0f), pose);
-			glm::quat above(1.0f, 0.0f, 0.0f, 0.0f);
+			plan.Solver.Solve(toLeg * glm::vec4(foot, 1.0f), pose);
+			const uint32_t bending = plan.Solver.GetPartCount(); // The rest is the stiff foot.
 			for (uint32_t i = 0; i < leg.Count; ++i)
 			{
-				const glm::quat turn = pose.Turns[i] * leg.BuiltTurns[i];
+				const glm::quat turn = (i < bending ? pose.Turns[i] : flat) * leg.BuiltTurns[i];
 				glm::quat local = glm::normalize(glm::conjugate(above) * turn);
 				if (creature.Recovered < 1.0f)
 					local = glm::slerp(leg.LimpTurns[i], local, Smooth(creature.Recovered));
@@ -1103,11 +1495,29 @@ namespace Pillar {
 				registry.get<TransformComponent>(leg.Parts[i]).Rotation = local;
 				above = turn;
 			}
-			if (registry.get<LegComponent>(leg.Tip).LiesFlat && creature.Plan.Kind != Kind::Above)
+			if (leg.Sole >= 0)
 			{
-				const glm::vec3 normal = NormalOr(glm::vec3(toBody * glm::vec4(leg.Normal, 0.0f)), { 0.0f, 1.0f, 0.0f });
-				registry.get<TransformComponent>(leg.Tip).Rotation = glm::normalize(glm::conjugate(above) * TurnBetween({ 0.0f, 1.0f, 0.0f }, normal) * leg.BuiltTip);
+				glm::quat tip = glm::normalize(glm::conjugate(above) * flat * leg.BuiltTip);
+				if (creature.Plan.Kind != Kind::Solid)
+					tip = glm::normalize(glm::quat(tip.w, 0.0f, 0.0f, tip.z));
+				registry.get<TransformComponent>(leg.Tip).Rotation = tip;
 			}
+		}
+	}
+
+	// Only toes that move are written.
+	void CreatureSystem::World::BendToes(entt::registry& registry, Sole& sole, size_t newest, float share)
+	{
+		const float spread = glm::mix(sole.Spread[newest + 1], sole.Spread[newest], share);
+		const bool isSpread = spread != sole.Drawn[Fingers::Most];
+		sole.Drawn[Fingers::Most] = spread;
+		for (uint32_t i = 0; i < sole.Toes.GetCount(); ++i)
+		{
+			const float bend = glm::mix(sole.Bend[newest + 1][i], sole.Bend[newest][i], share);
+			if (bend == sole.Drawn[i] && !isSpread)
+				continue;
+			sole.Drawn[i] = bend;
+			sole.Toes.Bend(registry, i, bend, spread);
 		}
 	}
 
@@ -1184,7 +1594,7 @@ namespace Pillar {
 			{
 				Creature& creature = world.Creatures[i];
 				if (isThere(creature) && !creature.IsLimp && !creature.HasMuscles && (creature.IsAsleep || world.IsWhole(creature)))
-					world.Bend(creature, registry.get<CreatureComponent>(creature.Entity), share);
+					world.Bend(creature, share);
 			}
 		});
 		for (Creature& creature : world.Creatures)

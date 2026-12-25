@@ -41,6 +41,7 @@ namespace Pillar {
 		glm::vec3 SideOf(const glm::vec3& way, const glm::quat& shortest) const;
 		void BendTwoParts(float distance, std::array<glm::vec3, MostParts + 1>& points, const glm::vec3& way, const glm::vec3& side) const;
 		void BendMany(const glm::vec3& target, std::array<glm::vec3, MostParts + 1>& points) const;
+		void Finish(const glm::vec3& target, std::array<glm::vec3, MostParts + 1>& points) const;
 
 		std::array<glm::vec3, MostParts + 1> m_Points{};
 		std::array<float, MostParts> m_Lengths{};

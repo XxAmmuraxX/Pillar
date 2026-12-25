@@ -156,6 +156,50 @@ namespace Pillar {
 			if (glm::distance(points[m_Count], target) < CloseEnough * m_Length)
 				break;
 		}
+		Finish(target, points);
+	}
+
+	// The last millimetres. The joint that sticks out most divides the leg into two halves that keep their
+	// shape, and a triangle says exactly how these have to turn.
+	void LegSolver::Finish(const glm::vec3& target, std::array<glm::vec3, MostParts + 1>& points) const
+	{
+		const glm::vec3 across = target - points[0];
+		const float distance = glm::length(across);
+		if (distance < 1e-3f * m_Length)
+			return;
+		const glm::vec3 way = across / distance;
+		if (distance > 0.97f * m_Length)
+		{
+			// Nearly at full stretch, pulling gets nowhere. Here all parts turn towards the target by the same share.
+			const std::array<glm::vec3, MostParts + 1> bent = points;
+			float low = 0.0f, high = 1.0f;
+			for (int round = 0; round < 14; ++round)
+			{
+				const float share = round < 13 ? 0.5f * (low + high) : high;
+				for (uint32_t i = 0; i < m_Count; ++i)
+					points[i + 1] = points[i] + glm::normalize(glm::mix((bent[i + 1] - bent[i]) / m_Lengths[i], way, share)) * m_Lengths[i];
+				(glm::distance(points[m_Count], points[0]) < distance ? low : high) = share;
+			}
+		}
+		const auto away = [&](const glm::vec3& point) { const glm::vec3 from = point - points[0]; return from - way * glm::dot(from, way); };
+		uint32_t knee = 1;
+		for (uint32_t i = 2; i < m_Count; ++i)
+			if (glm::length(away(points[i])) > glm::length(away(points[knee])))
+				knee = i;
+		const glm::vec3 first = points[knee] - points[0], second = points[m_Count] - points[knee], out = away(points[knee]);
+		const float a = glm::length(first), b = glm::length(second), height = glm::length(out);
+		if (height < 1e-3f * m_Length || a < 1e-4f * m_Length || b < 1e-4f * m_Length)
+			return;
+		const float along = (a * a - b * b + distance * distance) / (2.0f * distance);
+		if (along * along >= a * a) // Such a triangle doesn't exist.
+			return;
+		const glm::vec3 place = way * along + out * (std::sqrt(a * a - along * along) / height);
+		const glm::quat turns[2] = { Between(first / a, place / a, m_Side), Between(second / b, glm::normalize(target - points[0] - place), m_Side) };
+		for (uint32_t i = m_Count; i > knee; --i)
+			points[i] = points[0] + place + turns[1] * (points[i] - points[knee]);
+		for (uint32_t i = 1; i < knee; ++i)
+			points[i] = points[0] + turns[0] * (points[i] - points[0]);
+		points[knee] = points[0] + place;
 	}
 
 } // namespace Pillar

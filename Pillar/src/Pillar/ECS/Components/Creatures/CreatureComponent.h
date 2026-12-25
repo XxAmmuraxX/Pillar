@@ -65,11 +65,24 @@ namespace Pillar {
 	// Goes on every foot of a creature: the last object of the leg. All objects between it and the body
 	// are the leg, and each of them turns where it sits: hip, knee, ankle. What should be seen hangs
 	// below them. Legs can have up to 8 parts and need no physics of their own.
+	//
+	// The leg of a model with bones may begin at any bone of its back: Parts says how many bones belong to the
+	// leg. The game can bend that back as it likes, also while it walks, and the feet stay where they are.
+	//
+	//   Body > Spine1 > Spine2 > Thigh > Shin > Ankle > Sole     Parts = 3, FootParts = 1, on the Sole
+	//                                         > Toe1 > Toe2      Toes are found by themselves.
 	struct LegComponent
 	{
 		float Rhythm = -1.0f;       // When in the cycle it steps, from 0 to 1. Below 0, Pillar decides.
-		bool LiesFlat = false;      // Turns the foot the way the ground leans. For feet, not for tips
+		bool LiesFlat = false;      // Turns the foot the way the ground leans, and keeps it from turning while it stands. For feet, not for tips
 		float Thickness = 0.05f;    // Of the parts of the leg, from the middle. Only counts when it is limp or has muscles
+
+		// For models with bones, and for legs that are very different from each other
+		uint32_t Parts = 0;         // How many of the objects above the foot are the leg. 0: all up to the body
+		uint32_t FootParts = 0;     // How many of those belong to a foot that lies flat. 1 for an ankle that is well above the sole
+		float StepTime = 0.0f;      // How long this foot is in the air, in seconds. 0: as long as the others
+		float StepHeight = 0.0f;    // How high it is lifted. 1 is the length of the leg. 0: as high as the others
+		float Share = 0.0f;         // How much of the weight it carries. 2 is twice as much as the others. 0: as much as them
 	};
 
 	// Makes a creature walk with real muscles: each part of its legs becomes a body with a motor in the
