@@ -66,7 +66,6 @@ namespace Pillar {
 		// A foot that keeps its angle to the ground, with everything that is stiff above the sole, and its toes
 		struct Sole
 		{
-			LegSolver Whole; // For muscles, which don't know stiff feet
 			std::array<glm::quat, 3> Turn{}; // In the world after the last three steps, compared to how it was built. The newest one first
 			glm::quat From{ 1.0f, 0.0f, 0.0f, 0.0f }, To{ 1.0f, 0.0f, 0.0f, 0.0f };
 			glm::quat OnGround{ 1.0f, 0.0f, 0.0f, 0.0f }; // In the space of what it stands on
@@ -187,7 +186,7 @@ namespace Pillar {
 			float Clock = 0.0f;
 			glm::vec3 Up{ 0.0f, 1.0f, 0.0f };
 			glm::vec3 Place{ 0.0f }, Speed{ 0.0f }, Expected{ 0.0f }; // Expected: its speed if nothing hits it
-			bool HasStarted = false, IsAsleep = false, IsPosed = false, IsLimp = false;
+			bool HasStarted = false, IsAsleep = false, IsPosed = false, IsLimp = false, IsRising = false; // Rising: it gets up after a fall.
 			float LimpFor = 0.0f, Recovered = 1.0f;
 			TransformComponent PosedAt;
 			Ride Riding;
@@ -523,10 +522,6 @@ namespace Pillar {
 		entt::registry& registry = Level.GetRegistry();
 		const WalkPlan::Leg& plan = creature.Plan.Legs.back();
 		Sole sole;
-		LegChain chain;
-		WalkPlan::Leg whole;
-		if (own.FootParts > 0 && MeasureLeg(Level, creature.Entity, leg.Tip, creature.Plan.Kind, chain, whole))
-			sole.Whole = whole.Solver;
 
 		// Toes hang below the ankle, or below the sole itself.
 		entt::entity hand = own.FootParts > 0 ? leg.Parts[leg.Count - 1] : leg.Tip;
@@ -1870,7 +1865,7 @@ namespace Pillar {
 		creature.IsPosed = false;
 		creature.HasLostHold = creature.IsHeld && planted == 0;
 		creature.IsHeld = planted > 0;
-		creature.Recovered = std::min(creature.Recovered + seconds / 0.45f, 1.0f);
+		creature.Recovered = std::min(creature.Recovered + seconds / (0.45f * creature.Plan.GetSlowness()), 1.0f);
 		creature.StandsFor = creature.Recovered >= 1.0f && planted * 2 >= creature.Counted ? creature.StandsFor + seconds : 0.0f;
 
 		if (creature.IsDriven)
@@ -2261,14 +2256,19 @@ namespace Pillar {
 		const float held = std::min((planted + holding) / std::max(all * 0.5f, all / creature.Counted), 1.0f);
 		const float pull = std::max(glm::length(gravity), 1.0f), most = std::max(settings.Strength, 0.0f) * pull * seconds;
 		const float beats = 2.0f * Pi * glm::clamp(settings.Firmness, 0.1f, 15.0f), damping = 1.0f - glm::clamp(settings.Bounce, 0.0f, 1.0f);
-		const float rise = Spring(away, glm::dot(speed - base, frame.Up) - rises, beats, damping, seconds);
+		const float now = glm::dot(speed - base, frame.Up) - rises, rise = Spring(away, now, beats, damping, seconds);
+		if (std::abs(now) > 0.5f) // It doesn't stand yet. Muscles that take over now would let it fly on.
+			creature.StandsFor = 0.0f;
+		creature.IsRising = creature.IsRising && creature.StandsFor < 0.3f;
 		if (settings.Climbs) // It clings to what it walks on.
 			creature.Linear = (-gravity * seconds + frame.Up * glm::clamp(rise, -most, most)) * held;
 		else
 		{
 			// Feet push, but they can't pull. So on the way up they stop pushing in time, or it would jump.
-			const float falls = -glm::dot(gravity, frame.Up) * seconds, now = glm::dot(speed - base, frame.Up) - rises;
-			const float fastest = std::sqrt(2.0f * pull * std::max(away + 0.03f * creature.Plan.GetLegLength() * settings.Bounce, 0.0f));
+			const float falls = -glm::dot(gravity, frame.Up) * seconds;
+			float fastest = std::sqrt(2.0f * pull * std::max(away + 0.03f * creature.Plan.GetLegLength() * settings.Bounce, 0.0f));
+			if (creature.IsRising) // A giant has a long way up, and would come to a speed that throws it into the air.
+				fastest = std::min(fastest, 4.0f);
 			creature.Linear = frame.Up * (glm::clamp(std::min(rise, fastest - now) + falls, 0.0f, most) * held);
 		}
 		// Its legs take a moment to change its speed, so they begin earlier with what is known before.
@@ -2412,6 +2412,7 @@ namespace Pillar {
 	{
 		creature.IsLimp = creature.HasMuscles = creature.IsAsleep = creature.Riding.IsOn = false;
 		creature.HasStarted = true;
+		creature.IsRising = true;
 		creature.Recovered = creature.StandsFor = 0.0f;
 		entt::registry& registry = Level.GetRegistry();
 		const Frame frame = FrameOf(creature, PoseOf(creature.Entity));
@@ -2481,14 +2482,9 @@ namespace Pillar {
 			{
 				plan.Legs[i].IsFree = false; // They have learned to walk on all of them.
 				creature.Legs[i].MuscleNumber = i;
-				if (creature.Legs[i].Sole >= 0 && creature.Soles[creature.Legs[i].Sole].Whole.GetPartCount() > 0)
-				{
-					plan.Legs[i].Solver = creature.Soles[creature.Legs[i].Sole].Whole;
-					plan.Legs[i].Sole = glm::vec3(0.0f);
-				}
 			}
 		}
-		plan.WorkOut(creature.Scale, settings.Height, settings.MaxSpeed, settings.StepTime, true);
+		plan.WorkOut(creature.Scale, settings.Height, settings.MaxSpeed, settings.StepTime, true, 1.0f, settings.Heft);
 		std::vector<LegChain*> chains(plan.Legs.size(), nullptr);
 		for (Leg& leg : creature.Legs)
 			chains[leg.MuscleNumber] = &leg;
@@ -2496,6 +2492,7 @@ namespace Pillar {
 		needs.GroundMask = settings.GroundMask;
 		needs.StepHeight = settings.StepHeight;
 		needs.Strength = std::max(muscles.Strength, 0.0f);
+		needs.Heft = std::max(settings.Heft, 0.0f);
 		creature.Muscle.Start(Level, *Physics, creature.Entity, plan, chains, needs);
 		creature.Muscle.SetClock(creature.Clock);
 		creature.Muscle.SetKeepsUp(true);
@@ -2810,9 +2807,19 @@ namespace Pillar {
 			return 0.0f;
 		const Creature& creature = m_World->Creatures[link->Slot];
 		float own = 0.0f, all = 0.0f;
+		if (creature.HasMuscles) // By how hard they push
+		{
+			for (const Leg& leg : creature.Legs)
+			{
+				const float push = creature.Muscle.IsPlanted(leg.MuscleNumber) ? std::max(-glm::dot(creature.Muscle.GetForce(leg.MuscleNumber), m_World->Gravity), 0.0f) : 0.0f;
+				all += push;
+				own += leg.Tip == foot ? push : 0.0f;
+			}
+			return own > 0.0f ? own / all : 0.0f;
+		}
 		for (const Leg& leg : creature.Legs)
 		{
-			const bool stands = creature.HasMuscles ? creature.Muscle.IsPlanted(leg.MuscleNumber) : leg.State == Foot::Planted;
+			const bool stands = leg.State == Foot::Planted;
 			if (leg.Tip == foot && creature.Shifting.IsOn)
 				return leg.Load;
 			all += stands ? leg.Share : 0.0f;

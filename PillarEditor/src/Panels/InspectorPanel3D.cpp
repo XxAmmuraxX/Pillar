@@ -195,6 +195,8 @@ namespace PillarEditor {
                     Label("Mass");
                     ImGui::DragFloat("##Mass", &body.Mass, 0.1f, 0.001f, 1000000.0f, "%.3f kg", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
                 }
+                Label("Bulk", "The larger, the harder it is to turn, as if its weight was this far from its middle. Calms thin rods that tremble between heavy things.");
+                ImGui::DragFloat("##Bulk", &body.Bulk, 0.01f, 0.0f, 1000.0f, "%.2f m", ImGuiSliderFlags_AlwaysClamp);
                 Label("Gravity", "1 is normal, 0 floats, and below 0 it falls upwards.");
                 ImGui::DragFloat("##GravityScale", &body.GravityScale, 0.01f, -10.0f, 10.0f, "%.2f");
                 Label("Air drag", "How fast it stops moving by itself, as in thick air");

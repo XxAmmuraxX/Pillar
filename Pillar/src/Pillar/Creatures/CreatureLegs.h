@@ -60,7 +60,7 @@ namespace Pillar {
 
 	// Makes each part of the leg a body that hangs from the one before, as if it was a real one. The size is how
 	// much bigger the leg is in the world than it was built. Parts that have physics of their own are left alone.
-	void AddLegBodies(Scene& scene, PhysicsSystem& physics, entt::entity body, LegChain& chain, WalkKind kind, float size, float partMass);
+	void AddLegBodies(Scene& scene, PhysicsSystem& physics, entt::entity body, LegChain& chain, WalkKind kind, float size, float partMass, bool hasMuscles = false);
 	void RemoveLegBodies(Scene& scene, LegChain& chain);
 
 } // namespace Pillar

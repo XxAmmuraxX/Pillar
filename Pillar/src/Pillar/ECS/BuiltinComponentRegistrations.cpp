@@ -313,6 +313,7 @@ namespace Pillar {
 				return json{
 					{ "bodyType", JsonHelpers::SerializeBodyType(rb.Type) },
 					{ "mass", rb.Mass },
+					{ "bulk", rb.Bulk },
 					{ "gravityScale", rb.GravityScale },
 					{ "linearDamping", rb.LinearDamping },
 					{ "angularDamping", rb.AngularDamping },
@@ -326,6 +327,7 @@ namespace Pillar {
 				Rigidbody3DComponent rb;
 				rb.Type = JsonHelpers::DeserializeBodyType(j);
 				rb.Mass = j.value("mass", rb.Mass);
+				rb.Bulk = j.value("bulk", rb.Bulk);
 				rb.GravityScale = j.value("gravityScale", rb.GravityScale);
 				rb.LinearDamping = j.value("linearDamping", rb.LinearDamping);
 				rb.AngularDamping = j.value("angularDamping", rb.AngularDamping);

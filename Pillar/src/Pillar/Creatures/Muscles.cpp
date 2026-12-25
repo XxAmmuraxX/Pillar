@@ -1,4 +1,5 @@
 #include "Muscles.h"
+#include "WeightShift.h"
 #include "Pillar/ECS/Components/Core/TransformComponent.h"
 #include "Pillar/ECS/Components/Creatures/CreatureComponent.h"
 #include "Pillar/ECS/Components/Physics/JointComponent.h"
@@ -13,7 +14,7 @@ namespace Pillar {
 	namespace {
 
 		constexpr float Gravity = 9.81f;
-		constexpr float Reach = 0.25f;  // How far the brain can move a foot away from the example. 1 is the length of the leg.
+		constexpr float Reach = 0.25f;  // How far the brain can move a foot away from the example. 1 is the length of the leg. Less for whoever creeps.
 		constexpr float LegWeight = 0.3f; // Of all legs together. 1 is the weight of the body.
 		constexpr float Ahead = 0.05f;  // Motors arrive late, so they get to know a little earlier where to go. In seconds
 
@@ -85,13 +86,26 @@ namespace Pillar {
 		m_Mass = std::max(physics.GetMass(body), 0.001f) * (1.0f + LegWeight); // With the legs
 
 		uint32_t parts = 0;
-		for (const WalkPlan::Leg& leg : plan.Legs)
-			parts += leg.Solver.GetPartCount();
+		for (size_t number = 0; number < plan.Legs.size(); ++number)
+			parts += chains[number] ? chains[number]->Count : plan.Legs[number].Solver.GetPartCount();
 		const float mass = m_Mass / (1.0f + LegWeight), partMass = std::max(mass * LegWeight / std::max(parts, 1u), 0.001f);
 		// Half of the legs have to carry everything, also when they reach far out.
-		const float load = m_Mass * Gravity / std::max(plan.Legs.size() * 0.5f, 1.0f);
+		const float usual = m_Mass * Gravity / std::max(plan.Legs.size() * 0.5f, 1.0f);
 
+		// Thick legs are heavier than thin ones, and those that carry more are stronger.
 		m_Legs.assign(plan.Legs.size(), Leg());
+		float shares = 0.0f, thicknesses = 0.0f, there = 0.0f;
+		for (size_t number = 0; number < m_Legs.size(); ++number)
+			if (chains[number])
+			{
+				const LegComponent& own = registry.get<LegComponent>(chains[number]->Tip);
+				m_Legs[number].Share = own.Share > 0.0f ? own.Share : 1.0f;
+				m_Legs[number].Lift = own.StepHeight > 0.0f && settings.StepHeight > 0.0f ? own.StepHeight / settings.StepHeight : 1.0f;
+				m_Legs[number].Thickness = std::max(own.Thickness, 0.01f);
+				shares += m_Legs[number].Share;
+				thicknesses += m_Legs[number].Thickness;
+				++there;
+			}
 		for (size_t number = 0; number < m_Legs.size(); ++number)
 		{
 			Leg& leg = m_Legs[number];
@@ -100,9 +114,9 @@ namespace Pillar {
 			LegChain& chain = *chains[number];
 			const float length = plan.Legs[number].Length, size = length / plan.Legs[number].Solver.GetLength();
 			if (chain.AddedBodies == 0)
-				AddLegBodies(scene, physics, body, chain, plan.Kind, size, partMass);
+				AddLegBodies(scene, physics, body, chain, plan.Kind, size, partMass * leg.Thickness * there / thicknesses, true);
+			const float load = usual * std::max(leg.Share * there / shares, 1.0f);
 			leg.Bone = registry.get<TransformComponent>(chain.Tip).Position * size;
-			leg.Thickness = std::max(registry.get<LegComponent>(chain.Tip).Thickness, 0.01f);
 			for (uint32_t i = 0; i < chain.Count; ++i)
 			{
 				m_Own.push_back(chain.Parts[i]);
@@ -135,7 +149,7 @@ namespace Pillar {
 	void Muscles::Forget()
 	{
 		m_IsFresh = true;
-		m_Asked = m_Going = m_ExtraShare = glm::vec2(0.0f);
+		m_Asked = m_Going = m_Goes = m_ExtraShare = m_Shift = m_ShiftGoal = m_ShiftSpeed = m_ShiftGains = glm::vec2(0.0f);
 		m_Turning = m_Hurry = 0.0f;
 		m_Judgement = {};
 		for (Leg& leg : m_Legs)
@@ -179,6 +193,8 @@ namespace Pillar {
 		m_Clock += TurnSeconds / m_Plan.GetCycleTime(pace) * (1.0f + 0.4f * m_Hurry);
 		m_Clock -= std::floor(m_Clock);
 		const float lift = m_Settings.StepHeight * length * glm::smoothstep(0.02f, 0.12f, pace / m_Plan.GetTopSpeed());
+		ShiftWeight(pace, lift > 0.0f);
+		m_Goes = m_Going + m_ShiftSpeed;
 
 		// Where the ground is below each foot, and where the feet are
 		const float stand = m_Plan.GetStandHeight();
@@ -195,7 +211,8 @@ namespace Pillar {
 		for (size_t i = 0; i < m_Legs.size(); ++i)
 		{
 			Leg& leg = m_Legs[i];
-			leg.Example = m_Plan.GetPerfectFoot(i, m_Clock, m_Going, m_Turning, lift);
+			leg.Example = m_Plan.GetPerfectFoot(i, m_Clock, m_Going, m_Turning, lift * leg.Lift);
+			leg.Example.Place -= glm::vec3(m_Shift, 0.0f);
 			if (!leg.IsThere)
 				continue;
 			leg.Level = levelAt(leg.Example.Place, m_Level - 0.3f * length);
@@ -203,7 +220,7 @@ namespace Pillar {
 			{
 				const glm::vec3& home = m_Plan.Legs[i].Home;
 				const glm::vec2 speedThere = m_Going + glm::vec2(-home.y, home.x) * (m_Plan.Kind == WalkKind::Solid ? -m_Turning : m_Turning);
-				leg.Level = std::max(leg.Level, levelAt(home + glm::vec3(speedThere * m_Plan.GetStanceTime(pace) * 0.5f, 0.0f), leg.Level));
+				leg.Level = std::max(leg.Level, levelAt(home + glm::vec3(speedThere * m_Plan.GetStanceTime(i, pace) * 0.5f, 0.0f), leg.Level));
 			}
 			levels += leg.Level;
 			count += 1.0f;
@@ -217,7 +234,7 @@ namespace Pillar {
 		tell(spin.x * second); tell(spin.y * second); tell(spin.z * second);
 		const float heightOff = (height - m_Level - stand) / length;
 		tell(heightOff);
-		tell(m_Going.x / fast); tell(m_Going.y / fast); tell(m_Turning * second);
+		tell(m_Goes.x / fast); tell(m_Goes.y / fast); tell(m_Turning * second);
 		tell(m_Hurry);
 
 		m_Judgement.FeetOff = m_Judgement.Slip = 0.0f;
@@ -259,7 +276,8 @@ namespace Pillar {
 			for (int k = 0; k < 3; ++k) tell(leg.Moves[k]);
 			m_Judgement.FeetOff += glm::dot(now - should, now - should) / count;
 		}
-		m_Judgement.SpeedOff = glm::length(glm::vec2(speed) - m_Going) / fast;
+		m_Judgement.SpeedOff = glm::length(glm::vec2(speed) - m_Goes) / fast;
+		m_Judgement.TopSpeed = m_Plan.GetTopSpeed() / fast;
 		m_Judgement.TurnOff = m_Plan.Kind == WalkKind::Side ? 0.0f : std::abs(spin.z - m_Turning) * second;
 		m_Judgement.Tilt = glm::length(lean);
 		m_Judgement.HeightOff = heightOff;
@@ -267,7 +285,61 @@ namespace Pillar {
 		m_Judgement.IsDown = up.z < 0.45f || height - m_Level < 0.35f * stand;
 		m_IsFresh = false;
 		m_Turn = pose.Rotation;
+		m_Upright = glm::normalize(glm::conjugate(m_Turn) * glm::quat_cast(glm::mat3(frame.A, frame.Up, frame.B)));
 		ShareTheLoad(frame, speed, spin, up, height, lift);
+	}
+
+	// Where the body would be if it glided is known, and so is when each foot steps. So it is also known how it has to lean, and
+	// how its weight has to move from foot to foot. Its feet are then seen from there.
+	void Muscles::ShiftWeight(float pace, bool isGoing)
+	{
+		if (m_Settings.Heft <= 0.0f)
+			return;
+		std::array<WeightShift::Foot, WeightShift::Most> feet;
+		std::array<uint32_t, WeightShift::Most> whose{};
+		size_t count = 0;
+		const float cycle = m_Plan.GetCycleTime(pace);
+		for (size_t i = 0; i < m_Legs.size() && count < feet.size(); ++i)
+		{
+			m_Legs[i].Load = 0.0f;
+			if (!m_Legs[i].IsThere)
+				continue;
+			WeightShift::Foot foot;
+			const glm::vec2 home(m_Plan.Legs[i].Home);
+			foot.Share = m_Legs[i].Share;
+			foot.Place = foot.Next = home;
+			if (isGoing)
+			{
+				const float beat = m_Clock + m_Plan.GetRhythm(i, pace), time = (beat - std::floor(beat)) * cycle, stance = m_Plan.GetStanceTime(i, pace);
+				foot.Air = m_Plan.GetStepTime(i, pace);
+				foot.Next = home + m_Going * (0.5f * stance);
+				foot.Lands = std::max(foot.Air - time, 0.0f);
+				foot.Stood = std::max(time - foot.Air, 0.0f);
+				foot.Lifts = foot.Lands > 0.0f ? foot.Lands + stance : cycle - time;
+				foot.Place = foot.Next + m_Going * (foot.Air - time);
+			}
+			whose[count] = static_cast<uint32_t>(i);
+			feet[count++] = foot;
+		}
+		WeightShift::Walk walk;
+		walk.Velocity = m_Going;
+		walk.Cycle = cycle;
+		walk.IsGoing = isGoing;
+		walk.Height = m_Plan.GetStandHeight();
+		walk.Gravity = Gravity;
+		walk.Size = m_Plan.GetLegLength();
+		walk.Amount = std::min(m_Settings.Heft, 5.0f);
+		const WeightShift::Result result = WeightShift::WorkOut(feet.data(), count, walk);
+		glm::vec2 rests(0.0f);
+		for (size_t i = 0; i < count; ++i)
+		{
+			m_Legs[whose[i]].Load = feet[i].Load;
+			rests += feet[i].Place * feet[i].Load;
+		}
+		m_ShiftGoal += (result.Goal - m_ShiftGoal) * (1.0f - std::exp(-TurnSeconds * result.PerSecond / 0.12f));
+		m_Shift += (m_ShiftGoal - m_Shift) * (1.0f - std::exp(-TurnSeconds * result.PerSecond));
+		m_ShiftSpeed = (m_ShiftGoal - m_Shift) * result.PerSecond;
+		m_ShiftGains = (m_Shift - rests) * (result.PerSecond * result.PerSecond);
 	}
 
 	// Works out how the ground has to push the body so that it stays level, at the right height and speed, and
@@ -283,14 +355,14 @@ namespace Pillar {
 			hips += glm::length(m_Plan.Legs[i].Hip) / m_Legs.size();
 			m_Legs[i].Force = glm::vec3(0.0f);
 			if (m_Legs[i].IsThere && i < load.size())
-				loads += load[i] = (lift > 0.0f ? m_Legs[i].Example.Load : 1.0f) * (m_Legs[i].Touches ? 1.0f : 0.1f);
+				loads += load[i] = (m_Settings.Heft > 0.0f ? m_Legs[i].Load * m_Legs.size() : lift > 0.0f ? m_Legs[i].Example.Load : 1.0f) * (m_Legs[i].Touches ? 1.0f : 0.1f);
 		}
 		if (loads < 0.2f)
 			return;
 
-		// All of this in plan directions
-		const float beat = 2.0f * glm::pi<float>() * 1.5f, size = hips * hips + 0.04f * length * length;
-		glm::vec3 force = m_Mass * glm::vec3((m_Going - glm::vec2(speed)) / 0.25f, Gravity + beat * beat * (m_Level + stand - height) - 1.4f * beat * speed.z);
+		// All of this in plan directions. Giants fall slowly, and have to correct themselves just as slowly, or they tremble.
+		const float slower = m_Plan.GetSlowness(), beat = 2.0f * glm::pi<float>() * 1.5f / slower, size = hips * hips + 0.04f * length * length;
+		glm::vec3 force = m_Mass * glm::vec3((m_Goes - glm::vec2(speed)) / (0.25f * slower) + m_ShiftGains, Gravity + beat * beat * (m_Level + stand - height) - 1.4f * beat * speed.z);
 		const float across = glm::length(glm::vec2(force)), grip = 0.5f * m_Mass * Gravity;
 		if (across > grip)
 			force = glm::vec3(glm::vec2(force) * (grip / across), force.z);
@@ -298,7 +370,7 @@ namespace Pillar {
 		// Turning up towards straight up. Seen as a plan, right, back and up are turned the other way than X, Y and Z.
 		const float hand = m_Plan.Kind == WalkKind::Solid ? -1.0f : 1.0f;
 		const auto cross = [&](const glm::vec3& a, const glm::vec3& b) { return glm::cross(a, b) * hand; };
-		glm::vec3 torque = m_Mass * size * (beat * beat * cross(up, { 0.0f, 0.0f, 1.0f }) - 1.4f * beat * glm::vec3(glm::vec2(spin), 0.0f) + glm::vec3(0.0f, 0.0f, (m_Turning - spin.z) / 0.1f));
+		glm::vec3 torque = m_Mass * size * (beat * beat * cross(up, { 0.0f, 0.0f, 1.0f }) - 1.4f * beat * glm::vec3(glm::vec2(spin), 0.0f) + glm::vec3(0.0f, 0.0f, (m_Turning - spin.z) / (0.1f * slower)));
 		if (m_Plan.Kind == WalkKind::Side)
 		{
 			force.y = 0.0f;
@@ -354,18 +426,20 @@ namespace Pillar {
 	void Muscles::Decide(const float* outputs)
 	{
 		const auto most = [](float value) { return std::isfinite(value) ? glm::clamp(value, -2.0f, 2.0f) : 0.0f; };
-		m_Hurry = most(outputs[0]) * 0.5f;
+		// The muscles of a giant don't jerk. What its brain asks for arrives little by little.
+		const float follows = 1.0f / m_Plan.GetSlowness();
+		m_Hurry += (most(outputs[0]) * 0.5f - m_Hurry) * follows;
 		float effort = 0.0f, haste = 0.0f, count = 0.0f;
 		for (size_t number = 0; number < m_Legs.size(); ++number)
 		{
 			Leg& leg = m_Legs[number];
 			if (!leg.IsThere)
 				continue;
-			const glm::vec3 adds(most(outputs[1 + number * 3]), m_Plan.Kind == WalkKind::Side ? 0.0f : most(outputs[2 + number * 3]), most(outputs[3 + number * 3]));
-			effort += glm::dot(adds, adds);
-			haste += glm::dot(adds - leg.Moves, adds - leg.Moves);
+			const glm::vec3 asked(most(outputs[1 + number * 3]), m_Plan.Kind == WalkKind::Side ? 0.0f : most(outputs[2 + number * 3]), most(outputs[3 + number * 3]));
+			haste += glm::dot(asked - leg.Moves, asked - leg.Moves);
+			leg.Moves += (asked - leg.Moves) * follows;
+			effort += glm::dot(leg.Moves, leg.Moves);
 			count += 1.0f;
-			leg.Moves = adds;
 		}
 		m_Judgement.Effort = effort / std::max(count, 1.0f);
 		m_Judgement.Haste = haste / std::max(count, 1.0f);
@@ -377,27 +451,33 @@ namespace Pillar {
 		const float length = m_Plan.GetLegLength(), pace = glm::length(m_Going) + std::abs(m_Turning) * m_Plan.GetRadius();
 		const float lift = m_Settings.StepHeight * length * glm::smoothstep(0.02f, 0.12f, pace / m_Plan.GetTopSpeed());
 		const float clock = m_Clock + (Ahead + later) / m_Plan.GetCycleTime(pace);
+		// Whoever creeps takes short steps for its size. A brain that could move its feet far beyond them would only trip it.
+		const float reach = Reach * length * std::min(m_Plan.GetQuickness() / 0.4f, 1.0f);
 		for (size_t number = 0; number < m_Legs.size(); ++number)
 		{
 			const Leg& leg = m_Legs[number];
 			if (!leg.IsThere)
 				continue;
-			const WalkPlan::FootPlace perfect = m_Plan.GetPerfectFoot(number, clock, m_Going, m_Turning, lift);
-			const glm::vec3 target = perfect.Place + glm::vec3(0.0f, 0.0f, leg.Level - m_Level) + leg.Moves * (Reach * length);
+			const WalkPlan::FootPlace perfect = m_Plan.GetPerfectFoot(number, clock, m_Going, m_Turning, lift * leg.Lift);
+			const glm::vec3 target = perfect.Place + glm::vec3(-m_Shift - m_ShiftSpeed * (Ahead + later), leg.Level - m_Level) + leg.Moves * reach;
+			// A stiff foot lies flat, however the leg above it leans. The leg only takes the ankle to its place.
+			const WalkPlan::Leg& plan = m_Plan.Legs[number];
+			const glm::vec3 sole = m_Plan.FromPlan(target) / m_Scale;
+			const uint32_t ankle = plan.Solver.GetPartCount();
 			LegSolver::Pose pose;
-			m_Plan.Legs[number].Solver.Solve(m_Plan.FromPlan(target) / m_Scale, pose);
+			plan.Solver.Solve(sole - m_Upright * plan.Sole, pose);
 			glm::quat above(1.0f, 0.0f, 0.0f, 0.0f);
 			const LegChain& chain = leg.Chain;
 			for (uint32_t i = 0; i < chain.Count; ++i)
 			{
-				const glm::quat turn = pose.Turns[i] * chain.BuiltTurns[i];
+				const glm::quat turn = (i < ankle ? pose.Turns[i] : m_Upright) * chain.BuiltTurns[i];
 				glm::quat change = glm::normalize(glm::conjugate(chain.StartTurns[i]) * glm::conjugate(above) * turn);
 				above = turn;
 				auto* joint = registry.try_get<JointComponent>(chain.Parts[i]);
 				if (!joint)
 					continue;
 				// A motor pushes by as much as it is off its target. So the target is moved by what the foot should push.
-				const glm::vec3 toFoot = m_Turn * ((pose.Points[chain.Count] - pose.Points[i]) * m_Scale);
+				const glm::vec3 toFoot = m_Turn * ((sole - pose.Points[std::min(i, ankle)]) * m_Scale);
 				glm::vec3 extra = glm::conjugate(m_Turn * turn) * glm::cross(toFoot, leg.Force) * (-1.0f / leg.Stiffness);
 				if (joint->Type == JointType::Ball)
 				{

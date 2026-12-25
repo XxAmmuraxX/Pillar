@@ -3,6 +3,8 @@
 #include "Pillar/Core.h"
 #include "LegSolver.h"
 #include <glm/glm.hpp>
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -65,6 +67,12 @@ namespace Pillar {
 		// How long a foot has to stand until the next one may lift, in seconds. 0: it needn't wait.
 		float GetTransferTime(size_t leg) const { return m_Transfer * (Legs[leg].WantedStepTime > 0.0f ? Legs[leg].WantedStepTime : m_StepTime); }
 		float GetTopSpeed() const { return m_TopSpeed; }
+		// Its top speed compared to how fast something of its size falls: about 0.5 to 0.7 for animals, and far less for
+		// something that creeps
+		float GetQuickness() const { return m_TopSpeed / std::sqrt(m_Length * 9.81f); }
+		// Whatever is larger falls and swings more slowly. How much more time it needs than an animal with legs of a metre
+		// and a half. 1 for all smaller ones.
+		float GetSlowness() const { return std::max(std::sqrt(m_Length / 9.81f) / 0.4f, 1.0f); }
 
 		// How far a step goes at this pace, and how long a foot then stays on the ground
 		float GetStride(float pace) const;

@@ -1188,6 +1188,7 @@ Settings only. `PhysicsSystem` has the functions that move and push the object.
 |---|---|---|
 | `Type` | `BodyType::Dynamic` | `Static` never moves, `Kinematic` moves as the game says, `Dynamic` falls |
 | `Mass` | 0 | Kilograms. 0 works it out from the collider's size and density |
+| `Bulk` | 0 | Metres. The larger, the harder it is to turn, as if its weight was this far from its middle. Calms thin rods that tremble between heavy things |
 | `GravityScale` | 1 | 0 floats, below 0 it falls upwards |
 | `LinearDamping`, `AngularDamping` | 0.05 | How fast it stops moving and turning by itself |
 | `LockPosition`, `LockRotation` | false | For the X, Y and Z axis of the world |
@@ -1454,8 +1455,11 @@ of steps, and moves the body the way a stick would move that is balanced on exac
 1 stays above the feet that carry it, also in a slow crawl.
 
 `Heft` works at any time and may change slowly, for example down to 0 while something hangs from a roof. The heavier and
-slower a creature is, the more there is to see. Small ones are so quick that nearly nothing changes. Muscles feel real
-weight already and ignore it.
+slower a creature is, the more there is to see. Small ones are so quick that nearly nothing changes.
+
+Creatures with muscles have real weight already. For them, `Heft` changes the walk that their muscles follow: it leans over
+the feet that carry it. Whatever is large needs that. Our giant of twenty tons fell over after half a minute when its
+muscles followed a gliding body. Set it before you train a brain, because the brain gets used to it.
 
 #### Lying down
 
@@ -1518,6 +1522,16 @@ limps on when it has lost a leg.
 
 Without a brain it does only what Pillar works out, which is enough for calm walks on six or more legs.
 Muscles take about twenty times as long as springy feet, 0.04 ms each, so use them for a few big creatures.
+
+For a giant made from a model, a few things help:
+
+- Give it a `Heft` of 1, and let the `Parts` of a leg end before a short hip that hardly moves. Every joint less is calmer.
+- `Thickness` counts. Thick legs are heavier, and their weight is taken from the thin ones. `Share` makes a leg stronger.
+- Legs with `FootParts` get joints that turn to all sides, and their feet lie flat on the ground.
+- Its trunk and its legs should not touch each other: take its own category out of the `MaskBits` of its collider.
+
+Pillar slows everything down that would be too hasty for its size: how it corrects itself, what its brain may ask for, and
+the times in school.
 
 #### NeckComponent
 
@@ -1997,6 +2011,7 @@ The editor's Creature Workshop and the program `TrainBrain` do the same without 
 ```powershell
 .\scripts\Train-Brain.cmd spider --lessons 900   # Also crab, dog, strider, or a .prefab.json file
 .\scripts\Train-Brain.cmd person                 # Keeps people on their feet. Takes several hours
+.\scripts\Train-Brain.cmd matriarch              # The giant of The Brood. About an hour
 .\scripts\View-Training.cmd                      # Watch them get better in the meantime
 ```
 

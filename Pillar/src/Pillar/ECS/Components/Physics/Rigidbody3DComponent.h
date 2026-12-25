@@ -14,6 +14,9 @@ namespace Pillar {
 	{
 		BodyType Type = BodyType::Dynamic;
 		float Mass = 0.0f; // In kilograms. 0 works it out from the size and density of the collider.
+		// How far its weight is from its middle at least, in metres. The larger, the harder it is to turn. Thin rods between
+		// heavy things tremble, and this calms them without making them thicker. 0: it goes by the collider alone.
+		float Bulk = 0.0f;
 		float GravityScale = 1.0f;
 		float LinearDamping = 0.05f;  // How fast it slows down by itself
 		float AngularDamping = 0.05f; // The same for turning
@@ -27,7 +30,7 @@ namespace Pillar {
 
 		bool operator==(const Rigidbody3DComponent& other) const
 		{
-			return Type == other.Type && Mass == other.Mass && GravityScale == other.GravityScale
+			return Type == other.Type && Mass == other.Mass && Bulk == other.Bulk && GravityScale == other.GravityScale
 				&& LinearDamping == other.LinearDamping && AngularDamping == other.AngularDamping
 				&& LockPosition == other.LockPosition && LockRotation == other.LockRotation
 				&& IsEnabled == other.IsEnabled;

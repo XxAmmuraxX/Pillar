@@ -1074,6 +1074,16 @@ namespace Pillar {
 			settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
 			given.mMass = mass;
 		}
+		if constexpr (!isFlat)
+			if (const float bulk = Positive(from.Bulk); bulk > 0.0f && hasCollider)
+			{
+				given = shape->GetMassProperties();
+				if (mass > 0.0f)
+					given.ScaleToMass(mass);
+				settings.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
+				given.mInertia += JPH::Mat44::sScale(given.mMass * bulk * bulk);
+				given.mInertia.SetColumn4(3, JPH::Vec4(0.0f, 0.0f, 0.0f, 1.0f));
+			}
 		return settings;
 	}
 

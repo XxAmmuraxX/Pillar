@@ -183,23 +183,23 @@ namespace Pillar {
 		const float around = Kind == WalkKind::Solid ? -turn : turn;
 		const glm::vec2 speed = velocity + glm::vec2(-home.y, home.x) * around;
 		const float pace = glm::length(velocity) + std::abs(turn) * m_Radius;
-		const float stance = GetStanceTime(pace), cycle = stance + m_StepTime;
+		const float step = GetStepTime(leg, pace), stance = GetStanceTime(leg, pace), cycle = GetCycleTime(pace);
 		const float time = Fraction(clock + GetRhythm(leg, pace)) * cycle; // Since it was lifted
 
 		FootPlace foot;
 		const glm::vec2 reach = speed * stance * 0.5f;
-		if (time < m_StepTime)
+		if (time < step)
 		{
 			// It gets to the front early and comes straight down. A foot that touches the ground while it still
 			// moves forward would be a brake.
-			const float t = time / m_StepTime, forward = std::min(t / ForwardShare, 1.0f);
+			const float t = time / step, forward = std::min(t / ForwardShare, 1.0f);
 			foot.IsPlanted = false;
 			foot.Load = 0.0f;
 			foot.Place = home + glm::vec3(glm::mix(-reach, reach, forward * forward * (3.0f - 2.0f * forward)), lift * std::sin(glm::pi<float>() * std::pow(t, 0.8f)));
 		}
 		else
 		{
-			const float t = (time - m_StepTime) / stance, soon = std::min(0.05f / stance, 0.3f);
+			const float t = (time - step) / stance, soon = std::min(0.05f / stance, 0.3f);
 			foot.Place = home + glm::vec3(glm::mix(reach, -reach, t), 0.0f);
 			foot.Load = std::min({ t / soon, (1.0f - t) / soon, 1.0f });
 		}

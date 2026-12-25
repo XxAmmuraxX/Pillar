@@ -102,13 +102,21 @@ namespace Pillar {
 		return true;
 	}
 
-	void AddLegBodies(Scene& scene, PhysicsSystem& physics, entt::entity creature, LegChain& chain, WalkKind kind, float size, float partMass)
+	void AddLegBodies(Scene& scene, PhysicsSystem& physics, entt::entity creature, LegChain& chain, WalkKind kind, float size, float partMass, bool hasMuscles)
 	{
 		entt::registry& registry = scene.GetRegistry();
 		const auto* bodyCollider = registry.try_get<Collider3DComponent>(creature);
 		const auto* flatCollider = registry.try_get<ColliderComponent>(creature);
 		const glm::vec3 speed = physics.GetLinearVelocity(creature), spin = physics.GetAngularVelocity(creature), middle = physics.GetCenterOfMass(creature);
 		const float thickness = std::max(registry.get<LegComponent>(chain.Tip).Thickness, 0.01f);
+		// Muscles hold up a heavy body with these parts, and thin rods tremble then. They turn as slowly as thicker ones would.
+		float whole = 0.0f;
+		for (uint32_t i = 0; i < chain.Count; ++i)
+			whole += size * glm::length(registry.get<TransformComponent>(i + 1 < chain.Count ? chain.Parts[i + 1] : chain.Tip).Position);
+		const float bulk = !hasMuscles ? 0.0f : 0.035f * whole * glm::smoothstep(0.025f, 0.015f, thickness / std::max(whole, 1e-4f));
+		// A foot that lies flat has to tilt to all sides. And the legs of a model that has such feet are often a little crooked, so
+		// their knees don't turn around one axis only. Muscles hold them, so all of their joints may turn to all sides.
+		const bool isCrooked = hasMuscles && kind == WalkKind::Solid && registry.get<LegComponent>(chain.Tip).FootParts > 0;
 		chain.AddedBodies = 0;
 		chain.BackTurn = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
 		for (Entity bone(chain.Root, &scene); bone && bone != Entity(creature, &scene); bone = bone.GetParent())
@@ -128,7 +136,7 @@ namespace Pillar {
 
 			// How far the knee is bent now, so that it can't bend the wrong way
 			JointComponent joint;
-			if (i == 0)
+			if (i == 0 || isCrooked)
 			{
 				joint = JointComponent::Ball(along, 1.0f, 0.4f);
 				if (kind == WalkKind::Side)
@@ -164,6 +172,7 @@ namespace Pillar {
 				}
 				Rigidbody3DComponent body;
 				body.Mass = partMass;
+				body.Bulk = bulk;
 				body.AngularDamping = 0.6f;
 				registry.emplace<Collider3DComponent>(part, collider);
 				registry.emplace<Rigidbody3DComponent>(part, body);

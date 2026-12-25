@@ -258,6 +258,28 @@ TEST_F(Physics3DTests, AKickChangesTheSpeedAtOnce)
 	EXPECT_GT(Physics.GetAngularVelocity(box).z, 0.1f);
 }
 
+// As if its weight sat further out: harder to turn, and just as easy to move
+TEST_F(Physics3DTests, BulkIsHarderToTurn)
+{
+	Physics.SetGravity(glm::vec3(0.0f));
+	const auto kick = [&](float bulk, float x) {
+		Entity rod = Make(Collider3DComponent::Capsule(0.1f, 2.0f), { x, 0.0f, 0.0f });
+		auto& body = rod.GetComponent<Rigidbody3DComponent>();
+		body.Mass = 100.0f;
+		body.Bulk = bulk;
+		Physics.AddImpulse(rod, { 100.0f, 0.0f, 0.0f });
+		Physics.AddTorque(rod, { 0.0f, 600.0f, 0.0f });
+		Run(Frame);
+		return glm::vec2(Physics.GetLinearVelocity(rod).x, Physics.GetAngularVelocity(rod).y);
+	};
+	const glm::vec2 thin = kick(0.0f, 0.0f), bulky = kick(0.5f, 5.0f), more = kick(1.0f, 10.0f);
+	EXPECT_NEAR(thin.x, bulky.x, 1e-3f);
+	EXPECT_NEAR(thin.x, more.x, 1e-3f);
+	EXPECT_GT(thin.y, 5.0f * bulky.y);
+	EXPECT_NEAR(more.y, 10.0f / 101.0f, 0.03f); // 10 newton metre seconds, for 100 kg that sit a metre out
+	EXPECT_GT(bulky.y, 3.0f * more.y);
+}
+
 TEST_F(Physics3DTests, ASteadyPushIsEquallyStrongAtAnyFrameRate)
 {
 	Physics.SetGravity(glm::vec3(0.0f));
@@ -572,6 +594,7 @@ TEST_F(Physics3DTests, EverythingIsSavedLoadedAndCopied)
 	Entity thing = Make({}, { 1.0f, 2.0f, 3.0f }, BodyType::Kinematic);
 	auto& body = thing.GetComponent<Rigidbody3DComponent>();
 	body.Mass = 12.0f;
+	body.Bulk = 0.3f;
 	body.GravityScale = 0.5f;
 	body.LinearDamping = 0.1f;
 	body.AngularDamping = 0.2f;

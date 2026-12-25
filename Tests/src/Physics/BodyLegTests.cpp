@@ -510,7 +510,8 @@ namespace {
 		EXPECT_TRUE(Backed.State().HasMuscles);
 		ExpectTheSame(0.01f, 0.05f);
 		Play(4.0f);
-		EXPECT_NEAR(CreatureWorld::Place(Backed.Spider.Body).z, CreatureWorld::Place(Plain.Spider.Body).z, 0.3f);
+		// The same spider comes 2.97 or 3.31 m far by now if it starts a hundredth of a millimetre higher.
+		EXPECT_NEAR(CreatureWorld::Place(Backed.Spider.Body).z, CreatureWorld::Place(Plain.Spider.Body).z, 0.6f);
 		EXPECT_LT(CreatureWorld::Place(Backed.Spider.Body).z, -3.0f);
 		// And without them again
 		Backed.Spider.Body.RemoveComponent<MuscleComponent>();

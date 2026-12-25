@@ -24,7 +24,7 @@ namespace Pillar {
 
 		constexpr float TurnSeconds = Muscles::TurnSeconds;
 		constexpr uint16_t OnlyPupils = 0x8000, OnlyGround = 0x0001; // They don't touch each other.
-		constexpr float LongestTry = 14.0f; // Seconds. Then it starts again somewhere else.
+		constexpr float LongestTry = 14.0f; // Seconds. Then it starts again somewhere else. Giants get more time.
 		constexpr size_t PerThread = 16;
 
 		template <typename... Components>
@@ -86,6 +86,7 @@ namespace Pillar {
 		uint32_t Inputs = 0, Outputs = 0;
 		std::vector<float> Seen, Moves, Rewards;
 		std::vector<uint8_t> Ended, Stopped;
+		float Slower = 1.0f; // How much more time everything takes for a giant than for a small animal
 		float Later = -1.0f; // How long the turn has been going on. Below 0: nobody moves.
 		Report LastReport;
 		// Sums since the lesson began
@@ -119,6 +120,7 @@ namespace Pillar {
 				if (!Problem.empty())
 					return;
 			}
+			Slower = Pupils[0].Plan.GetSlowness();
 			BuildGround();
 			Physics->OnUpdate(0.0f); // So that every body exists
 			for (Pupil& pupil : Pupils)
@@ -133,12 +135,16 @@ namespace Pillar {
 			Rewards.resize(Pupils.size());
 			Ended.resize(Pupils.size());
 			Stopped.resize(Pupils.size());
-			Trainer = std::make_unique<BrainTrainer>(Inputs, Outputs, Settings.Pupils, settings.Learning, settings.Seed);
+			// Whoever is slow has to look further ahead: it takes longer until a mistake makes it fall.
+			TrainingSettings learning = settings.Learning;
+			learning.Foresight = 1.0f - (1.0f - learning.Foresight) / Slower;
+			learning.Trust = 1.0f - (1.0f - learning.Trust) / Slower;
+			Trainer = std::make_unique<BrainTrainer>(Inputs, Outputs, Settings.Pupils, learning, settings.Seed);
 			Trainer->UseMirror(Muscles::GetMirror(Pupils[0].Plan));
 			for (Pupil& pupil : Pupils)
 			{
 				Place(pupil);
-				pupil.Age = Some(0.0f, LongestTry); // Not all at the same time
+				pupil.Age = Some(0.0f, LongestTry * Slower); // Not all at the same time
 			}
 			Physics->OnUpdate(1.0f / 60.0f);
 			Look();
@@ -176,7 +182,7 @@ namespace Pillar {
 			{
 				LegChain chain;
 				WalkPlan::Leg leg;
-				if (MeasureLeg(*Ground, body, foot, pupil.Plan.Kind, chain, leg))
+				if (MeasureLeg(*Ground, body, foot, pupil.Plan.Kind, chain, leg, registry.get<LegComponent>(foot).FootParts))
 				{
 					chains.push_back(chain);
 					measured.Legs.push_back(leg);
@@ -193,7 +199,7 @@ namespace Pillar {
 				return;
 			}
 			const auto& creature = body.GetComponent<CreatureComponent>();
-			pupil.Plan.WorkOut(transform.Scale, creature.Height, creature.MaxSpeed, creature.StepTime, true);
+			pupil.Plan.WorkOut(transform.Scale, creature.Height, creature.MaxSpeed, creature.StepTime, true, 1.0f, creature.Heft);
 			pupil.WalksOnBumps = number % 2 == 1;
 
 			// Some do without a leg. Everyone who misses one needs enough others.
@@ -230,6 +236,7 @@ namespace Pillar {
 			Muscles::Settings settings;
 			settings.GroundMask = OnlyGround;
 			settings.StepHeight = pupil.Body.GetComponent<CreatureComponent>().StepHeight;
+			settings.Heft = pupil.Body.GetComponent<CreatureComponent>().Heft;
 			pupil.Muscle.Start(*Ground, *Physics, pupil.Body, pupil.Plan, chains, settings);
 		}
 
@@ -268,7 +275,8 @@ namespace Pillar {
 			const bool isFlat = pupil.Plan.Kind == WalkKind::Side;
 			auto& transform = registry.get<TransformComponent>(pupil.Body);
 			const float x = pupil.WalksOnBumps ? length * 8.0f + Some(0.1f, 0.9f) * width * (isFlat ? 8.0f : 1.0f) : -length * 8.0f - Some(0.1f, 0.9f) * width;
-			transform.Position = { x, pupil.Plan.GetStandHeight() + (pupil.WalksOnBumps ? Settings.Bumps * length : 0.0f) + 0.02f * length, isFlat ? 0.0f : Some(-0.4f, 0.4f) * width };
+			// Its legs are as they were built, also if it stands lower than that later. Otherwise its feet would begin in the ground.
+			transform.Position = { x, std::max(pupil.Plan.GetStandHeight(), pupil.Plan.GetBuiltHeight()) + (pupil.WalksOnBumps ? Settings.Bumps * length : 0.0f) + 0.02f * length, isFlat ? 0.0f : Some(-0.4f, 0.4f) * width };
 			transform.Rotation = isFlat ? glm::quat(1.0f, 0.0f, 0.0f, 0.0f) : glm::angleAxis(Some(-glm::pi<float>(), glm::pi<float>()), glm::vec3(0.0f, 1.0f, 0.0f));
 			Physics->SetLinearVelocity(pupil.Body, glm::vec3(0.0f));
 			Physics->SetAngularVelocity(pupil.Body, glm::vec3(0.0f));
@@ -284,7 +292,7 @@ namespace Pillar {
 			pupil.Muscle.Forget();
 			pupil.Muscle.SetClock(Some(0.0f, 1.0f));
 			pupil.Age = 0.0f;
-			pupil.UntilPush = Some(1.0f, 4.0f);
+			pupil.UntilPush = Some(1.0f, 4.0f) * Slower;
 			MakeWish(pupil);
 		}
 
@@ -292,7 +300,7 @@ namespace Pillar {
 		void MakeWish(Pupil& pupil)
 		{
 			const bool isFlat = pupil.Plan.Kind == WalkKind::Side;
-			pupil.UntilWish = Some(2.0f, 5.0f);
+			pupil.UntilWish = Some(2.0f, 5.0f) * Slower;
 			const float kind = Some(0.0f, 1.0f), pace = Some(0.15f, 1.0f) * Settings.Hurry * pupil.Plan.GetTopSpeed();
 			pupil.Turn = 0.0f;
 			pupil.Move = glm::vec3(0.0f);
@@ -330,7 +338,8 @@ namespace Pillar {
 
 		static float RewardFor(const Muscles::Judgement& it)
 		{
-			const float good = 0.34f * Bell(it.SpeedOff, 0.14f) + 0.14f * Bell(it.TurnOff, 0.25f) + 0.26f * std::exp(-it.FeetOff / (0.13f * 0.13f))
+			// Whoever is slow has to be more exact. Otherwise it would get its points for standing still.
+			const float good = 0.34f * Bell(it.SpeedOff, std::min(0.14f, 0.4f * it.TopSpeed)) + 0.14f * Bell(it.TurnOff, 0.25f) + 0.26f * std::exp(-it.FeetOff / (0.13f * 0.13f))
 				+ 0.14f * Bell(it.Tilt, 0.16f) + 0.12f * Bell(it.HeightOff, 0.1f);
 			const float bad = 0.010f * it.Effort + 0.030f * it.Haste + 0.05f * std::min(it.Slip, 1.0f) + 0.04f * std::min(it.Wobble, 2.0f);
 			return good - bad;
@@ -357,7 +366,7 @@ namespace Pillar {
 				Rewards[i] = RewardFor(judgement);
 				Ended[i] = judgement.IsDown;
 				pupil.Age += TurnSeconds;
-				Stopped[i] = !judgement.IsDown && pupil.Age >= LongestTry;
+				Stopped[i] = !judgement.IsDown && pupil.Age >= LongestTry * Slower;
 				SpeedOff += judgement.SpeedOff * std::sqrt(9.81f * pupil.Plan.GetLegLength());
 				RewardSum += Rewards[i];
 				Falls += judgement.IsDown;
@@ -374,7 +383,7 @@ namespace Pillar {
 					MakeWish(pupil);
 				else if (pupil.UntilPush <= 0.0f)
 				{
-					pupil.UntilPush = Some(2.0f, 6.0f);
+					pupil.UntilPush = Some(2.0f, 6.0f) * Slower;
 					const float fast = std::sqrt(9.81f * pupil.Plan.GetLegLength()) * 0.3f * Settings.Pushes * Some(0.2f, 1.0f), way = Some(0.0f, glm::two_pi<float>());
 					const bool isFlat = pupil.Plan.Kind == WalkKind::Side;
 					Physics->AddVelocity(pupil.Body, { std::cos(way) * fast, 0.0f, isFlat ? 0.0f : std::sin(way) * fast }, isFlat ? glm::vec3(0.0f) : glm::vec3(0.0f, Some(-1.0f, 1.0f) * fast, 0.0f));
