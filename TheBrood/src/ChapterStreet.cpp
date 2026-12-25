@@ -251,5 +251,4 @@ void ChapterStreet::OnGui()
 		const glm::vec3 place = m_Children[i]->Body.GetPlace();
 		ImGui::Text("Child %zu %s, %.0f m away. It has %zu things in mind.", i + 1, will.Tell().c_str(), glm::distance(place, m_You.GetEyes()), will.GetMemory().GetCount());
 	}
-	ImGui::Text("%.0f pictures a second", ImGui::GetIO().Framerate);
 }

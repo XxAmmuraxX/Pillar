@@ -15,7 +15,9 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <sstream>
@@ -30,9 +32,17 @@ public:
 
 	void OnAttach() override
 	{
-		for (const char* file : { "C:/Windows/Fonts/pala.ttf", "C:/Windows/Fonts/georgia.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf" })
-			if (std::filesystem::exists(file) && !Chapter::Letters)
-				Chapter::Letters = ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 34.0f);
+		const auto addFont = [](std::initializer_list<const char*> files, float size) -> ImFont*
+		{
+			for (const char* file : files)
+				if (std::filesystem::exists(file))
+					return ImGui::GetIO().Fonts->AddFontFromFileTTF(file, size);
+			return nullptr;
+		};
+		// The first font is the one of the panel, and the other one is for letters on the picture.
+		if (!addFont({ "C:/Windows/Fonts/segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf" }, 17.0f))
+			ImGui::GetIO().Fonts->AddFontDefault();
+		Chapter::Letters = addFont({ "C:/Windows/Fonts/pala.ttf", "C:/Windows/Fonts/georgia.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf" }, 34.0f);
 		if (const char* keys = std::getenv("BROOD_KEYS"))
 			Keys::Read(keys);
 		if (const char* file = std::getenv("BROOD_FILM"))
@@ -55,6 +65,8 @@ public:
 			}
 			Pillar::Application::Get().GetWindow().SetVSync(false);
 		}
+		if (std::getenv("BROOD_RACE")) // As many pictures as possible, for measuring
+			Pillar::Application::Get().GetWindow().SetVSync(false);
 		Play(m_Number);
 	}
 	void OnDetach() override
@@ -96,6 +108,7 @@ public:
 		dt *= m_Pace;
 		m_Chapter->OnUpdate(std::min(dt, 0.1f));
 		m_Chapter->Finish(std::min(dt, 0.1f));
+		Measure();
 		if (m_HasXRay)
 		{
 			m_XRay.AddCreatures(*m_Chapter->World.Level, dt);
@@ -107,7 +120,7 @@ public:
 			m_HadSkin = hasSkin;
 		}
 		if (std::getenv("BROOD_TELL") && std::floor(m_Time) > std::floor(m_Time - dt / m_Pace))
-			PIL_INFO("{:.0f} s: {}", std::floor(m_Time), m_Chapter->Tell());
+			PIL_INFO("{:.0f} s: {} {}", std::floor(m_Time), m_Chapter->Tell(), TellCosts());
 		if (const int next = m_Chapter->GetNext(); next == Chapter::Leaves)
 			Application::Get().Close();
 		else if (next >= 0)
@@ -142,6 +155,7 @@ public:
 		if (!m_ShowsText || m_Number == Menu)
 			return;
 		ImGui::SetNextWindowPos({ 16.0f, 16.0f }, ImGuiCond_FirstUseEver);
+		ImGui::SetNextWindowBgAlpha(0.8f);
 		ImGui::Begin("The Brood", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
 		m_Chapter->OnGui();
 		ImGui::SeparatorText("The picture");
@@ -159,6 +173,9 @@ public:
 			for (const XRay::Ink& ink : { XRay::Carries, XRay::Moves, XRay::IsStill, XRay::Feels, XRay::Wants, XRay::Goes, XRay::You, XRay::Noises })
 				ImGui::TextColored({ ink.Color.r, ink.Color.g, ink.Color.b, 1.0f }, "%s", ink.Meaning);
 		}
+		ImGui::SeparatorText("What it costs");
+		ImGui::TextUnformatted(TellCosts().c_str());
+		ImGui::Separator();
 		ImGui::TextDisabled("%s\nF1: hide this.  Esc: back to the menu", m_Chapter->GetHint());
 		ImGui::End();
 	}
@@ -187,6 +204,24 @@ private:
 		ShowAsDrawing(true);
 	}
 
+	void Measure()
+	{
+		const Stage& stage = *m_Chapter->World.Level;
+		const auto& legs = stage.Creatures.GetStats();
+		const auto& bodies = stage.Bodies.GetStats();
+		const Pillar::FrameStats& picture = Pillar::Renderer::GetStats();
+		const std::array<float, 5> now{ legs.ThinkMilliseconds + legs.PoseMilliseconds, bodies.ThinkMilliseconds + bodies.PoseMilliseconds, stage.Physics.GetStats().TotalMilliseconds, picture.CpuMs, picture.GpuMs };
+		for (size_t i = 0; i < now.size(); ++i)
+			m_Costs[i] += (now[i] - m_Costs[i]) * 0.04f; // Numbers that jump can't be read.
+	}
+	std::string TellCosts() const
+	{
+		char text[240];
+		std::snprintf(text, sizeof(text), "Legs %.2f ms, necks, arms and soft parts %.2f ms, physics %.2f ms\nThe whole picture: %.1f ms of the processor, %.1f ms of the graphics card\n%.0f pictures per second",
+		              m_Costs[0], m_Costs[1], m_Costs[2], m_Costs[3], m_Costs[4], ImGui::GetIO().Framerate);
+		return text;
+	}
+
 	void ShowAsDrawing(bool on)
 	{
 		glm::vec3 sunlight = m_Chapter->GetSunlight();
@@ -201,6 +236,7 @@ private:
 	float m_Pace = 1.0f;      // Z: slow motion
 	bool m_HasXRay = false;   // X
 	bool m_HasSkin = true, m_HadSkin = true; // V
+	std::array<float, 5> m_Costs{}; // Legs, bodies, physics, the processor and the graphics card, in milliseconds
 	XRay m_XRay;
 	Film m_Film;
 	DemoCamera m_FilmCamera; // Instead of the chapter's

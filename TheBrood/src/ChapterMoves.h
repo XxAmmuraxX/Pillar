@@ -127,8 +127,6 @@ public:
 		const auto state = stage.Creatures.GetState(m_Mother.Walker);
 		ImGui::Separator();
 		ImGui::Text("%u of %u feet on the ground, her head %s", state.Planted, state.Legs, stage.Bodies.GetNeck(m_Mother.Head).IsGliding ? "is on its way" : "is perfectly still");
-		ImGui::Text("Legs %.2f ms, neck, arms and soft parts %.2f ms", stage.Creatures.GetStats().ThinkMilliseconds + stage.Creatures.GetStats().PoseMilliseconds,
-		            stage.Bodies.GetStats().ThinkMilliseconds + stage.Bodies.GetStats().PoseMilliseconds);
 	}
 	const char* GetHint() const override { return "F2 to F8: how she moves.  Space: stand still.  B: push her.  C: children.  1 to 7: go along with her"; }
 

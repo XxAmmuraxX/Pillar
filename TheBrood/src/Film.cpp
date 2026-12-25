@@ -49,7 +49,7 @@ bool Keys::Down(int key)
 
 void Keys::Read(const std::string& script)
 {
-	const std::pair<const char*, int> names[] = { { "SPACE", PIL_KEY_SPACE }, { "SHIFT", PIL_KEY_LEFT_SHIFT }, { "CTRL", PIL_KEY_LEFT_CONTROL }, { "TAB", PIL_KEY_TAB }, { "ENTER", PIL_KEY_ENTER },
+	const std::pair<const char*, int> names[] = { { "SPACE", PIL_KEY_SPACE }, { "SHIFT", PIL_KEY_LEFT_SHIFT }, { "CTRL", PIL_KEY_LEFT_CONTROL }, { "TAB", PIL_KEY_TAB }, { "ENTER", PIL_KEY_ENTER }, { "ESC", PIL_KEY_ESCAPE },
 		{ "LEFT", PIL_KEY_LEFT }, { "RIGHT", PIL_KEY_RIGHT }, { "UP", PIL_KEY_UP }, { "DOWN", PIL_KEY_DOWN } };
 	std::stringstream entries(script);
 	for (std::string entry; std::getline(entries, entry, ';');)
