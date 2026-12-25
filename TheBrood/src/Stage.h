@@ -95,7 +95,7 @@ private:
 	void BuildHouse();
 	void ShadeWindows(float dt);
 	float m_Seconds = 0.0f; // For the clouds
-	float m_Dark = 0.0f, m_Inside = 0.0f, m_SkyLight = -1.0f;
+	float m_Dark = 0.0f, m_Inside = 0.0f, m_SkyLight = -1.0f, m_RimLight = 0.0f;
 	std::vector<std::pair<Pillar::Entity, float>> m_LampsOutside; // They don't know that walls are in their way.
 	size_t m_NextWindow = 0;
 	std::vector<float> m_Shaded; // How much of the sun each window of the house gets

@@ -38,8 +38,8 @@ public:
 		m_Target = s_Place + glm::vec3(0.0f, 6.0f, 0.0f);
 		LookFrom(s_You, m_Target);
 	}
-	// From behind her, where the sun goes down
-	glm::vec3 GetSunlight() const override { return { 0.30f, -0.20f, 0.93f }; }
+	// Over your shoulder. The street is in the shade by now, and only she is high enough for the last sun.
+	glm::vec3 GetSunlight() const override { return { 0.62f, -0.40f, -0.66f }; }
 	float GetFear() const override { return m_Finale.GetPart() >= Finale::Part::Notices ? 0.9f : 0.0f; }
 
 	void OnUpdate(float dt) override

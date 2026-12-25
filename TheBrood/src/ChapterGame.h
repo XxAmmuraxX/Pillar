@@ -24,7 +24,7 @@ public:
 	void OnGui() override;
 	void DrawOver() override;
 	Pillar::SceneView GetView() const override { return m_You.GetView(); }
-	glm::vec3 GetSunlight() const override { return { 0.62f, -0.34f, 0.52f }; }
+	glm::vec3 GetSunlight() const override { return { 0.74f, -0.44f, -0.50f }; }
 	float GetFear() const override { return m_Finale.IsRunning() ? (m_Finale.HasNoticed() ? 0.8f : 0.0f) : m_Will.GetFear(); }
 	int GetNext() const override { return m_IsOver ? 0 : -1; }
 	bool NeedsLetters() const override { return true; }

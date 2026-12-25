@@ -23,7 +23,7 @@ public:
 		LookFrom({ -4.2f, 1.65f, -39.0f }, m_Target);
 	}
 	// On her left side, where her belly can be seen through, and on her face when she comes
-	glm::vec3 GetSunlight() const override { return { 0.62f, -0.34f, 0.52f }; }
+	glm::vec3 GetSunlight() const override { return { 0.80f, -0.36f, 0.22f }; }
 
 	void OnUpdate(float dt) override
 	{

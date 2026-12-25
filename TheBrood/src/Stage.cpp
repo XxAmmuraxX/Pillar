@@ -271,11 +271,14 @@ void Stage::SetEye(const glm::vec3& eye, float dt)
 		m_Inside += ((IsInside(eye) ? 1.0f : 0.0f) - m_Inside) * (1.0f - std::exp(-dt * 3.0f));
 		House.SetEye(eye);
 		if (m_SkyLight >= 0.0f)
+		{
 			Street.Sun.GetComponent<DirectionalLightComponent>().AmbientIntensity = m_SkyLight * glm::mix(1.0f, 0.5f, m_Inside);
+			Street.GetRim().GetComponent<DirectionalLightComponent>().Intensity = m_RimLight * (1.0f - 0.92f * m_Inside);
+		}
 		for (auto& [lamp, strength] : m_LampsOutside)
 			lamp.GetComponent<LampComponent>().Intensity = strength * (1.0f - m_Inside);
 	}
-	const float exposure = (1.0f - m_Dark) * glm::mix(1.0f, 2.1f, m_Inside);
+	const float exposure = (1.0f - m_Dark) * glm::mix(1.0f, 2.6f, m_Inside);
 	if (std::abs(look.Exposure - exposure) > 1e-4f)
 	{
 		look.Exposure = exposure;
@@ -377,6 +380,7 @@ void Stage::ShowAsDrawing(bool on, const glm::vec3& sunlight)
 	// Soft enough that a round belly goes from cream over orange to violet, and isn't cream all over
 	Street.Sun.GetComponent<DirectionalLightComponent>().Intensity = 1.7f;
 	m_SkyLight = Street.Sun.GetComponent<DirectionalLightComponent>().AmbientIntensity;
+	m_RimLight = Street.GetRim().GetComponent<DirectionalLightComponent>().Intensity;
 	if (glm::length(sunlight) > 0.0f)
 		Street.Sun.GetComponent<TransformComponent>().Rotation = glm::quatLookAt(glm::normalize(sunlight), glm::vec3(0.0f, 1.0f, 0.0f));
 }

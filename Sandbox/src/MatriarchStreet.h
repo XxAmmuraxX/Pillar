@@ -133,6 +133,9 @@ public:
             entity.GetComponent<Pillar::MeshRendererComponent>().Visible = visible;
     }
 
+    // Blue light from the other side. It casts no shadows, so it shines through walls as well.
+    Pillar::Entity GetRim() const { return m_Rim; }
+
     Pillar::Entity Sun; // The one that casts shadows
     std::vector<Pillar::Entity> Models; // The street is the last one.
 

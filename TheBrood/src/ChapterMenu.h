@@ -21,7 +21,7 @@ public:
 		}
 		LookFrom({ -2.8f, 1.5f, -6.0f }, { -3.6f, 6.6f, -30.0f });
 	}
-	glm::vec3 GetSunlight() const override { return { 0.42f, -0.26f, 0.80f }; }
+	glm::vec3 GetSunlight() const override { return { 0.66f, -0.40f, -0.62f }; }
 	bool NeedsLetters() const override { return true; }
 	int GetNext() const override { return m_Next; }
 

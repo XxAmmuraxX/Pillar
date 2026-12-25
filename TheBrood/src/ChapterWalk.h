@@ -20,6 +20,8 @@ public:
 		}
 		LookFrom({ 7.5f, 1.8f, -18.0f }, { 0.0f, 8.0f, 6.0f });
 	}
+	// From where she goes to, so that it falls on her face and on both of her sides
+	glm::vec3 GetSunlight() const override { return { 0.30f, -0.42f, 0.85f }; }
 
 	void OnUpdate(float dt) override
 	{
