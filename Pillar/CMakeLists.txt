@@ -146,10 +146,14 @@ add_library(Pillar STATIC
     src/Pillar/Creatures/CreatureLegs.cpp
     src/Pillar/Creatures/CreatureMaker.cpp
     src/Pillar/Creatures/CreatureLegs.h
+    src/Pillar/Creatures/Fingers.cpp
+    src/Pillar/Creatures/Fingers.h
     src/Pillar/Creatures/LegSolver.cpp
     src/Pillar/Creatures/LegSolver.h
     src/Pillar/Creatures/Muscles.cpp
     src/Pillar/Creatures/Muscles.h
+    src/Pillar/Creatures/NeckSolver.cpp
+    src/Pillar/Creatures/NeckSolver.h
     src/Pillar/Creatures/PersonBody.cpp
     src/Pillar/Creatures/PersonBody.h
     src/Pillar/Creatures/PersonMuscles.cpp

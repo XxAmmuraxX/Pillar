@@ -28,7 +28,7 @@ namespace Pillar {
 		{
 			const Leg& leg = Legs[i];
 			const float unit = 0.02f * std::max(leg.Solver.GetLength(), 1e-4f);
-			const glm::vec3 foot = ToPlan(leg.Solver.GetFoot()), hip = ToPlan(leg.Solver.GetHip());
+			const glm::vec3 foot = ToPlan(leg.GetFoot()), hip = ToPlan(leg.Solver.GetHip());
 			const auto number = [&](float value) { return std::lround(value / unit); };
 			// What is in front: up in the plan for 3D, to the right for flat creatures
 			if (Kind == WalkKind::Solid)
@@ -49,8 +49,8 @@ namespace Pillar {
 		std::vector<uint32_t> order(count);
 		std::iota(order.begin(), order.end(), 0u);
 		// How far ahead a foot is, and on which side
-		const auto ahead = [&](uint32_t i) { const glm::vec3& foot = Legs[i].Solver.GetFoot(); return Kind == WalkKind::Solid ? -foot.z : foot.x; };
-		const auto side = [&](uint32_t i) { const glm::vec3& foot = Legs[i].Solver.GetFoot(); return Kind == WalkKind::Solid ? foot.x : Kind == WalkKind::Above ? foot.y : 0.0f; };
+		const auto ahead = [&](uint32_t i) { const glm::vec3 foot = Legs[i].GetFoot(); return Kind == WalkKind::Solid ? -foot.z : foot.x; };
+		const auto side = [&](uint32_t i) { const glm::vec3 foot = Legs[i].GetFoot(); return Kind == WalkKind::Solid ? foot.x : Kind == WalkKind::Above ? foot.y : 0.0f; };
 		std::stable_sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return ahead(a) < ahead(b); });
 
 		const bool hasSides = std::any_of(order.begin(), order.end(), [&](uint32_t i) { return std::abs(side(i)) > 0.02f * Legs[i].Solver.GetLength(); });
@@ -85,12 +85,13 @@ namespace Pillar {
 		m_HalfStride = 1e9f;
 		for (Leg& leg : Legs)
 		{
-			leg.Home = ToPlan(leg.Solver.GetFoot() * scale);
+			leg.Home = ToPlan(leg.GetFoot() * scale);
 			leg.Hip = ToPlan(leg.Solver.GetHip() * scale);
 			leg.Length = std::max(leg.Solver.GetLength() * size, 1e-3f);
 			leg.Home.z = leg.Hip.z + (leg.Home.z - leg.Hip.z) * glm::clamp(height, 0.2f, 1.5f);
-			const float drop = std::min(std::abs(leg.Hip.z - leg.Home.z), leg.Length * 0.9f);
-			const float reach = std::sqrt(std::max(0.95f * 0.95f * leg.Length * leg.Length - drop * drop, 0.0f)) - glm::distance(glm::vec2(leg.Home), glm::vec2(leg.Hip));
+			const glm::vec3 end = leg.Home - ToPlan(leg.Sole * scale); // Of what bends. The rest of the foot stays stiff.
+			const float drop = std::min(std::abs(leg.Hip.z - end.z), leg.Length * 0.9f);
+			const float reach = std::sqrt(std::max(0.95f * 0.95f * leg.Length * leg.Length - drop * drop, 0.0f)) - glm::distance(glm::vec2(end), glm::vec2(leg.Hip));
 			m_HalfStride = std::min(m_HalfStride, std::max(reach, 0.12f * leg.Length));
 			m_Length += leg.Length;
 			m_Stand -= leg.Home.z;
@@ -104,7 +105,12 @@ namespace Pillar {
 		// A leg swings like a pendulum: the longer, the slower. That is why big animals look heavy.
 		const float stride = m_HalfStride * 1.8f;
 		m_StepTime = stepTime > 0.0f ? stepTime : (hasWeight ? 0.85f : 0.7f) * std::sqrt(m_Length / 9.81f);
-		m_TopSpeed = stride / m_StepTime;
+		// The cycle has to be long enough for the slowest leg: that one also needs time on the ground.
+		float slowest = m_StepTime;
+		for (const Leg& leg : Legs)
+			slowest = std::max(slowest, leg.WantedStepTime);
+		m_LeastStance = 2.0f * slowest - m_StepTime;
+		m_TopSpeed = stride / m_LeastStance;
 		if (maxSpeed > 0.0f)
 		{
 			if (stepTime <= 0.0f)
@@ -112,10 +118,26 @@ namespace Pillar {
 			m_TopSpeed = maxSpeed;
 		}
 		m_StepTime = std::max(m_StepTime, 0.03f);
+		// Asked to be faster than that, all legs hurry.
+		m_LeastStance = std::max(maxSpeed > 0.0f ? std::min(m_LeastStance, stride / maxSpeed) : m_LeastStance, m_StepTime);
+		m_MostStance = 1.5f * std::max(std::sqrt(m_Length / 2.5f), 1.0f); // Giants take their time.
 	}
 
 	float WalkPlan::GetStride(float pace) const { return m_HalfStride * 1.8f * (0.4f + 0.6f * glm::clamp(pace / m_TopSpeed, 0.0f, 1.0f)); }
-	float WalkPlan::GetStanceTime(float pace) const { return glm::clamp(GetStride(pace) / std::max(pace, 1e-3f), m_StepTime, 1.5f); }
+	float WalkPlan::GetStanceTime(float pace) const { return glm::clamp(GetStride(pace) / std::max(pace, 1e-3f), m_LeastStance, std::max(m_MostStance, m_LeastStance)); }
+
+	float WalkPlan::GetStepTime(size_t leg, float pace) const
+	{
+		const float own = Legs[leg].WantedStepTime;
+		return own > 0.0f ? std::min(own, 0.62f * GetCycleTime(pace)) : m_StepTime;
+	}
+
+	float WalkPlan::GetStanceTime(size_t leg, float pace) const
+	{
+		const float stance = GetStanceTime(pace);
+		return Legs[leg].WantedStepTime > 0.0f ? stance + m_StepTime - GetStepTime(leg, pace) : stance;
+	}
+
 	float WalkPlan::GetRhythm(size_t leg, float pace) const
 	{
 		// The rhythm goes round like a clock, so it takes the shorter way from one to the other. Otherwise left

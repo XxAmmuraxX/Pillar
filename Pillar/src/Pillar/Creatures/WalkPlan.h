@@ -25,13 +25,17 @@ namespace Pillar {
 		struct Leg
 		{
 			LegSolver Solver; // As it was built, in the space of the body
+			glm::vec3 Sole{ 0.0f };     // From where the solver's leg ends to the ground, for a foot that keeps its angle
 			float WantedRhythm = -1.0f; // When it steps, from 0 to 1. Below 0, the plan decides.
+			float WantedStepTime = 0.0f; // How long its foot is in the air. 0 leaves that to the plan.
 
 			// Worked out. Places are "plan" ones: how far to the right (or forward, if flat), how far back
 			// (or to the left, if seen from above), and how far up.
 			float Rhythm = 0.0f, SlowRhythm = 0.0f; // Running, and at a stroll
 			glm::vec3 Home{ 0.0f }, Hip{ 0.0f };    // Where the foot belongs, and where the leg begins
 			float Length = 1.0f;
+
+			glm::vec3 GetFoot() const { return Solver.GetFoot() + Sole; } // Where it touches the ground, as it was built
 		};
 
 		WalkKind Kind = WalkKind::Solid;
@@ -57,6 +61,9 @@ namespace Pillar {
 		float GetStride(float pace) const;
 		float GetStanceTime(float pace) const;
 		float GetCycleTime(float pace) const { return GetStanceTime(pace) + m_StepTime; }
+		// The same for one leg, which may take its own time. Its foot is in the air for the first, and then on the ground.
+		float GetStepTime(size_t leg, float pace) const;
+		float GetStanceTime(size_t leg, float pace) const;
 		// When in the cycle a leg lifts its foot
 		float GetRhythm(size_t leg, float pace) const;
 
@@ -78,6 +85,7 @@ namespace Pillar {
 		void PickRhythm();
 
 		float m_Length = 1.0f, m_HalfStride = 0.3f, m_Stand = 1.0f, m_Radius = 0.5f, m_StepTime = 0.2f, m_TopSpeed = 1.0f;
+		float m_LeastStance = 0.2f, m_MostStance = 1.5f; // How long feet stay on the ground when it runs, and when it hardly moves
 	};
 
 } // namespace Pillar
