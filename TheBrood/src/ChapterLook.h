@@ -19,9 +19,12 @@ public:
 			m_Mind.Wake(stage, m_Mother);
 			m_Voice.Wake(stage, m_Mother);
 		}
-		m_Window.Place = { -12.85f, 4.45f, -40.05f }; // On the upper floor of the fourth house
+		if (const Stage::Pane* pane = stage.FindPane({ -12.85f, 4.45f, -40.05f })) // On the upper floor of the fourth house
+		{
+			m_Window.Place = pane->Place;
+			stage.LightWindow(*pane);
+		}
 		m_Window.Aside = 5.0f;
-		stage.LightWindow(m_Window.Place, m_Window.Normal);
 		LookFrom(s_You, { -1.0f, 6.0f, -50.0f });
 	}
 

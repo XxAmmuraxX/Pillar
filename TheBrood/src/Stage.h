@@ -41,9 +41,16 @@ public:
 	// shines this way, or as usual if it is 0.
 	void ShowAsDrawing(bool on, const glm::vec3& sunlight = glm::vec3(0.0f));
 
-	// Somebody is at home: a window of a house shines, and its light falls on whatever is in front of it. The place is
-	// the middle of the pane, more or less, the normal points out of the house, and the size is in metres.
-	void LightWindow(const glm::vec3& place, const glm::vec3& normal, const glm::vec2& size = { 0.95f, 1.35f }) { m_Windows.push_back({ place, normal, size }); }
+	// The windows of all houses that look at the road, from the near end of the street to the far one
+	struct Pane
+	{
+		glm::vec3 Place{ 0.0f }, Normal{ 1.0f, 0.0f, 0.0f }; // Its middle, and the way out of the house
+		glm::vec2 Size{ 1.0f };                              // Width and height
+	};
+	std::vector<Pane> Panes;
+	const Pane* FindPane(const glm::vec3& place) const; // The nearest one. Null: there are none.
+	// Somebody is at home: this window shines, and its light falls on whatever is in front of it.
+	void LightWindow(const Pane& window);
 
 	// Something solid without a picture
 	Pillar::Entity AddBlock(const glm::vec3& middle, const glm::vec3& halfSize);
@@ -76,15 +83,9 @@ public:
 
 private:
 	void BuildFences();
+	void FindPanes();
 	float m_Seconds = 0.0f; // For the clouds
 	std::vector<Noise> m_Noises, m_NewNoises;
 
-	struct WarmWindow
-	{
-		glm::vec3 Place, Normal;
-		glm::vec2 Size;
-	};
-	void Light(const WarmWindow& window);
-	std::vector<WarmWindow> m_Windows; // These wait until the physics knows the houses.
 	Pillar::AssetID m_WarmGlass;
 };

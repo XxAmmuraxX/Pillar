@@ -9,9 +9,11 @@
 #include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
+#include "Pillar/Logger.h"
 #include "Pillar/Renderer/Material.h"
 #include "Pillar/Renderer/Mesh.h"
 
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <map>
@@ -22,12 +24,19 @@ using namespace Pillar;
 
 namespace
 {
-	// The mesh without some of its loose pieces, such as the fences in the mesh of the pavement
-	MeshData WithoutPieces(const MeshData& mesh, const std::function<bool(const glm::vec3& low, const glm::vec3& high)>& isGone)
+	// The loose pieces that a mesh is made of, such as the boards of a fence
+	struct Pieces
+	{
+		std::vector<uint32_t> Of; // Which piece each vertex belongs to
+		std::unordered_map<uint32_t, std::pair<glm::vec3, glm::vec3>> Boxes; // The smallest and the largest corner of each
+	};
+	Pieces FindPieces(const MeshData& mesh)
 	{
 		// Vertices in the same place belong together, and so does what a triangle connects.
 		std::map<std::array<int, 3>, uint32_t> places;
-		std::vector<uint32_t> group(mesh.PositionStream.size());
+		Pieces pieces;
+		std::vector<uint32_t>& group = pieces.Of;
+		group.resize(mesh.PositionStream.size());
 		std::vector<glm::vec3> positions(group.size());
 		for (uint32_t i = 0; i < group.size(); ++i)
 		{
@@ -40,18 +49,25 @@ namespace
 				i = group[i] = group[group[i]];
 			return i;
 		};
-		const std::vector<SubMesh>& parts = mesh.Levels[0].SubMeshes;
-		for (const SubMesh& part : parts)
+		for (const SubMesh& part : mesh.Levels[0].SubMeshes)
 			for (uint32_t i = part.FirstIndex; i + 2 < part.FirstIndex + part.IndexCount; i += 3)
 				for (const uint32_t other : { mesh.Indices[i + 1], mesh.Indices[i + 2] })
 					group[find(other)] = find(mesh.Indices[i]);
-		std::unordered_map<uint32_t, std::pair<glm::vec3, glm::vec3>> boxes;
+		for (uint32_t i = 0; i < group.size(); ++i)
+			group[i] = find(i);
 		for (uint32_t i = 0; i < group.size(); ++i)
 		{
-			auto [box, isNew] = boxes.try_emplace(find(i), positions[i], positions[i]);
+			auto [box, isNew] = pieces.Boxes.try_emplace(group[i], positions[i], positions[i]);
 			box->second = { glm::min(box->second.first, positions[i]), glm::max(box->second.second, positions[i]) };
 		}
+		return pieces;
+	}
 
+	// The mesh without some of its pieces, such as the fences in the mesh of the pavement
+	MeshData WithoutPieces(const MeshData& mesh, const std::function<bool(const glm::vec3& low, const glm::vec3& high)>& isGone)
+	{
+		Pieces pieces = FindPieces(mesh);
+		const std::vector<SubMesh>& parts = mesh.Levels[0].SubMeshes;
 		std::vector<MeshVertex> vertices;
 		std::vector<uint32_t> indices;
 		std::vector<SubMesh> subMeshes;
@@ -61,7 +77,7 @@ namespace
 			SubMesh left{ static_cast<uint32_t>(indices.size()), 0 };
 			for (uint32_t i = part.FirstIndex; i + 2 < part.FirstIndex + part.IndexCount; i += 3)
 			{
-				const auto& box = boxes[find(mesh.Indices[i])];
+				const auto& box = pieces.Boxes[pieces.Of[mesh.Indices[i]]];
 				if (isGone(box.first, box.second))
 					continue;
 				for (int corner = 0; corner < 3; ++corner)
@@ -105,23 +121,16 @@ Entity Stage::AddBlock(const glm::vec3& middle, const glm::vec3& halfSize)
 	return block;
 }
 
-void Stage::Light(const WarmWindow& warm)
+const Stage::Pane* Stage::FindPane(const glm::vec3& place) const
 {
-	const glm::vec2 size = warm.Size;
-	const glm::vec3 out = glm::normalize(warm.Normal), side = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), out));
-	// The bars of the window stand out, so the pane is as deep as the deepest place here.
-	float depth = -10.0f;
-	for (const float x : { -0.31f, -0.17f, 0.17f, 0.31f })
-		for (const float y : { -0.36f, -0.13f, 0.13f, 0.36f })
-		{
-			const glm::vec3 from = warm.Place + side * (x * size.x) + glm::vec3(0.0f, y * size.y, 0.0f) + out;
-			if (const auto hit = Physics.Raycast(from, from - out * 2.0f, GroundBit))
-				depth = std::max(depth, hit.Distance);
-		}
-	if (depth < 0.0f)
-		return;
-	const glm::vec3 pane = warm.Place + out * (1.0f - depth + 0.012f);
+	const auto nearest = std::min_element(Panes.begin(), Panes.end(), [&](const Pane& a, const Pane& b) { return glm::distance(a.Place, place) < glm::distance(b.Place, place); });
+	return nearest != Panes.end() ? &*nearest : nullptr;
+}
 
+void Stage::LightWindow(const Pane& window)
+{
+	const glm::vec2 size = window.Size;
+	const glm::vec3 out = window.Normal, pane = window.Place + out * 0.032f;
 	auto& assets = AssetRegistry::Get();
 	if (!m_WarmGlass)
 	{
@@ -132,12 +141,12 @@ void Stage::Light(const WarmWindow& warm)
 		glass.EmissiveStrength = 1.5f;
 		m_WarmGlass = assets.Add(Material::Create(glass));
 	}
-	Entity window = Level.CreateEntity("Window with light");
-	auto& transform = window.GetComponent<TransformComponent>();
+	Entity sheet = Level.CreateEntity("Window with light");
+	auto& transform = sheet.GetComponent<TransformComponent>();
 	transform.Position = pane;
 	transform.Rotation = glm::quatLookAt(-out, glm::vec3(0.0f, 1.0f, 0.0f));
 	transform.Scale = { size.x, size.y, 0.004f };
-	auto& mesh = window.AddComponent<MeshRendererComponent>();
+	auto& mesh = sheet.AddComponent<MeshRendererComponent>();
 	mesh.MeshID = BuiltinAssets::Cube;
 	mesh.MaterialIDs = { m_WarmGlass };
 	mesh.CastsShadows = false;
@@ -159,6 +168,7 @@ bool Stage::LoadStreet()
 	AddBlock({ 0.0f, -1.0f, 0.0f }, { 400.0f, 1.0f, 400.0f }); // The road
 
 	BuildFences();
+	FindPanes();
 
 	// The car is one thing of a ton and a half, with a few simple shapes. The other parts are only drawn.
 	for (Entity entity : Level.GetEntityAndDescendants(Street.Models.back()))
@@ -200,6 +210,30 @@ bool Stage::LoadStreet()
 	return true;
 }
 
+void Stage::FindPanes()
+{
+	auto& assets = AssetRegistry::Get();
+	for (Entity house : Level.GetEntityAndDescendants(Street.Models.back()))
+	{
+		const std::string& name = house.GetComponent<TagComponent>().Tag;
+		const bool isWest = name.rfind("West | House", 0) == 0;
+		if ((!isWest && name.rfind("East | House", 0) != 0) || !house.HasComponent<MeshRendererComponent>())
+			continue;
+		const auto mesh = assets.GetMeshData(house.GetComponent<MeshRendererComponent>().MeshID);
+		if (!mesh)
+			continue;
+		const glm::mat4 toWorld = Level.ComputeWorldTransform(house);
+		for (const auto& [piece, box] : FindPieces(*mesh).Boxes)
+		{
+			const glm::vec3 a = toWorld * glm::vec4(box.first, 1.0f), b = toWorld * glm::vec4(box.second, 1.0f), size = glm::abs(b - a);
+			// Thin sheets of about the size of a grown-up's upper body. Doors are higher.
+			if (size.x < 0.07f && size.y > 1.3f && size.y < 1.75f && size.z > 0.9f && size.z < 1.6f)
+				Panes.push_back({ (a + b) * 0.5f, { isWest ? 1.0f : -1.0f, 0.0f, 0.0f }, { size.z, size.y } });
+		}
+	}
+	std::sort(Panes.begin(), Panes.end(), [](const Pane& x, const Pane& y) { return x.Place.z != y.Place.z ? x.Place.z > y.Place.z : x.Place.y < y.Place.y; });
+}
+
 void Stage::BuildFences()
 {
 	auto& assets = AssetRegistry::Get();
@@ -238,8 +272,6 @@ void Stage::Update(float dt)
 	m_Noises = std::exchange(m_NewNoises, {});
 	Footfalls.clear();
 	Physics.OnUpdate(dt);
-	for (const WarmWindow& window : std::exchange(m_Windows, {}))
-		Light(window);
 	Creatures.OnUpdate(dt);
 	Bodies.OnUpdate(dt);
 	Level.OnUpdate(dt);
