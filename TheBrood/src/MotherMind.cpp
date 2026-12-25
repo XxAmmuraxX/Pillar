@@ -1,0 +1,238 @@
+#include "MotherMind.h"
+
+#include "Pillar/Utils/Random.h"
+
+#include <glm/gtc/constants.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace Pillar;
+
+const char* GetName(MotherMode mode)
+{
+	static const char* names[] = { "rests", "walks", "crawls", "investigates", "climbs", "hunts", "gives birth" };
+	return names[static_cast<size_t>(mode)];
+}
+
+const MotherMind::Gait& MotherMind::GetGait(MotherMode mode)
+{
+	static const std::array<Gait, 7> gaits{ {
+		// Height speed step  lift  firm  turn  breaths depth still
+		{ 0.46f, 0.0f, 1.20f, 0.05f, 0.7f, 0.20f, 5.0f, 1.25f, 1.0f },
+		{ 0.88f, 1.8f, 1.05f, 0.13f, 0.9f, 0.30f, 8.0f, 1.00f, 1.0f },
+		{ 0.50f, 1.3f, 1.10f, 0.08f, 0.9f, 0.25f, 7.0f, 0.80f, 1.0f },
+		{ 0.80f, 1.2f, 1.05f, 0.12f, 0.8f, 0.30f, 5.0f, 0.60f, 1.0f },
+		{ 0.85f, 1.3f, 1.25f, 0.16f, 0.8f, 0.25f, 12.0f, 1.40f, 1.0f },
+		{ 0.62f, 7.0f, 0.46f, 0.11f, 1.7f, 0.95f, 26.0f, 2.00f, 0.55f },
+		{ 0.90f, 0.0f, 1.20f, 0.12f, 0.7f, 0.20f, 9.0f, 1.90f, 1.0f },
+	} };
+	return gaits[static_cast<size_t>(mode)];
+}
+
+void MotherMind::Wake(Stage& stage, MotherBody& body)
+{
+	m_Stage = &stage;
+	m_Body = &body;
+	m_Now = GetGait(m_Mode);
+	LookAhead();
+}
+
+void MotherMind::Stand()
+{
+	m_Goal.reset();
+	m_IsThere = true;
+}
+
+void MotherMind::GoTo(const glm::vec3& place, const glm::vec3& facing)
+{
+	m_Goal = place;
+	m_Facing = facing;
+	m_IsThere = false;
+}
+
+void MotherMind::LookAhead()
+{
+	m_Eyes = Eyes::Ahead;
+	m_Window.reset();
+	m_WindowTime = 0.0f;
+}
+
+void MotherMind::LookAt(const glm::vec3& place, float reach, float distance, float roll)
+{
+	m_Eyes = Eyes::Place;
+	m_Window.reset();
+	m_WindowTime = 0.0f;
+	m_Place = place;
+	m_Reach = reach;
+	m_Distance = distance;
+	m_Roll = roll;
+}
+
+void MotherMind::LookInto(const Window& window)
+{
+	m_Eyes = Eyes::Window;
+	m_Window = window;
+	m_WindowTime = m_TapTime = 0.0f;
+	const glm::vec3 out = glm::normalize(glm::vec3(window.Normal.x, 0.0f, window.Normal.z));
+	GoTo(window.Place + out * s_WindowDistance, -out);
+}
+
+void MotherMind::Update(float dt)
+{
+	if (!m_Body || !m_Body->Walker)
+		return;
+	UpdateGait(dt);
+	UpdateWay(dt);
+	UpdateEyes(dt);
+	UpdateHands(dt);
+}
+
+void MotherMind::UpdateGait(float dt)
+{
+	const Gait& want = GetGait(m_Mode);
+	// She gets faster at once, and calms down slowly.
+	const bool hurries = want.Speed > m_Now.Speed + 0.5f;
+	const float share = 1.0f - std::exp(-dt * (hurries ? 3.5f : 0.9f));
+	const auto blend = [&](float Gait::* value) { m_Now.*value += (want.*value - m_Now.*value) * share; };
+	for (float Gait::* value : { &Gait::Height, &Gait::Speed, &Gait::StepTime, &Gait::StepHeight, &Gait::Firmness, &Gait::Turn, &Gait::Breaths, &Gait::Depth, &Gait::Stillness })
+		blend(value);
+
+	auto& walk = m_Body->Walk();
+	float height = m_Now.Height;
+	if (m_Window) // Low enough for her neck to get there. Its root is 14 metres up when she stands.
+		height = std::clamp((m_Window->Place.y + 5.6f) / 14.0f, 0.5f, height);
+	walk.Height += (height - walk.Height) * (1.0f - std::exp(-dt * 1.2f));
+	walk.StepTime = m_Now.StepTime;
+	walk.StepHeight = m_Now.StepHeight;
+	walk.Firmness = m_Now.Firmness;
+	m_Body->SetGiantSteps(m_Now.StepTime * 1.55f, m_Now.StepHeight * 0.75f);
+	m_Body->BreathsPerMinute = m_Now.Breaths;
+	m_Body->BreathDepth = m_Now.Depth;
+	m_Body->Neck().Stillness = m_Now.Stillness;
+}
+
+void MotherMind::UpdateWay(float dt)
+{
+	const glm::vec3 place = m_Body->GetPlace();
+	float speed = 0.0f;
+	if (m_Goal)
+	{
+		glm::vec3 way = *m_Goal - place;
+		way.y = 0.0f;
+		const float distance = glm::length(way);
+		const float close = m_IsThere ? 1.6f : 0.5f;
+		if (distance > close)
+		{
+			m_IsThere = false;
+			// Slower towards the end, and sideways or backwards if it is only a few steps
+			speed = std::min(m_Now.Speed * SpeedShare, 0.35f + distance * 0.45f);
+			m_Speed += (speed - m_Speed) * (1.0f - std::exp(-dt * 2.0f));
+			if (distance < 7.0f && glm::length(m_Facing) > 0.5f)
+			{
+				m_Body->TurnTo(m_Facing, m_Now.Turn);
+				m_Body->Walk().Move = way / distance * m_Speed;
+			}
+			else
+				m_Body->Steer(way, m_Speed, m_Now.Turn);
+			return;
+		}
+		m_IsThere = true;
+	}
+	m_Speed *= std::exp(-dt * 2.0f);
+	if (glm::length(m_Facing) > 0.5f)
+		m_Body->TurnTo(m_Facing, m_Now.Turn);
+	else
+		m_Body->Steer(glm::vec3(0.0f), 0.0f, 0.0f);
+}
+
+void MotherMind::UpdateEyes(float dt)
+{
+	auto& neck = m_Body->Neck();
+	neck.LookAtUUID = 0;
+	neck.LookFrom = glm::vec3(0.0f);
+	neck.GlideTime = m_Mode == MotherMode::Hunt ? 0.45f : 0.0f;
+	const float follow = 1.0f - std::exp(-dt * 0.9f);
+
+	if (m_Eyes == Eyes::Ahead)
+	{
+		// Now and then she looks at something beside the road, for a few seconds.
+		m_GlanceTime -= dt;
+		if (m_GlanceTime < 0.0f)
+		{
+			if (m_Glance)
+				m_Glance.reset();
+			else
+			{
+				const glm::vec3 ahead = m_Body->GetForward(), right(-ahead.z, 0.0f, ahead.x);
+				m_Glance = m_Body->GetPlace() + ahead * Random::Float(12.0f, 26.0f) + right * (Random::Float(0.0f, 1.0f) < 0.5f ? -1.0f : 1.0f) * Random::Float(8.0f, 16.0f);
+				m_Glance->y = Random::Float(1.0f, 7.0f);
+			}
+			m_GlanceTime = m_Glance ? Random::Float(3.0f, 6.0f) : Random::Float(4.0f, 9.0f);
+		}
+		neck.Looks = m_Glance.has_value();
+		if (m_Glance)
+			neck.LookAt = *m_Glance;
+		neck.Reach += (0.0f - neck.Reach) * follow;
+		neck.Roll += (0.0f - neck.Roll) * follow;
+		neck.Distance = 0.0f;
+		return;
+	}
+
+	neck.Looks = true;
+	if (m_Eyes == Eyes::Place)
+	{
+		neck.LookAt = m_Place;
+		neck.Reach = m_Reach;
+		neck.Distance = m_Distance;
+		neck.Roll += (m_Roll - neck.Roll) * follow;
+		return;
+	}
+
+	// Into a window. From far away she only looks. When she stands in front of it, her head comes down to it.
+	neck.LookAt = m_Window->Place;
+	neck.LookFrom = m_Window->Normal;
+	neck.Distance = 2.6f;
+	neck.Reach = m_IsThere ? 1.0f : 0.0f;
+	if (m_IsThere && (m_WindowTime > 0.0f || m_Stage->Bodies.GetNeck(m_Body->Head).HasArrived))
+		m_WindowTime += dt;
+	// A long look, and then slowly upside down
+	const float turned = Smooth((m_WindowTime - s_TurnsAfter) / 5.0f);
+	neck.Roll = glm::pi<float>() * 0.96f * turned;
+}
+
+void MotherMind::UpdateHands(float dt)
+{
+	m_Body->HoldBelly(HoldsBelly && m_Mode != MotherMode::Hunt);
+	auto& feeler = m_Body->Arm("Feeler");
+	auto& eave = m_Body->Arm("Eave");
+	const float restless = m_Mode == MotherMode::Hunt ? 2.2f : m_Mode == MotherMode::Rest ? 0.25f : 1.0f;
+	for (const std::string& name : MotherBody::GetArmNames())
+		if (name.rfind("Cradle", 0) != 0)
+			m_Body->Arm(name).Restless = restless;
+
+	const bool atWindow = m_Window && m_IsThere;
+	if (!atWindow)
+	{
+		feeler.Mode = eave.Mode = ArmMode::Feels;
+		return;
+	}
+	const glm::vec3 out = glm::normalize(m_Window->Normal), side = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), out));
+	if (glm::length(m_Window->Roof) > 0.0f)
+	{
+		eave.Mode = ArmMode::Holds;
+		eave.Target = m_Window->Roof;
+		eave.TargetNormal = glm::vec3(0.0f);
+	}
+	// Her finger taps on the pane, here and there.
+	m_TapTime -= dt;
+	if (m_TapTime < 0.0f)
+	{
+		m_TapTime = Random::Float(0.9f, 3.2f);
+		m_Tap = side * Random::Float(-0.55f, 0.55f) + glm::vec3(0.0f, Random::Float(-0.6f, 0.6f), 0.0f);
+	}
+	const float tap = m_TapTime < 0.35f ? 0.0f : 0.22f;
+	feeler.Mode = ArmMode::Reaches;
+	feeler.Target = m_Window->Place + m_Tap + out * tap;
+	feeler.TargetNormal = glm::vec3(0.0f);
+}

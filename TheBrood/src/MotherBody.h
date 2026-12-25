@@ -17,6 +17,8 @@ public:
 
 	// Lays the two hands on her belly that belong there, or lets go of it.
 	void HoldBelly(bool holds) const;
+	// How long her two huge limbs are in the air, in seconds, and how high. They are slower than the thin ones.
+	void SetGiantSteps(float seconds, float height) const;
 	static const std::vector<std::string>& GetArmNames();
 
 	static constexpr float BellyDepth = 5.2f; // How far her belly hangs below her middle
@@ -35,4 +37,14 @@ private:
 	std::vector<Rest> m_Pushes;
 	std::vector<glm::vec2> m_PushTimes; // How far in each one is, and how long until the next
 	float m_Time = 0.0f;
+
+	// Legs are only bones, and push nothing. These go along with her feet, and do.
+	struct Pusher
+	{
+		Pillar::Entity Object, Bone;
+		glm::mat4 FromBone{ 1.0f };
+	};
+	std::vector<Pusher> m_Pushers;
+	void AddPusher(const std::string& bone, const Pillar::Collider3DComponent& shape, const glm::vec3& along, const glm::quat& turned = glm::quat(1.0f, 0.0f, 0.0f, 0.0f));
+	void MovePushers();
 };
