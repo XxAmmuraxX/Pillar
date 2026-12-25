@@ -81,10 +81,13 @@ namespace Pillar {
 			lamp.Color = light.Color;
 			lamp.Intensity = light.Intensity;
 			lamp.Range = light.Range;
+			lamp.Size = light.Size;
 			if (light.Shape == LampShape::Spot)
 			{
 				lamp.InnerAngle = light.InnerAngle;
 				lamp.OuterAngle = std::max(light.OuterAngle, 0.001f); // 0 would mean all around
+				lamp.CastsShadows = light.CastsShadows;
+				lamp.ShadowStart = light.ShadowStart;
 			}
 			Renderer3D::AddLamp(lamp);
 		}

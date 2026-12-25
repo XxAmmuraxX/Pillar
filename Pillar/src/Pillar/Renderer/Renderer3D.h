@@ -53,10 +53,17 @@ namespace Pillar {
         glm::vec3 Color{ 1.0f };
         float Intensity = 1.0f; // As bright at a distance of 1 as a sun of this intensity.
         float Range = 10.0f;    // Lights nothing farther away.
+        // How large the glowing part is. However close something is, it gets no brighter than it would
+        // at this distance from a tiny lamp.
+        float Size = 0.0f;
         // Of a spot, in radians from the middle of its beam. Without them it shines everywhere.
         float InnerAngle = 0.0f;
         float OuterAngle = 0.0f;
         bool HasPlace = true;   // Without a place it is one more sun, which only uses the direction.
+        // Only for spots. At most four lamps cast shadows at a time: the brightest close to the camera.
+        bool CastsShadows = false;
+        // Things closer to the lamp than this cast none, such as the housing around it.
+        float ShadowStart = 0.1f;
     };
 
     // Draws meshes. They are collected first, then sorted and drawn in as few draw calls as
@@ -96,6 +103,7 @@ namespace Pillar {
             uint32_t Samples = 4;     // 4 smooths the edges of meshes. 1 leaves them jagged but is faster.
             bool Shadows = true;
             uint32_t ShadowMapSize = 4096; // Pixels on a side, from 256 to 8192. More makes sharper shadows.
+            uint32_t LampShadowMapSize = 2048; // The same for lamps. Each of the four has a quarter of it.
         };
         static Options& GetOptions();
 
@@ -105,13 +113,15 @@ namespace Pillar {
             uint32_t Culled = 0; // Of those, how many the camera can't see.
             uint32_t DrawCalls = 0;
             uint32_t Lamps = 0;  // How many light something the camera may see.
-            uint32_t ShadowDrawCalls = 0; // For the sun's shadow map. Not part of DrawCalls.
+            uint32_t LampShadows = 0;     // How many lamps have a shadow map.
+            uint32_t ShadowDrawCalls = 0; // For all shadow maps. Not part of DrawCalls.
         };
         // Of the last finished scene.
         static const Stats& GetStats();
 
         static void BeginScene(const SceneView& view, const SceneLight& light = {});
-        // The order of lamps and meshes doesn't matter. Each pixel only pays for the lamps near it.
+        // Each pixel only pays for the lamps near it. Add lamps that cast shadows before the meshes, or
+        // things the camera can't see will be missing from the shadows.
         static void AddLamp(const SceneLamp& lamp);
         // The mesh and the material must live until EndScene. The object number is what
         // DrawObjectNumbers writes.
