@@ -28,6 +28,8 @@ namespace Pillar {
 		uint32_t AddedBodies = 0; // A bit for each part that got one
 		std::array<glm::quat, LegSolver::MostParts> StartTurns{}; // Of the parts when their joints were made. The first one as the body sees it
 		glm::quat BackTurn{ 1.0f, 0.0f, 0.0f, 0.0f };             // Of what the first part hangs from, seen from the body
+
+		glm::vec3 BuiltTipPlace{ 0.0f }; // Below the last part
 	};
 
 	// Where a creature is, and which ways it can go

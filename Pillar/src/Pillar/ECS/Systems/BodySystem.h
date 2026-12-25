@@ -36,6 +36,7 @@ namespace Pillar {
 		bool IsTouching = false;      // A feeling hand lies on something.
 		bool HasArrived = false;      // The hand is exactly where it was asked to be.
 		bool IsTooShort = false;      // The target is out of reach.
+		bool IsOff = false;           // Nobody asks it for anything, or its limb is a leg right now, or limp.
 		entt::entity Touched = entt::null;
 		glm::vec3 Position{ 0.0f };   // Of the palm, in the world
 	};

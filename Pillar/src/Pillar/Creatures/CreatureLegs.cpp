@@ -87,6 +87,7 @@ namespace Pillar {
 			if (i == chain.Count)
 			{
 				chain.BuiltTip = turn;
+				chain.BuiltTipPlace = local.Position;
 				break;
 			}
 			chain.Parts[i] = parts[i];

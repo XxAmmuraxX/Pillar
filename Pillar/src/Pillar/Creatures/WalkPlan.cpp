@@ -45,9 +45,11 @@ namespace Pillar {
 	// time. At a stroll, they go one after the other from back to front, as animals do it.
 	void WalkPlan::PickRhythm()
 	{
-		const size_t count = Legs.size();
-		std::vector<uint32_t> order(count);
-		std::iota(order.begin(), order.end(), 0u);
+		std::vector<uint32_t> order;
+		for (uint32_t i = 0; i < Legs.size(); ++i)
+			if (!Legs[i].IsFree)
+				order.push_back(i);
+		const size_t count = order.size();
 		// How far ahead a foot is, and on which side
 		const auto ahead = [&](uint32_t i) { const glm::vec3 foot = Legs[i].GetFoot(); return Kind == WalkKind::Solid ? -foot.z : foot.x; };
 		const auto side = [&](uint32_t i) { const glm::vec3 foot = Legs[i].GetFoot(); return Kind == WalkKind::Solid ? foot.x : Kind == WalkKind::Above ? foot.y : 0.0f; };

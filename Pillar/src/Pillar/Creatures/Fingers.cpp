@@ -127,6 +127,12 @@ namespace Pillar {
 		return 0.5f * (low + high);
 	}
 
+	void Fingers::AddBones(std::vector<entt::entity>& bones) const
+	{
+		for (const Finger& finger : m_Fingers)
+			bones.insert(bones.end(), finger.Bones.begin(), finger.Bones.begin() + finger.Count);
+	}
+
 	void Fingers::Bend(entt::registry& registry, uint32_t number, float bend, float spread) const
 	{
 		const Finger& finger = m_Fingers[number];

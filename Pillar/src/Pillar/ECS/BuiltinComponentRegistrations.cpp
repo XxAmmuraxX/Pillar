@@ -665,7 +665,8 @@ namespace Pillar {
 				return json{
 					{ "rhythm", c.Rhythm }, { "liesFlat", c.LiesFlat }, { "thickness", c.Thickness },
 					{ "parts", c.Parts }, { "footParts", c.FootParts },
-					{ "stepTime", c.StepTime }, { "stepHeight", c.StepHeight }, { "share", c.Share }
+					{ "stepTime", c.StepTime }, { "stepHeight", c.StepHeight }, { "share", c.Share },
+					{ "isFree", c.IsFree }
 				};
 			},
 			[](Entity e, const json& j) {
@@ -678,6 +679,7 @@ namespace Pillar {
 				c.StepTime = j.value("stepTime", c.StepTime);
 				c.StepHeight = j.value("stepHeight", c.StepHeight);
 				c.Share = j.value("share", c.Share);
+				c.IsFree = j.value("isFree", c.IsFree);
 				e.AddComponent<LegComponent>(c);
 			},
 			[](Entity src, Entity dst) {
@@ -738,7 +740,7 @@ namespace Pillar {
 			[](Entity e) -> json {
 				if (!e.HasComponent<ArmComponent>()) return nullptr;
 				const auto& c = e.GetComponent<ArmComponent>();
-				const char* modes[] = { "rests", "feels", "holds", "reaches" };
+				const char* modes[] = { "rests", "feels", "holds", "reaches", "off" };
 				return json{
 					{ "parts", c.Parts },
 					{ "mode", modes[static_cast<int>(c.Mode)] },
@@ -756,7 +758,7 @@ namespace Pillar {
 			[](Entity e, const json& j) {
 				ArmComponent c;
 				const std::string mode = j.value("mode", "rests");
-				c.Mode = mode == "feels" ? ArmMode::Feels : mode == "holds" ? ArmMode::Holds : mode == "reaches" ? ArmMode::Reaches : ArmMode::Rests;
+				c.Mode = mode == "feels" ? ArmMode::Feels : mode == "holds" ? ArmMode::Holds : mode == "reaches" ? ArmMode::Reaches : mode == "off" ? ArmMode::Off : ArmMode::Rests;
 				c.Parts = j.value("parts", c.Parts);
 				if (j.contains("target"))
 					c.Target = JsonHelpers::DeserializeVec3(j["target"]);

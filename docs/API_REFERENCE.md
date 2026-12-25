@@ -1404,6 +1404,7 @@ of the object. Its body then follows a calm line instead, and doesn't jump when 
 | `FootParts` | 0 | How many of those belong to a foot that lies flat |
 | `StepTime`, `StepHeight` | 0 | For legs that are slower or lift higher than the others. 0: like the others |
 | `Share` | 0 | How much of the weight it carries. 2 is twice as much as the others. 0: as much as them |
+| `IsFree` | false | This limb has something else to do. See [Limbs that are both](#limbs-that-are-both) |
 
 **Models.** The bones of a skinned model are objects too, so it can walk on them. Its legs often begin at a bone
 of the back, and its ankles are above the soles. Say so with `Parts` and `FootParts`, and add an empty object on the
@@ -1486,6 +1487,7 @@ to fit what the hand lies on.
 | `Feels` | Looks for walls, ceilings and things around it, lays its palm flat on them, and moves on |
 | `Holds` | Lays its palm on the target and stays exactly there, also while that moves |
 | `Reaches` | Stretches its fingers out to the target |
+| `Off` | Nothing. The limb is left alone. Switched on again, it goes on from where the hand is |
 
 ```cpp
 arm.Mode = Pillar::ArmMode::Holds;   // Her hand on her belly, wherever that swings
@@ -1508,6 +1510,35 @@ arm.TargetNormal = { 0, 0, -1 };     // Which way its skin looks there
 | `OnTouch` | none | A function that gets a `HandTouch` when a feeling hand lands, for sounds and marks. Not saved |
 
 A hand can hold another hand, also that of somebody else. Only one of the two may do that.
+
+On its way, a hand doesn't pass right by its own shoulder, but goes around it.
+
+#### Limbs that are both
+
+A child that walks on its hands can stand up and row with them, and be back on all fours when it falls. Give the limb
+both components while the model stands as it was built: a `LegComponent` on the sole, and an `ArmComponent` on the
+hand above it. Then say who has it:
+
+```cpp
+// It stands up. The foot lets go at once, and the hand goes on from there.
+leg.IsFree = true;
+arm.Mode = Pillar::ArmMode::Reaches;
+
+// It falls. The hand comes down in one step, from wherever it is.
+leg.IsFree = false;
+arm.Mode = Pillar::ArmMode::Off;
+```
+
+- A foot that is free carries nothing and isn't counted, also not in `GetState`. The others go on without a restart and
+  share the rhythm. The body stays as high and as level as if it stood on all of them. If all are free, nothing holds it up.
+- Coming back takes as long as a usual step, and up to 1.7 times that for a long way. If the shoulder sinks or no other
+  foot stands, it is quicker. With a `StepTime`, it takes exactly that long. If the ground is too far away, the limb
+  reaches down for it, and stands as soon as it can. It carries and counts again once it stands.
+- Nothing jumps in either direction, at any frame rate. The change is up to you in every picture.
+- If both want the limb, the leg wins, and the log says so once.
+- A free limb without an arm is left alone, for a motion or your own code. It goes back to how it was built when it is a
+  leg again.
+- Whoever is limp has loose limbs, whatever they were before. Muscles have learned to walk on all legs and ignore `IsFree`.
 
 #### SoftComponent
 
@@ -1785,7 +1816,7 @@ bodies.OnUpdate(deltaTime);
 | Function | What it does |
 |---|---|
 | `GetNeck(head)` | Whether the head glides or is still, whether it has arrived where it should look from, how sharply its neck is bent, and where it is |
-| `GetArm(hand)` | Whether it touches something, and what. Whether it is where it should be, or too short for that. Where its palm is |
+| `GetArm(hand)` | Whether it touches something, and what. Whether it is where it should be, or too short for that. Whether it is off. Where its palm is |
 | `GetStats` | How many necks, arms and soft parts there are, and how long it all took |
 
 It only bends bones. Nothing that it moves pushes anything. A giant with 8 legs, 6 arms that feel around, a neck of
@@ -2412,9 +2443,9 @@ Common 2D math utilities (distance, angle, lerp, etc.).
 | | `PersonComponent` | BrainID, HitAt, IsLimp, State |
 | **Creatures** | `CreatureComponent` | Move, Turn, IsLimp |
 | | `NeckComponent` | Looks, LookAt, Reach, Roll |
-| | `ArmComponent` | Mode, Target, TargetUUID |
+| | `ArmComponent` | Mode (also Off), Target, TargetUUID |
 | | `SoftComponent` | Firmness, Bounce, Limit |
-| | `LegComponent` | Rhythm, LiesFlat, Thickness |
+| | `LegComponent` | Rhythm, LiesFlat, Thickness, IsFree |
 | | `MuscleComponent` | BrainID, Strength |
 | **Gameplay** | `ParticleEmitterComponent` | EmissionRate, Shape, Speed, Lifetime |
 | | `BulletComponent` | Damage, Speed, Lifetime |

@@ -372,6 +372,8 @@ namespace PillarEditor {
                 ImGui::TextDisabled("The foot of %s", above.Name().c_str());
             else
                 ImGui::TextWrapped("The foot of a creature. No object above it has a Creature component yet.");
+            Label("Is free", "This limb has something else to do, such as an arm that reaches for something. Its foot lets go, and the others carry on without it.\nOff again: the foot comes down in one step from wherever it is.");
+            ImGui::Checkbox("##IsFree", &leg.IsFree);
             bool isGiven = leg.Rhythm >= 0.0f;
             Label("Own rhythm", "When it steps, compared to the other legs. Off: Pillar decides, so that the creature stays in balance.");
             if (ImGui::Checkbox("##Given", &isGiven))
@@ -573,13 +575,13 @@ namespace PillarEditor {
             if (const auto* bodies = m_EditorLayer && m_EditorLayer->GetEditorState() == EditorState::Play ? m_EditorLayer->GetBodySystem() : nullptr)
             {
                 const Pillar::ArmState state = bodies->GetArm(entity);
-                ImGui::TextDisabled("%s", state.IsTooShort ? "It is too short to get there." : state.IsTouching ? "It touches something." : state.HasArrived ? "It is there." : "It is in the air.");
+                ImGui::TextDisabled("%s", state.IsOff ? "Nobody asks it for anything, or its limb is a leg right now." : state.IsTooShort ? "It is too short to get there." : state.IsTouching ? "It touches something." : state.HasArrived ? "It is there." : "It is in the air.");
             }
             CountParts("Bones", "How many of the objects above the hand are the arm", arm.Parts, 8, "All up to the body");
 
             int mode = static_cast<int>(arm.Mode);
-            Label("Does", "Rests: wanders about a little.\nFeels around: looks for things near it, lays its hand on them, and moves on.\nHolds: stays exactly on its target, also while that moves.\nReaches: stretches its fingers out to the target.");
-            if (ImGui::Combo("##Mode", &mode, "Rests\0" "Feels around\0" "Holds\0" "Reaches\0"))
+            Label("Does", "Rests: wanders about a little.\nFeels around: looks for things near it, lays its hand on them, and moves on.\nHolds: stays exactly on its target, also while that moves.\nReaches: stretches its fingers out to the target.\nNothing: leaves the limb alone, such as one that is a leg right now.");
+            if (ImGui::Combo("##Mode", &mode, "Rests\0" "Feels around\0" "Holds\0" "Reaches\0" "Nothing\0"))
                 arm.Mode = static_cast<Pillar::ArmMode>(mode);
             if (arm.Mode == Pillar::ArmMode::Holds || arm.Mode == Pillar::ArmMode::Reaches)
             {
