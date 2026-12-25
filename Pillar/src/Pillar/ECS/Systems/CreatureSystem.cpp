@@ -77,6 +77,8 @@ namespace Pillar {
 			std::array<float, Fingers::Most> Depth{};
 			std::array<std::array<float, Fingers::Most>, 3> Bend{}; // Like Turn
 			std::array<float, Fingers::Most> FitBefore{}, Fit{};    // What the ground asks for, before this step and after it
+			glm::quat OldTo{ 1.0f, 0.0f, 0.0f, 0.0f };              // Like OldTo of its leg
+			std::array<float, Fingers::Most> OldFit{};
 			std::array<float, 3> Spread{};
 			std::array<float, Fingers::Most + 1> Drawn{};
 		};
@@ -112,9 +114,12 @@ namespace Pillar {
 			glm::vec3 OnGround{ 0.0f };             // Where, in the space of that object
 			glm::vec3 From{ 0.0f }, To{ 0.0f }, ToNormal{ 0.0f, 1.0f, 0.0f };
 			float Progress = 0.0f, SwingTime = 0.2f, Lift = 0.1f;
+			glm::vec3 OldTo{ 0.0f };                // Where it was going before it changed its mind
+			float ChangedAt = -1.0f;                // How far this step was then. Below 0: it hasn't.
 			bool HasLookedTwice = false, HasPlace = false;
 			float Floor = 0.0f;                     // How high the ground is where it stands or would like to stand
 			int LastCycle = 0;
+			float StoodFor = 0.0f; // Since its last step, in seconds
 			uint32_t MuscleNumber = 0; // Of the leg in the plan for the muscles, which also keeps those that are lost
 
 			// While limp
@@ -124,6 +129,8 @@ namespace Pillar {
 			bool Holds = false;           // From its component
 			std::shared_ptr<Grip> Hold;   // Only if it holds on to something, or is on its way there or back
 			bool Counts() const { return State != Foot::Free && State != Foot::Reaching && !ComesBack; }
+			// How much of the change is behind it: from 0 to 1, without a jerk
+			float GetChange() const { return ChangedAt < 0.0f || Progress >= 1.0f ? 1.0f : GripWay::Smooth((Progress - ChangedAt) / (1.0f - ChangedAt)); }
 
 			// Its foot belongs somewhere else now, and goes there with its next step.
 			bool HasNewHome() const { return (Home.x != NextHome.x || Home.y != NextHome.y) && glm::distance(glm::vec2(Home), glm::vec2(NextHome)) > 0.03f * Length; }
@@ -941,12 +948,15 @@ namespace Pillar {
 		const float t = leg.Progress, size = (creature.Scale.x + creature.Scale.y + creature.Scale.z) / 3.0f;
 		const float room = 0.7f * lift / std::max(sole.Front * size, 0.03f * leg.Length); // Or its front would dip into the ground.
 		const float droop = glm::clamp(glm::mix(0.5f, -0.22f, glm::smoothstep(0.3f, 0.8f, t)), -room, room);
-		const glm::quat turn = glm::slerp(sole.From, sole.To, Smooth(glm::clamp((t - 0.1f) / 0.8f, 0.0f, 1.0f)));
+		const float turned = Smooth(glm::clamp((t - 0.1f) / 0.8f, 0.0f, 1.0f)), change = leg.GetChange();
+		glm::quat turn = glm::slerp(sole.From, sole.To, turned);
+		if (change < 1.0f)
+			turn = glm::slerp(glm::slerp(sole.From, sole.OldTo, turned), turn, change);
 		sole.Turn[0] = glm::normalize(turn * glm::angleAxis(droop, glm::vec3(sole.Ahead.z, 0.0f, -sole.Ahead.x)));
 		const float free = std::sin(Pi * t), push = std::max(droop, 0.0f) * (1.0f - glm::smoothstep(0.1f, 0.45f, t));
 		const float relaxed = glm::mix(0.2f, -0.2f, glm::smoothstep(0.45f, 0.85f, t)) * free;
 		for (uint32_t i = 0; i < sole.Toes.GetCount(); ++i)
-			sole.Bend[0][i] = glm::mix(sole.FitBefore[i], sole.Fit[i], Smooth(t)) + relaxed - push * 0.4f;
+			sole.Bend[0][i] = glm::mix(sole.FitBefore[i], change < 1.0f ? glm::mix(sole.OldFit[i], sole.Fit[i], change) : sole.Fit[i], Smooth(t)) + relaxed - push * 0.4f;
 		sole.Spread[0] = 0.35f * free * glm::smoothstep(0.3f, 0.7f, t);
 	}
 
@@ -1393,11 +1403,18 @@ namespace Pillar {
 		{
 			Grip* grip = creature.GripOf(leg);
 			const bool comesOff = grip && !grip->IsPartOfWalk(); // Off a wall or a roof, or from its way there
+			const bool hangs = leg.State == Foot::Dangling && !leg.ComesBack; // The body falls. There is no time to lose.
 			const glm::vec3 drift = comesOff ? driftOf(leg) : glm::vec3(0.0f);
 			leg.TakeNewHome();
 			leg.IsCalm = isCalm;
-			const glm::vec3 hip = frame.ToWorld(leg.Hip) + (speed + base) * time;
-			const Hold hold = Look(creature, settings, frame, leg, aim(leg, time), hip, way);
+			Hold hold = Look(creature, settings, frame, leg, aim(leg, time), frame.ToWorld(leg.Hip) + (speed + base) * time, way);
+			if (hold.IsThere && !comesOff && leg.State == Foot::Planted)
+				// Up onto a house or down from one takes longer than a usual step. The body will be further on then, so it looks again.
+				if (const float high = std::abs(glm::dot(hold.Point - leg.At[0], frame.Up)) / leg.Length; high > 0.12f)
+				{
+					time *= std::min(1.0f + 3.0f * (high - 0.12f), 1.9f);
+					hold = Look(creature, settings, frame, leg, aim(leg, time), frame.ToWorld(leg.Hip) + (speed + base) * time, way);
+				}
 			leg.HasPlace = hold.IsThere;
 			leg.From = leg.At[0];
 			leg.To = hold.IsThere ? hold.Point : frame.ToWorld(leg.Home * glm::vec3(1.0f, 1.0f, 0.8f)) + speed * time;
@@ -1407,6 +1424,7 @@ namespace Pillar {
 				leg.Floor = hold.IsThere ? glm::dot(hold.Point, frame.Up) : std::min(leg.Floor, glm::dot(hold.Point, frame.Up));
 			leg.SwingTime = time;
 			leg.Progress = 0.0f;
+			leg.ChangedAt = -1.0f;
 			leg.HasLookedTwice = false;
 			leg.State = Foot::Swinging;
 			if (!leg.ComesBack)
@@ -1425,7 +1443,7 @@ namespace Pillar {
 			leg.Lift = std::max(leg.StepHeight > 0.0f ? leg.StepHeight : settings.StepHeight, 0.02f) * leg.Length * (0.5f + 0.5f * glm::clamp(glm::distance(leg.From, leg.To) / (creature.Plan.GetHalfStride() + 1e-4f), 0.0f, 1.0f));
 			if (isCalm) // Not as high as its hip, if it lies nearly on the ground.
 				leg.Lift *= glm::clamp(creature.Plan.GetStandHeight() / std::max(creature.Plan.GetBuiltHeight(), 1e-3f), 0.25f, 1.0f);
-			leg.Lift += climb * 0.35f;
+			leg.Lift = hangs ? 0.2f * leg.Lift : leg.Lift + climb * 0.35f;
 			if (grip)
 				grip->IsOnWay = false;
 			if (comesOff)
@@ -1497,6 +1515,7 @@ namespace Pillar {
 			leg.Ground = grip.Ground;
 			leg.SwingTime = time;
 			leg.Progress = 0.0f;
+			leg.ChangedAt = -1.0f;
 			leg.State = Foot::Swinging;
 			if (!leg.ComesBack)
 			{
@@ -1634,6 +1653,7 @@ namespace Pillar {
 			Grip* const grip = creature.GripOf(leg);
 			if (grip && holdOn(leg))
 				continue;
+			leg.StoodFor = leg.State == Foot::Planted ? leg.StoodFor + seconds : 0.0f;
 			if (leg.State == Foot::Planted)
 			{
 				const float beat = creature.Clock + creature.Plan.GetRhythm(leg.Number, pace);
@@ -1645,12 +1665,13 @@ namespace Pillar {
 				const bool leaves = grip && grip->Now == Grip::Phase::Leaves; // It doesn't hold on any more.
 				const bool isAway = settles && (leg.HasNewHome() || leaves); // Its next step brings it to its new home. There is no hurry.
 				// A leg that is only stretched because the body bobs up gains nothing from a step.
-				const bool isTooFar = (!isAway && astray > creature.Plan.GetHalfStride() * 1.35f) || (stretch > 0.97f && (astray > 0.15f * leg.Length || creature.Riding.IsOn));
+				const bool isTooFar = (leg.StoodFor > 0.25f * swingOf(leg) || stretch > 1.0f) && // It doesn't only tap the ground.
+				                      ((!isAway && astray > creature.Plan.GetHalfStride() * 1.35f) || (stretch > 0.97f && (astray > 0.15f * leg.Length || creature.Riding.IsOn)));
 				bool steps = false;
 				if (cycle != leg.LastCycle && (isGoing || isAway))
 				{
 					// Its turn. But a foot that is still in a good place can stay there. While it stands, they go one after the other.
-					const bool isNext = isGoing || (creature.SinceLift > 0.8f * creature.Plan.GetCycleTime(pace) / count && swinging < std::max(count * 3 / 8, 1u));
+					const bool isNext = isGoing ? leg.StoodFor > 0.3f * creature.Plan.GetStanceTime(leg.Number, pace) : creature.SinceLift > 0.8f * creature.Plan.GetCycleTime(pace) / count && swinging < std::max(count * 3 / 8, 1u);
 					if (Fraction(beat) < 0.5f && isNext && canLift(leg, std::max(mostSwinging, (count + 1) / 2), 0.55f))
 						steps = !isGoing || leaves || glm::length(frame.Level(aim(leg, swingOf(leg)) - leg.At[0])) > 0.2f * stride;
 					if (steps || Fraction(beat) >= 0.5f)
@@ -1708,6 +1729,7 @@ namespace Pillar {
 				continue;
 			leg.Progress = std::min(leg.Progress + seconds / leg.SwingTime, 1.0f);
 			leg.From += base * seconds;
+			leg.OldTo += base * seconds;
 			if (!grip || grip->Now != Grip::Phase::Goes)
 				leg.To += base * seconds;
 			if (leg.Progress >= 0.5f && !leg.HasLookedTwice && grip && grip->IsOnWay)
@@ -1727,12 +1749,16 @@ namespace Pillar {
 				const glm::vec3 spot = aim(leg, timeLeft);
 				if (!leg.HasPlace || leg.HasNewHome() || glm::length(frame.Level(spot - leg.To)) > 0.08f * leg.Length)
 				{
-					const Hold hold = Look(creature, settings, frame, leg, spot, frame.ToWorld(leg.Hip) + (speed + base) * timeLeft, way);
-					if (hold.IsThere)
+					const glm::vec3 hip = frame.ToWorld(leg.Hip) + (speed + base) * timeLeft;
+					const Hold hold = Look(creature, settings, frame, leg, spot, hip, way);
+					// It doesn't get up onto a house in half a step. If it still reaches the old place, that is for the next one.
+					const bool isTooHigh = leg.HasPlace && !leg.HasNewHome() && glm::dot(hold.Point - leg.To, frame.Up) > 0.1f * leg.Length &&
+					                       glm::distance(leg.To + AnkleAbove(creature, frame, leg), hip) < 0.95f * leg.Length;
+					if (hold.IsThere && !isTooHigh)
 					{
-						const float done = Smooth(leg.Progress), sunk = leg.Progress * leg.Progress;
-						const glm::vec3 now = glm::mix(leg.From, leg.To, done);
-						const float height = glm::mix(glm::dot(leg.From, frame.Up), glm::dot(leg.To, frame.Up), sunk); // Of one that drops
+						// It carries on from where it is, and bends its way to the new place little by little.
+						leg.OldTo = leg.To;
+						leg.ChangedAt = leg.Progress;
 						leg.TakeNewHome();
 						leg.To = hold.Point;
 						leg.ToNormal = hold.Normal;
@@ -1740,20 +1766,31 @@ namespace Pillar {
 						leg.Floor = glm::dot(hold.Point, frame.Up);
 						leg.HasPlace = true;
 						if (leg.Sole >= 0)
+						{
+							Sole& sole = creature.Soles[leg.Sole];
+							sole.OldTo = sole.To;
+							sole.OldFit = sole.Fit;
 							FitSole(creature, settings, frame, leg, turning * timeLeft);
-						leg.From = done < 0.95f ? (now - leg.To * done) / (1.0f - done) : leg.From; // It carries on from where it is.
-						if (leg.Drops && done < 0.95f)
-							leg.From = frame.Level(leg.From) + frame.Up * ((height - glm::dot(leg.To, frame.Up) * sunk) / (1.0f - sunk));
+						}
 					}
 				}
 			}
 
 			// Up quickly, then forward, then down: that clears edges better than a simple arc. What drops gets faster and faster.
-			const float t = leg.Progress, forward = Smooth(t);
-			const float from = glm::dot(leg.From, frame.Up), to = glm::dot(leg.To, frame.Up);
-			const float rise = leg.Drops ? t * t : to > from ? Smooth(std::min(t * 1.7f, 1.0f)) : Smooth(glm::clamp((t - 0.35f) / 0.65f, 0.0f, 1.0f));
-			const float arch = leg.IsCalm ? 16.0f * t * t * (1.0f - t) * (1.0f - t) : std::sin(Pi * std::pow(t, 0.8f));
-			leg.At[0] = frame.Level(glm::mix(leg.From, leg.To, forward)) + frame.Up * (glm::mix(from, to, rise) + leg.Lift * arch);
+			const float t = leg.Progress;
+			const auto wayTo = [&](const glm::vec3& place)
+			{
+				const float from = glm::dot(leg.From, frame.Up), to = glm::dot(place, frame.Up);
+				const float rise = leg.Drops ? t * t : to > from ? Smooth(std::min(t * 1.7f, 1.0f)) : Smooth(glm::clamp((t - 0.35f) / 0.65f, 0.0f, 1.0f));
+				return frame.Level(glm::mix(leg.From, place, Smooth(t))) + frame.Up * glm::mix(from, to, rise);
+			};
+			// In the first fifth it speeds up, or it would leave the ground with a jerk.
+			const float early = t < 0.2f ? t * t * (15.18f - 41.4f * t) : std::pow(t, 0.8f);
+			const float arch = leg.IsCalm ? 16.0f * t * t * (1.0f - t) * (1.0f - t) : std::sin(Pi * early);
+			leg.At[0] = wayTo(leg.To);
+			if (const float change = leg.GetChange(); change < 1.0f)
+				leg.At[0] = glm::mix(wayTo(leg.OldTo), leg.At[0], change);
+			leg.At[0] += frame.Up * (leg.Lift * arch);
 			if (leg.Drops)
 				leg.At[0] += leg.Away->Around * Bulge(t);
 			const bool isOnWay = grip && grip->IsOnWay; // To a wall or a roof, or back from there

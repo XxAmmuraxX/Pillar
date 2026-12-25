@@ -227,6 +227,62 @@ TEST_P(MatriarchTests, CurlsUpToSleepAndGetsUpAgain)
 	EXPECT_LT(Body.GetPlace().z, -6.0f);
 }
 
+// Every limb takes hold of a roof, and her body sinks between them. Then she lets go and walks on.
+TEST_P(MatriarchTests, HangsBetweenHouses)
+{
+	for (const float side : { -1.0f, 1.0f })
+		for (int i = -2; i <= 2; ++i)
+			World->AddBlock({ side * 14.5f, 2.1f + 0.3f * static_cast<float>(i & 1), 9.0f * static_cast<float>(i) }, { 3.4f, 2.1f + 0.3f * static_cast<float>(i & 1), 3.6f });
+	AddHer({ 0.0f, 0.0f, 0.0f });
+	const auto holding = [&] { return std::count_if(Body.Soles.begin(), Body.Soles.end(), [&](const Entity& sole) { return World->Creatures.IsHolding(sole); }); };
+	Mind.SetMode(MotherMode::Birth);
+	Mind.Stand();
+	float tilt = 0.0f;
+	const bool hangs = Play(25.0f, [&] { tilt = std::max(tilt, GetTilt()); return holding() >= 7 && Body.GetPlace().y < 8.6f; });
+	std::printf("%d feet hold on, her middle is %.1f m high, tilt %.0f degrees at most\n", static_cast<int>(holding()), Body.GetPlace().y, glm::degrees(tilt));
+	EXPECT_TRUE(hangs);
+	EXPECT_LT(tilt, glm::radians(20.0f));
+	for (const Entity& sole : Body.Soles)
+		if (World->Creatures.IsHolding(sole))
+			EXPECT_GT(World->Level.GetWorldPosition(sole).y, 3.0f);
+
+	Mind.SetMode(MotherMode::Walk);
+	Mind.GoTo({ 0.0f, 0.0f, -40.0f });
+	Play(16.0f, [&] { tilt = std::max(tilt, GetTilt()); return false; });
+	EXPECT_EQ(holding(), 0);
+	EXPECT_GT(Body.GetPlace().y, 10.0f);
+	EXPECT_LT(Body.GetPlace().z, -12.0f);
+	EXPECT_LT(tilt, glm::radians(20.0f));
+}
+
+// Her huge hand lies on the wall beside the window while she looks in.
+TEST_P(MatriarchTests, LeansOnAHouseWhileSheLooksIn)
+{
+	ASSERT_TRUE(World->House.Load(World->Level, glm::vec3(0.0f)));
+	AddHer({ 24.0f, 0.0f, -2.0f }, glm::radians(90.0f));
+	const auto& windows = World->House.GetWindows();
+	int number = -1;
+	for (int i = 0; i < static_cast<int>(windows.size()); ++i)
+		if (windows[i].Floor == 1 && windows[i].Normal.x > 0.5f && std::abs(windows[i].Middle.z + 2.0f) < 1.0f)
+			number = i;
+	ASSERT_GE(number, 0);
+	MotherMind::Window at{ windows[number].Middle, windows[number].Normal };
+	at.Number = number;
+	Mind.SetMode(MotherMode::Investigate);
+	Mind.LookInto(at);
+	EXPECT_TRUE(Play(40.0f, [&] { return Mind.GetCloseTime() > 3.0f && World->Creatures.IsHolding(Body.Soles[0]); }));
+	const glm::vec3 hand = World->Level.GetWorldPosition(Body.Soles[0]);
+	std::printf("Her hand is at (%.2f, %.2f, %.2f), and the window at (%.2f, %.2f, %.2f)\n", hand.x, hand.y, hand.z, at.Place.x, at.Place.y, at.Place.z);
+	EXPECT_NEAR(hand.x, at.Place.x, 0.8f);
+	EXPECT_GT(hand.y, 2.0f);
+	EXPECT_GT(std::abs(hand.z - at.Place.z), 2.0f) << "it would cover the window";
+	Mind.LookAhead();
+	Mind.SetMode(MotherMode::Walk);
+	Mind.GoTo({ 40.0f, 0.0f, 0.0f });
+	Play(8.0f);
+	EXPECT_FALSE(World->Creatures.IsHolding(Body.Soles[0]));
+}
+
 TEST_P(MatriarchTests, CatchesHerselfWhenSheIsPushed)
 {
 	AddHer({ 0.0f, 0.0f, 30.0f });
