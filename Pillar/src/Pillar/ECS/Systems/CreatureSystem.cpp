@@ -5,6 +5,7 @@
 #include "Pillar/Brains/Brain.h"
 #include "Pillar/Creatures/CreatureLegs.h"
 #include "Pillar/Creatures/Fingers.h"
+#include "Pillar/Creatures/Grip.h"
 #include "Pillar/Creatures/Handover.h"
 #include "Pillar/Creatures/Muscles.h"
 #include "Pillar/ECS/Components/Core/HierarchyComponent.h"
@@ -44,6 +45,7 @@ namespace Pillar {
 			Planted,  // Stays where it is, and carries
 			Swinging, // On its way to a place
 			Dangling, // There is nothing to stand on.
+			Reaching, // In the air, towards a place that is a little too far away. See LegComponent::Holds.
 			Free      // The limb has something else to do. See LegComponent::IsFree.
 		};
 
@@ -119,7 +121,9 @@ namespace Pillar {
 			std::array<glm::quat, MostParts> LimpTurns{};
 
 			std::shared_ptr<Errand> Away; // Hardly any limb has one.
-			bool Counts() const { return State != Foot::Free && !ComesBack; }
+			bool Holds = false;           // From its component
+			std::shared_ptr<Grip> Hold;   // Only if it holds on to something, or is on its way there or back
+			bool Counts() const { return State != Foot::Free && State != Foot::Reaching && !ComesBack; }
 
 			// Its foot belongs somewhere else now, and goes there with its next step.
 			bool HasNewHome() const { return (Home.x != NextHome.x || Home.y != NextHome.y) && glm::distance(glm::vec2(Home), glm::vec2(NextHome)) > 0.03f * Length; }
@@ -153,6 +157,7 @@ namespace Pillar {
 			uint32_t BackVersion = 0, PosedBack = 0, NextCheck = 0;
 			bool HasShares = false; // Its legs carry differently much.
 			bool HasFree = false;   // One of its limbs is busy with something else, or on its way back.
+			bool HasHolds = false;  // One of its feet holds on to a place that the game has picked, or is on its way there or back.
 			uint32_t Counted = 0;   // How many legs it walks with, without those that are free
 			glm::vec3 Scale{ 1.0f };
 			float BuiltHeight = -1.0f, BuiltMaxSpeed = -1.0f, BuiltStepTime = -1.0f, BuiltSpread = 1.0f; // The settings that the plan was worked out with
@@ -179,12 +184,16 @@ namespace Pillar {
 			int MuscleStep = 0;       // Of the two in a turn
 			float DownFor = 0.0f, StillFor = 0.0f, StandsFor = 0.0f;
 			float SinceLift = 0.0f; // How long ago it lifted a foot while it settles
+			float SinceGrab = 1e6f; // And how long ago a foot left the ground to hold on to something
 
 			// What Think wants, for the thread that may change things
 			glm::vec3 Linear{ 0.0f }, Angular{ 0.0f }, Push{ 0.0f };
 			bool WasHit = false, IsHeld = false, HasLostHold = false; // Held: a foot of it stands on something.
 			uint32_t Looks = 0;
 			std::vector<Footstep> Steps;
+
+			// What this foot holds on to, if anything. Hardly any creature does that, so the others don't even look at their legs.
+			Grip* GripOf(const Leg& leg) const { return HasHolds ? leg.Hold.get() : nullptr; }
 		};
 
 		struct Hold
@@ -236,7 +245,8 @@ namespace Pillar {
 		void FollowBack(Creature& creature) const;
 		void PlaceHips(Creature& creature) const;
 		void ReadLeg(Creature& creature, size_t number) const;
-		void FindFree();
+		bool ReadHold(Leg& leg) const;
+		void FindBusy();
 
 		void TakeStep(float seconds, uint32_t& looks);
 		void Think(Creature& creature, float seconds);
@@ -249,6 +259,13 @@ namespace Pillar {
 		Hold LookOnce(Creature& creature, const CreatureComponent& settings, const Frame& frame, const Leg& leg, const glm::vec3& spot, const glm::vec3& hip);
 		RaycastHit Cast(Creature& creature, const CreatureComponent& settings, const glm::vec3& from, const glm::vec3& to) const;
 		glm::vec3 AnkleAbove(const Creature& creature, const Frame& frame, const Leg& leg) const;
+		glm::quat LieOn(const Creature& creature, const Frame& frame, const Leg& leg, const glm::vec3& normal, float turned) const;
+		bool FollowHold(Creature& creature, const CreatureComponent& settings, const Frame& frame, Leg& leg) const;
+		float GetStretch(const Creature& creature, const Frame& frame, const Leg& leg) const;
+		float GetHoldStretch(const Creature& creature, const Frame& frame, const Leg& leg, const glm::vec3& hip) const;
+		static void MeasureHold(const Frame& frame, Leg& leg);
+		void FindWay(Creature& creature, const CreatureComponent& settings, const Frame& frame, Leg& leg, const glm::vec3& drift) const;
+		void ReachOut(Creature& creature, const Frame& frame, Leg& leg, float time, float seconds) const;
 		void FitSole(Creature& creature, const CreatureComponent& settings, const Frame& frame, Leg& leg, float turned) const;
 		void SwingSole(Creature& creature, Leg& leg, float lift) const;
 
@@ -599,16 +616,39 @@ namespace Pillar {
 		}
 	}
 
-	// Hardly any limb is ever free. So this looks at all of them in one go, and nobody else has to ask.
-	void CreatureSystem::World::FindFree()
+	// Hardly any limb is ever free, or holds on to something. So this looks at all of them in one go, and nobody else has to ask.
+	void CreatureSystem::World::FindBusy()
 	{
 		const entt::registry& registry = Level.GetRegistry();
 		const auto* legs = registry.storage<LegComponent>();
 		if (!legs)
 			return;
 		for (const auto [foot, leg] : legs->each())
-			if (const auto* link = leg.IsFree ? registry.try_get<LegLink>(foot) : nullptr; link && link->Slot < Creatures.size())
-				Creatures[link->Slot].HasFree = true;
+			if (const auto* link = leg.IsFree || leg.Holds ? registry.try_get<LegLink>(foot) : nullptr; link && link->Slot < Creatures.size())
+				(leg.IsFree ? Creatures[link->Slot].HasFree : Creatures[link->Slot].HasHolds) = true;
+	}
+
+	// What the game wants a foot to hold on to. That may change at any time. Says whether it has.
+	bool CreatureSystem::World::ReadHold(Leg& leg) const
+	{
+		const LegComponent& own = Level.GetRegistry().get<LegComponent>(leg.Tip);
+		const bool holds = own.Holds && !own.IsFree && std::isfinite(glm::dot(own.HoldPlace, own.HoldPlace)) && std::isfinite(glm::dot(own.HoldNormal, own.HoldNormal));
+		if (!holds && leg.Hold && leg.Hold->IsOver())
+			leg.Hold.reset();
+		bool isOther = holds != leg.Holds;
+		leg.Holds = holds;
+		if (!holds)
+			return isOther;
+		if (!leg.Hold)
+			leg.Hold = std::make_shared<Grip>();
+		Grip& grip = *leg.Hold;
+		if (isOther || grip.Given != own.HoldPlace || grip.GivenNormal != own.HoldNormal)
+		{
+			grip.Given = own.HoldPlace;
+			grip.GivenNormal = own.HoldNormal;
+			grip.IsNew = isOther = true;
+		}
+		return isOther;
 	}
 
 	// ------------------------------------------------------------------
@@ -762,8 +802,9 @@ namespace Pillar {
 	static void LetGo(Leg& leg)
 	{
 		leg.State = Foot::Free;
-		leg.ComesBack = leg.Drops = false;
+		leg.ComesBack = leg.Drops = leg.Holds = false;
 		leg.Away = std::make_shared<Errand>();
+		leg.Hold.reset();
 	}
 
 	void CreatureSystem::World::Start(Creature& creature, const CreatureComponent& settings, const Frame& frame)
@@ -783,13 +824,37 @@ namespace Pillar {
 				continue;
 			}
 			leg.Away.reset();
-			const glm::vec3 home = frame.ToWorld(leg.Home);
-			const Hold hold = Look(creature, settings, frame, leg, home, frame.ToWorld(leg.Hip), frame.A);
+			const glm::vec3 home = frame.ToWorld(leg.Home), hip = frame.ToWorld(leg.Hip);
+			bool holds = false; // It begins right there, and not with a step to it.
+			if (leg.Hold)
+			{
+				leg.Hold->Now = Grip::Phase::None;
+				leg.Hold->IsOnWay = false;
+				if (leg.Holds)
+				{
+					FollowHold(creature, settings, frame, leg);
+					holds = GetHoldStretch(creature, frame, leg, hip) < 0.97f;
+				}
+			}
+			const Hold hold = holds ? Hold{ true, true, leg.Hold->Place, leg.Hold->Normal, leg.Hold->Ground } : Look(creature, settings, frame, leg, home, hip, frame.A);
+			if (holds)
+			{
+				leg.Hold->Now = Grip::Phase::Holds;
+				leg.Hold->Raised = glm::vec3(0.0f);
+				leg.Hold->Folds.fill(1.0f);
+				leg.To = hold.Point;
+				leg.ToNormal = hold.Normal;
+			}
 			leg.State = hold.IsThere ? Foot::Planted : Foot::Dangling;
 			leg.At.fill(hold.IsThere ? hold.Point : home);
 			leg.Normal = hold.Normal;
 			leg.Ground = hold.Ground;
 			leg.Floor = glm::dot(hold.IsSeen ? hold.Point : home, frame.Up);
+			if (holds)
+			{
+				leg.Hold->Floor = glm::dot(home, frame.Up);
+				MeasureHold(frame, leg);
+			}
 			leg.LastCycle = static_cast<int>(std::floor(creature.Clock + creature.Plan.Legs[leg.Number].Rhythm));
 			leg.GroundMoves = false;
 			if (leg.Sole >= 0)
@@ -799,6 +864,8 @@ namespace Pillar {
 				leg.ToNormal = hold.Normal;
 				leg.HasPlace = hold.IsThere;
 				FitSole(creature, settings, frame, leg, 0.0f);
+				if (holds)
+					leg.Hold->Raised = leg.To - hold.Point;
 				leg.At.fill(leg.To);
 				sole.Turn.fill(sole.To);
 				sole.Bend.fill(sole.Fit);
@@ -818,11 +885,10 @@ namespace Pillar {
 	// ------------------------------------------------------------------
 	// Feet that lie flat
 
-	// How the foot will lie on the ground that it is about to step on, and how far each toe has to bend to
-	// reach the ground there. The body will have turned a little until then.
-	void CreatureSystem::World::FitSole(Creature& creature, const CreatureComponent& settings, const Frame& frame, Leg& leg, float turned) const
+	// How a foot lies on a surface that faces this way, compared to how it was built. It looks where the body does, or where that
+	// will look then.
+	glm::quat CreatureSystem::World::LieOn(const Creature& creature, const Frame& frame, const Leg& leg, const glm::vec3& normal, float turned) const
 	{
-		Sole& sole = creature.Soles[leg.Sole];
 		glm::quat heading = glm::quat_cast(glm::mat3(frame.A, frame.Up, frame.B));
 		if (leg.Back >= 0 && creature.Plan.Kind == Kind::Solid)
 		{
@@ -832,7 +898,15 @@ namespace Pillar {
 		}
 		if (creature.Plan.Kind == Kind::Solid)
 			heading = glm::angleAxis(turned, frame.Up) * heading;
-		sole.To = glm::normalize(TurnBetween(frame.Up, leg.ToNormal) * heading);
+		return glm::normalize(TurnBetween(frame.Up, normal) * heading);
+	}
+
+	// How the foot will lie on the ground that it is about to step on, and how far each toe has to bend to
+	// reach the ground there. The body will have turned a little until then.
+	void CreatureSystem::World::FitSole(Creature& creature, const CreatureComponent& settings, const Frame& frame, Leg& leg, float turned) const
+	{
+		Sole& sole = creature.Soles[leg.Sole];
+		sole.To = LieOn(creature, frame, leg, leg.ToNormal, turned);
 		sole.Fit.fill(0.0f);
 		if (!Physics || creature.Plan.Kind != Kind::Solid || !leg.HasPlace)
 			return;
@@ -877,6 +951,175 @@ namespace Pillar {
 	}
 
 	// ------------------------------------------------------------------
+	// Feet that hold on to a place that the game has picked
+
+	// Where that place is now. The thing may move, and the game may think of another place. Small changes are followed, so that the
+	// game can move a foot along slowly. Says whether it is somewhere else, so that the foot has to take another step.
+	bool CreatureSystem::World::FollowHold(Creature& creature, const CreatureComponent& settings, const Frame& frame, Leg& leg) const
+	{
+		Grip& grip = *leg.Hold;
+		if (grip.Ground != entt::null && !Level.GetRegistry().valid(grip.Ground))
+			grip.Ground = entt::null; // It is gone. The foot stays where it was.
+		if (grip.Ground != entt::null)
+		{
+			const BodyPose ground = Physics->GetPose(grip.Ground);
+			const glm::vec3 now = ground.Position + ground.Rotation * grip.OnGround;
+			if (!grip.IsPartOfWalk()) // It carries the body along, also up and down.
+			{
+				grip.Floor += glm::dot(now - grip.Place, frame.Up);
+				leg.Floor += glm::dot(now - grip.Place, frame.Up);
+			}
+			grip.Place = now;
+			grip.Normal = ground.Rotation * grip.NormalOnGround;
+		}
+		if (!grip.IsNew || !leg.Holds)
+			return false;
+		grip.IsNew = false;
+
+		glm::vec3 place = grip.Given, normal = NormalOr(grip.GivenNormal, glm::vec3(0.0f));
+		const bool isGiven = normal != glm::vec3(0.0f);
+		if (creature.Plan.Kind == Kind::Above)
+			place += frame.Up * glm::dot(frame.Pose.Position - place, frame.Up);
+		else if (creature.Plan.Kind == Kind::Side)
+			place.z = frame.Pose.Position.z;
+		entt::entity thing = entt::null;
+		if (Physics && creature.Plan.Kind != Kind::Above)
+		{
+			// Which thing is there, and which way does it face? If the game doesn't know, it looks from its hip and from above.
+			const float little = 0.12f * leg.Length;
+			const glm::vec3 ways[] = { isGiven ? normal : NormalOr(frame.ToWorld(leg.Hip) - place, frame.Up), frame.Up };
+			for (size_t i = 0; i < (isGiven ? 1u : 2u) && thing == entt::null; ++i)
+				if (const RaycastHit hit = Cast(creature, settings, place + ways[i] * little, place - ways[i] * little); hit && glm::distance(hit.Point, place) < little)
+				{
+					thing = hit.Entity;
+					normal = isGiven ? normal : hit.Normal;
+				}
+		}
+		if (normal == glm::vec3(0.0f) || creature.Plan.Kind == Kind::Above)
+			normal = frame.Up;
+
+		const glm::vec3 shift = place - grip.Place;
+		const bool isThere = grip.Now == Grip::Phase::Goes || grip.Now == Grip::Phase::Holds;
+		const bool isSame = isThere && glm::length(shift) < 0.02f * leg.Length && glm::dot(normal, grip.Normal) > 0.995f;
+		grip.Place = place;
+		grip.Normal = normal;
+		grip.Ground = thing;
+		if (thing != entt::null)
+		{
+			const BodyPose ground = Physics->GetPose(thing);
+			grip.OnGround = glm::conjugate(ground.Rotation) * (place - ground.Position);
+			grip.NormalOnGround = glm::conjugate(ground.Rotation) * normal;
+		}
+		if (!isSame)
+			return isThere;
+		leg.Ground = thing;
+		if (grip.Now == Grip::Phase::Holds)
+		{
+			leg.At[0] += shift;
+			if (thing != entt::null)
+			{
+				const BodyPose ground = Physics->GetPose(thing);
+				leg.OnGround = glm::conjugate(ground.Rotation) * (leg.At[0] - ground.Position);
+				if (leg.Sole >= 0)
+					creature.Soles[leg.Sole].OnGround = glm::conjugate(ground.Rotation) * creature.Soles[leg.Sole].Turn[0];
+			}
+		}
+		return false;
+	}
+
+	// How far a leg is stretched. 1: as far as it goes. A stiff foot has its ankle well above the sole.
+	float CreatureSystem::World::GetStretch(const Creature& creature, const Frame& frame, const Leg& leg) const
+	{
+		const glm::vec3 hip = frame.ToWorld(leg.Hip);
+		return (leg.Sole < 0 ? glm::distance(leg.At[0], hip) : glm::distance(leg.At[0] - creature.Soles[leg.Sole].Turn[0] * (creature.Plan.Legs[leg.Number].Sole * creature.Scale), hip)) / leg.Length;
+	}
+
+	// The same for the place where it should hold on
+	float CreatureSystem::World::GetHoldStretch(const Creature& creature, const Frame& frame, const Leg& leg, const glm::vec3& hip) const
+	{
+		const glm::vec3 ankle = leg.Sole >= 0 ? LieOn(creature, frame, leg, leg.Hold->Normal, 0.0f) * (creature.Plan.Legs[leg.Number].Sole * creature.Scale) : glm::vec3(0.0f);
+		return glm::distance(leg.Hold->Place - ankle, hip) / leg.Length;
+	}
+
+	// How much the place where it is going counts as the ground below the body. A foot high up on a house shouldn't lift the body
+	// the way a step up does, and one on a wall says nothing about the ground at all. For the body, these stay on the ground
+	// where they were before.
+	void CreatureSystem::World::MeasureHold(const Frame& frame, Leg& leg)
+	{
+		Grip& grip = *leg.Hold;
+		const float there = glm::dot(leg.To, frame.Up), above = std::abs(there - grip.Floor) / leg.Length;
+		grip.Stands = (1.0f - glm::smoothstep(0.08f, 0.2f, above)) * glm::smoothstep(0.5f, 0.8f, glm::dot(leg.ToNormal, frame.Up));
+		leg.Floor = glm::mix(grip.Floor, there, grip.Stands);
+	}
+
+	// Picks the way of a foot to a wall or a roof, or back. If something is in between, it goes higher.
+	void CreatureSystem::World::FindWay(Creature& creature, const CreatureComponent& settings, const Frame& frame, Leg& leg, const glm::vec3& drift) const
+	{
+		constexpr int Pieces = 10;
+		Grip& grip = *leg.Hold;
+		grip.IsOnWay = true;
+		const float far = glm::clamp(2.0f * glm::distance(leg.From, leg.To) / leg.Length, 0.0f, 1.0f);
+		const float lift = 0.6f * std::max(leg.StepHeight > 0.0f ? leg.StepHeight : settings.StepHeight, 0.02f) * leg.Length * (0.4f + 0.6f * far);
+		const float size = std::max(Level.GetRegistry().get<LegComponent>(leg.Tip).Thickness * (creature.Scale.x + creature.Scale.y + creature.Scale.z) / 3.0f, 0.01f * leg.Length);
+		int best = -1;
+		for (int higher = 0; higher < 4 && best < Pieces; ++higher)
+		{
+			GripWay way;
+			way.Off = leg.Normal * (lift * (1.0f + 0.8f * higher));
+			way.Onto = leg.ToNormal * (lift * (1.0f + 0.8f * higher));
+			way.Drift = drift * leg.SwingTime;
+			way.Haste = 1.7f + 0.5f * higher;
+			int clear = Pieces;
+			if (Physics && creature.Plan.Kind != Kind::Above)
+			{
+				// A ball as thick as the foot goes along just above it.
+				const auto ballAt = [&](float t) { return way.At(leg.From, leg.To, frame.Up, t) + NormalOr(glm::mix(leg.Normal, leg.ToNormal, t), frame.Up) * (1.3f * size); };
+				glm::vec3 last = ballAt(0.0f);
+				clear = 0;
+				for (int i = 1; i <= Pieces; ++i)
+				{
+					const glm::vec3 next = ballAt(static_cast<float>(i) / Pieces);
+					++creature.Looks;
+					clear += !Physics->SweepSphere(last, next, size, settings.GroundMask, creature.Entity);
+					last = next;
+				}
+			}
+			if (clear > best)
+			{
+				best = clear;
+				grip.Way = way;
+			}
+		}
+	}
+
+	// The place is a little too far away. The foot stays in the air and stretches towards it.
+	void CreatureSystem::World::ReachOut(Creature& creature, const Frame& frame, Leg& leg, float time, float seconds) const
+	{
+		Grip& grip = *leg.Hold;
+		const glm::vec3 hip = frame.ToWorld(leg.Hip), sole = creature.Plan.Legs[leg.Number].Sole * creature.Scale;
+		const glm::quat flat = leg.Sole >= 0 ? LieOn(creature, frame, leg, grip.Normal, 0.0f) : glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+		const glm::vec3 raise = leg.Sole >= 0 ? -(flat * sole) : glm::vec3(0.0f), way = grip.Place + raise - hip;
+		const glm::vec3 goal = hip + way * std::min(0.95f * leg.Length / std::max(glm::length(way), 1e-4f), 1.0f) - raise + grip.Normal * (0.04f * leg.Length);
+		grip.Speed += Spring(goal - leg.At[0], grip.Speed - creature.Speed, 4.5f / std::max(time, 0.05f), 1.0f, seconds);
+		leg.At[0] += grip.Speed * seconds;
+		leg.Normal = NormalOr(glm::mix(leg.Normal, grip.Normal, 0.1f), grip.Normal);
+		glm::vec3 now(0.0f); // From the sole to the ankle
+		if (leg.Sole >= 0) // It turns towards the place, and its toes spread out.
+		{
+			Sole& foot = creature.Soles[leg.Sole];
+			const float share = 1.0f - std::exp(-3.0f * seconds / std::max(time, 0.05f));
+			foot.Turn[0] = glm::normalize(glm::slerp(foot.Turn[0], flat, share));
+			for (float& bend : foot.Bend[0])
+				bend = glm::mix(bend, -0.1f, share);
+			foot.Spread[0] = glm::mix(foot.Spread[0], 0.35f, share);
+			now = -(foot.Turn[0] * sole);
+		}
+		const glm::vec3 leads = leg.At[0] + now - hip; // Its leg doesn't get any longer.
+		if (const float length = glm::length(leads); length > 0.998f * leg.Length)
+			leg.At[0] = hip + leads * (0.998f * leg.Length / length) - now;
+	}
+
+	// ------------------------------------------------------------------
 
 	// May run on any thread, so it only changes the creature itself.
 	void CreatureSystem::World::Think(Creature& creature, float seconds)
@@ -900,7 +1143,17 @@ namespace Pillar {
 				creature.HasFree |= creature.Legs[i].IsFree || creature.Legs[i].Away;
 			}
 		}
-		const bool isOther = creature.IsAsleep && (settings.Height != creature.BuiltHeight || settings.Clearance != creature.BuiltClearance || settings.Spread != creature.BuiltSpread); // That wakes it up.
+		bool hasNewHold = false;
+		if (creature.HasHolds) // The game may move such a place in every step.
+		{
+			creature.HasHolds = false;
+			for (Leg& leg : creature.Legs)
+			{
+				hasNewHold |= ReadHold(leg);
+				creature.HasHolds |= leg.Hold != nullptr;
+			}
+		}
+		const bool isOther = creature.IsAsleep && (settings.Height != creature.BuiltHeight || settings.Clearance != creature.BuiltClearance || settings.Spread != creature.BuiltSpread || hasNewHold); // That wakes it up.
 		creature.BuiltClearance = settings.Clearance;
 		if (settings.Height != creature.BuiltHeight || settings.MaxSpeed != creature.BuiltMaxSpeed || settings.StepTime != creature.BuiltStepTime || settings.Spread != creature.BuiltSpread)
 		{
@@ -938,6 +1191,13 @@ namespace Pillar {
 			{
 				leg.Away->IsOver[2] = leg.Away->IsOver[1];
 				leg.Away->IsOver[1] = leg.Away->IsOver[0];
+			}
+			if (Grip* grip = creature.GripOf(leg))
+			{
+				auto& now = grip->Folds;
+				now[2] = now[1];
+				now[1] = now[0];
+				now[0] = glm::clamp(grip->IsPartOfWalk() ? 0.0f : 1.0f, now[0] - seconds / 0.6f, now[0] + seconds / 0.6f);
 			}
 		}
 		for (Sole& sole : creature.Soles)
@@ -1008,7 +1268,12 @@ namespace Pillar {
 			if (creature.Back.empty())
 				return true;
 			const Frame frame = FrameOf(creature, pose);
-			return std::all_of(creature.Legs.begin(), creature.Legs.end(), [&](const Leg& leg) { return leg.Back < 0 || leg.IsFree || glm::length(frame.Level(leg.At[0] - frame.ToWorld(leg.Home))) < 0.12f * leg.Length; });
+			return std::all_of(creature.Legs.begin(), creature.Legs.end(), [&](const Leg& leg)
+			{
+				if (const Grip* grip = creature.GripOf(leg); grip && grip->Now == Grip::Phase::Holds)
+					return GetStretch(creature, frame, leg) < 0.998f;
+				return leg.Back < 0 || leg.IsFree || glm::length(frame.Level(leg.At[0] - frame.ToWorld(leg.Home))) < 0.12f * leg.Length;
+			});
 		};
 		if (creature.IsAsleep && !isOther && wantsNothing && creature.HasStarted && !wasPut && !Physics->IsAwake(creature.Entity) && groundIsStill() && standsWell())
 			return;
@@ -1030,7 +1295,7 @@ namespace Pillar {
 		uint32_t planted = 0, swinging = 0;
 		float allShares = 0.0f, inTheAir = 0.0f; // Of the weight
 		bool onMoving = false, comesBack = false;
-		bool settles = false; // Some feet are on their way to where another spread wants them.
+		bool settles = false; // Some feet are on their way to where another spread wants them, or back from where they held on.
 		creature.Counted = 0;
 		for (Leg& leg : creature.Legs)
 		{
@@ -1050,6 +1315,8 @@ namespace Pillar {
 				if (!registry.valid(leg.Ground)) // It is gone.
 				{
 					leg.State = Foot::Dangling;
+					if (Grip* grip = creature.GripOf(leg))
+						grip->Now = Grip::Phase::None;
 					continue;
 				}
 				const BodyPose ground = Physics->GetPose(leg.Ground);
@@ -1065,6 +1332,14 @@ namespace Pillar {
 					creature.Soles[leg.Sole].Turn[0] = glm::normalize(ground.Rotation * creature.Soles[leg.Sole].OnGround);
 			}
 			++planted;
+			if (Grip* grip = creature.GripOf(leg))
+			{
+				if (grip->Now == Grip::Phase::Holds && !leg.Holds)
+					grip->Now = Grip::Phase::Leaves;
+				if (grip->Now == Grip::Phase::Holds)
+					leg.TakeNewHome(); // It goes there once it lets go.
+				settles |= grip->Now == Grip::Phase::Leaves;
+			}
 			settles |= leg.HasNewHome();
 		}
 		if (planted > 0)
@@ -1090,6 +1365,7 @@ namespace Pillar {
 		if (isGoing || settles) // To settle, it walks on the spot, as slowly as it can.
 			creature.Clock += seconds / (stance + creature.Plan.GetStepTime());
 		creature.SinceLift = settles ? creature.SinceLift + seconds : 1e6f;
+		creature.SinceGrab = creature.HasHolds ? creature.SinceGrab + seconds : 1e6f;
 		const glm::vec3 way = NormalOr(glm::length(wanted) > 1e-3f ? wanted : speed, creature.Plan.Kind == Kind::Solid ? -frame.B : frame.A);
 		// Pushed too fast, the next foot has to land further out to catch it.
 		const float fall = std::sqrt(std::max(creature.Plan.GetStandHeight(), 0.1f * creature.Plan.GetLegLength()) / 9.81f);
@@ -1098,12 +1374,9 @@ namespace Pillar {
 		const auto canLift = [&](const Leg& leg, uint32_t most, float share) { return creature.HasShares ? inTheAir == 0.0f || inTheAir + leg.Share <= share * allShares + 1e-4f : swinging < most; };
 		// Some legs take their own time.
 		const auto swingOf = [&](const Leg& leg) { return creature.Plan.GetStepTime(leg.Number, pace); };
-		// How far a leg is stretched. A stiff foot has its ankle well above the sole.
-		const auto stretchOf = [&](const Leg& leg)
-		{
-			const glm::vec3 hip = frame.ToWorld(leg.Hip);
-			return (leg.Sole < 0 ? glm::distance(leg.At[0], hip) : glm::distance(leg.At[0] - creature.Soles[leg.Sole].Turn[0] * (creature.Plan.Legs[leg.Number].Sole * creature.Scale), hip)) / leg.Length;
-		};
+		const auto stretchOf = [&](const Leg& leg) { return GetStretch(creature, frame, leg); };
+		// How fast a foot is that changes its mind in the air
+		const auto driftOf = [&](const Leg& leg) { return leg.State == Foot::Planted ? glm::vec3(0.0f) : (leg.At[1] - leg.At[2]) / seconds; };
 
 		// Where a foot has to land, so that it stands still under a moving body and is halfway through its
 		// step when the body is right above
@@ -1118,6 +1391,9 @@ namespace Pillar {
 		};
 		const auto send = [&](Leg& leg, float time, bool isCalm = false)
 		{
+			Grip* grip = creature.GripOf(leg);
+			const bool comesOff = grip && !grip->IsPartOfWalk(); // Off a wall or a roof, or from its way there
+			const glm::vec3 drift = comesOff ? driftOf(leg) : glm::vec3(0.0f);
 			leg.TakeNewHome();
 			leg.IsCalm = isCalm;
 			const glm::vec3 hip = frame.ToWorld(leg.Hip) + (speed + base) * time;
@@ -1150,6 +1426,16 @@ namespace Pillar {
 			if (isCalm) // Not as high as its hip, if it lies nearly on the ground.
 				leg.Lift *= glm::clamp(creature.Plan.GetStandHeight() / std::max(creature.Plan.GetBuiltHeight(), 1e-3f), 0.25f, 1.0f);
 			leg.Lift += climb * 0.35f;
+			if (grip)
+				grip->IsOnWay = false;
+			if (comesOff)
+			{
+				grip->Now = Grip::Phase::None;
+				leg.HasLookedTwice = leg.HasPlace;
+				leg.Drops = false;
+				FindWay(creature, settings, frame, leg, drift);
+				return;
+			}
 			leg.Drops = leg.ComesBack && glm::dot(leg.From - leg.To, frame.Up) > 0.0f;
 			if (!leg.Drops)
 				return;
@@ -1187,6 +1473,155 @@ namespace Pillar {
 			const bool isGiven = creature.Plan.Legs[leg.Number].WantedStepTime > 0.0f;
 			send(leg, isGiven ? usual : usual * (isUrgent ? 0.8f : glm::clamp(std::sqrt(2.0f * away), 1.0f, 1.7f)));
 		};
+		// A foot that is in the air already starts a new step, and shouldn't be counted twice.
+		const auto takeBack = [&](const Leg& leg)
+		{
+			if (leg.ComesBack)
+				return;
+			swinging -= leg.State == Foot::Swinging;
+			inTheAir -= leg.State == Foot::Swinging || leg.State == Foot::Dangling ? leg.Share : 0.0f;
+		};
+		// Long ways up a house take longer than a step.
+		const auto timeTo = [&](const Leg& leg, const glm::vec3& place) { return swingOf(leg) * glm::clamp(0.9f + 1.4f * glm::distance(leg.At[0], place) / leg.Length, 1.0f, 2.2f); };
+		// One step to the place where it should hold on, from wherever the foot is now
+		const auto grab = [&](Leg& leg, float time)
+		{
+			Grip& grip = *leg.Hold;
+			const glm::vec3 drift = driftOf(leg);
+			leg.TakeNewHome();
+			leg.IsCalm = leg.Drops = false;
+			leg.HasPlace = leg.HasLookedTwice = true;
+			leg.From = leg.At[0];
+			leg.To = grip.Place;
+			leg.ToNormal = grip.Normal;
+			leg.Ground = grip.Ground;
+			leg.SwingTime = time;
+			leg.Progress = 0.0f;
+			leg.State = Foot::Swinging;
+			if (!leg.ComesBack)
+			{
+				inTheAir += leg.Share;
+				++swinging;
+			}
+			if (leg.Sole >= 0)
+			{
+				Sole& sole = creature.Soles[leg.Sole];
+				sole.From = sole.Turn[0];
+				sole.FitBefore = sole.Bend[0];
+				FitSole(creature, settings, frame, leg, turning * time);
+			}
+			if (grip.IsPartOfWalk())
+				grip.Floor = leg.Floor;
+			grip.Now = Grip::Phase::Goes;
+			grip.Raised = leg.To - grip.Place;
+			MeasureHold(frame, leg);
+			FindWay(creature, settings, frame, leg, drift);
+		};
+		// Looks after a foot that should hold on to a place. Says whether that is all for this step.
+		const auto holdOn = [&](Leg& leg)
+		{
+			using Phase = Grip::Phase;
+			Grip& grip = *leg.Hold;
+			const bool isElsewhere = FollowHold(creature, settings, frame, leg);
+			const float usual = swingOf(leg);
+			if (!leg.Holds)
+			{
+				// Nobody wants that any more. If it is there, it waits for its turn to go back. In the air it does so at once.
+				if (grip.Now == Phase::Goes || grip.Now == Phase::Reaches)
+				{
+					takeBack(leg);
+					send(leg, timeTo(leg, frame.ToWorld(leg.NextHome)));
+				}
+				return false;
+			}
+			if (grip.Now == Phase::Goes && !isElsewhere)
+			{
+				leg.To = grip.Place + grip.Raised;
+				return false;
+			}
+			if (grip.Now == Phase::Holds && isElsewhere)
+				grip.Now = Phase::Leaves;
+			else if (grip.Now == Phase::Holds && stretchOf(leg) < 0.998f)
+				return true;
+
+			// How far its leg would have to stretch when it gets there
+			const float time = timeTo(leg, grip.Place);
+			const float stretch = GetHoldStretch(creature, frame, leg, frame.ToWorld(leg.Hip) + (speed + base) * time);
+			const bool isClose = stretch < 0.97f && grip.Now != Phase::Holds, isNear = stretch < (grip.Now == Phase::Reaches ? 1.3f : 1.25f);
+			// While it reaches it carries nothing for a while, so the others have to.
+			float everyone = 0.0f, others = 0.0f;
+			for (const Leg& other : creature.Legs)
+			{
+				everyone += other.IsFree ? 0.0f : other.Share;
+				others += other.State == Foot::Planted && &other != &leg ? other.Share : 0.0f;
+			}
+			const bool canWait = others >= 0.5f * everyone - 1e-4f;
+			bool reaches = false;
+			switch (leg.State)
+			{
+			case Foot::Planted:
+				if (grip.Now == Phase::Holds) // The body has moved too far away.
+				{
+					reaches = planted > 1;
+					if (!reaches)
+						grip.Now = Phase::Leaves;
+				}
+				else if ((isClose || (isNear && canWait)) && creature.SinceGrab > 0.25f * usual && (isGoing || swinging < std::max(count * 3 / 8, 1u)) && canLift(leg, mostSwinging, 0.5f))
+				{
+					creature.SinceGrab = 0.0f;
+					reaches = !isClose;
+					if (isClose)
+						grab(leg, time);
+				}
+				else
+					return isNear && grip.Now == Phase::Leaves; // Its turn comes soon.
+				planted -= leg.State != Foot::Planted || reaches;
+				break;
+			case Foot::Swinging:
+				if (isClose && (grip.Now == Phase::Goes || leg.ComesBack || leg.Progress < 0.6f))
+				{
+					takeBack(leg);
+					grab(leg, time);
+				}
+				else if (grip.Now == Phase::Goes) // The place has moved away.
+				{
+					takeBack(leg);
+					reaches = isNear;
+					if (!reaches)
+						send(leg, timeTo(leg, frame.ToWorld(leg.NextHome)));
+				}
+				break;
+			case Foot::Dangling:
+				reaches = !isClose && isNear && canWait;
+				if (isClose || reaches)
+					takeBack(leg);
+				if (isClose) // It may be falling.
+					grab(leg, time * 0.5f);
+				break;
+			case Foot::Reaching:
+				reaches = !isClose && isNear && planted > 0;
+				if (isClose)
+					grab(leg, time);
+				else if (!reaches)
+					send(leg, timeTo(leg, frame.ToWorld(leg.NextHome)));
+				break;
+			default:
+				break;
+			}
+			if (!reaches)
+				return false;
+			if (leg.State != Foot::Reaching)
+			{
+				grip.Speed = driftOf(leg);
+				if (grip.IsPartOfWalk())
+					grip.Floor = leg.Floor;
+				grip.Now = Phase::Reaches;
+				grip.IsOnWay = false;
+				leg.State = Foot::Reaching;
+			}
+			ReachOut(creature, frame, leg, usual, seconds);
+			return true;
+		};
 
 		for (Leg& leg : creature.Legs)
 		{
@@ -1196,6 +1631,9 @@ namespace Pillar {
 				comeBack(leg);
 			if (creature.HasFree && leg.Away)
 				leg.Away->IsOver[0] = std::min(leg.Away->IsOver[0] + seconds / leg.SwingTime, 1.0f);
+			Grip* const grip = creature.GripOf(leg);
+			if (grip && holdOn(leg))
+				continue;
 			if (leg.State == Foot::Planted)
 			{
 				const float beat = creature.Clock + creature.Plan.GetRhythm(leg.Number, pace);
@@ -1204,7 +1642,8 @@ namespace Pillar {
 				const float astray = glm::length(frame.Level(leg.At[0] - frame.ToWorld(leg.Home)));
 				if (settles && leg.HasNewHome() && glm::length(frame.Level(leg.At[0] - frame.ToWorld(leg.NextHome))) < 0.03f * leg.Length)
 					leg.TakeNewHome(); // It stands there already.
-				const bool isAway = settles && leg.HasNewHome(); // Its next step brings it to its new home. There is no hurry.
+				const bool leaves = grip && grip->Now == Grip::Phase::Leaves; // It doesn't hold on any more.
+				const bool isAway = settles && (leg.HasNewHome() || leaves); // Its next step brings it to its new home. There is no hurry.
 				// A leg that is only stretched because the body bobs up gains nothing from a step.
 				const bool isTooFar = (!isAway && astray > creature.Plan.GetHalfStride() * 1.35f) || (stretch > 0.97f && (astray > 0.15f * leg.Length || creature.Riding.IsOn));
 				bool steps = false;
@@ -1213,7 +1652,7 @@ namespace Pillar {
 					// Its turn. But a foot that is still in a good place can stay there. While it stands, they go one after the other.
 					const bool isNext = isGoing || (creature.SinceLift > 0.8f * creature.Plan.GetCycleTime(pace) / count && swinging < std::max(count * 3 / 8, 1u));
 					if (Fraction(beat) < 0.5f && isNext && canLift(leg, std::max(mostSwinging, (count + 1) / 2), 0.55f))
-						steps = !isGoing || glm::length(frame.Level(aim(leg, swingOf(leg)) - leg.At[0])) > 0.2f * stride;
+						steps = !isGoing || leaves || glm::length(frame.Level(aim(leg, swingOf(leg)) - leg.At[0])) > 0.2f * stride;
 					if (steps || Fraction(beat) >= 0.5f)
 						leg.LastCycle = cycle;
 				}
@@ -1224,13 +1663,15 @@ namespace Pillar {
 				if (steps)
 				{
 					const bool isCalm = isAway && !isGoing && !isTooFar;
-					send(leg, swingOf(leg) * (isTooFar && !isGoing ? 0.8f : isCalm ? 1.3f : 1.0f), isCalm);
+					send(leg, leaves ? timeTo(leg, frame.ToWorld(leg.NextHome)) : swingOf(leg) * (isTooFar && !isGoing ? 0.8f : isCalm ? 1.3f : 1.0f), isCalm);
 					creature.SinceLift = 0.0f;
 					--planted;
 				}
 				else if (stretch > 1.1f) // The body has left the ground.
 				{
 					leg.State = Foot::Dangling;
+					if (grip)
+						grip->Now = Grip::Phase::None;
 					--planted;
 				}
 			}
@@ -1267,8 +1708,18 @@ namespace Pillar {
 				continue;
 			leg.Progress = std::min(leg.Progress + seconds / leg.SwingTime, 1.0f);
 			leg.From += base * seconds;
-			leg.To += base * seconds;
-			if (leg.Progress >= 0.5f && !leg.HasLookedTwice)
+			if (!grip || grip->Now != Grip::Phase::Goes)
+				leg.To += base * seconds;
+			if (leg.Progress >= 0.5f && !leg.HasLookedTwice && grip && grip->IsOnWay)
+			{
+				// It has come off a wall without knowing where to go. From here it may see more.
+				const float time = std::max((1.0f - leg.Progress) * leg.SwingTime, 0.5f * swingOf(leg));
+				grip->Now = Grip::Phase::Leaves;
+				takeBack(leg);
+				send(leg, time);
+				leg.HasLookedTwice = true;
+			}
+			else if (leg.Progress >= 0.5f && !leg.HasLookedTwice)
 			{
 				// Halfway there. The body may have been pushed since, so look again.
 				leg.HasLookedTwice = true;
@@ -1305,9 +1756,12 @@ namespace Pillar {
 			leg.At[0] = frame.Level(glm::mix(leg.From, leg.To, forward)) + frame.Up * (glm::mix(from, to, rise) + leg.Lift * arch);
 			if (leg.Drops)
 				leg.At[0] += leg.Away->Around * Bulge(t);
+			const bool isOnWay = grip && grip->IsOnWay; // To a wall or a roof, or back from there
+			if (isOnWay)
+				leg.At[0] = grip->Way.At(leg.From, leg.To, frame.Up, t);
 			leg.Normal = NormalOr(glm::mix(leg.Normal, leg.ToNormal, 0.2f), frame.Up);
 			if (leg.Sole >= 0)
-				SwingSole(creature, leg, leg.Lift * arch);
+				SwingSole(creature, leg, isOnWay ? grip->Way.GetLift(t) : leg.Lift * arch);
 			if (leg.Progress < 1.0f)
 				continue;
 			if (!leg.ComesBack)
@@ -1316,6 +1770,12 @@ namespace Pillar {
 				inTheAir -= leg.HasPlace ? leg.Share : 0.0f;
 			}
 			leg.State = leg.HasPlace ? Foot::Planted : Foot::Dangling;
+			if (grip)
+			{
+				grip->IsOnWay = false;
+				if (grip->Now == Grip::Phase::Goes)
+					grip->Now = Grip::Phase::Holds;
+			}
 			if (!leg.HasPlace)
 				continue;
 			if (leg.ComesBack) // From now on it carries, and waits for its turn like the others.
@@ -1529,10 +1989,14 @@ namespace Pillar {
 		// How far the ground under the feet is from where it should be, and how it leans. That is a plane
 		// through all feet, also through the places that swinging ones are heading for.
 		float weight = 0.0f, sum = 0.0f, sumA = 0.0f, sumB = 0.0f, lifted = 0.0f;
-		float planted = 0.0f, all = 0.0f; // By how much each leg carries
+		float planted = 0.0f, all = 0.0f, holding = 0.0f; // By how much each leg carries
 		glm::vec3 lean(0.0f), normals(0.0f);
 		// If some of its limbs are busy, it stays as high and as level as if it stood on all of them.
 		const bool isShort = creature.Counted < creature.Legs.size();
+		// How high the ground below a foot is, compared to the middle of the body
+		const float height = glm::dot(frame.Pose.Position, frame.Up);
+		const auto holdsOn = [&](const Leg& leg) { const Grip* grip = creature.GripOf(leg); return grip && !grip->IsPartOfWalk(); }; // Or is about to
+		const auto groundOf = [&](const Leg& leg) { return holdsOn(leg) ? leg.Floor - height : glm::dot((leg.State == Foot::Planted ? leg.At[0] : leg.To) - frame.Pose.Position, frame.Up); };
 		const glm::vec3 rest = isShort ? PlaneOfHomes(creature) : glm::vec3(0.0f);
 		for (const Leg& leg : creature.Legs)
 		{
@@ -1543,7 +2007,9 @@ namespace Pillar {
 				continue;
 			const bool isPlanted = leg.State == Foot::Planted;
 			planted += isPlanted ? leg.Share : 0.0f;
-			const float off = glm::dot((isPlanted ? leg.At[0] : leg.To) - frame.Pose.Position, frame.Up) - (isShort ? 0.0f : leg.Home.z);
+			if (const Grip* grip = creature.GripOf(leg); grip && grip->Now == Grip::Phase::Holds)
+				holding += leg.Share;
+			const float off = groundOf(leg) - (isShort ? 0.0f : leg.Home.z);
 			weight += leg.Share;
 			sum += off * leg.Share;
 			sumA += leg.Home.x * leg.Share;
@@ -1568,7 +2034,7 @@ namespace Pillar {
 			if (!leg.Counts() || leg.State == Foot::Dangling || (leg.State == Foot::Swinging && !leg.HasPlace))
 				continue;
 			const float a = leg.Home.x - meanA, b = leg.Home.y - meanB;
-			const float y = glm::dot((leg.State == Foot::Planted ? leg.At[0] : leg.To) - frame.Pose.Position, frame.Up) - (isShort ? 0.0f : leg.Home.z) - mean;
+			const float y = groundOf(leg) - (isShort ? 0.0f : leg.Home.z) - mean;
 			aa += a * a * leg.Share;
 			bb += b * b * leg.Share;
 			ab += a * b * leg.Share;
@@ -1581,6 +2047,20 @@ namespace Pillar {
 		const float slopeA = groundA - rest.y, slopeB = groundB - rest.z;
 		const glm::vec3 across = glm::normalize(frame.Up - frame.A * slopeA - frame.B * slopeB); // Square to that plane
 		float away = mean - groundA * meanA - groundB * meanB - rest.x, rises = 0.0f;
+		if (holding > 0.0f)
+		{
+			// Feet that hold on high above count as if they still stood where they were before. As long as most of the others walk, that
+			// follows the ground below those. A body that only hangs stays as high as it was.
+			const float walks = std::max(all - holding, 0.0f) / all, share = 1.0f - std::exp(-1.5f * walks * walks * seconds);
+			for (Leg& leg : creature.Legs)
+				if (holdsOn(leg) && leg.Counts())
+				{
+					const float below = height + mean + groundA * (leg.Home.x - meanA) + groundB * (leg.Home.y - meanB) + (isShort ? 0.0f : leg.Home.z);
+					const float moves = (below - leg.Hold->Floor) * share;
+					leg.Hold->Floor += moves;
+					leg.Floor += moves * (1.0f - leg.Hold->Stands);
+				}
+		}
 		Ride& ride = creature.Riding;
 		if (ride.IsOn)
 		{
@@ -1597,8 +2077,8 @@ namespace Pillar {
 		// It dips when it lifts a leg. Less so while it climbs, or the two would add up to a jolt.
 		away -= 0.02f * creature.Plan.GetLegLength() * lifted / all * (1.0f + settings.Bounce) * (ride.IsOn ? 1.0f - 0.65f * ride.Climbs : 1.0f);
 
-		// Half of the feet can carry everything.
-		const float held = std::min(planted / std::max(all * 0.5f, all / creature.Counted), 1.0f);
+		// Half of the feet can carry everything. Those that hold on are twice as strong.
+		const float held = std::min((planted + holding) / std::max(all * 0.5f, all / creature.Counted), 1.0f);
 		const float pull = std::max(glm::length(gravity), 1.0f), most = std::max(settings.Strength, 0.0f) * pull * seconds;
 		const float beats = 2.0f * Pi * glm::clamp(settings.Firmness, 0.1f, 15.0f), damping = 1.0f - glm::clamp(settings.Bounce, 0.0f, 1.0f);
 		const float rise = Spring(away, glm::dot(speed - base, frame.Up) - rises, beats, damping, seconds);
@@ -1709,7 +2189,7 @@ namespace Pillar {
 					creature.LimpFor = std::max(settings.LimpTime * 0.5f, 0.5f);
 			}
 		}
-		FindFree();
+		FindBusy();
 		ParallelForRanges(Creatures.size(), PerThread, [&](size_t begin, size_t end)
 		{
 			for (size_t i = begin; i < end; ++i)
@@ -1768,6 +2248,12 @@ namespace Pillar {
 				continue;
 			}
 			leg.Away.reset();
+			if (leg.Hold)
+			{
+				leg.Hold->Now = Grip::Phase::None;
+				leg.Hold->IsOnWay = false;
+				leg.Hold->Folds.fill(0.0f);
+			}
 			// It looks for ground halfway there. Right now, its own legs are still in the way.
 			leg.State = Foot::Swinging;
 			leg.HasPlace = false;
@@ -1936,7 +2422,9 @@ namespace Pillar {
 				BendToes(registry, sole, newest, share);
 			}
 			LegSolver::Pose pose;
-			plan.Solver.Solve(toLeg * glm::vec4(foot, 1.0f), pose, leg.IsStiff ? 1.0f : folds);
+			const Grip* grip = creature.GripOf(leg);
+			const float holds = grip ? glm::mix(grip->Folds[newest + 1], grip->Folds[newest], share) : 0.0f;
+			plan.Solver.Solve(toLeg * glm::vec4(foot, 1.0f), pose, leg.IsStiff ? 1.0f : std::max(folds, holds));
 			const uint32_t bending = plan.Solver.GetPartCount(); // The rest is the stiff foot.
 			for (uint32_t i = 0; i < leg.Count; ++i)
 			{
@@ -2056,7 +2544,7 @@ namespace Pillar {
 		CreatureStats stats;
 		std::vector<Footstep> steps;
 		std::vector<std::function<void(const Footstep&)>> listeners;
-		world.FindFree();
+		world.FindBusy();
 		ParallelForRanges(world.Creatures.size(), PerThread, [&](size_t begin, size_t end)
 		{
 			for (size_t i = begin; i < end; ++i)
@@ -2129,6 +2617,17 @@ namespace Pillar {
 		for (const Leg& leg : m_World->Creatures[link->Slot].Legs)
 			if (leg.Tip == foot)
 				return m_World->Creatures[link->Slot].HasMuscles ? m_World->Creatures[link->Slot].Muscle.IsPlanted(leg.MuscleNumber) : leg.State == Foot::Planted;
+		return false;
+	}
+
+	bool CreatureSystem::IsHolding(entt::entity foot) const
+	{
+		const auto* link = m_World && m_Scene->GetRegistry().valid(foot) ? m_Scene->GetRegistry().try_get<LegLink>(foot) : nullptr;
+		if (!link || link->Slot >= m_World->Creatures.size() || m_World->Creatures[link->Slot].IsLimp || m_World->Creatures[link->Slot].HasMuscles)
+			return false;
+		for (const Leg& leg : m_World->Creatures[link->Slot].Legs)
+			if (leg.Tip == foot)
+				return leg.State == Foot::Planted && leg.Hold && leg.Hold->Now == Grip::Phase::Holds;
 		return false;
 	}
 

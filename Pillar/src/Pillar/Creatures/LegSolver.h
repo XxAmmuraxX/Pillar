@@ -33,7 +33,8 @@ namespace Pillar {
 		//
 		// Folds says what happens when the foot is closer to the hip than it was built. At 0, all joints give way a little,
 		// which is fine for a leg that is lifted. At 1 it folds in the middle like that of a spider: the knee goes up and
-		// outwards, and stays on the outside, even with its foot below the body. In between is for going over to that.
+		// outwards, and stays on the outside, even with its foot below the body. Knees that point forward or back don't snap over
+		// either when the foot is as high as the hip. In between is for going over to that.
 		void Solve(const glm::vec3& target, Pose& pose, float folds = 0.0f) const;
 
 		uint32_t GetPartCount() const { return m_Count; }
@@ -42,7 +43,7 @@ namespace Pillar {
 		const glm::vec3& GetFoot() const { return m_Points[m_Count]; } // As it was built
 
 	private:
-		glm::vec3 SideOf(const glm::vec3& way, const glm::quat& shortest) const;
+		glm::vec3 SideOf(const glm::vec3& way, const glm::quat& shortest, float folds) const;
 		glm::vec3 SideOfFolded(const glm::vec3& way, const glm::vec3& usual, float share) const;
 		glm::vec3 KneeSideOf(const std::array<glm::vec3, MostParts + 1>& points, const glm::vec3& way, const glm::vec3& side) const;
 		void MeasureFold();

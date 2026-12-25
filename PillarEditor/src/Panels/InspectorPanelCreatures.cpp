@@ -376,6 +376,16 @@ namespace PillarEditor {
                 ImGui::TextWrapped("The foot of a creature. No object above it has a Creature component yet.");
             Label("Is free", "This limb has something else to do, such as an arm that reaches for something. Its foot lets go, and the others carry on without it.\nOff again: the foot comes down in one step from wherever it is.");
             ImGui::Checkbox("##IsFree", &leg.IsFree);
+            Label("Holds on", "Its foot goes to a place in one step, such as a wall or the edge of a roof, and stays there whatever the body does.\nOff again: it walks back.");
+            if (ImGui::Checkbox("##Holds", &leg.Holds) && leg.Holds && leg.HoldPlace == glm::vec3(0.0f))
+                leg.HoldPlace = entity.GetScene()->GetWorldPosition(entity); // Begin where it is.
+            if (leg.Holds)
+            {
+                Label("Place", "In the world. If that is a little too far away, the foot reaches for it.");
+                ImGui::DragFloat3("##HoldPlace", &leg.HoldPlace.x, 0.01f, 0.0f, 0.0f, "%.2f");
+                Label("Faces", "Which way the surface looks there, such as 0, 1, 0 for a roof. 0: Pillar finds that out.");
+                ImGui::DragFloat3("##HoldNormal", &leg.HoldNormal.x, 0.01f, -1.0f, 1.0f, "%.2f");
+            }
             bool isGiven = leg.Rhythm >= 0.0f;
             Label("Own rhythm", "When it steps, compared to the other legs. Off: Pillar decides, so that the creature stays in balance.");
             if (ImGui::Checkbox("##Given", &isGiven))

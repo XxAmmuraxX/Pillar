@@ -41,19 +41,28 @@ namespace Pillar {
 			return way * along + away * (std::sqrt(std::max(first * first - along * along, 0.0f)) / std::max(glm::length(away), 1e-6f));
 		}
 
+		// The smaller one of two, and the larger one, without a corner where they are equal
+		float SoftMin(float a, float b, float soft)
+		{
+			const float close = std::max(soft - std::abs(a - b), 0.0f);
+			return std::min(a, b) - close * close / (4.0f * soft);
+		}
+		float SoftMax(float a, float b, float soft) { return -SoftMin(-a, -b, soft); }
+
 		// A plane that a leg bends in: which way is up in it, and which way is level, to the side of the knee
 		struct Upright
 		{
-			glm::vec3 Up, Level;
+			glm::vec3 Up, Level, Axis;
 			float Share; // Of up that is in the plane at all
 
 			Upright(const glm::vec3& way, const glm::vec3& out, const glm::vec3& up)
 			{
-				const glm::vec3 axis = glm::cross(way, out);
-				Up = Across(up, axis / std::max(glm::length(axis), 1e-6f));
+				Axis = glm::cross(way, out);
+				Axis /= std::max(glm::length(Axis), 1e-6f);
+				Up = Across(up, Axis);
 				Share = glm::length(Up);
 				Up /= std::max(Share, 1e-6f);
-				Level = glm::cross(Up, axis / std::max(glm::length(axis), 1e-6f));
+				Level = glm::cross(Up, Axis);
 			}
 			float RiseOf(const glm::vec3& v) const { return std::atan2(glm::dot(v, Up), glm::dot(v, Level)); }
 			glm::vec3 At(float rise) const { return Level * std::cos(rise) + Up * std::sin(rise); }
@@ -147,7 +156,7 @@ namespace Pillar {
 	}
 
 	// The axis that the knees bend around when the leg points this way
-	glm::vec3 LegSolver::SideOf(const glm::vec3& way, const glm::quat& shortest) const
+	glm::vec3 LegSolver::SideOf(const glm::vec3& way, const glm::quat& shortest, float folds) const
 	{
 		if (m_IsFlat)
 			return m_Side;
@@ -157,7 +166,9 @@ namespace Pillar {
 		if (length < 1e-4f)
 			return simple;
 		// Where the leg points along the pole itself, that says nothing. So go over to the simple turn before.
-		const float share = glm::smoothstep(0.0f, 0.3f, length);
+		float share = glm::smoothstep(0.0f, 0.3f, length);
+		if (folds > 0.0f && m_Out == glm::vec3(0.0f)) // Beyond that, the pole would turn the knees to the other side.
+			share *= glm::mix(1.0f, glm::smoothstep(-0.3f, 0.3f, glm::dot(simple, side) / length), folds);
 		glm::vec3 mixed = glm::mix(simple, side / length, share);
 		mixed -= way * glm::dot(mixed, way);
 		return glm::length(mixed) > 1e-3f ? glm::normalize(mixed) : simple;
@@ -188,7 +199,7 @@ namespace Pillar {
 		const glm::vec3 way = distance > 1e-5f * m_Length ? across / distance : m_Way;
 
 		// First turn the whole leg towards the target, then bend it.
-		glm::vec3 side = SideOf(way, Between(m_Way, way, m_Side));
+		glm::vec3 side = SideOf(way, Between(m_Way, way, m_Side), folds);
 		const float pressed = folds > 0.0f ? glm::smoothstep(0.0f, 0.25f, 1.0f - distance / std::max(m_Distance, 1e-4f)) : 0.0f; // How much of what is new about folding counts. It begins where it was built.
 		if (pressed > 0.0f)
 			side = SideOfFolded(way, side, pressed * folds);
@@ -239,17 +250,18 @@ namespace Pillar {
 		if (m_UpperKnee > 0)
 		{
 			const Upright plane(way, out, m_Up);
-			// Only for a leg that goes down and doesn't lie on its side
-			const float stands = m_Hangs ? 0.0f : glm::smoothstep(0.35f, 0.65f, plane.Share) * glm::smoothstep(0.0f, 0.3f, -glm::dot(way, plane.Up));
+			// Not for a leg that reaches up or lies on its side
+			const float stands = m_Hangs ? 0.0f : glm::smoothstep(0.35f, 0.65f, plane.Share) * (1.0f - glm::smoothstep(0.4f, 0.8f, glm::dot(way, plane.Up)));
 			if (stands > 0.0f)
 			{
 				// How far the knee can be if the last part rises at least this much
 				const auto furthest = [&](float rise) { return glm::length(foot + plane.At(std::min(rise, m_KneeRise)) * lower); };
-				float wanted = std::min(upper, furthest(Flattest));
+				const float soft = 0.03f * m_Length;
+				float wanted = SoftMin(upper, furthest(Flattest), soft);
 				// And how close if the thigh rises this much at most. If there is no room for both, the thigh leans over a little.
 				const glm::vec3 thigh = plane.At(std::max(Steepest, m_ThighRise)) * a, rest = foot - thigh;
 				if (glm::length(rest) < b + lower)
-					wanted = std::max(wanted, std::min(glm::length(thigh + KneeOf(b, lower, rest, plane.Level)), furthest(0.4f * Flattest)));
+					wanted = SoftMax(wanted, SoftMin(glm::length(thigh + KneeOf(b, lower, rest, glm::cross(plane.Axis, rest))), furthest(0.4f * Flattest), soft), soft);
 				reach = glm::mix(reach, wanted, pressed * stands);
 			}
 			// Three stiff pieces can only get this close.
