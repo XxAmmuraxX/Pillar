@@ -86,6 +86,17 @@ public:
             UpdateLight();
     }
 
+    // How much the low sun glares on the wet asphalt: 0 is a mirror, 1 is dry.
+    void SetRoadRoughness(float roughness)
+    {
+        if (const auto asphalt = Pillar::AssetRegistry::Get().GetMaterial(m_Asphalt))
+        {
+            Pillar::MaterialData data = asphalt->GetData();
+            data.Roughness = roughness;
+            asphalt->SetData(data);
+        }
+    }
+
     // Gives everything a shape for the physics, but leaves, what is only painted far away, and the road.
     // The road goes on forever, so it needs a floor of its own. Returns how many parts are solid now.
     size_t MakeSolid()
@@ -161,7 +172,7 @@ private:
 
     // The road goes on forever, and is half see-through: the asphalt gets the light and the shadows
     // of the scene, and the backdrop adds what the water on it reflects.
-    static void MakeRoad(Pillar::Entity road)
+    void MakeRoad(Pillar::Entity road)
     {
         using namespace Pillar;
         MaterialData asphalt;
@@ -170,7 +181,8 @@ private:
         asphalt.Surface = MaterialSurface::SeeThrough;
         auto& mesh = road.GetComponent<MeshRendererComponent>();
         mesh.MeshID = BuiltinAssets::Plane;
-        mesh.MaterialIDs = { AssetRegistry::Get().Add(Material::Create(asphalt)) };
+        m_Asphalt = AssetRegistry::Get().Add(Material::Create(asphalt));
+        mesh.MaterialIDs = { m_Asphalt };
         mesh.CastsShadows = false;
         road.GetComponent<TransformComponent>().Scale = { 1000.0f, 1.0f, 1000.0f };
     }
@@ -178,6 +190,7 @@ private:
     std::vector<Pillar::Entity> m_Street;
     std::vector<std::pair<Pillar::Entity, float>> m_Lamps; // And how strong the model has them
     Pillar::Entity m_Rim;
+    Pillar::AssetID m_Asphalt;
     std::array<Light, 2> m_ModelLight; // Of the sun and of the rim light
     bool m_HasSundownLight = false, m_IsNight = false, m_HasFillLamps = true;
 };

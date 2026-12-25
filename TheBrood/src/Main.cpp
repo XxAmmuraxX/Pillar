@@ -180,11 +180,10 @@ public:
 		if (Keys::JustPressed(PIL_KEY_P))
 			ShowAsDrawing(!effects.Stipple->IsEnabled());
 		m_Chapter->OnUpdate(std::min(dt, 0.1f));
-		const glm::mat4 fromView = glm::inverse(m_Chapter->GetView().View);
-		m_Chapter->World.Level->Sounds.Update(std::min(dt, 0.1f), fromView[3], -glm::normalize(glm::vec3(fromView[2])));
+		m_Chapter->Finish(std::min(dt, 0.1f));
 		if (!m_Film.IsRunning())
 		{
-			m_Chapter->World.Level->Render(m_Chapter->GetView());
+			m_Chapter->World.Level->Render(m_Chapter->Look());
 			return;
 		}
 		if (m_Time < m_FilmFrom) // Time only has to pass.
@@ -192,7 +191,7 @@ public:
 		if (!m_FilmHasSound)
 			m_FilmHasSound = m_Chapter->World.Level->Sounds.StartTrack(m_Film.GetSoundFile());
 		effects.Output = m_Film.GetPicture();
-		m_Chapter->World.Level->Render(m_FilmFromHere ? m_FilmCamera.GetView() : m_Chapter->GetView());
+		m_Chapter->World.Level->Render(m_FilmFromHere ? m_FilmCamera.GetView() : m_Chapter->Look());
 		m_Film.Add();
 		if (m_Film.GetTime() >= m_FilmFor)
 			Application::Get().Close();

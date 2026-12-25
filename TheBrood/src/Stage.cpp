@@ -244,7 +244,8 @@ void Stage::Update(float dt)
 	Bodies.OnUpdate(dt);
 	Level.OnUpdate(dt);
 	for (const Footfall& step : Footfalls)
-		Garden.Break(Physics, step.Place, 0.35f + 1.6f * step.Weight, glm::vec3(0.0f, 0.5f, 0.0f));
+		if (step.Weight > 0.1f && Garden.Break(Physics, step.Place, 0.35f + 1.6f * step.Weight, glm::vec3(0.0f, 0.5f, 0.0f)) > 0)
+			Sounds.Play("fence_break", step.Place, { 0.8f, 1.0f, 70.0f });
 }
 
 void Stage::ShowAsDrawing(bool on, const glm::vec3& sunlight)
@@ -259,6 +260,7 @@ void Stage::ShowAsDrawing(bool on, const glm::vec3& sunlight)
 		return;
 	Street.SwitchFillLamps(!on);
 	Street.SetSundownLight(on);
+	Street.SetRoadRoughness(on ? 0.55f : 0.26f); // The sun would burn a hole into the picture.
 	if (!on)
 		return;
 	// Soft enough that a round belly goes from cream over orange to violet, and isn't cream all over

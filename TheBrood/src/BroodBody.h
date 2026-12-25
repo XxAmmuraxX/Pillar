@@ -47,6 +47,7 @@ public:
 	// What others may turn up and down
 	float BreathsPerMinute = 9.0f;
 	float BreathDepth = 1.0f;    // 1 is calm. 2 is after running.
+	float GetBreath() const { return m_Breath; } // 0 begins to breathe in, 0.38 to breathe out, and so on until 1.
 	float MouthOpen = 0.0f;      // 0 to 1
 	float EyesOpen = 1.0f;       // 0 to 1. It also blinks by itself.
 

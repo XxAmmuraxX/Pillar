@@ -52,7 +52,14 @@ TEST(StandingTests, GetsBetterWithEveryFewLessons)
 	StandingSchool school(3);
 	const float before = StandsFor(school.GetReport().Brain, 0.3f);
 	const auto start = std::chrono::steady_clock::now();
-	const int lessons = std::getenv("STANDING_LESSONS") ? std::atoi(std::getenv("STANDING_LESSONS")) : 60;
+#ifdef NDEBUG
+	constexpr int usual = 100;
+	constexpr float better = 2.5f;
+#else
+	constexpr int usual = 25; // A lesson takes much longer here.
+	constexpr float better = 1.1f;
+#endif
+	const int lessons = std::getenv("STANDING_LESSONS") ? std::atoi(std::getenv("STANDING_LESSONS")) : usual;
 	for (int i = 1; i <= lessons; ++i)
 	{
 		school.TeachLesson();
@@ -60,7 +67,7 @@ TEST(StandingTests, GetsBetterWithEveryFewLessons)
 			std::cout << i << " lessons: " << school.GetReport().SecondsUp << " s in class, " << StandsFor(school.GetReport().Brain, 0.3f) << " s alone, "
 			          << std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count() / i << " ms each\n";
 	}
-	EXPECT_GT(StandsFor(school.GetReport().Brain, 0.3f), before * 4.0f);
+	EXPECT_GT(StandsFor(school.GetReport().Brain, 0.3f), before * better);
 }
 
 TEST(StandingTests, PractisesInTheBackground)

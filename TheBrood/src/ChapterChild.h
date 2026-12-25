@@ -15,6 +15,7 @@ public:
 		{
 			m_Child.Wake();
 			m_Mind.Wake(stage, m_Child, 7);
+			m_Voice.Wake(stage, m_Child);
 		}
 		LookFrom({ -4.5f, 1.6f, -11.0f }, { 0.0f, 1.4f, -6.0f });
 		m_Cameras.Choose(0);
@@ -37,6 +38,7 @@ public:
 		m_Mind.Update(dt);
 		m_Child.Update(dt);
 		stage.Update(dt);
+		m_Voice.Update(dt, m_Mind);
 	}
 
 	void OnGui() override
@@ -54,6 +56,7 @@ public:
 private:
 	ChildBody m_Child;
 	ChildMind m_Mind;
+	ChildVoice m_Voice;
 	Followers m_Cameras{ {
 		{ "In front", { -2.6f, 1.5f, -4.8f }, { 0.0f, 1.3f, 0.0f } },
 		{ "Beside it", { -5.0f, 1.5f, -0.6f }, { 0.0f, 1.3f, 0.0f } },

@@ -56,6 +56,7 @@ public:
 	void LookClosely(const glm::vec3& eyes, float distance = 2.3f);
 	float GetCloseTime() const { return m_CloseTime; } // Seconds since her face arrived there. 0: it hasn't yet
 	bool IsUpsideDown() const { return m_CloseTime > TurnsAfter; }
+	const std::optional<glm::vec3>& GetTap() const { return m_Tapped; } // Where her finger has just touched a window
 
 	float SpeedShare = 1.0f; // Slows her down, or lets her hurry
 	bool HoldsBelly = true;
@@ -101,4 +102,5 @@ private:
 	std::optional<Closeup> m_Close;
 	float m_CloseTime = 0.0f, m_TapTime = 0.0f;
 	glm::vec3 m_Tap{ 0.0f };
+	std::optional<glm::vec3> m_Tapped;
 };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Copycat.h"
 #include "Stage.h"
 
 #include "Pillar/Renderer/Renderer3D.h"
@@ -7,20 +8,6 @@
 #include <glm/glm.hpp>
 
 #include <vector>
-
-// Things that you do and that others can copy
-enum class Deed
-{
-	Crouches,
-	Rises,
-	Jumps,
-	Coughs,
-	Runs,
-	OpensDoor,
-	ShutsDoor,
-	LightOn,
-	LightOff
-};
 
 // You. A person who walks, runs, crouches, leans around corners, carries a torch, and is heard. Everything you do is
 // also written down, because somebody may be watching and want to do the same.
@@ -53,7 +40,6 @@ public:
 	float GetTime() const { return m_Time; }
 
 	void PutAt(const glm::vec3& feet, float yaw);
-	void Shake(float strength) { m_Shake = glm::min(m_Shake + strength, 1.0f); } // When something heavy steps near you
 	void Cough();
 
 	float Fear = 0.0f;     // 0 to 1. Is heard in the breath and the heart, and seen in the hands
@@ -71,7 +57,7 @@ private:
 	float m_Speed = 0.0f, m_Crouch = 0.0f, m_Lean = 0.0f, m_EyeHeight = s_Standing;
 	bool m_WantsLow = false, m_HasLight = false, m_WasRunning = false;
 	float m_Breath = 0.0f; // 0 is rested, 1 can't run any more
-	float m_Walked = 0.0f, m_Swing = 0.0f, m_Shake = 0.0f, m_Time = 0.0f, m_Quiet = 0.0f;
+	float m_Walked = 0.0f, m_Swing = 0.0f, m_Time = 0.0f, m_Quiet = 0.0f;
 	glm::vec3 m_Beam{ 0.0f, 0.0f, -1.0f }; // The torch follows the eyes a little late.
 	std::vector<Note> m_Diary;
 

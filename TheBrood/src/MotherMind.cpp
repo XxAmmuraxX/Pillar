@@ -274,6 +274,7 @@ void MotherMind::UpdateEyes(float dt)
 
 void MotherMind::UpdateHands(float dt)
 {
+	m_Tapped.reset();
 	m_Body->HoldBelly(HoldsBelly && m_Mode != MotherMode::Hunt);
 	auto& feeler = m_Body->Arm("Feeler");
 	auto& eave = m_Body->Arm("Eave");
@@ -302,6 +303,8 @@ void MotherMind::UpdateHands(float dt)
 		return;
 	}
 	// Her finger taps on the pane, here and there.
+	if (m_CloseTime > 0.0f && m_TapTime >= 0.12f && m_TapTime - dt < 0.12f) // Now it gets there.
+		m_Tapped = at.Place + m_Tap;
 	m_TapTime -= dt;
 	if (m_TapTime < 0.0f)
 	{

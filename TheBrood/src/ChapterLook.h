@@ -17,7 +17,7 @@ public:
 		{
 			m_Mother.Wake();
 			m_Mind.Wake(stage, m_Mother);
-			TreadOnFences(stage, m_Mother);
+			m_Voice.Wake(stage, m_Mother);
 		}
 		m_Window.Place = { -12.85f, 4.45f, -40.05f }; // On the upper floor of the fourth house
 		m_Window.Aside = 5.0f;
@@ -44,13 +44,19 @@ public:
 		case Part::Comes:
 			m_Mind.GoTo({ 0.0f, 0.0f, you.z - 14.0f });
 			if (place.z > you.z - 29.0f)
+			{
+				m_Voice.Say("mother_notice");
 				Next(Part::Notices);
+			}
 			break;
 		case Part::Notices: // Everything stops, but for her head. It turns, and is still again.
 			m_Mind.Stand();
 			m_Mind.LookAt(you);
 			if (m_Time > 4.5f)
+			{
+				m_Voice.Say("mother_curious");
 				Next(Part::Approaches);
+			}
 			break;
 		case Part::Approaches:
 			m_Mind.SetMode(MotherMode::Investigate);
@@ -73,7 +79,10 @@ public:
 		case Part::Window:
 			StepAside(dt);
 			if (m_Mind.GetCloseTime() > 15.0f)
+			{
+				m_Voice.Hush(5.0f);
 				Next(Part::Caught);
+			}
 			break;
 		case Part::Caught: // She has known all along that you are there.
 			m_Mind.PoseHead({ -9.0f, 5.3f, -37.6f }, you, 0.35f);
@@ -110,6 +119,7 @@ public:
 		m_Mind.Update(dt);
 		m_Mother.Update(dt);
 		stage.Update(dt);
+		m_Voice.Update(dt, m_Mind);
 		m_Log.Write(dt, stage, m_Mother, m_Mind);
 	}
 
@@ -146,6 +156,7 @@ private:
 	static constexpr glm::vec3 s_You{ 1.4f, 1.65f, -25.0f }, s_Aside{ 6.8f, 1.65f, -24.0f };
 	MotherBody m_Mother;
 	MotherMind m_Mind;
+	MotherVoice m_Voice;
 	MotherLog m_Log;
 	MotherMind::Window m_Window;
 	Part m_Part = Part::Comes;

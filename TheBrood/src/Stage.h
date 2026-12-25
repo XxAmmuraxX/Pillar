@@ -4,6 +4,7 @@
 #include "Fences.h"
 #include "MatriarchStreet.h"
 #include "ScreenEffects.h"
+#include "Senses.h"
 #include "Voices.h"
 
 #include "Pillar/ECS/Scene.h"
@@ -13,15 +14,6 @@
 
 #include <functional>
 #include <vector>
-
-// Something that can be heard by those who live here
-struct Noise
-{
-	enum class Kind { Step, Voice, Thing };
-	glm::vec3 Place{ 0.0f };
-	float Reach = 6.0f; // So many metres away it can just be heard.
-	Kind What = Kind::Thing;
-};
 
 // Where everything plays: a scene with its physics, and the systems that make bodies walk, look around and feel
 class Stage
@@ -65,7 +57,7 @@ public:
 	std::vector<Footfall> Footfalls; // Of the last update
 
 	// What could be heard since the last update, for those who listen. Sounds for you are in Sounds.
-	void MakeNoise(const glm::vec3& place, float reach, Noise::Kind what) { m_NewNoises.push_back({ place, reach, what }); }
+	void MakeNoise(const glm::vec3& place, float reach, Noise::Kind what, Noise::By who = Noise::By::You) { m_NewNoises.push_back({ place, reach, what, who }); }
 	const std::vector<Noise>& GetNoises() const { return m_Noises; }
 
 	// Whether a place is inside a house that one can enter

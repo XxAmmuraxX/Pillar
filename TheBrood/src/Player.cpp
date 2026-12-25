@@ -165,13 +165,10 @@ void Player::Follow(float dt)
 	const float phase = m_Walked / stride * glm::pi<float>();
 	const float bob = std::sin(phase) * m_Swing * (m_Speed > 3.5f ? 0.055f : 0.028f);
 
-	m_Shake = std::max(m_Shake - dt * 1.3f, 0.0f);
-	const float shake = m_Shake * m_Shake + 0.004f * Fear;
 	const auto tremble = [&](float rate, float shift) { return std::sin(m_Time * rate + shift) * std::sin(m_Time * rate * 0.73f + shift * 2.1f); };
 
 	const glm::vec3 feet = GetFeet();
 	m_Eyes = HasHands ? feet + glm::vec3(0.0f, m_EyeHeight + bob, 0.0f) + right * (m_Lean * 0.45f) : Carried;
-	m_Eyes += (right * tremble(31.0f, 0.3f) + glm::vec3(0.0f, tremble(37.0f, 1.7f), 0.0f)) * shake * 0.10f;
 
 	// The torch is in the right hand. It follows a moment later, and shakes when you are afraid.
 	const glm::vec3 looks = GetAhead();
@@ -216,7 +213,7 @@ void Player::Cough()
 SceneView Player::GetView() const
 {
 	const float shape = static_cast<float>(Renderer::GetFrameWidth()) / std::max(Renderer::GetFrameHeight(), 1u);
-	const float roll = m_Lean * 0.16f + m_Shake * m_Shake * 0.03f * std::sin(m_Time * 23.0f);
+	const float roll = m_Lean * 0.16f;
 	const glm::vec3 ahead = GetAhead(), right(std::cos(m_Yaw), 0.0f, std::sin(m_Yaw));
 	const glm::vec3 up = glm::normalize(glm::cross(right, ahead) + right * std::tan(roll));
 	return { glm::lookAt(m_Eyes, m_Eyes + ahead, up), PerspectiveProjection(glm::radians(66.0f), shape, 0.05f) };

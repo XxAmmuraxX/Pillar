@@ -1,9 +1,13 @@
 #pragma once
 
+#include "BroodVoices.h"
 #include "Film.h"
 #include "MotherBody.h"
 #include "Stage.h"
 
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <utility>
@@ -21,6 +25,36 @@ public:
 	virtual const char* GetHint() const { return ""; }
 	// Which way the light of the low sun goes, when the picture looks like a drawing. 0: as usual
 	virtual glm::vec3 GetSunlight() const { return glm::vec3(0.0f); }
+	// From 0 to 1, for the sounds in your head
+	virtual float GetFear() const { return 0.0f; }
+
+	// The view with everything that shakes it
+	Pillar::SceneView Look() const
+	{
+		Pillar::SceneView view = GetView();
+		const auto tremble = [&](float rate, float shift) { return std::sin(m_Seconds * rate + shift) * std::sin(m_Seconds * rate * 0.73f + shift * 2.1f); };
+		const float strength = m_Shake * m_Shake;
+		if (strength > 1e-4f)
+			view.View = glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(tremble(31.0f, 0.3f), tremble(37.0f, 1.7f), 0.0f) * strength * 0.12f), tremble(23.0f, 0.9f) * strength * 0.03f, glm::vec3(0.0f, 0.0f, 1.0f)) * view.View;
+		return view;
+	}
+	// After every update: the ground shakes when she steps close by, and everything is heard from where the camera is.
+	void Finish(float dt)
+	{
+		Stage& stage = *World.Level;
+		const glm::mat4 fromView = glm::inverse(GetView().View);
+		const glm::vec3 eye = fromView[3];
+		m_Seconds += dt;
+		m_Shake = std::max(m_Shake - dt * 1.4f, 0.0f);
+		for (const Stage::Footfall& step : stage.Footfalls)
+		{
+			const float near = std::max(1.0f - glm::distance(step.Place, eye) / 30.0f, 0.0f);
+			m_Shake = std::min(m_Shake + 0.75f * step.Weight * near * near, 1.0f);
+		}
+		if (stage.HasStreet)
+			m_Evening.Update(dt, stage, eye, GetFear());
+		stage.Sounds.Update(dt, eye, -glm::normalize(glm::vec3(fromView[2])));
+	}
 
 	struct
 	{
@@ -29,15 +63,6 @@ public:
 	} World;
 
 protected:
-	// Lets her steps flatten the fences, and shakes the camera a little when one of her huge limbs comes down.
-	void TreadOnFences(Stage& stage, MotherBody& mother)
-	{
-		mother.Walk().OnStep = [&stage, &mother](const Pillar::Footstep& step) {
-			const bool isGiant = step.Foot == mother.Soles[0] || step.Foot == mother.Soles[1];
-			stage.Footfalls.push_back({ step.Point, isGiant ? 1.0f : 0.25f });
-		};
-	}
-
 	// Turns the camera to look from one place to another.
 	void LookFrom(const glm::vec3& eye, const glm::vec3& target)
 	{
@@ -46,6 +71,10 @@ protected:
 		World.Camera.Yaw = std::atan2(way.x, -way.z);
 		World.Camera.Pitch = std::asin(glm::clamp(way.y, -1.0f, 1.0f));
 	}
+
+private:
+	Ambience m_Evening;
+	float m_Shake = 0.0f, m_Seconds = 0.0f;
 };
 
 // Cameras that go along with somebody. Number keys pick one, and flying leaves it.

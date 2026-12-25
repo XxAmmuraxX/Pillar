@@ -17,7 +17,7 @@ public:
 		{
 			m_Mother.Wake();
 			m_Mind.Wake(stage, m_Mother);
-			TreadOnFences(stage, m_Mother);
+			m_Voice.Wake(stage, m_Mother);
 		}
 		m_Target = { 4.0f, 7.0f, s_Nest.z };
 		LookFrom({ -4.2f, 1.65f, -39.0f }, m_Target);
@@ -47,13 +47,20 @@ public:
 		case Part::Settles:
 			m_Mind.SetMode(MotherMode::Rest);
 			if (m_Time > 9.0f)
+			{
+				m_Voice.Say("mother_notice");
+				m_Voice.Hush(5.0f);
 				Next(Part::Sees);
+			}
 			break;
 		case Part::Sees: // Only her head moves.
 			m_Mind.LookAt(you);
 			m_Mother.EyesOpen = 1.0f;
 			if (m_Time > 5.0f)
+			{
+				stage.Sounds.PlayInside("sting_seen", 0.6f);
 				Next(Part::Hunts);
+			}
 			break;
 		case Part::Hunts:
 		{
@@ -102,6 +109,7 @@ public:
 		m_Mind.Update(dt);
 		m_Mother.Update(dt);
 		stage.Update(dt);
+		m_Voice.Update(dt, m_Mind);
 		m_Log.Write(dt, stage, m_Mother, m_Mind);
 	}
 
@@ -111,6 +119,7 @@ public:
 		ImGui::TextUnformatted(parts[static_cast<size_t>(m_Part)]);
 	}
 	const char* GetHint() const override { return "Right mouse button: look around yourself.  P: like the drawing or plain"; }
+	float GetFear() const override { return m_Part == Part::Hunts || m_Part == Part::Falls ? 1.0f : m_Part == Part::Sees ? 0.6f : 0.15f; }
 
 private:
 	enum class Part { Climbs, Settles, Sees, Hunts, Falls, Leaves };
@@ -123,6 +132,7 @@ private:
 	static constexpr glm::vec3 s_Nest{ 14.6f, 0.0f, -16.0f }; // On top of the second house on the right
 	MotherBody m_Mother;
 	MotherMind m_Mind;
+	MotherVoice m_Voice;
 	MotherLog m_Log;
 	Part m_Part = Part::Climbs;
 	float m_Time = 0.0f, m_Steps = 0.0f;

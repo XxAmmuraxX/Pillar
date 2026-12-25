@@ -16,7 +16,7 @@ public:
 		{
 			m_Mother.Wake();
 			m_Mind.Wake(stage, m_Mother);
-			TreadOnFences(stage, m_Mother);
+			m_Voice.Wake(stage, m_Mother);
 		}
 		LookFrom({ 7.5f, 1.8f, -18.0f }, { 0.0f, 8.0f, 6.0f });
 	}
@@ -47,6 +47,7 @@ public:
 		m_Mind.Update(dt);
 		m_Mother.Update(dt);
 		stage.Update(dt);
+		m_Voice.Update(dt, m_Mind);
 		m_Log.Write(dt, stage, m_Mother, m_Mind);
 	}
 
@@ -67,6 +68,7 @@ public:
 private:
 	MotherBody m_Mother;
 	MotherMind m_Mind;
+	MotherVoice m_Voice;
 	Followers m_Cameras{ {
 		{ "Beside her", { -9.0f, 1.8f, -15.5f }, { -0.5f, 8.6f, 1.0f } },
 		{ "Her other side", { 9.6f, 2.4f, -13.0f }, { 0.0f, 8.4f, 2.0f } },

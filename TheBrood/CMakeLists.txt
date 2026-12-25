@@ -2,6 +2,8 @@
 add_executable(TheBrood
     src/Main.cpp
     src/BroodBody.cpp
+    src/BroodVoices.cpp
+    src/Copycat.cpp
     src/ChildBody.cpp
     src/ChildMind.cpp
     src/Fences.cpp
@@ -9,6 +11,7 @@ add_executable(TheBrood
     src/MotherBody.cpp
     src/MotherMind.cpp
     src/Player.cpp
+    src/Senses.cpp
     src/Stage.cpp
     src/Standing.cpp
     src/Voices.cpp
