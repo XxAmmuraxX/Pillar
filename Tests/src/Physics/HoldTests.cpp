@@ -201,27 +201,30 @@ namespace {
 		EXPECT_EQ(Creatures.GetState(her.Body).Planted, 8u);
 	}
 
-	// For the birth: she takes hold of two houses with all of her feet, lets her body down between them, and walks back onto the
-	// street. No foot goes through a roof on its way.
-	TEST_F(HoldTests, TheMatriarchHangsBetweenTwoHouses)
+	// She takes hold of two houses with all of her feet, lets her body down between them, and walks back onto the street. No foot
+	// goes through a roof on its way, and her body doesn't rise as if these were steps.
+	class HangTests : public HoldTests, public ::testing::WithParamInterface<glm::vec2> {}; // How high the roofs are, and how far from the middle they begin
+	TEST_P(HangTests, TheMatriarchHangsBetweenTwoHouses)
 	{
+		const float roof = GetParam().x, edge = GetParam().y;
 		MakeFloor();
 		for (const float side : { -1.0f, 1.0f })
-			Build({ side * 13.0f, 3.5f, 0.0f }, { 4.0f, 3.5f, 20.0f }); // Seven metres high, eighteen metres apart
+			Build({ side * (edge + 4.0f), 0.5f * roof, 0.0f }, { 4.0f, 0.5f * roof, 20.0f });
 		Walker her = MatriarchLegs::Make(*this, glm::vec3(0.0f));
 		auto& walk = her.Settings();
 		walk.Height = 0.88f;
 		Watch(her, 5.0f);
 		const float height = Place(her).y;
-		const float x[] = { -9.6f, -9.6f, 9.6f, 9.6f, 9.6f, 9.6f, 9.6f, -9.6f }, z[] = { -8.0f, 6.0f, -10.0f, -6.0f, -1.0f, 4.0f, 9.0f, 10.0f };
+		const float sides[] = { -1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f }, z[] = { -8.0f, 6.0f, -10.0f, -6.0f, -1.0f, 4.0f, 9.0f, 10.0f };
+		const auto placeOf = [&](size_t i) { return glm::vec3(sides[i] * (edge + 0.6f), roof, z[i]); };
 		for (size_t i = 0; i < her.Feet.size(); ++i)
-			Hold(her.Feet[i], { x[i], 7.0f, z[i] }, { 0.0f, 1.0f, 0.0f });
+			Hold(her.Feet[i], placeOf(i), { 0.0f, 1.0f, 0.0f });
 		const Watched grabs = Watch(her, 16.0f);
 		Print("grabs", grabs);
 		for (size_t i = 0; i < her.Feet.size(); ++i)
 		{
 			EXPECT_TRUE(Creatures.IsHolding(her.Feet[i])) << "foot " << i;
-			EXPECT_LT(glm::distance(Seen(her.Feet[i]), { x[i], 7.0f, z[i] }), 1e-3f) << "foot " << i;
+			EXPECT_LT(glm::distance(Seen(her.Feet[i]), placeOf(i)), 1e-3f) << "foot " << i;
 		}
 		EXPECT_EQ(grabs.Steps, 8);
 		EXPECT_LE(grabs.MostInTheAir, 3); // One after the other
@@ -245,13 +248,21 @@ namespace {
 		EXPECT_EQ(Creatures.GetState(her.Body).Planted, 8u);
 		EXPECT_TRUE(Creatures.GetState(her.Body).IsAsleep);
 
+		// Up again, and then down onto the street
+		for (int i = 0; i < 20; ++i)
+		{
+			walk.Height += 0.02f;
+			Watch(her, 0.3f);
+		}
 		for (Entity foot : her.Feet)
 			Release(foot);
 		const Watched leaves = Watch(her, 16.0f);
 		Print("lets go", leaves);
 		EXPECT_LE(leaves.MostInTheAir, 3);
 		EXPECT_LT(leaves.Deepest, 0.05f);
-		EXPECT_GT(leaves.LowestBody, 0.48f * MatriarchLegs::Height - 0.5f);
+		EXPECT_LT(leaves.Jolt, 0.3f);
+		EXPECT_GT(leaves.LowestBody, height - 0.4f);
+		EXPECT_LT(leaves.HighestBody, height + 0.2f);
 		for (Entity foot : her.Feet)
 		{
 			EXPECT_FALSE(Creatures.IsHolding(foot));
@@ -259,6 +270,8 @@ namespace {
 		}
 		EXPECT_TRUE(Creatures.GetState(her.Body).IsAsleep);
 	}
+	INSTANTIATE_TEST_SUITE_P(Houses, HangTests, ::testing::Values(glm::vec2(4.0f, 12.0f), glm::vec2(7.0f, 9.0f)),
+		[](const ::testing::TestParamInfo<glm::vec2>& info) { return "Roofs" + std::to_string(static_cast<int>(info.param.x)) + "MetresUp"; });
 
 	// Fingers lie on a wall as they lie on the ground, and the foot turns towards it.
 	TEST_F(HoldTests, ToesLieOnTheWall)

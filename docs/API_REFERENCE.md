@@ -1456,8 +1456,9 @@ if (creatures.IsHolding(foot)) // It has got there.
   it goes higher. A long way takes up to 2.2 times as long as a usual step. Several feet go one after the other.
 - It stays exactly there and carries like the others, whatever the body does. If the thing moves, it goes along. With
   `LiesFlat` it turns towards the surface, and its toes bend to it.
-- A foot high up or on a wall doesn't lift or tilt the body the way a step up does. `Height` still counts from the street,
-  also when all feet stand on roofs. So lower it to let the body down between two houses.
+- A foot on a wall, or higher up than a fifth of its leg, doesn't lift or tilt the body the way a step up does. `Height`
+  still counts from the street, also when all feet stand on roofs. So lower it to let the body down between two houses,
+  and raise it again before the feet let go.
 - If the body moves too far away, the foot lets go and stretches towards the place, as long as enough others carry the body.
   It takes hold again once it can. If the place is much too far away, the leg walks like the others until it is closer.
 - The game may move `HoldPlace` slowly, and the foot slides along. If it jumps by more than 2 % of the leg's length, the
