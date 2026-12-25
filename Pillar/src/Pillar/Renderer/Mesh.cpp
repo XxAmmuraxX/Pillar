@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <map>
 
 namespace Pillar {
 
@@ -347,6 +348,54 @@ namespace Pillar {
                  TexCoordOffset + TexCoordScale * (glm::vec2(attributes.TexCoord) / 65535.0f) };
     }
 
+    // The simplest level of detail is good enough for this, and never slow.
+    static Mesh::Place FindPlace(const MeshData& data, size_t subMesh)
+    {
+        Mesh::Place place;
+        auto level = data.Levels.rbegin();
+        while (level != data.Levels.rend() && level->SubMeshes[subMesh].IndexCount == 0)
+            ++level;
+        if (level == data.Levels.rend())
+            return place;
+        const SubMesh part = level->SubMeshes[subMesh];
+        const auto vertexAt = [&](uint32_t corner) { return data.Indices[part.FirstIndex + corner]; };
+        const auto pointAt = [&](uint32_t corner) { return glm::vec3(data.PositionStream[vertexAt(corner)]) / 32767.0f; };
+
+        std::map<uint32_t, glm::vec4> pulls;
+        float area = 0.0f; // Twice that, and below six times the volume
+        for (uint32_t i = 0; i + 2 < part.IndexCount; i += 3)
+        {
+            const glm::vec3 a = pointAt(i);
+            const float size = glm::length(glm::cross(pointAt(i + 1) - a, pointAt(i + 2) - a)) + 1e-12f;
+            area += size;
+            for (uint32_t corner = i; corner < i + 3; ++corner)
+            {
+                const glm::vec4 share = glm::vec4(pointAt(corner), 1.0f) * (size / 3.0f);
+                if (data.Skin.IsEmpty())
+                    pulls[0] += share;
+                else
+                    for (int k = 0; k < 4; ++k)
+                        if (const auto& bones = data.Skin.Vertices[vertexAt(corner)]; bones.Weights[k])
+                            pulls[bones.Bones[k]] += share * (bones.Weights[k] / 255.0f);
+            }
+        }
+        glm::vec3 middle(0.0f);
+        for (const auto& [bone, pull] : pulls)
+        {
+            place.Pulls.emplace_back(bone, pull / area);
+            middle += glm::vec3(place.Pulls.back().second);
+        }
+        float volume = 0.0f;
+        for (uint32_t i = 0; i + 2 < part.IndexCount; i += 3)
+        {
+            const glm::vec3 a = pointAt(i) - middle, b = pointAt(i + 1) - middle, c = pointAt(i + 2) - middle;
+            volume += glm::dot(a, glm::cross(b, c));
+            place.Radius = std::max({ place.Radius, glm::length(a), glm::length(b), glm::length(c) });
+        }
+        place.Front = std::clamp(volume / area * (2.0f / 3.0f), 0.0f, place.Radius);
+        return place;
+    }
+
     std::shared_ptr<Mesh> Mesh::Create(const MeshData& data)
     {
         auto* device = Renderer::GetDevice();
@@ -403,6 +452,8 @@ namespace Pillar {
         mesh->m_UnpackTransform = data.GetUnpackTransform();
         mesh->m_TexCoordOffset = data.TexCoordOffset;
         mesh->m_TexCoordScale = data.TexCoordScale;
+        for (size_t part = 0; part < data.Levels[0].SubMeshes.size(); ++part)
+            mesh->m_Places.push_back(FindPlace(data, part));
         return mesh;
     }
 

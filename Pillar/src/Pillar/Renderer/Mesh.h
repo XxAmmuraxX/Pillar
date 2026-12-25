@@ -175,6 +175,20 @@ namespace Pillar {
         const MeshSkin* GetSkin() const { return m_Weights ? &m_Skin : nullptr; }
         // From the numbers in the vertex buffer to the space of a bone, as the top three rows.
         const std::vector<glm::mat3x4>& GetBoneUnpackRows() const { return m_BoneUnpackRows; }
+
+        // Where the surface of a submesh is, for drawing see-through ones from far to near. All of it
+        // is in the numbers of the vertex buffer.
+        struct Place
+        {
+            // The middle of the surface is the sum of these, each taken along by its bone. Without
+            // bones there is only one.
+            std::vector<std::pair<uint32_t, glm::vec4>> Pulls;
+            float Radius = 0.0f; // Of a ball around the middle that everything fits into
+            // How much closer to a viewer the side is that faces them: 0 for a pane, 2/3 of the
+            // radius for a ball. It is half the average thickness.
+            float Front = 0.0f;
+        };
+        const Place& GetPlace(uint32_t subMesh) const { return m_Places[subMesh]; }
         // Different for every mesh, so that draws can be sorted by it.
         uint32_t GetNumber() const { return m_Number; }
 
@@ -193,6 +207,7 @@ namespace Pillar {
         glm::vec2 m_TexCoordScale{ 1.0f };
         MeshSkin m_Skin;
         std::vector<glm::mat3x4> m_BoneUnpackRows;
+        std::vector<Place> m_Places; // One per submesh
         uint32_t m_Number = 0;
     };
 

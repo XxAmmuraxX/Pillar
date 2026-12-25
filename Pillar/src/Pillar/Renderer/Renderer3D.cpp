@@ -58,6 +58,9 @@ namespace Pillar {
             glm::vec4 Emissive;
             glm::vec4 Surface;
             glm::vec4 TexCoord;
+            glm::vec4 Through;
+            glm::vec4 Skin;
+            glm::vec4 Detail;
         };
         struct ShadowConstants
         {
@@ -74,10 +77,10 @@ namespace Pillar {
             const Mesh* MeshData;
             Material* Look;
             uint16_t SubMesh;
-            uint16_t Pipeline; // Pass * 8 + (4 if it has bones) + CullMode
+            uint16_t Pipeline; // Pass * 16 + (8 if it is like skin) + (4 if it has bones) + CullMode
             bool Visible, CastsShadow;
 
-            uint32_t GetPass() const { return Pipeline >> 3; }
+            uint32_t GetPass() const { return Pipeline >> 4; }
             bool Bends() const { return (Pipeline & 4) != 0; }
 
             bool operator==(const Draw& other) const
@@ -95,6 +98,7 @@ namespace Pillar {
         std::vector<glm::vec4> Spheres; // Where each draw is and how large, for its detail level
         std::vector<Renderer3D::Transform> Bones; // Of all objects that have them
         std::vector<uint32_t> Bent;     // The draws that use them
+        std::vector<float> Distances;   // Of the see-through draws, in the same order
         uint32_t Meshes = 0, Culled = 0;
 
         // The object of BeginObject
@@ -114,6 +118,7 @@ namespace Pillar {
             Spheres.clear();
             Bones.clear();
             Bent.clear();
+            Distances.clear();
             Meshes = Culled = 0;
         }
     };
@@ -129,7 +134,7 @@ namespace Pillar {
             Renderer3D::Stats Stats, Finished;
 
             // Made when the first mesh is drawn, so 2D games don't pay for them.
-            std::array<std::array<std::shared_ptr<Pipeline>, 24>, 4> Pipelines; // One set per kind of image
+            std::array<std::array<std::shared_ptr<Pipeline>, 48>, 4> Pipelines; // One set per kind of image
             std::array<std::shared_ptr<Pipeline>, 8> NumberPipelines;
             std::array<std::shared_ptr<Pipeline>, 4> ShadowPipelines; // Solid and cut-out, then both with bones
             std::shared_ptr<Framebuffer> ShadowMap, NoShadowMap;
@@ -166,6 +171,7 @@ namespace Pillar {
             // The scene being collected
             bool InScene = false;
             SceneView View;
+            glm::vec3 Eye{ 0.0f }, Forward{ 0.0f }; // Of View
             SceneLight Light;
             std::vector<SceneLamp> Lamps;
             LampGrid Grid;
@@ -212,12 +218,14 @@ namespace Pillar {
 
         const DescriptorSetLayout SceneLayout{ { 0, DescriptorType::UniformBuffer, ShaderStage::AllGraphics },
                                                { 1, DescriptorType::UniformBuffer, ShaderStage::Fragment },
-                                               { 2, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+                                               { 2, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                               { 3, DescriptorType::SampledTexture, ShaderStage::Fragment } };
         const DescriptorSetLayout NumberLayout{ { 0, DescriptorType::UniformBuffer, ShaderStage::AllGraphics } };
         const DescriptorSetLayout MaterialLayout{ { 0, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                   { 1, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                   { 2, DescriptorType::SampledTexture, ShaderStage::Fragment },
-                                                  { 3, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+                                                  { 3, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                                  { 4, DescriptorType::SampledTexture, ShaderStage::Fragment } };
 
         const DescriptorSetLayout BoneLayout{ { 0, DescriptorType::StorageBuffer, ShaderStage::Vertex } };
 
@@ -265,12 +273,13 @@ namespace Pillar {
             auto& pipeline = Get().Pipelines[image][index];
             if (!pipeline)
             {
-                constexpr const char* fragments[] = { EmbeddedShaders::MeshSolidFragment, EmbeddedShaders::MeshCutoutFragment,
-                                                      EmbeddedShaders::MeshSeeThroughFragment };
+                constexpr const char* fragments[][2] = { { EmbeddedShaders::MeshSolidFragment, EmbeddedShaders::SkinSolidFragment },
+                                                         { EmbeddedShaders::MeshCutoutFragment, EmbeddedShaders::SkinCutoutFragment },
+                                                         { EmbeddedShaders::MeshSeeThroughFragment, EmbeddedShaders::SkinSeeThroughFragment } };
                 constexpr const char* names[] = { "Solid mesh", "Cut-out mesh", "See-through mesh" };
-                const uint32_t pass = index >> 3;
-                const bool bends = (index & 4) != 0;
-                pipeline = CreateMeshPipeline(bends ? EmbeddedShaders::BentMeshVertex : EmbeddedShaders::MeshVertex, fragments[pass], SceneLayout,
+                const uint32_t pass = index >> 4;
+                const bool skin = (index & 8) != 0, bends = (index & 4) != 0;
+                pipeline = CreateMeshPipeline(bends ? EmbeddedShaders::BentMeshVertex : EmbeddedShaders::MeshVertex, fragments[pass][skin], SceneLayout,
                                               static_cast<CullMode>(index & 3), pass, bends, ImageFormats[image], names[pass]);
             }
             return pipeline.get();
@@ -389,11 +398,11 @@ namespace Pillar {
         // Fills Order, and Sorted with the records in that order.
         void Sort(Data& data, uint32_t height)
         {
-            const glm::vec3 forward = data.View.GetForward();
-            const glm::vec3 position = data.View.GetPosition();
+            const glm::vec3 forward = data.Forward, position = data.Eye;
             ParallelFor(data.ListCount, [&](size_t listIndex) {
                 MeshList& list = data.Lists[listIndex];
                 list.Order.clear();
+                size_t seeThrough = 0;
                 for (uint32_t i = 0; i < list.Draws.size(); ++i)
                 {
                     const Draw& draw = list.Draws[i];
@@ -402,14 +411,13 @@ namespace Pillar {
                     const float distance = glm::dot(glm::vec3(list.Spheres[i]) - position, forward);
                     const uint16_t level = ChooseLevel(data, *draw.MeshData, list.Spheres[i], distance, height);
                     const uint64_t pass = draw.GetPass(), material = draw.Look->GetNumber() & 0xffff;
-                    const uint32_t depth = ToOrderedBits(distance);
                     uint64_t key = pass << 60;
                     if (pass == SeeThroughPass) // Far to near, whatever that costs in switches
-                        key |= uint64_t(0xffffffffu - depth) << 28 | uint64_t(draw.Pipeline) << 16 | material;
+                        key |= uint64_t(0xffffffffu - ToOrderedBits(list.Distances[seeThrough++])) << 28 | uint64_t(draw.Pipeline) << 16 | material;
                     else
                     {
                         const uint64_t mesh = (draw.MeshData->GetNumber() * 64 + level * 16 + draw.SubMesh) & 0xffff;
-                        key |= uint64_t(draw.Pipeline) << 48 | material << 32 | mesh << 16 | depth >> 16;
+                        key |= uint64_t(draw.Pipeline) << 48 | material << 32 | mesh << 16 | ToOrderedBits(distance) >> 16;
                     }
                     list.Order.push_back({ key, i, static_cast<uint16_t>(listIndex), level });
                 }
@@ -441,7 +449,7 @@ namespace Pillar {
             {
                 buffers.ShadowMap = shadowMap.get();
                 buffers.Set = DescriptorSet::Create(SceneLayout, { DescriptorWrite::Uniform(0, buffers.Constants), DescriptorWrite::Uniform(1, buffers.Lamps),
-                                                                   DescriptorWrite::ShadowMap(2, shadowMap) });
+                                                                   DescriptorWrite::ShadowMap(2, shadowMap), DescriptorWrite::DepthAttachment(3, shadowMap) });
             }
 
             data.Grid.Build(data.View, data.Lamps, data.Options.Culling);
@@ -451,18 +459,25 @@ namespace Pillar {
 
             SceneConstants scene;
             scene.ViewProjection = data.View.GetViewProjection();
-            scene.Camera = data.View.IsPerspective() ? glm::vec4(data.View.GetPosition(), 1.0f) : glm::vec4(-data.View.GetForward(), 0.0f);
+            scene.Camera = data.View.IsPerspective() ? glm::vec4(data.Eye, 1.0f) : glm::vec4(-data.Forward, 0.0f);
             const float length = glm::length(data.Light.Direction);
             scene.ToLight = glm::vec4(length > 0.0f ? -data.Light.Direction / length : glm::vec3(0.0f, 1.0f, 0.0f), 0.0f);
             scene.LightColor = glm::vec4(SrgbToLinear(data.Light.Color) * data.Light.Intensity, 0.0f);
             scene.AmbientColor = glm::vec4(SrgbToLinear(data.Light.AmbientColor) * data.Light.AmbientIntensity, 0.0f);
-            const glm::vec3 forward = data.View.GetForward();
-            scene.Forward = glm::vec4(forward, -glm::dot(forward, data.View.GetPosition()));
+            scene.Forward = glm::vec4(data.Forward, -glm::dot(data.Forward, data.Eye));
             scene.LampGrid = glm::vec4(float(LampGrid::Columns) / size.Width, float(LampGrid::Rows) / size.Height, data.Grid.GetCount(), samples);
             scene.LampDepth = glm::vec4(data.Grid.GetSliceFormula(), 0.0f);
             scene.Shadows = data.Shadows.GetConstants();
             buffers.Constants->SetData(&scene, sizeof(scene));
             return buffers;
+        }
+
+        // Whether the material needs the shader that does more.
+        bool IsLikeSkin(const MaterialData& look)
+        {
+            return look.Shading == MaterialShading::Lit &&
+                   (look.Translucency > 0.0f || (look.OcclusionStrength > 0.0f && look.MetallicRoughnessTexture) ||
+                    (look.DetailStrength > 0.0f && look.DetailNormalTexture) || (look.Glassy > 0.0f && look.Surface == MaterialSurface::SeeThrough));
         }
 
         MaterialConstants GetConstants(const Material& material, const Mesh& mesh)
@@ -474,7 +489,12 @@ namespace Pillar {
                                look.Surface == MaterialSurface::Cutout ? look.AlphaCutoff : 0.0f),
                      glm::vec4(look.Metallic, look.Roughness, look.NormalTexture ? look.NormalStrength : 0.0f, flags),
                      glm::vec4(mesh.GetTexCoordScale() * look.TexCoordScale,
-                               mesh.GetTexCoordOffset() * look.TexCoordScale + look.TexCoordOffset) };
+                               mesh.GetTexCoordOffset() * look.TexCoordScale + look.TexCoordOffset),
+                     glm::vec4(SrgbToLinear(look.TranslucencyColor), std::max(look.TranslucencyDepth, 1e-4f)),
+                     glm::vec4(std::clamp(look.OcclusionStrength, 0.0f, 1.0f), std::clamp(look.Glassy, 0.0f, 1.0f),
+                               std::clamp(look.Thinness, 0.0f, 1.0f), std::clamp(look.Translucency, 0.0f, 1.0f)),
+                     glm::vec4(look.DetailScale, look.DetailNormalTexture ? std::max(look.DetailStrength, 0.0f) : 0.0f,
+                               look.MetallicRoughnessTexture ? 1.0f : 0.0f, 0.0f) };
         }
 
         // Draws everything in Order. Neighbours that only differ in their record share a draw call.
@@ -529,7 +549,7 @@ namespace Pillar {
         // and ShadowRecords with one part after the other.
         void PrepareShadows(Data& data, uint32_t height)
         {
-            const glm::vec3 forward = data.View.GetForward(), position = data.View.GetPosition();
+            const glm::vec3 forward = data.Forward, position = data.Eye;
             if (data.Shadows.GetCount() == 0 && data.Shadows.IsActive()) // No perspective: fit it to what the camera sees
             {
                 float nearest = INFINITY, farthest = -INFINITY;
@@ -789,6 +809,8 @@ namespace Pillar {
             PIL_CORE_ERROR("Renderer3D::BeginScene called before the previous scene ended");
         data.InScene = true;
         data.View = view;
+        data.Eye = view.GetPosition();
+        data.Forward = view.GetForward();
         data.Light = light;
         data.Lamps.clear();
         data.PixelsPerUnit = std::abs(view.Projection[1][1]) * 0.5f;
@@ -955,6 +977,28 @@ namespace Pillar {
         return true;
     }
 
+    // How far away the visible side of a see-through surface counts as. The hidden side is farther.
+    static float GetSeeThroughDistance(const Data& data, const MeshList& list, uint32_t subMesh, bool hiddenSide)
+    {
+        const Mesh::Place& place = list.MeshData->GetPlace(subMesh);
+        const auto rowsOf = [&](uint32_t bone) -> const Renderer3D::Transform& {
+            return list.Bends ? list.Bones[static_cast<size_t>(list.Record.Rows[0].x) + bone] : list.Record.Rows;
+        };
+        glm::vec3 middle(0.0f);
+        for (const auto& [bone, pull] : place.Pulls)
+            middle += pull * rowsOf(bone);
+        const auto& rows = rowsOf(place.Pulls.empty() ? 0 : place.Pulls[0].first);
+        const glm::vec3 lengths = glm::vec3(rows[0] * rows[0] + rows[1] * rows[1] + rows[2] * rows[2]); // Of the columns, squared
+        const float scale = std::sqrt(std::max({ lengths.x, lengths.y, lengths.z }));
+
+        const glm::vec3 way = middle - data.Eye;
+        // What is all around the camera, such as water or a glass house, is behind everything else.
+        if (data.View.IsPerspective() && glm::length(way) < place.Radius * scale)
+            return 1e12f * place.Radius * scale;
+        const float distance = glm::dot(way, data.Forward);
+        return hiddenSide ? std::nextafter(distance + place.Front * scale, INFINITY) : distance - place.Front * scale;
+    }
+
     void Renderer3D::DrawPart(MeshList& list, uint32_t subMesh, Material& material)
     {
         ++list.Meshes;
@@ -965,13 +1009,27 @@ namespace Pillar {
         const bool castsShadow = list.CastsShadow && pass != SeeThroughPass;
         if (!list.Visible && !castsShadow)
             return;
-        if (list.Bends)
-            list.Bent.push_back(static_cast<uint32_t>(list.Draws.size()));
-        const CullMode cull = look.TwoSided ? CullMode::None : list.Mirrored ? CullMode::Front : CullMode::Back;
-        list.Draws.push_back({ list.MeshData, &material, static_cast<uint16_t>(subMesh),
-                               static_cast<uint16_t>(pass * 8 + list.Bends * 4 + static_cast<uint32_t>(cull)), list.Visible, castsShadow });
-        list.Spheres.push_back(list.Sphere);
-        list.Records.push_back(list.Record);
+        const auto add = [&](CullMode cull) {
+            if (list.Bends)
+                list.Bent.push_back(static_cast<uint32_t>(list.Draws.size()));
+            list.Draws.push_back({ list.MeshData, &material, static_cast<uint16_t>(subMesh),
+                                   static_cast<uint16_t>(pass * 16 + IsLikeSkin(look) * 8 + list.Bends * 4 + static_cast<uint32_t>(cull)), list.Visible, castsShadow });
+            list.Spheres.push_back(list.Sphere);
+            list.Records.push_back(list.Record);
+        };
+        const CullMode front = list.Mirrored ? CullMode::Front : CullMode::Back;
+        if (pass != SeeThroughPass)
+        {
+            add(look.TwoSided ? CullMode::None : front);
+            return;
+        }
+        if (look.TwoSided) // The hidden side first, so that the side in front of it is blended over it.
+        {
+            list.Distances.push_back(GetSeeThroughDistance(Get(), list, subMesh, true));
+            add(list.Mirrored ? CullMode::Back : CullMode::Front);
+        }
+        list.Distances.push_back(GetSeeThroughDistance(Get(), list, subMesh, false));
+        add(front);
     }
 
     void Renderer3D::EndScene(CommandList& commands, Extent2D size)
@@ -1078,7 +1136,8 @@ namespace Pillar {
 
         auto& registry = AssetRegistry::Get();
         const MaterialData& look = material.m_Data;
-        const AssetID ids[Material::TextureCount] = { look.BaseColorTexture, look.MetallicRoughnessTexture, look.NormalTexture, look.EmissiveTexture };
+        const AssetID ids[Material::TextureCount] = { look.BaseColorTexture, look.MetallicRoughnessTexture, look.NormalTexture,
+                                                       look.EmissiveTexture, look.DetailNormalTexture };
         std::array<std::shared_ptr<Texture2D>, Material::TextureCount> textures;
         bool changed = !material.m_Textures;
         for (uint32_t i = 0; i < Material::TextureCount; ++i)

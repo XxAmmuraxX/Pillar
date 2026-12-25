@@ -411,10 +411,29 @@ const Pillar::AssetID id = assets.Add(Pillar::Material::Create(brick));
 | `Surface` | `Solid`, `Cutout` (each pixel is there or missing: leaves, fences) or `SeeThrough` (glass). `Solid` is the fastest |
 | `TwoSided` | Draws the back too. For leaves and cloth |
 | `NormalTexture`, `NormalStrength` | Fakes small bumps with light |
-| `MetallicRoughnessTexture` | Green multiplies `Roughness`, blue multiplies `Metallic`, as in glTF |
+| `DetailNormalTexture`, `DetailScale`, `DetailStrength` | A second normal map that repeats `DetailScale` times on top: pores, cloth, stone. Keeps large things sharp from close up |
+| `MetallicRoughnessTexture` | Green multiplies `Roughness`, blue multiplies `Metallic`, as in glTF. With `Translucency`, blue is how thin a place is instead |
+| `OcclusionStrength` | How much the red of that texture darkens creases. 0 ignores it |
+| `Translucency`, `TranslucencyColor`, `TranslucencyDepth`, `Thinness` | Light gets into the surface, as with skin, wax and leaves. See below |
 | `Emissive`, `EmissiveStrength`, `EmissiveTexture` | Light the surface gives off by itself. It doesn't light other objects |
 | `AlphaCutoff` | `Cutout` pixels with less alpha than this are missing |
+| `Glassy` | For `SeeThrough`. 0 fades everything with alpha. 1 keeps highlights strong and hides more at the edges, like glass and wet skin |
 | `TexCoordScale`, `TexCoordOffset` | Repeats and shifts all textures of the material |
+
+**Skin.** With `Translucency`, light spreads inside the surface. The edge between light and shadow gets soft, and light from behind shines through thin parts. On its way it fades, and what is left takes on `TranslucencyColor`. After `TranslucencyDepth` metres about a third is left: 0.02 suits people, and a giant of 17 metres needs about 0.4.
+
+How thin a place is comes from two sources. The sun's shadow map measures it, so fingers glow without any extra work. Lamps have no such map. For them, the blue of `MetallicRoughnessTexture` says it: **0 is thick, 1 is as thin as a membrane.** What light gets into is never metal, so blue is free for that. `Thinness` does the same for the whole thing, such as 1 for a leaf.
+
+| Texture | Red | Green | Blue |
+|---|---|---|---|
+| `MetallicRoughnessTexture` | Open to the light around it (with `OcclusionStrength`) | `Roughness` | `Metallic`, or how thin it is (with `Translucency`) |
+| `DetailNormalTexture` | Slope to the right | Slope up | Open, not deep in a pore |
+
+**Small bumps.** Import a detail map as `Data` in the `Smooth` style. Its red and green are those of a normal map. Its blue says how open a place is: 1 changes nothing, and less darkens pores. A texture imported as `NormalMap` works too, but has no blue.
+
+**See-through things** are drawn from far to near, part by part, by where their visible side is. A small see-through thing inside a large one is right, and so are both sides of a `TwoSided` glass. Something as large as a lake or a glass house around the camera counts as behind everything else.
+
+`OcclusionStrength`, `Translucency`, `Glassy` and the detail map use a longer shader. Materials without them cost what they always did.
 
 ### Renderer3D
 
@@ -2045,7 +2064,9 @@ Parts that are gone from the model keep their files, because a scene may still u
 
 Bones come along as ordinary objects, and meshes bend with them. A vertex can follow four bones, so of more only the strongest four stay. Motions get evenly spaced times, at least 30 in a second, and import measures how fast a character walks with each of them (`Motion::GetMoveSpeed`).
 
-Shape keys, vertex colours, cameras and ambient occlusion textures are left out, with a warning for each. Files that need Draco or meshopt compression are refused: export them without it. A model can only load files from its own folder.
+Occlusion is read if it is the red of the metallic-roughness texture, which is how most programs export it. `KHR_materials_diffuse_transmission` sets `Translucency` and its colour, and `KHR_materials_volume` sets its depth (`attenuationDistance`). Without a `thicknessFactor`, the thing is thin, as glTF says. For what glTF has no name for, a material's `extras` can hold the settings of a `.material.json` file, such as `"extras": { "translucency": 0.6, "translucencyColor": [1, 0.4, 0.25], "translucencyDepth": 0.4 }`. They win over the rest.
+
+Shape keys, vertex colours, cameras and other occlusion textures are left out, with a warning for each. Files that need Draco or meshopt compression are refused: export them without it. A model can only load files from its own folder.
 
 ### Mesh files
 

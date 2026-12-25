@@ -22,6 +22,15 @@ namespace {
         data.MetallicRoughnessTexture = Add("wood_mr.png", 2);
         data.NormalTexture = Add("wood_n.png", 3);
         data.NormalStrength = 1.5f;
+        data.OcclusionStrength = 0.35f;
+        data.DetailNormalTexture = Add("pores.png", 5);
+        data.DetailScale = 160.0f;
+        data.DetailStrength = 0.65f;
+        data.Translucency = 0.45f;
+        data.TranslucencyColor = { 0.9f, 0.3f, 0.15f };
+        data.TranslucencyDepth = 0.4f;
+        data.Thinness = 0.55f;
+        data.Glassy = 0.85f;
         data.Emissive = { 0.8f, 0.9f, 1.0f };
         data.EmissiveStrength = 4.0f;
         data.EmissiveTexture = Add("wood_e.png", 4);
@@ -43,6 +52,15 @@ namespace {
         EXPECT_EQ(loaded->MetallicRoughnessTexture, data.MetallicRoughnessTexture);
         EXPECT_EQ(loaded->NormalTexture, data.NormalTexture);
         EXPECT_EQ(loaded->NormalStrength, data.NormalStrength);
+        EXPECT_EQ(loaded->OcclusionStrength, data.OcclusionStrength);
+        EXPECT_EQ(loaded->DetailNormalTexture, data.DetailNormalTexture);
+        EXPECT_EQ(loaded->DetailScale, data.DetailScale);
+        EXPECT_EQ(loaded->DetailStrength, data.DetailStrength);
+        EXPECT_EQ(loaded->Translucency, data.Translucency);
+        EXPECT_EQ(loaded->TranslucencyColor, data.TranslucencyColor);
+        EXPECT_EQ(loaded->TranslucencyDepth, data.TranslucencyDepth);
+        EXPECT_EQ(loaded->Thinness, data.Thinness);
+        EXPECT_EQ(loaded->Glassy, data.Glassy);
         EXPECT_EQ(loaded->Emissive, data.Emissive);
         EXPECT_EQ(loaded->EmissiveStrength, data.EmissiveStrength);
         EXPECT_EQ(loaded->EmissiveTexture, data.EmissiveTexture);
@@ -66,6 +84,20 @@ namespace {
         EXPECT_EQ(loaded->Roughness, 0.25f);
         EXPECT_EQ(loaded->TexCoordScale, glm::vec2(2, 1));
         EXPECT_FALSE(loaded->BaseColorTexture);
+    }
+
+    TEST_F(MaterialFileTests, ATextCanChangeSomeSettings)
+    {
+        MaterialData data;
+        data.Metallic = 0.5f;
+        ReadMaterialSettings(R"({ "translucency": 0.7, "roughness": 0.2, "glassy": "very", "comment": [1, { "a": 2 }] })", data);
+        EXPECT_EQ(data.Translucency, 0.7f);
+        EXPECT_EQ(data.Roughness, 0.2f);
+        EXPECT_EQ(data.Metallic, 0.5f);
+        EXPECT_EQ(data.Glassy, 0.0f);
+        ReadMaterialSettings("not even { json", data);
+        ReadMaterialSettings("[]", data);
+        EXPECT_EQ(data.Translucency, 0.7f);
     }
 
     TEST_F(MaterialFileTests, RejectsOtherFiles)

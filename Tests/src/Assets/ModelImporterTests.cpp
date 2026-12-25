@@ -438,6 +438,47 @@ TEST_F(ModelImporterTests, TexturesKeepTheirFileAndUse)
     EXPECT_EQ(second.EmissiveImage, first.BaseColorImage) << "same image, same use";
 }
 
+// What makes skin look like skin
+TEST_F(ModelImporterTests, OcclusionTranslucencyAndExtraSettings)
+{
+    const std::string png = MakePng(1, 1, { 1, 2, 3, 255 });
+    GltfFile file;
+    file.Add("images", { { "bufferView", file.AddView(png.data(), png.size()) } });
+    file.Add("textures", { { "source", 0 } });
+    file.Add("textures", { { "source", 0 } }); // Another texture, but the same picture
+    file.Json["extensionsUsed"] = { "KHR_materials_diffuse_transmission", "KHR_materials_volume" };
+    file.Json["extensionsRequired"] = file.Json["extensionsUsed"];
+    file.Add("materials", { { "name", "skin" },
+                            { "pbrMetallicRoughness", { { "metallicRoughnessTexture", { { "index", 0 } } } } },
+                            { "occlusionTexture", { { "index", 1 }, { "strength", 0.75 } } },
+                            { "extensions", { { "KHR_materials_diffuse_transmission", { { "diffuseTransmissionFactor", 0.5 }, { "diffuseTransmissionColorFactor", { 1, 0.5, 0 } } } },
+                                              { "KHR_materials_volume", { { "attenuationDistance", 0.25 }, { "thicknessFactor", 1 } } } } } });
+    file.Add("materials", { { "name", "belly" }, { "alphaMode", "BLEND" },
+                            { "extras", { { "glassy", 0.9 }, { "translucency", 0.3 }, { "translucencyDepth", 0.6 }, { "note", "wet" } } } });
+    file.Add("materials", { { "name", "plain" } });
+    file.Add("materials", { { "name", "odd" }, { "extensions", { { "KHR_materials_diffuse_transmission", { { "diffuseTransmissionFactor", 1 }, { "diffuseTransmissionTexture", { { "index", 0 } } } } } } } });
+
+    const ImportedModel model = ImportGood(file);
+    const MaterialData &skin = model.Materials[0].Data, &belly = model.Materials[1].Data, &plain = model.Materials[2].Data;
+    EXPECT_EQ(skin.OcclusionStrength, 0.75f);
+    EXPECT_EQ(skin.Translucency, 0.5f);
+    ExpectNear(skin.TranslucencyColor, { 1, 0.7354f, 0 }, 0.001f);
+    EXPECT_EQ(skin.TranslucencyDepth, 0.25f);
+    EXPECT_EQ(skin.Thinness, 0.0f);
+    EXPECT_EQ(belly.Surface, MaterialSurface::SeeThrough);
+    EXPECT_EQ(belly.Glassy, 0.9f);
+    EXPECT_EQ(belly.Translucency, 0.3f);
+    EXPECT_EQ(belly.TranslucencyDepth, 0.6f);
+    EXPECT_EQ(belly.OcclusionStrength, 0.0f);
+    EXPECT_EQ(plain.OcclusionStrength, 0.0f);
+    EXPECT_EQ(plain.Translucency, 0.0f);
+    EXPECT_EQ(plain.Glassy, 0.0f);
+    EXPECT_EQ(model.Materials[3].Data.Translucency, 1.0f);
+    EXPECT_EQ(model.Materials[3].Data.Thinness, 1.0f); // A thing without a thickness is like paper.
+    ASSERT_EQ(model.Warnings.size(), 1u);
+    EXPECT_TRUE(HasWarning(model, "Textures of KHR_materials_diffuse_transmission are not supported and are left out: 'odd'"));
+}
+
 TEST_F(ModelImporterTests, TextureTransformsFollowTheFlip)
 {
     const std::string png = MakePng(1, 1, { 1, 2, 3, 255 });
@@ -521,7 +562,7 @@ TEST_F(ModelImporterTests, WhatIsLeftOutIsReported)
     EXPECT_EQ(model.Materials[0].NormalImage, -1);
 
     const char* expected[] = {
-        "Ambient occlusion textures are not supported and are left out: 'm'",
+        "Ambient occlusion is only read from the red of the metallic-roughness texture. Other textures for it are left out: 'm'",
         "Animations that move no nodes are left out: 'Motion'", "Cameras are not imported",
         "Extra sets of texture coordinates are left out: 'busy'",
         "Meshes without usable triangles are left out: 'dots', 'z1', 'z2' and 2 more",

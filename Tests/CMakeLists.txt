@@ -94,7 +94,9 @@ add_executable(PillarTests
     src/Renderer/AttachmentTests.cpp
     src/Renderer/Renderer3DTests.cpp
     src/Renderer/LampTests.cpp
+    src/Renderer/SkinLightTests.cpp
     src/Renderer/SunShadowTests.cpp
+    src/Renderer/MeshSpeed.cpp
     src/Renderer/DrawOrderTests.cpp
     src/Renderer/SceneRendererTests.cpp
     src/Renderer/PixelReadbackTests.cpp

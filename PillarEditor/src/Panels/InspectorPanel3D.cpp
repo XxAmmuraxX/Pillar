@@ -406,6 +406,11 @@ namespace PillarEditor {
             Label("Cut at alpha", "Pixels with less alpha than this are missing");
             done(ImGui::SliderFloat("##AlphaCutoff", &data.AlphaCutoff, 0.0f, 1.0f, "%.2f"));
         }
+        if (data.Surface == Pillar::MaterialSurface::SeeThrough)
+        {
+            Label("Glassy", "0 fades everything with alpha, like paint on a window.\n1 is like glass, water or wet skin: highlights stay strong,\nand edges hide more of what is behind them.");
+            done(ImGui::SliderFloat("##Glassy", &data.Glassy, 0.0f, 1.0f, "%.2f"));
+        }
         combo("Light", "##Shading", data.Shading, "Lit\0Unlit\0", "Unlit shows the colour whatever the light");
         Label("Two-sided", "Also draw the back of each triangle, such as for leaves and flags");
         if (ImGui::Checkbox("##TwoSided", &data.TwoSided))
@@ -417,6 +422,31 @@ namespace PillarEditor {
             texture("Bumps", "##Normal", data.NormalTexture, "A normal map: fakes small bumps with light");
             Label("Bump strength");
             done(ImGui::DragFloat("##NormalStrength", &data.NormalStrength, 0.01f, 0.0f, 5.0f, "%.2f"));
+            texture("Small bumps", "##DetailNormal", data.DetailNormalTexture,
+                    "A second normal map that repeats many times on top: pores, cloth, stone.\nIts blue darkens pores if the picture is imported as Data.");
+            if (data.DetailNormalTexture)
+            {
+                Label("Small bumps repeat", "How often they repeat while the other pictures do so once");
+                done(ImGui::DragFloat("##DetailScale", &data.DetailScale, 0.2f, 0.1f, 10000.0f, "%.1f"));
+                Label("Small bump strength");
+                done(ImGui::DragFloat("##DetailStrength", &data.DetailStrength, 0.01f, 0.0f, 5.0f, "%.2f"));
+            }
+            if (data.MetallicRoughnessTexture)
+            {
+                Label("Dark creases", "How much the red of \"Metal and rough\" keeps light out of folds.\nLeave it at 0 if the picture has nothing there.");
+                done(ImGui::SliderFloat("##OcclusionStrength", &data.OcclusionStrength, 0.0f, 1.0f, "%.2f"));
+            }
+            Label("Light gets in", "For skin, wax and leaves: shadows get soft edges, and light shines\nthrough thin parts. There is no metal then. The blue of \"Metal and rough\"\nsays how thin a place is instead: 0 is thick, 1 is thin.");
+            done(ImGui::SliderFloat("##Translucency", &data.Translucency, 0.0f, 1.0f, "%.2f"));
+            if (data.Translucency > 0.0f)
+            {
+                Label("Colour inside", "What is left of white light on its way through");
+                done(ImGui::ColorEdit3("##TranslucencyColor", &data.TranslucencyColor.x));
+                Label("How deep", "How far light gets, in metres. Around 0.02 for people, more for giants.");
+                done(ImGui::DragFloat("##TranslucencyDepth", &data.TranslucencyDepth, 0.002f, 0.001f, 10.0f, "%.3f"));
+                Label("How thin", "Of the whole thing: 0 is thick, 1 is a leaf. The picture can make places thinner.");
+                done(ImGui::SliderFloat("##Thinness", &data.Thinness, 0.0f, 1.0f, "%.2f"));
+            }
             Label("Glow", "Light the surface gives off by itself");
             done(ImGui::ColorEdit3("##Emissive", &data.Emissive.x));
             Label("Glow strength");
