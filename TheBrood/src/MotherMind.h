@@ -104,6 +104,7 @@ private:
 	float m_Sleep = 0.0f; // 0 is awake, 1 fast asleep
 	Anchors m_Anchors;
 	bool m_Hangs = false; // Enough of her limbs have a hold, so she can let herself down.
+	bool PullsUp() const { return m_Hangs && m_Mode != MotherMode::Birth; } // Before she lets go of the roofs and walks on
 
 	std::optional<glm::vec3> m_Goal;
 	glm::vec3 m_Facing{ 0.0f };

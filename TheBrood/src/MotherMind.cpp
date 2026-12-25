@@ -160,7 +160,9 @@ void MotherMind::Update(float dt)
 void MotherMind::HoldOn()
 {
 	const bool looksIn = m_Mode == MotherMode::Investigate && ((m_Close && !m_Close->IsSomebody && m_CloseTime > 0.0f) || m_Reaching);
-	if (m_Mode == MotherMode::Birth && m_IsThere && m_ModeTime > 0.4f)
+	if (PullsUp() && (m_Body->Walk().Height > 0.8f || m_ModeTime > 5.0f))
+		m_Hangs = false;
+	if ((m_Mode == MotherMode::Birth && m_IsThere && m_ModeTime > 0.4f) || m_Hangs)
 		m_Anchors.HangBetweenRoofs();
 	else if (looksIn)
 	{
@@ -170,9 +172,7 @@ void MotherMind::HoldOn()
 	else
 		m_Anchors.LetGo();
 	m_Anchors.Update();
-	if (m_Mode != MotherMode::Birth)
-		m_Hangs = false;
-	else if (m_ModeTime > 1.5f && !m_Anchors.IsLooking() && (m_Anchors.GetWanted() < 5 || m_Anchors.GetHeld() + 1 >= m_Anchors.GetWanted()))
+	if (m_Mode == MotherMode::Birth && m_ModeTime > 1.5f && !m_Anchors.IsLooking() && (m_Anchors.GetWanted() < 5 || m_Anchors.GetHeld() + 1 >= m_Anchors.GetWanted()))
 		m_Hangs = true; // If there is nothing to hold on to, she kneels down.
 }
 
@@ -229,6 +229,8 @@ void MotherMind::UpdateGait(float dt)
 	}
 	else if (m_Reaching)
 		height = std::clamp((m_Reaching->At.Place.y + 3.4f) / 14.0f, 0.48f, height);
+	if (PullsUp())
+		height = 0.88f;
 	// She keeps her belly out of roofs by herself. Only when she rests does she lay it down on one.
 	walk.Clearance = MotherBody::BellyDepth - (m_Mode == MotherMode::Rest ? 0.6f : 0.0f);
 	// Twenty tons don't get up in a second, unless there is something to hunt.
@@ -248,7 +250,7 @@ void MotherMind::UpdateWay(float dt)
 {
 	const glm::vec3 place = m_Body->GetPlace();
 	float speed = 0.0f;
-	if (m_Goal)
+	if (m_Goal && !m_Hangs)
 	{
 		glm::vec3 way = *m_Goal - place;
 		way.y = 0.0f;
