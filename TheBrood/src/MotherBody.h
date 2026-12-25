@@ -21,7 +21,8 @@ public:
 	void SetGiantSteps(float seconds, float height) const;
 	static const std::vector<std::string>& GetArmNames();
 
-	static constexpr float BellyDepth = 5.2f; // How far her belly hangs below her middle
+	static constexpr float BellyDepth = 5.2f;   // How far her belly hangs below her middle
+	static constexpr float BuiltHeight = 12.4f; // Of her middle, when CreatureComponent::Height is 1
 
 	float YoungRestless = 1.0f;  // How much the young move
 

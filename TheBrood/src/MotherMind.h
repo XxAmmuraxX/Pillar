@@ -67,6 +67,8 @@ private:
 	};
 	static const Gait& GetGait(MotherMode mode);
 	void UpdateGait(float dt);
+	// How high her body has to be to carry her belly over what lies below her and ahead of her, seen from her feet
+	float FindClearHeight() const;
 	void UpdateWay(float dt);
 	void UpdateEyes(float dt);
 	void UpdateHands(float dt);
@@ -76,6 +78,7 @@ private:
 	MotherMode m_Mode = MotherMode::Walk;
 	Gait m_Now{};
 	float m_Speed = 0.0f;
+	glm::vec3 m_Course{ 0.0f }; // Which way she goes, in metres per second
 
 	std::optional<glm::vec3> m_Goal;
 	glm::vec3 m_Facing{ 0.0f };
