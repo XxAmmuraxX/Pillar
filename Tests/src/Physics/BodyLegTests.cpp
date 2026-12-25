@@ -183,6 +183,117 @@ namespace {
 		EXPECT_LT(ankles, 0.02f);
 	}
 
+	// The wrist of a huge hand is far behind the place where it stands. The leg only has to reach the wrist.
+	TEST_F(BodyLegTests, AStiffFootFindsTheGroundAgain)
+	{
+		MakeFloor();
+		BigBody big = BigBody::Make(*Level, glm::vec3(0.0f));
+		Entity hand = big.Feet[0], wrist = hand.GetParent();
+		const glm::vec3 ahead = Level->GetWorldPosition(hand) + glm::vec3(0.0f, 0.0f, -3.0f);
+		hand.GetComponent<TransformComponent>().Position = glm::vec3(glm::inverse(Level->ComputeWorldTransform(wrist)) * glm::vec4(ahead, 1.0f));
+		Play(1.0f);
+		ASSERT_EQ(Creatures.GetState(big.Body).Planted, 8u);
+
+		// Something lifts it up and puts it down again.
+		const float height = Place(big.Body).y;
+		const auto carry = [&](float from, float to, float seconds)
+		{
+			for (int i = 1, count = static_cast<int>(seconds * 60.0f); i <= count; ++i)
+			{
+				BodyPose pose = Physics.GetPose(big.Body);
+				pose.Position.y = height + glm::mix(from, to, i / static_cast<float>(count));
+				Physics.SetPose(big.Body, pose);
+				Physics.SetLinearVelocity(big.Body, glm::vec3(0.0f));
+				Physics.SetAngularVelocity(big.Body, glm::vec3(0.0f));
+				Advance();
+			}
+		};
+		carry(0.0f, 9.0f, 1.5f);
+		EXPECT_EQ(Creatures.GetState(big.Body).Planted, 0u);
+		carry(9.0f, 0.0f, 1.5f);
+		Play(3.0f);
+		EXPECT_EQ(Creatures.GetState(big.Body).Planted, 8u);
+		EXPECT_TRUE(Creatures.IsPlanted(hand));
+		EXPECT_NEAR(Place(big.Body).y, height, 0.1f);
+
+		// And it goes on stepping with it.
+		big.Body.GetComponent<CreatureComponent>().Move = { 0.0f, 0.0f, -1.0f };
+		int steps = 0;
+		float stands = 0.0f;
+		for (int i = 0; i < 900; ++i)
+		{
+			const bool was = Creatures.IsPlanted(hand);
+			Advance();
+			steps += was && !Creatures.IsPlanted(hand);
+			stands += Creatures.IsPlanted(hand) ? 1.0f / 900.0f : 0.0f;
+		}
+		EXPECT_GE(steps, 3);
+		EXPECT_GT(stands, 0.45f);
+	}
+
+	// A leg that is built nearly straight can't reach the places that it would like to step on.
+	TEST_F(BodyLegTests, AStraightLegTakesTheClosestPlace)
+	{
+		MakeFloor();
+		// How long each foot stands on the ground while it walks, as a share
+		const auto walk = [&](BigBody& big)
+		{
+			Play(2.0f);
+			big.Body.GetComponent<CreatureComponent>().Move = { 0.0f, 0.0f, -1.0f };
+			std::array<float, 8> stands{};
+			for (int i = 0; i < 1200; ++i)
+			{
+				Advance();
+				for (int leg = 0; leg < 8; ++leg)
+					stands[leg] += Creatures.IsPlanted(big.Feet[leg]) ? 1.0f / 1200.0f : 0.0f;
+			}
+			EXPECT_NEAR(Place(big.Body).y, 12.0f, 0.8f);
+			Level->DestroyEntity(big.Body);
+			return stands;
+		};
+		BigBody usual = BigBody::Make(*Level, glm::vec3(0.0f));
+		const std::array<float, 8> before = walk(usual);
+
+		// Put the joints of the huge front leg on one line from the hip to the ankle.
+		BigBody big = BigBody::Make(*Level, glm::vec3(0.0f));
+		Entity hand = big.Feet[0];
+		std::vector<Entity> parts;
+		for (Entity part = hand.GetParent(); parts.size() < 5; part = part.GetParent())
+			parts.insert(parts.begin(), part);
+		std::vector<TransformComponent> seen;
+		for (Entity part : parts)
+			seen.push_back(Seen(part));
+		const TransformComponent sole = Seen(hand);
+		float length = 0.0f, gone = 0.0f;
+		for (size_t i = 1; i < parts.size(); ++i)
+			length += glm::distance(seen[i].Position, seen[i - 1].Position);
+		const glm::vec3 hip = seen[0].Position, way = glm::normalize(seen.back().Position - hip);
+		const float stretched = glm::distance(seen.back().Position, hip) * 1.002f;
+		std::vector<glm::vec3> places{ hip };
+		for (size_t i = 1; i < parts.size(); ++i)
+		{
+			gone += glm::distance(seen[i].Position, seen[i - 1].Position);
+			places.push_back(hip + way * (stretched * gone / length) + glm::vec3(0.0f, i + 1 < parts.size() ? 0.3f : 0.0f, 0.0f));
+		}
+		const auto put = [&](Entity entity, TransformComponent there)
+		{
+			auto& transform = entity.GetComponent<TransformComponent>();
+			const glm::vec3 scale = transform.Scale;
+			transform.SetFromMatrix(glm::inverse(Level->ComputeWorldTransform(entity.GetParent())) * there.GetTransform());
+			transform.Scale = scale;
+		};
+		for (size_t i = 0; i < parts.size(); ++i)
+		{
+			seen[i].Position = places[i];
+			seen[i].Scale = glm::vec3(1.0f);
+			put(parts[i], seen[i]);
+		}
+		put(hand, sole);
+		const std::array<float, 8> stands = walk(big);
+		for (int leg = 0; leg < 8; ++leg)
+			EXPECT_GT(stands[leg], before[leg] * 0.75f) << leg << " stood for " << before[leg] << " of the time before";
+	}
+
 	TEST_F(BodyLegTests, ToesBendToTheGround)
 	{
 		MakeFloor();

@@ -92,6 +92,7 @@ namespace Pillar {
 			const glm::vec3 end = leg.Home - ToPlan(leg.Sole * scale); // Of what bends. The rest of the foot stays stiff.
 			const float drop = std::min(std::abs(leg.Hip.z - end.z), leg.Length * 0.9f);
 			const float reach = std::sqrt(std::max(0.95f * 0.95f * leg.Length * leg.Length - drop * drop, 0.0f)) - glm::distance(glm::vec2(end), glm::vec2(leg.Hip));
+			leg.IsStretched = reach < 0.0f;
 			m_HalfStride = std::min(m_HalfStride, std::max(reach, 0.12f * leg.Length));
 			m_Length += leg.Length;
 			m_Stand -= leg.Home.z;

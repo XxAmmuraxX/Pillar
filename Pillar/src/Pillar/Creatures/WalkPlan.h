@@ -34,6 +34,7 @@ namespace Pillar {
 			float Rhythm = 0.0f, SlowRhythm = 0.0f; // Running, and at a stroll
 			glm::vec3 Home{ 0.0f }, Hip{ 0.0f };    // Where the foot belongs, and where the leg begins
 			float Length = 1.0f;
+			bool IsStretched = false; // It is so straight that its foot can't even get to its home while the body stands upright.
 
 			glm::vec3 GetFoot() const { return Solver.GetFoot() + Sole; } // Where it touches the ground, as it was built
 		};

@@ -196,6 +196,7 @@ namespace Pillar {
 		Hold Look(Creature& creature, const CreatureComponent& settings, const Frame& frame, const Leg& leg, const glm::vec3& spot, const glm::vec3& hip, const glm::vec3& way);
 		Hold LookOnce(Creature& creature, const CreatureComponent& settings, const Frame& frame, const Leg& leg, const glm::vec3& spot, const glm::vec3& hip);
 		RaycastHit Cast(Creature& creature, const CreatureComponent& settings, const glm::vec3& from, const glm::vec3& to) const;
+		glm::vec3 AnkleAbove(const Creature& creature, const Frame& frame, const Leg& leg) const;
 		void FitSole(Creature& creature, const CreatureComponent& settings, const Frame& frame, Leg& leg, float turned) const;
 		void SwingSole(Creature& creature, Leg& leg, float lift) const;
 
@@ -564,6 +565,13 @@ namespace Pillar {
 		return {};
 	}
 
+	// From the place where a foot stands to its ankle. A leg only has to reach that. It can be far above and behind
+	// the sole of a stiff foot, and is the same place for all others.
+	glm::vec3 CreatureSystem::World::AnkleAbove(const Creature& creature, const Frame& frame, const Leg& leg) const
+	{
+		return leg.Sole >= 0 ? frame.Pose.Position - frame.ToWorld(creature.Plan.ToPlan(creature.Plan.Legs[leg.Number].Sole * creature.Scale)) : glm::vec3(0.0f);
+	}
+
 	// The first look is nearly always good enough. If not, a few places around it are compared.
 	Hold CreatureSystem::World::Look(Creature& creature, const CreatureComponent& settings, const Frame& frame, const Leg& leg, const glm::vec3& spot, const glm::vec3& hip, const glm::vec3& way)
 	{
@@ -572,8 +580,7 @@ namespace Pillar {
 		if (creature.Plan.Kind == Kind::Above || !Physics)
 			return { true, level + frame.Up * (creature.Plan.Kind == Kind::Above ? glm::dot(frame.Pose.Position, frame.Up) : usual), frame.Up, entt::null };
 
-		// The leg only has to reach the ankle of a stiff foot.
-		const glm::vec3 raise = leg.Sole >= 0 ? frame.Pose.Position - frame.ToWorld(creature.Plan.ToPlan(creature.Plan.Legs[leg.Number].Sole * creature.Scale)) : glm::vec3(0.0f);
+		const glm::vec3 raise = AnkleAbove(creature, frame, leg);
 		// 0 is perfect. From 1 on it can't be used.
 		const auto judge = [&](const Hold& hold, const glm::vec3& wanted)
 		{
@@ -626,7 +633,19 @@ namespace Pillar {
 			if (cost < 0.2f)
 				break;
 		}
-		return cost < 1.0f ? best : Hold();
+		if (cost < 1.0f)
+			return best;
+		if (creature.Plan.Legs[leg.Number].IsStretched)
+		{
+			// All of these are too far away for a leg that is built this straight. It takes the closest place that it can reach.
+			const glm::vec3 below = hip - raise, out = frame.Level(spot - below);
+			const float drop = glm::dot(below, frame.Up) - (best.IsThere ? glm::dot(best.Point, frame.Up) : usual);
+			const float most = std::sqrt(std::max(0.95f * 0.95f * leg.Length * leg.Length - drop * drop, 0.0f)), away = glm::length(out);
+			const Hold hold = LookOnce(creature, settings, frame, leg, below + (away > most ? out * (most / away) : out), hip);
+			if (judge(hold, spot) < 1.0f)
+				return hold;
+		}
+		return {};
 	}
 
 	// ------------------------------------------------------------------
@@ -998,7 +1017,7 @@ namespace Pillar {
 				// It hangs down, and grabs the first ground that comes within reach.
 				const glm::vec3 hip = frame.ToWorld(leg.Hip), home = frame.ToWorld(leg.Home);
 				const Hold hold = Look(creature, settings, frame, leg, home, hip, way);
-				if (hold.IsThere && glm::distance(hold.Point, hip) < leg.Length)
+				if (hold.IsThere && glm::distance(hold.Point + AnkleAbove(creature, frame, leg), hip) < leg.Length)
 				{
 					inTheAir -= leg.Share;
 					send(leg, creature.Plan.GetStepTime() * 0.4f);
