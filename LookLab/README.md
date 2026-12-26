@@ -93,6 +93,7 @@ The lab reads `LookLab/do.json` as soon as somebody writes it. Everything in it 
 |---|---|
 | `place`, `view`, `eye`, `target` | Where to look from |
 | `usual`, `look` | Back to how the place is saved, or to one of its other looks, such as `"Night"` |
+| `beforeLook` | The same for *before* |
 | `beforeIsNow` | What was *now* becomes *before*. Happens first |
 | `before`, `now` | What changes. The names are those in `src/Look.cpp` |
 | `show` | `"now"`, `"before"` or `"both"` |

@@ -273,10 +273,14 @@ void Lab::Do(const json& order)
 		m_Before = m_Now, m_Photo.reset();
 	if (order.value("usual", false))
 		m_Now = m_Before = m_Place->Usual;
-	if (const std::string name = order.value("look", std::string()); !name.empty()) // One with a name, from the file of the place
-		for (const auto& [other, look] : m_Place->Looks)
-			if (other == name)
-				m_Now = look;
+	const auto take = [&](const char* key, Look& target) { // One with a name, from the file of the place
+		if (const std::string name = order.value(key, std::string()); !name.empty())
+			for (const auto& [other, look] : m_Place->Looks)
+				if (other == name)
+					target = look;
+	};
+	take("look", m_Now);
+	take("beforeLook", m_Before);
 	FromJson(order.value("before", json::object()), m_Before);
 	FromJson(order.value("now", json::object()), m_Now);
 	if (order.contains("show"))
