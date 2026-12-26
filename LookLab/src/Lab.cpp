@@ -34,6 +34,34 @@ namespace {
 		return error ? std::filesystem::file_time_type{} : time;
 	}
 
+	json ToJson(const LightXray& xray)
+	{
+		return { { "shows", static_cast<int>(xray.Shows) }, { "whiteWalls", xray.WhiteWalls }, { "lamps", xray.Lamps }, { "rays", xray.Rays }, { "raysPerLamp", xray.RaysPerLamp },
+			     { "rayBounces", xray.RayBounces }, { "spot", xray.Spot }, { "spotEye", { xray.SpotEye.x, xray.SpotEye.y, xray.SpotEye.z } }, { "spotWay", { xray.SpotWay.x, xray.SpotWay.y, xray.SpotWay.z } },
+			     { "points", xray.Points }, { "box", xray.Box }, { "pointRays", xray.PointRays }, { "dims", xray.Dims }, { "throughWalls", xray.ThroughWalls } };
+	}
+	// What isn't there stays.
+	void FromJson(const json& from, LightXray& xray)
+	{
+		if (!from.is_object())
+			return;
+		xray.Shows = static_cast<LightXray::Light>(std::clamp(from.value("shows", static_cast<int>(xray.Shows)), 0, 2));
+		xray.WhiteWalls = from.value("whiteWalls", xray.WhiteWalls);
+		xray.Lamps = from.value("lamps", xray.Lamps);
+		xray.Rays = from.value("rays", xray.Rays);
+		xray.RaysPerLamp = std::clamp(from.value("raysPerLamp", xray.RaysPerLamp), 1u, 256u);
+		xray.RayBounces = std::min(from.value("rayBounces", xray.RayBounces), 4u);
+		xray.Spot = from.value("spot", xray.Spot);
+		xray.Points = from.value("points", xray.Points);
+		xray.Box = from.value("box", xray.Box);
+		xray.PointRays = from.value("pointRays", xray.PointRays);
+		xray.Dims = from.value("dims", xray.Dims);
+		xray.ThroughWalls = from.value("throughWalls", xray.ThroughWalls);
+		for (auto [key, place] : { std::pair("spotEye", &xray.SpotEye), std::pair("spotWay", &xray.SpotWay) })
+			if (const auto found = from.find(key); found != from.end() && found->is_array() && found->size() == 3)
+				*place = { (*found)[0], (*found)[1], (*found)[2] };
+	}
+
 	const char* GetName(Lab::Shows shows) { return shows == Lab::Shows::Now ? "now" : shows == Lab::Shows::Before ? "before" : "both"; }
 	Lab::Shows GetShows(const std::string& name) { return name == "before" ? Lab::Shows::Before : name == "both" ? Lab::Shows::Both : Lab::Shows::Now; }
 
@@ -208,7 +236,7 @@ void Lab::GoTo(size_t view)
 	m_You.SetFlying(true);
 	m_You.PutAt(one.Eye, one.Target);
 	m_You.FieldOfView = one.FieldOfView;
-	m_NowWatcher.Sees = m_BeforeWatcher.Sees = false; // As if you had been there for a while.
+	m_NowWatcher.Sees = m_BeforeWatcher.Sees = m_NowWatcher.KnowsLight = m_BeforeWatcher.KnowsLight = false; // As if you had been there for a while.
 }
 
 void Lab::Reset(bool everyPlace)
@@ -290,6 +318,12 @@ void Lab::Do(const json& order)
 	m_Difference = order.value("difference", 0.0f);
 	m_IsStill = order.value("still", m_IsStill);
 	m_Things->FromJson(order.value("things", json::array()));
+	if (const auto xray = order.find("xray"); xray != order.end())
+	{
+		m_Xray = LightXray();
+		FromJson(*xray, m_Xray);
+		m_HoldsSpot = xray->contains("spotEye");
+	}
 	if (order.contains("fly"))
 		m_You.SetFlying(order["fly"].get<bool>());
 	m_Message = order.value("say", std::string());
@@ -356,6 +390,20 @@ void Lab::Render(const Look& look, Watcher& watcher, const SceneView& view, cons
 		watcher.Sees = true;
 		eye.Adapts = &watcher.Eye;
 	}
+	if (look.Bounces)
+	{
+		if (!watcher.KnowsLight)
+			watcher.Bounces.Forget();
+		BounceLight::Settings& bounces = watcher.Bounces.Use;
+		bounces.Strength = look.BounceStrength;
+		bounces.Flat = look.BounceFlat;
+		bounces.Spacing = look.BounceSpacing;
+		bounces.Rays = static_cast<uint32_t>(look.BounceRays + 0.5f);
+		eye.Bounces = &watcher.Bounces;
+	}
+	watcher.KnowsLight = look.Bounces;
+	if (!m_HidesXray)
+		eye.Xray = m_Xray;
 	m_Place->Apply(look, *m_Stage);
 	m_Stage->Effects.Output = output;
 	m_Stage->Effects.Render(m_Stage->Level, eye, glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
@@ -370,7 +418,8 @@ void Lab::Compose(const SceneView& view, const std::shared_ptr<Framebuffer>& out
 	{
 		const bool isNow = m_Shows == Shows::Now;
 		Render(isNow ? m_Now : m_Before, isNow ? m_NowWatcher : m_BeforeWatcher, view, output);
-		(isNow ? m_BeforeWatcher : m_NowWatcher).Sees = false;
+		Watcher& other = isNow ? m_BeforeWatcher : m_NowWatcher;
+		other.Sees = other.KnowsLight = false;
 		return;
 	}
 	const uint32_t width = output ? output->GetWidth() : Renderer::GetFrameWidth(), height = output ? output->GetHeight() : Renderer::GetFrameHeight();
@@ -413,6 +462,10 @@ void Lab::HandleKeys()
 	}
 	if (pressed(PIL_KEY_C))
 		NextBulbShadows();
+	if (pressed(PIL_KEY_L))
+		SwitchXray();
+	if (pressed(PIL_KEY_K))
+		m_HoldsSpot = !m_HoldsSpot;
 	if (pressed(PIL_KEY_T))
 		m_Now.LampGroups["torch"].On = !m_Now.LampGroups["torch"].On;
 	if (pressed(PIL_KEY_F))
@@ -484,6 +537,7 @@ void Lab::Update(float dt)
 
 	HandleKeys();
 	NextPicture();
+	m_Xray.Time += dt;
 	if (m_Tour)
 		Tour(dt);
 	else
@@ -520,7 +574,11 @@ void Lab::Draw()
 		const Job job = m_Jobs.front();
 		m_Jobs.pop_front();
 		Prepare(m_Large, 1920, 1080);
-		Compose(GetView(16.0f / 9.0f, m_Now), m_Large);
+		const SceneView view = GetView(16.0f / 9.0f, m_Now);
+		m_HidesXray = !m_ClosesAfterJobs; // These are for comparing how it looks.
+		PointXray(view);
+		Compose(view, m_Large);
+		m_HidesXray = false;
 		m_Pictures.Take(*m_Large, job.File);
 		PIL_INFO("{}: {} parts, {} lamps, {} with shadows, {} shadow pictures, {} drawn, {} draw calls for those, {:.2f} ms on the graphics card, brightness {:.4f}", job.File.filename().u8string(), m_Drawn.Meshes,
 			m_Drawn.Lamps, m_Drawn.LampShadows, m_Drawn.LampMaps, m_Drawn.LampMapsDrawn, m_Drawn.ShadowDrawCalls, Renderer::GetStats().GpuMs, m_NowWatcher.Eye.GetBrightness());
@@ -543,7 +601,45 @@ void Lab::Draw()
 	const uint32_t width = Renderer::GetFrameWidth(), height = Renderer::GetFrameHeight();
 	if (width == 0 || height == 0)
 		return;
-	Compose(GetView(static_cast<float>(width) / static_cast<float>(height), m_Now), nullptr);
+	const SceneView view = GetView(static_cast<float>(width) / static_cast<float>(height), m_Now);
+	PointXray(view);
+	Compose(view, nullptr);
+}
+
+bool Lab::IsXrayOn() const { return m_Xray.Draws() || m_Xray.Shows != LightXray::Light::All || m_Xray.WhiteWalls; }
+
+void Lab::SwitchXray()
+{
+	if (IsXrayOn())
+	{
+		m_LastXray = m_Xray;
+		m_Xray.Lamps = m_Xray.Rays = m_Xray.Spot = m_Xray.Points = m_Xray.PointRays = m_Xray.WhiteWalls = false;
+		m_Xray.Shows = LightXray::Light::All;
+	}
+	else if (m_LastXray.Draws() || m_LastXray.Shows != LightXray::Light::All || m_LastXray.WhiteWalls)
+		m_Xray = m_LastXray;
+	else
+		m_Xray.Lamps = m_Xray.Rays = true;
+}
+
+void Lab::PointXray(const SceneView& view)
+{
+	if (m_HoldsSpot)
+		return;
+	glm::vec2 place(0.0f);
+	const ImGuiViewport* window = ImGui::GetMainViewport();
+	const ImGuiIO& mouse = ImGui::GetIO();
+	if (!m_You.HasMouse() && m_Jobs.empty() && !m_ClosesAfterJobs)
+	{
+		if (mouse.WantCaptureMouse) // While something in the panel is clicked, it stays where it was.
+			return;
+		place = { (mouse.MousePos.x - window->Pos.x) / std::max(window->Size.x, 1.0f) * 2.0f - 1.0f, 1.0f - (mouse.MousePos.y - window->Pos.y) / std::max(window->Size.y, 1.0f) * 2.0f };
+		if (glm::any(glm::greaterThan(glm::abs(place), glm::vec2(1.0f))))
+			place = glm::vec2(0.0f);
+	}
+	const glm::vec3 way(place.x / view.Projection[0][0], place.y / view.Projection[1][1], -1.0f);
+	m_Xray.SpotEye = m_You.GetEye();
+	m_Xray.SpotWay = glm::normalize(glm::transpose(glm::mat3(view.View)) * way);
 }
 
 // The same way through all views, for a film or for a first look
@@ -731,6 +827,8 @@ json Lab::GetSession() const
 	session["line"] = m_Line;
 	session["panel"] = m_ShowsPanel;
 	session["still"] = m_IsStill;
+	session["xray"] = ToJson(m_Xray);
+	session["holdsSpot"] = m_HoldsSpot;
 	if (m_Now.Adapts)
 		session["brightnessOfWhatYouSee"] = m_NowWatcher.Eye.GetBrightness();
 	session["now"] = ToJson(m_Now);
@@ -761,6 +859,9 @@ bool Lab::LoadSession(const json& session)
 	m_Line = session.value("line", 0.5f);
 	m_ShowsPanel = session.value("panel", true);
 	m_IsStill = session.value("still", false);
+	m_Xray = LightXray();
+	FromJson(session.value("xray", json::object()), m_Xray);
+	m_HoldsSpot = session.value("holdsSpot", false);
 	m_View = static_cast<size_t>(std::max(session.value("view", 1), 1)) - 1;
 	const json eye = session["eye"];
 	m_You.PutAt({ eye[0].get<float>(), eye[1].get<float>(), eye[2].get<float>() }, session.value("yaw", 0.0f), session.value("pitch", 0.0f));

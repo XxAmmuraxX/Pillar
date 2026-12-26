@@ -69,6 +69,38 @@ At the top of the panel, under *Eye*:
 
 *Before* and *now* each have eyes of their own. After a jump to another view they have been there for a while already.
 
+## Light that bounces off walls
+
+The buttons *Off* and *On* are under *Compare*, and the sliders under *Light that bounces*. This needs Vulkan. Small measuring
+points all around you catch the light with rays, and every surface asks those next to it.
+
+| Slider | |
+|---|---|
+| How much | 1 is as much as there really would be. The hallway has 0.5, so that it stays gloomy |
+| Flat light on top | Without bouncing, every corner gets the same flat light. With it, that light stands for the sky and only gets to where one can see the sky from. This much of it comes on top everywhere, as before |
+| Points are apart | Closer together shows smaller things |
+| Rays for each point | More is smoother |
+
+What glows gives light, too. Where a place has a lamp for it already, such as the one inside of a bulb, the glow gives none, or it
+would count twice.
+
+## Light X-ray
+
+It shows how light gets to where it is. **L** switches it on and off, and its buttons are in the panel above *Compare*.
+
+| Button | |
+|---|---|
+| Lamps | A ball where each lamp is, and lines around all that it can reach |
+| Rays | Light on its way. It leaves the lamps, bounces off things and takes their colours with it |
+| This spot | Where the spot under the mouse gets its light from. A line in the colour of the light: this lamp reaches it. Red and in pieces: something is in the way. Light blue: the measuring points that it asks |
+| Points | The measuring points. Each ball shows how much light comes to it from each side |
+| Rays of a point | Everything that the most important one for this spot looks at |
+| Only straight, Only bounced | Leaves out the other half of the light |
+| White walls | Paints everything white, so that one only sees the light |
+
+**K** holds the spot, so that you can walk around it and look at its rays from the side. All but *Lamps*, *Only straight*,
+*Only bounced* and *White walls* needs Vulkan. F12 leaves the X-ray out of its pictures.
+
 ## Moving and trying things
 
 | Key | |
@@ -77,6 +109,7 @@ At the top of the panel, under *Eye*:
 | Shift, Ctrl | Faster, slower |
 | F, Q, E | Walk or fly, down, up |
 | T | Torch |
+| L, K | Light X-ray on or off, and hold its spot |
 | Z | Everything but you stands still |
 | Enter | Puts the last thing here again: a person, a child, the Matriarch, crates, balls of every surface, a colour card, lamps |
 | G, X | Moves or removes the thing in the middle of the picture |
@@ -114,6 +147,7 @@ The lab reads `LookLab/do.json` as soon as somebody writes it. Everything in it 
 | `before`, `now` | What changes. The names are those in `src/Look.cpp` |
 | `show` | `"now"`, `"before"` or `"both"` |
 | `things`, `clear` | What to put here, and whether everything else goes first |
+| `xray` | What the light X-ray shows, such as `{ "rays": true, "whiteWalls": true }` |
 | `still`, `fly`, `say` | Stops time, flies, shows a message |
 | `renderer` | `"vulkan"` or `"opengl"`: starts again with that one, at the same spot |
 

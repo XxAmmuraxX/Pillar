@@ -15,6 +15,12 @@ const std::vector<LookEntry>& GetLookEntries()
 {
 	using L = Look;
 	static const std::vector<LookEntry> entries = {
+		{ "Light that bounces", "bounces", "Bounces off walls", "Small measuring points all over the place catch the light with rays. So a red wall makes the floor red, and a corner that nothing lights stays dark. Only with Vulkan.", &L::Bounces },
+		{ "Light that bounces", "bounceStrength", "How much##bounces", "1 is as much as there really would be.", &L::BounceStrength, 0.0f, 4.0f, "%.2f", false, &L::Bounces },
+		{ "Light that bounces", "bounceFlat", "Flat light on top", "The light from everywhere only gets to where one can see the sky from now. This much of it comes on top in every corner, as before.", &L::BounceFlat, 0.0f, 2.0f, "%.2f", false, &L::Bounces },
+		{ "Light that bounces", "bounceSpacing", "Points are apart", "Those next to you. Closer together shows smaller things, but the fine ones don't reach as far then.", &L::BounceSpacing, 0.3f, 4.0f, "%.2f m", true, &L::Bounces },
+		{ "Light that bounces", "bounceRays", "Rays for each point", "And picture: 16, 32 or 64. More is smoother, and takes longer.", &L::BounceRays, 16.0f, 64.0f, "%.0f", true, &L::Bounces },
+
 		{ "Eye", "exposure", "Exposure", "How much light the eye takes in. 2 makes everything twice as bright.", &L::Exposure, 0.05f, 16.0f, "%.2f", true },
 		{ "Eye", "glow", "Glow", "Some of all light spreads on its way through the eye. So lamps glow.", &L::Glow },
 		{ "Eye", "glowStrength", "How much##glow", "The share that spreads. 0.05 is about like an eye.", &L::GlowStrength, 0.0f, 0.5f, "%.3f", true, &L::Glow },

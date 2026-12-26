@@ -246,8 +246,12 @@ void Place::Repaint(Stage& stage, Entity model)
 				data.EmissiveStrength = paint->value("glow", data.EmissiveStrength);
 			}
 			auto material = Material::Create(data);
-			if (glow != glows.end())
+			if (glow != glows.end()) // Its lamp stands for the light that it gives.
+			{
+				data.GivesLight = false;
+				material->SetData(data);
 				m_Glows.push_back({ glow->get<std::string>(), material, data.EmissiveStrength });
+			}
 			id = others[id] = assets.Add(std::move(material));
 		}
 	}

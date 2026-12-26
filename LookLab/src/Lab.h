@@ -6,6 +6,7 @@
 #include "Place.h"
 #include "SplitPicture.h"
 
+#include "Pillar/Renderer/BounceLight.h"
 #include "Pillar/Renderer/Eye.h"
 #include "Stage.h"
 #include "Things.h"
@@ -65,6 +66,9 @@ private:
 	void MeasureCosts();
 	void MeasureTimes();
 	void StartAgain(Pillar::RendererAPI api);
+	void SwitchXray();
+	void PointXray(const Pillar::SceneView& view); // At what is under the mouse pointer, or in the middle
+	bool IsXrayOn() const;
 	void NextBulbShadows(); // None, and then all ways that this graphics card can do
 	void Tour(float dt);
 
@@ -76,6 +80,8 @@ private:
 
 	void DrawPlaces();
 	void DrawComparison();
+	void DrawXray();
+	void DrawLampNames();
 	void DrawEntry(const LookEntry& entry);
 	void DrawLamps();
 	void DrawThings();
@@ -99,10 +105,13 @@ private:
 	struct Watcher // Each of the two gets used to what it sees by itself, or they couldn't be compared.
 	{
 		Pillar::Eye Eye;
-		bool Sees = false; // In the last picture
+		Pillar::BounceLight Bounces;
+		bool Sees = false, KnowsLight = false; // In the last picture
 	};
 	Watcher m_NowWatcher, m_BeforeWatcher;
 	Shows m_Shows = Shows::Now;
+	Pillar::LightXray m_Xray, m_LastXray; // The last one that wasn't empty
+	bool m_HoldsSpot = false, m_HidesXray = false;
 	float m_Line = 0.5f, m_Difference = 0.0f;
 	bool m_DragsLine = false;
 	std::shared_ptr<Pillar::Texture2D> m_Photo; // Instead of m_Before

@@ -61,6 +61,7 @@ void Lab::DrawPanel()
 	if (ImGui::Begin("Look lab (H hides this)"))
 	{
 		DrawPlaces();
+		DrawXray();
 		DrawComparison();
 		const char* section = "";
 		bool isOpen = false;
@@ -73,7 +74,7 @@ void Lab::DrawPanel()
 				                         (std::string(section) == "Lamps" && m_Now.LampGroups != m_Before.LampGroups);
 				if (isDifferent)
 					ImGui::PushStyleColor(ImGuiCol_Text, Different);
-				const bool startsOpen = std::string(section) == "Eye" || std::string(section) == "Lamps" || std::string(section) == "Sun and sky light" || std::string(section) == "Shadows";
+				const bool startsOpen = std::string(section) == "Light that bounces" || std::string(section) == "Eye" || std::string(section) == "Lamps" || std::string(section) == "Sun and sky light" || std::string(section) == "Shadows";
 				isOpen = ImGui::CollapsingHeader(section, startsOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0);
 				if (isDifferent)
 					ImGui::PopStyleColor();
@@ -95,6 +96,8 @@ void Lab::DrawPanel()
 			ImGui::Text("%u shadow pictures, %u of them drawn just now", m_Drawn.LampMaps, m_Drawn.LampMapsDrawn);
 		if (m_Drawn.RayThings > 0)
 			ImGui::Text("%u parts for rays, %u triangles sorted just now", m_Drawn.RayThings, m_Drawn.RayTriangles);
+		if (m_Drawn.BounceRays > 0)
+			ImGui::Text("%u rays of the measuring points", m_Drawn.BounceRays);
 		const bool isVulkan = Renderer::GetAPI() == RendererAPI::Vulkan;
 		ImGui::Text("Drawn with %s", isVulkan ? "Vulkan" : "OpenGL");
 		if (GraphicsDevice::IsBackendBuilt(RendererAPI::Vulkan))
@@ -108,7 +111,7 @@ void Lab::DrawPanel()
 			MeasureCosts();
 		Explain("Turns each switch off and on for a moment, and writes next to it how long the graphics card needs for it");
 		ImGui::SeparatorText("Keys");
-		ImGui::TextColored(Quiet, "W A S D Q E: move,  Shift: quickly,  Ctrl: slowly\nRight mouse button: look around.  Tab: the mouse looks around until Tab\nF: walk or fly.  T: torch.  C: next kind of bulb shadows\n1 to 9: views.  F5 to F9: places\n"
+		ImGui::TextColored(Quiet, "W A S D Q E: move,  Shift: quickly,  Ctrl: slowly\nRight mouse button: look around.  Tab: the mouse looks around until Tab\nF: walk or fly.  T: torch.  C: next kind of bulb shadows\nL: light X-ray.  K: hold its spot\n1 to 9: views.  F5 to F9: places\n"
 		                          "B: before or now.  V: both.  N: before becomes like now\nEnter: put the last thing here again.  G: move it.  X: away with it\nR: everything here as it came.  Z: time stands still\nP: show me.  F12: take all pictures\nEsc: leave");
 	}
 	ImGui::End();
@@ -251,6 +254,22 @@ void Lab::DrawComparison()
 		ImGui::EndDisabled();
 	}
 
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Light bounces off walls:");
+	ImGui::BeginDisabled(!BounceLight::IsSupported());
+	for (const bool bounces : { false, true })
+	{
+		ImGui::SameLine();
+		if (Pick(bounces ? "On##bounces" : "Off##bounces", m_Now.Bounces == bounces))
+			m_Now.Bounces = bounces;
+	}
+	ImGui::EndDisabled();
+	if (!BounceLight::IsSupported())
+	{
+		ImGui::SameLine();
+		ImGui::TextColored(Quiet, "(needs Vulkan)");
+	}
+
 	if (ImGui::Button("Save this look"))
 	{
 		m_Place->Usual = m_Now;
@@ -309,6 +328,141 @@ void Lab::DrawComparison()
 	ImGui::SameLine();
 	if (ImGui::Button("of all places"))
 		TakeAll(true);
+}
+
+// How the light gets to where it is
+void Lab::DrawXray()
+{
+	ImGui::SeparatorText("Light X-ray (L)");
+	const auto turn = [](const char* name, bool& isOn, const char* hint) {
+		NextButton(name);
+		if (Pick(name, isOn))
+			isOn = !isOn;
+		Explain(hint);
+	};
+	const bool canRay = BounceLight::IsSupported();
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Show:");
+	turn("Lamps", m_Xray.Lamps, "A ball where each lamp is, and lines around all that it can reach. The one that you look at says more about itself.");
+	ImGui::BeginDisabled(!canRay);
+	turn("Rays", m_Xray.Rays, "Light on its way. It leaves the lamps and the sun, bounces off things, and takes their colours with it. The sparks show where it goes.");
+	turn("This spot", m_Xray.Spot, "Where one spot gets its light from: the one under the mouse pointer, or in the middle while the mouse looks around");
+	turn("Points", m_Xray.Points, "The measuring points for light that bounces. Each ball shows how much light comes to it from each side.");
+	turn("Rays of a point", m_Xray.PointRays, "All rays of the measuring point that matters most for the spot, in the colour of the light that they have found");
+	ImGui::EndDisabled();
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Light:");
+	const auto show = [&](const char* name, LightXray::Light light, const char* hint) {
+		NextButton(name);
+		if (Pick(name, m_Xray.Shows == light))
+			m_Xray.Shows = light;
+		Explain(hint);
+	};
+	show("All of it", LightXray::Light::All, "As always");
+	show("Only straight", LightXray::Light::Straight, "Only what comes straight from lamps and the sun");
+	show("Only bounced", LightXray::Light::Bounced, "Only what comes from walls and from the sky");
+	turn("White walls", m_Xray.WhiteWalls, "As if everything was painted white. Then one only sees the light.");
+
+	if (!canRay)
+		ImGui::TextColored(Quiet, "Rays need Vulkan: see \"What it costs\" further down.");
+	if (!m_Xray.Draws())
+		return;
+	const bool needsSpot = m_Xray.Spot || m_Xray.PointRays, needsPoints = m_Xray.Points || m_Xray.PointRays;
+	ImGui::PushTextWrapPos();
+	if (canRay && needsPoints && !m_Now.Bounces)
+	{
+		ImGui::TextColored(Different, "There are no measuring points as long as light doesn't bounce off walls.");
+		if (ImGui::SmallButton("Switch that on"))
+			m_Now.Bounces = true;
+	}
+	if (canRay && m_Xray.Spot)
+		ImGui::TextColored(Quiet, "A line in the colour of its light: this lamp reaches the spot. Red and in pieces: something is in the way there. Light blue: the measuring points that it asks, wider for those that count more.");
+	ImGui::PopTextWrapPos();
+	if (canRay && needsSpot)
+	{
+		ImGui::Checkbox("Hold the spot (K)", &m_HoldsSpot);
+		Explain("It stays where it is, so that you can walk around it and look at its rays from the side.");
+	}
+	ImGui::PushItemWidth(150.0f);
+	if (canRay && m_Xray.Rays)
+	{
+		int rays = static_cast<int>(m_Xray.RaysPerLamp), bounces = static_cast<int>(m_Xray.RayBounces);
+		ImGui::SliderInt("Rays of each lamp", &rays, 1, 256, "%d", ImGuiSliderFlags_Logarithmic);
+		ImGui::SliderInt("How often they bounce", &bounces, 0, 4);
+		m_Xray.RaysPerLamp = static_cast<uint32_t>(std::clamp(rays, 1, 256));
+		m_Xray.RayBounces = static_cast<uint32_t>(std::clamp(bounces, 0, 4));
+	}
+	if (canRay && m_Xray.Points)
+	{
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextUnformatted("Points:");
+		const char* names[] = { "All", "Closest", "2", "3", "Farthest" };
+		for (int box = -1; box < 4; ++box)
+		{
+			NextButton(names[box + 1]);
+			if (Pick(names[box + 1], m_Xray.Box == box))
+				m_Xray.Box = box;
+			Explain("There are four boxes of points around you, one inside of the other. Each is twice as large as the one before, and its points are twice as far apart.");
+		}
+	}
+	ImGui::SliderFloat("Darker behind it", &m_Xray.Dims, 0.0f, 1.0f, "%.2f");
+	ImGui::SliderFloat("Through walls", &m_Xray.ThroughWalls, 0.0f, 1.0f, "%.2f");
+	Explain("How well you see what is behind something");
+	ImGui::PopItemWidth();
+}
+
+// What the lamps are called, where they are in the picture
+void Lab::DrawLampNames()
+{
+	if (!m_Xray.Lamps || !m_Now.Lamps)
+		return;
+	const ImGuiViewport* window = ImGui::GetMainViewport();
+	const SceneView view = GetView(window->Size.x / std::max(window->Size.y, 1.0f), m_Now);
+	struct Name { const Place::Lamp* Lamp; float Distance; ImVec2 At; };
+	std::vector<Name> names;
+	const Name* ahead = nullptr;
+	float best = 0.9f;
+	for (const Place::Lamp& lamp : m_Place->GetLamps())
+	{
+		const auto look = m_Now.LampGroups.find(lamp.Group);
+		if (look == m_Now.LampGroups.end() || !look->second.On || look->second.Strength <= 0.0f)
+			continue;
+		const glm::vec3 place = m_Stage->Level.GetWorldPosition(lamp.Light);
+		const glm::vec4 at = view.GetViewProjection() * glm::vec4(place, 1.0f);
+		if (at.w > 0.2f && std::abs(at.x) < at.w && std::abs(at.y) < at.w)
+			names.push_back({ &lamp, glm::distance(place, m_You.GetEye()), { window->Pos.x + (at.x / at.w * 0.5f + 0.5f) * window->Size.x, window->Pos.y + (0.5f - at.y / at.w * 0.5f) * window->Size.y } });
+	}
+	std::sort(names.begin(), names.end(), [](const Name& a, const Name& b) { return a.Distance < b.Distance; });
+	for (const Name& name : names)
+	{
+		const float facing = glm::dot(m_Stage->Level.GetWorldPosition(name.Lamp->Light) - m_You.GetEye(), m_You.GetAhead()) / std::max(name.Distance, 1e-3f);
+		if (facing > best)
+			best = facing, ahead = &name;
+	}
+	ImDrawList* list = ImGui::GetBackgroundDrawList();
+	std::vector<std::pair<ImVec2, ImVec2>> taken; // No name on top of another one
+	const auto write = [&](const Name& name, bool isAhead) {
+		const LampLook& look = m_Now.LampGroups.at(name.Lamp->Group);
+		char text[200];
+		if (!isAhead)
+			std::snprintf(text, sizeof(text), "%s", name.Lamp->Group.c_str());
+		else if (look.Angle > 0.0f)
+			std::snprintf(text, sizeof(text), "%s\nstrength %.1f, reaches %.1f m\nbeam of %.0f degrees, %s\n%.1f m from you", name.Lamp->Group.c_str(), look.Strength, look.Range, look.Angle * 2.0f, look.Shadows ? "casts shadows" : "no shadows", name.Distance);
+		else
+			std::snprintf(text, sizeof(text), "%s\nstrength %.1f, reaches %.1f m\nshines all around, %s\n%.1f m from you", name.Lamp->Group.c_str(), look.Strength, look.Range, look.Shadows ? "casts shadows" : "no shadows", name.Distance);
+		const ImVec2 size = ImGui::CalcTextSize(text), at(name.At.x + 14.0f, name.At.y - 8.0f), low(at.x - 5.0f, at.y - 3.0f), high(at.x + size.x + 5.0f, at.y + size.y + 3.0f);
+		for (const auto& [otherLow, otherHigh] : taken)
+			if (low.x < otherHigh.x && high.x > otherLow.x && low.y < otherHigh.y && high.y > otherLow.y)
+				return;
+		taken.push_back({ low, high });
+		list->AddRectFilled(low, high, IM_COL32(14, 16, 20, isAhead ? 215 : 150), 4.0f);
+		list->AddText(at, isAhead ? IM_COL32(255, 250, 240, 255) : IM_COL32(215, 215, 215, 230), text);
+	};
+	if (ahead)
+		write(*ahead, true);
+	for (size_t i = 0; i < names.size() && i < 24; ++i)
+		if (&names[i] != ahead && names[i].Distance < 25.0f)
+			write(names[i], false);
 }
 
 void Lab::DrawEntry(const LookEntry& entry)
@@ -490,6 +644,7 @@ void Lab::DrawThings()
 
 void Lab::DrawLabels()
 {
+	DrawLampNames();
 	const ImGuiViewport* window = ImGui::GetMainViewport();
 	ImDrawList* list = ImGui::GetBackgroundDrawList();
 	const auto label = [&](float x, const char* text, bool isLeft) {

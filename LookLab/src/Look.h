@@ -49,6 +49,8 @@ struct Look
 	float Ambient = 0.1f;
 	bool Lamps = true;
 	float LampStrength = 1.0f; // Of all of them
+	bool Bounces = false;      // Off walls (Pillar::BounceLight::Settings)
+	float BounceStrength = 1.0f, BounceFlat = 0.0f, BounceSpacing = 0.7f, BounceRays = 64.0f;
 
 	// Shadows
 	bool SunShadows = true;
