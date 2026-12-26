@@ -32,6 +32,8 @@ namespace Pillar {
         { "ShadowVertex", ShaderStage::Vertex, EmbeddedShaders::ShadowVertex },
         { "ShadowFragment", ShaderStage::Fragment, EmbeddedShaders::ShadowFragment },
         { "LightCompositeFragment", ShaderStage::Fragment, EmbeddedShaders::LightCompositeFragment },
+        { "SkyVertex", ShaderStage::Vertex, EmbeddedShaders::SkyVertex },
+        { "SkyFragment", ShaderStage::Fragment, EmbeddedShaders::SkyFragment },
         { "MeshVertex", ShaderStage::Vertex, EmbeddedShaders::MeshVertex },
         { "MeshNumberVertex", ShaderStage::Vertex, EmbeddedShaders::MeshNumberVertex },
         { "BentMeshVertex", ShaderStage::Vertex, EmbeddedShaders::BentMeshVertex },

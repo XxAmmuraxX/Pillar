@@ -1,4 +1,5 @@
 #include "Pillar/Renderer/Pipeline.h"
+#include "Pillar/Renderer/LiveShaders.h"
 #include "Pillar/Renderer/Renderer.h"
 #include "Pillar/Logger.h"
 
@@ -7,7 +8,9 @@ namespace Pillar {
     std::shared_ptr<Pipeline> Pipeline::Create(const PipelineSpecification& spec)
     {
         auto* device = Renderer::GetDevice();
-        return device ? device->CreatePipeline(spec) : nullptr;
+        auto pipeline = device ? device->CreatePipeline(spec) : nullptr;
+        LiveShaders::Remember(pipeline);
+        return pipeline;
     }
 
     std::shared_ptr<Pipeline> GraphicsDevice::CreatePipeline(const PipelineSpecification& spec)

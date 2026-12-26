@@ -64,6 +64,8 @@ add_library(Pillar STATIC
     src/Pillar/Renderer/ShaderSource.cpp
     src/Pillar/Renderer/FrameVertexStream.cpp
     src/Pillar/Renderer/ShaderLibrary.cpp
+    src/Pillar/Renderer/LiveShaders.cpp
+    src/Pillar/Renderer/LiveShaders.h
     src/Pillar/Renderer/Buffer.cpp
     src/Pillar/Renderer/Material.cpp
     src/Pillar/Renderer/Material.h

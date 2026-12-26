@@ -371,6 +371,39 @@ namespace {
                 }
     }
 
+    // A table straight below a lamp is equally far down everywhere, so its depths differ only by what numbers
+    // can't hold. Without a small distance, it gets a weave of dark dots.
+    TEST_P(LampShadowTest, SurfacesSquareToTheLightDoNotShadeThemselves)
+    {
+        const glm::vec3 place(10.317f, 0.861f, -8.093f);
+        const SceneView view{ glm::lookAt(place + glm::vec3(0.4f, 0.9f, 1.3f), place, glm::vec3(0, 1, 0)), PerspectiveProjection(glm::radians(60.0f), 1.0f, 0.1f) };
+        const glm::mat4 lying = glm::rotate(glm::translate(glm::mat4(1.0f), place), -glm::half_pi<float>(), glm::vec3(1, 0, 0));
+        const auto count = [&](const std::function<void(bool)>& cast) {
+            std::vector<Color> pictures[2];
+            for (const bool shadows : { false, true })
+            {
+                cast(shadows);
+                Draw(view, [&] { Renderer3D::DrawMesh(*Quad, 0, *White, glm::scale(lying, { 4, 4, 1 })); });
+                pictures[shadows] = GetAll();
+            }
+            int wrong = 0, looked = 0;
+            for (size_t i = 0; i < pictures[0].size(); ++i)
+                if (pictures[0][i][0] >= 8)
+                    ++looked, wrong += std::abs(pictures[1][i][0] - pictures[0][i][0]) > 3;
+            EXPECT_GT(looked, 1000);
+            return wrong;
+        };
+        for (const glm::vec3& way : { glm::vec3(-4.517f, 1.489f, -1.277f), glm::vec3(0.113f, 1.759f, 0.271f), glm::vec3(1.931f, 0.977f, -0.613f) })
+        {
+            Lamps = { SpotAt(place + way, place + glm::vec3(way.x, 0.0f, way.z), 82.0f, 30.0f) };
+            EXPECT_EQ(count([&](bool shadows) { Lamps[0].CastsShadows = shadows; }), 0) << "lamp " << way.x << ", " << way.y;
+        }
+        Lamps.clear();
+        Sun.Direction = { 0, -1, 0 };
+        Sun.Intensity = 1.0f;
+        EXPECT_EQ(count([&](bool shadows) { Sun.CastsShadows = shadows; }), 0) << "sun";
+    }
+
     TEST_P(LampShadowTest, ShadowsStartRightAtTheFoot)
     {
         Lamps = { FromTheLeft() };

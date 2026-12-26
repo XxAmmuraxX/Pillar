@@ -106,6 +106,8 @@ add_executable(PillarTests
     src/Renderer/SkinLightTests.cpp
     src/Renderer/PrintEffectTests.cpp
     src/Renderer/LampShadowTests.cpp
+    src/Renderer/LiveShaderTests.cpp
+    src/Renderer/SkyFogTests.cpp
     src/Renderer/SunShadowTests.cpp
     src/Renderer/MeshSpeed.cpp
     src/Renderer/DrawOrderTests.cpp
@@ -216,7 +218,8 @@ target_link_libraries(PillarTests
         GTest::gmock
 )
 
-target_compile_definitions(PillarTests PRIVATE PILLAR_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
+target_compile_definitions(PillarTests PRIVATE PILLAR_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    PIL_SHADER_HEADER="${CMAKE_SOURCE_DIR}/Pillar/src/Pillar/Renderer/EmbeddedShaders.h")
 
 # Discover tests for CTest integration
 include(GoogleTest)

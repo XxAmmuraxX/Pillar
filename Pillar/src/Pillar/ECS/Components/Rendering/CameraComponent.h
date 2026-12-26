@@ -32,6 +32,7 @@ namespace Pillar {
 		float OrthographicSize = 10.0f;  // Height of the orthographic view (in world units)
 		float NearClip = -200.0f;        // Only what lies between these two distances is drawn.
 		float FarClip = 200.0f;          // Negative ones are behind the camera.
+		float Exposure = 1.0f;           // How much light it takes in. 2 makes meshes and their sky twice as bright.
 		bool Primary = true;             // Is this the primary/active camera?
 		bool FixedAspectRatio = false;   // Keep aspect ratio fixed (for pixel-perfect games)
 

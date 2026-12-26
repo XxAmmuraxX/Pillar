@@ -627,6 +627,9 @@ It draws a list of scenes with a camera that takes the same path every time, onc
 
 Set `PILLAR_RENDERER=vulkan` for Vulkan and `PILLAR_GPU=integrated` for the other graphics card. `Application::GetArguments()` gives a program its own arguments.
 
+Set `PILLAR_WINDOW=hidden` for tests and for programs that only write pictures, so that no window pops up while somebody
+works. `behind` opens it below all other windows and leaves the keyboard alone. `WindowProps::Start` does the same for one window.
+
 ### Speed-ups that can be switched off
 
 `Renderer::GetOptions()` returns a `RendererOptions` to change, for example to measure what a speed-up
@@ -670,6 +673,21 @@ shared shader macros below.
 Vulkan-enabled executables need the Vulkan loader and `shaderc_shared.dll`. When
 consuming a Vulkan-enabled Pillar SDK, set `VULKAN_SDK` before configuring the client
 and use `pillar_copy_runtime_dependencies` to copy the shader compiler and OpenAL.
+
+### Changing shaders while the program runs
+
+```cpp
+// Before the first shader is made. In a tool or a debug build, not in a finished game:
+Pillar::LiveShaders::WatchEngine("Pillar/src/Pillar/Renderer/EmbeddedShaders.h");
+
+// Between two frames:
+if (const auto change = Pillar::LiveShaders::Update())
+    if (!change->Error.empty())
+        PIL_WARN("{}", change->Error);    // Everything still looks as it did
+```
+
+Save the header, and the running program draws with it about a second later. `LiveShaders::Watch` does the same for a
+header of your own. Only the text of shaders can change this way: new constants or textures also need C++.
 
 ### Window and frame lifecycle
 
@@ -1108,6 +1126,26 @@ lamp.CastsShadows = true;                 // Only for spots
 - Switch a torch off with an `Intensity` of 0 and leave `CastsShadows` on. Scenes with such a lamp use longer shaders, and this way they are ready before somebody switches it on.
 - `MeshRendererComponent::CastsShadows = false` leaves an object out of all shadows. See-through materials cast none.
 - Each part of the picture only pays for the lamps that reach it. 128 can light one picture; if there are more, the farthest go out.
+- `CameraComponent::Exposure` (1) is how much light the camera takes in. 2 makes everything twice as bright, as if the eye had got used to the dark.
+
+#### The sky and the air
+
+```cpp
+Pillar::Entity air = scene.CreateEntity("Air");
+auto& sky = air.AddComponent<Pillar::SkyComponent>();
+sky.HorizonColor = { 0.80f, 0.83f, 0.82f };
+sky.Clouds = 0.4f;                        // How much of the sky they cover
+
+auto& fog = air.AddComponent<Pillar::FogComponent>();
+fog.Density = 0.03f;                      // How much of the light gets lost in each metre
+fog.Falloff = 0.2f;                       // Thinner above this object. 0 is the same everywhere
+fog.SunGlow = 0.8f;                       // Shines when somebody looks towards the sun
+```
+
+- A scene shows one sky and one fog. The sun in the sky is the one that casts the shadows.
+- The sky gives no light. `DirectionalLightComponent::AmbientColor` does that, so give both similar colours.
+- Clouds only move if somebody counts up `SkyComponent::Time`.
+- `FogComponent::Most` below 1 lets very distant things show through.
 
 #### AnimationComponent
 

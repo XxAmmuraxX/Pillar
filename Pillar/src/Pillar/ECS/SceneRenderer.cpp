@@ -6,7 +6,9 @@
 #include "Pillar/ECS/Components/Core/WorldTransformComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/FogComponent.h"
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
+#include "Pillar/ECS/Components/Rendering/SkyComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
 #include "Pillar/ECS/Scene.h"
@@ -30,7 +32,11 @@ namespace Pillar {
 	{
 		for (auto [entity, camera, transform] : scene.GetRegistry().view<CameraComponent, TransformComponent>().each())
 			if (camera.Primary)
-				return SceneView(CameraComponent::GetViewMatrix(scene.ComputeWorldTransform(entity)), camera.GetProjectionMatrix(aspectRatio));
+			{
+				SceneView view(CameraComponent::GetViewMatrix(scene.ComputeWorldTransform(entity)), camera.GetProjectionMatrix(aspectRatio));
+				view.Exposure = camera.Exposure;
+				return view;
+			}
 		return std::nullopt;
 	}
 
@@ -109,6 +115,23 @@ namespace Pillar {
 		}
 	}
 
+	void SceneRenderer::CollectAir(Scene& scene)
+	{
+		auto& registry = scene.GetRegistry();
+		for (auto [entity, sky] : registry.view<SkyComponent>().each())
+		{
+			Renderer3D::SetSky({ sky.ZenithColor, sky.HorizonColor, sky.GroundColor, sky.Intensity, sky.SunSize, sky.SunBrightness,
+			                     sky.SunGlow, sky.Clouds, sky.Time });
+			break;
+		}
+		for (auto [entity, air, transform] : registry.view<FogComponent, TransformComponent>().each())
+		{
+			Renderer3D::SetFog({ air.Color, air.Intensity, air.Density, scene.ComputeWorldTransform(entity)[3].y, air.Falloff, air.Start,
+			                     air.Most, air.SunGlow, air.SunFocus });
+			break;
+		}
+	}
+
 	void SceneRenderer::Render(Scene& scene, const SceneView& view, const RenderPassInfo& pass)
 	{
 		if (!Renderer::IsFrameActive())
@@ -167,6 +190,7 @@ namespace Pillar {
 	{
 		Renderer3D::BeginScene(view, FindLight(scene));
 		CollectLamps(scene);
+		CollectAir(scene);
 		CollectMeshes(scene);
 		Renderer3D::EndScene(commands, size);
 	}

@@ -4,6 +4,7 @@
 #include "Pillar/Logger.h"
 #include <spirv_reflect.h>
 #include <algorithm>
+#include <utility>
 
 namespace Pillar::VK {
 
@@ -193,6 +194,16 @@ namespace Pillar::VK {
             vkDestroyPipeline(device, window, nullptr);
             vkDestroyPipelineLayout(device, layout, nullptr);
         });
+    }
+
+    void GraphicsPipeline::Exchange(Pipeline& other)
+    {
+        auto& pipeline = static_cast<GraphicsPipeline&>(other);
+        std::swap(Spec, pipeline.Spec);
+        std::swap(Layout, pipeline.Layout);
+        std::swap(Sets, pipeline.Sets);
+        std::swap(Offscreen, pipeline.Offscreen);
+        std::swap(WindowOutput, pipeline.WindowOutput);
     }
 
     static VkFormat VertexFormat(ShaderDataType type, bool normalized)

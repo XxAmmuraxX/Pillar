@@ -10,8 +10,10 @@
 #include "Pillar/ECS/Components/Core/TagComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/FogComponent.h"
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
+#include "Pillar/ECS/Components/Rendering/SkyComponent.h"
 #include "Pillar/ECS/Components/Physics/Collider3DComponent.h"
 #include "Pillar/ECS/Physics/SolidShapes.h"
 #include "Pillar/ECS/Components/Physics/Rigidbody3DComponent.h"
@@ -85,6 +87,8 @@ namespace PillarEditor {
                 ImGui::DragFloatRange2("##Depth", &camera.NearClip, &camera.FarClip, 1.0f, -10000.0f, 10000.0f, "%.0f");
                 camera.FarClip = std::max(camera.FarClip, camera.NearClip + 0.1f);
             }
+            Label("Exposure", "How much light the camera takes in. 2 makes meshes and their sky twice as bright.");
+            ImGui::DragFloat("##Exposure", &camera.Exposure, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             Label("Fixed aspect", "Maintain aspect ratio for pixel-perfect rendering");
             ImGui::Checkbox("##FixedAspect", &camera.FixedAspectRatio);
             ImGui::TreePop();
@@ -118,6 +122,72 @@ namespace PillarEditor {
                 Label("Up to", "How far from the camera there are shadows. Shorter makes the near ones sharper.");
                 ImGui::DragFloat("##ShadowDistance", &light.ShadowDistance, 0.5f, 1.0f, 5000.0f, "%.0f", ImGuiSliderFlags_AlwaysClamp);
             }
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+
+    void InspectorPanel::DrawSkyComponent(Pillar::Entity entity)
+    {
+        ImGui::PushID("SkyComponent");
+        const bool open = DrawComponentHeader<Pillar::SkyComponent>("Sky (3D)", entity);
+        if (!open && !entity.HasComponent<Pillar::SkyComponent>())
+            return; // Component was removed
+
+        if (open)
+        {
+            auto& sky = entity.GetComponent<Pillar::SkyComponent>();
+            ImGui::TextDisabled("Shows the sun of the scene. It gives no light by itself.");
+            Label("Above");
+            ImGui::ColorEdit3("##Zenith", &sky.ZenithColor.x);
+            Label("Horizon");
+            ImGui::ColorEdit3("##Horizon", &sky.HorizonColor.x);
+            Label("Below", "What is seen below the horizon, where there is no ground");
+            ImGui::ColorEdit3("##Ground", &sky.GroundColor.x);
+            Label("Strength");
+            ImGui::DragFloat("##Intensity", &sky.Intensity, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            float degrees = glm::degrees(sky.SunSize) * 2.0f;
+            Label("Size of the sun", "The real one is half a degree wide. 0 hides it.");
+            if (ImGui::DragFloat("##SunSize", &degrees, 0.02f, 0.0f, 30.0f, "%.2f degrees", ImGuiSliderFlags_AlwaysClamp))
+                sky.SunSize = glm::radians(degrees * 0.5f);
+            Label("Its brightness", "How much brighter it is than what it lights");
+            ImGui::DragFloat("##SunBrightness", &sky.SunBrightness, 0.5f, 0.0f, 10000.0f, "%.0f", ImGuiSliderFlags_AlwaysClamp);
+            Label("Glow around it");
+            ImGui::DragFloat("##SunGlow", &sky.SunGlow, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            Label("Clouds", "How much of the sky they cover");
+            ImGui::SliderFloat("##Clouds", &sky.Clouds, 0.0f, 1.0f, "%.2f");
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+
+    void InspectorPanel::DrawFogComponent(Pillar::Entity entity)
+    {
+        ImGui::PushID("FogComponent");
+        const bool open = DrawComponentHeader<Pillar::FogComponent>("Fog (3D)", entity);
+        if (!open && !entity.HasComponent<Pillar::FogComponent>())
+            return; // Component was removed
+
+        if (open)
+        {
+            auto& fog = entity.GetComponent<Pillar::FogComponent>();
+            ImGui::TextDisabled("It is everywhere. The height of the object is where it is thickest.");
+            Label("Colour");
+            ImGui::ColorEdit3("##Color", &fog.Color.x);
+            Label("Strength", "How bright it is");
+            ImGui::DragFloat("##Intensity", &fog.Intensity, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            Label("Density", "How much of the light gets lost in each metre. 0 is clear air.");
+            ImGui::DragFloat("##Density", &fog.Density, 0.0005f, 0.0f, 10.0f, "%.4f", ImGuiSliderFlags_AlwaysClamp);
+            Label("Thinner above", "By this share in each metre. 0 is the same at every height.");
+            ImGui::DragFloat("##Falloff", &fog.Falloff, 0.005f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            Label("Starts at", "Up to this distance from the camera the air is clear");
+            ImGui::DragFloat("##Start", &fog.Start, 0.1f, 0.0f, 10000.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+            Label("Hides at most", "However far away something is");
+            ImGui::SliderFloat("##Most", &fog.Most, 0.0f, 1.0f, "%.2f");
+            Label("Sun in it", "How much of the sun's light it gives back to those who look towards the sun");
+            ImGui::DragFloat("##SunGlow", &fog.SunGlow, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            Label("How close to it", "More is closer to the sun");
+            ImGui::DragFloat("##SunFocus", &fog.SunFocus, 0.1f, 1.0f, 200.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
             ImGui::TreePop();
         }
         ImGui::PopID();

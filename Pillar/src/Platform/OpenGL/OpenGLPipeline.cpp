@@ -3,6 +3,8 @@
 
 #include <glad/gl.h>
 
+#include <utility>
+
 namespace Pillar {
 
     namespace {
@@ -127,6 +129,14 @@ namespace Pillar {
     {
         glDeleteVertexArrays(1, &m_VertexArrayID);
         OpenGLState::Forget();
+    }
+
+    void OpenGLPipeline::Exchange(Pipeline& other)
+    {
+        auto& pipeline = static_cast<OpenGLPipeline&>(other);
+        std::swap(m_Specification, pipeline.m_Specification);
+        std::swap(m_ProgramID, pipeline.m_ProgramID);
+        std::swap(m_VertexArrayID, pipeline.m_VertexArrayID);
     }
 
     uint32_t OpenGLPipeline::GetPrimitiveMode() const

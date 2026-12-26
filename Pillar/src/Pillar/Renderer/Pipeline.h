@@ -117,6 +117,10 @@ namespace Pillar {
 
         bool IsCompatibleWith(const AttachmentFormats& target) const { return GetSpecification().Attachments == target; }
 
+        // Each becomes the other. Whoever holds one of them draws with the other's shader from now on. Both have to be
+        // from the same device, and it can't be while a command list is being recorded (see LiveShaders).
+        virtual void Exchange(Pipeline& other) = 0;
+
         static std::shared_ptr<Pipeline> Create(const PipelineSpecification& spec);
     };
 

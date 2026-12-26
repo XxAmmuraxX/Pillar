@@ -14,7 +14,9 @@
 #include "Pillar/ECS/Components/Rendering/SpriteComponent.h"
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
+#include "Pillar/ECS/Components/Rendering/FogComponent.h"
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
+#include "Pillar/ECS/Components/Rendering/SkyComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/AnimationComponent.h"
 #include "Pillar/ECS/Components/Rendering/Light2DComponent.h"
@@ -210,6 +212,12 @@ namespace PillarEditor {
         {
             DrawLampComponent(entity);
         }
+
+        // Sky and fog
+        if (entity.HasComponent<Pillar::SkyComponent>())
+            DrawSkyComponent(entity);
+        if (entity.HasComponent<Pillar::FogComponent>())
+            DrawFogComponent(entity);
 
         // Camera Component
         if (entity.HasComponent<Pillar::CameraComponent>())
@@ -2944,6 +2952,18 @@ namespace PillarEditor {
                 }
             }
 
+            if (!entity.HasComponent<Pillar::SkyComponent>() && ImGui::Selectable("Sky (3D)"))
+            {
+                entity.AddComponent<Pillar::SkyComponent>();
+                ImGui::CloseCurrentPopup();
+            }
+
+            if (!entity.HasComponent<Pillar::FogComponent>() && ImGui::Selectable("Fog (3D)"))
+            {
+                entity.AddComponent<Pillar::FogComponent>();
+                ImGui::CloseCurrentPopup();
+            }
+
             if (!entity.HasComponent<Pillar::Light2DComponent>())
             {
                 if (ImGui::Selectable("Light 2D"))
@@ -3745,6 +3765,8 @@ namespace PillarEditor {
     template bool InspectorPanel::DrawComponentHeader<Pillar::MeshRendererComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::DirectionalLightComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::LampComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::SkyComponent>(const char*, Pillar::Entity, bool);
+    template bool InspectorPanel::DrawComponentHeader<Pillar::FogComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::CameraComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::AnimationComponent>(const char*, Pillar::Entity, bool);
     template bool InspectorPanel::DrawComponentHeader<Pillar::VelocityComponent>(const char*, Pillar::Entity, bool);

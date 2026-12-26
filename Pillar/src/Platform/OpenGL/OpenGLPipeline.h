@@ -16,6 +16,7 @@ namespace Pillar {
         OpenGLPipeline& operator=(const OpenGLPipeline&) = delete;
 
         const PipelineSpecification& GetSpecification() const override { return m_Specification; }
+        void Exchange(Pipeline& other) override;
 
         // Applies all fixed-function state, binds the shader and the pipeline's vertex array.
         void Apply(uint32_t stencilReference) const;

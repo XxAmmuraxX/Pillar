@@ -24,7 +24,9 @@
 #include "Components/Rendering/ShadowCaster2DComponent.h"
 #include "Components/Rendering/CameraComponent.h"
 #include "Components/Rendering/DirectionalLightComponent.h"
+#include "Components/Rendering/FogComponent.h"
 #include "Components/Rendering/LampComponent.h"
+#include "Components/Rendering/SkyComponent.h"
 #include "Components/Rendering/MeshRendererComponent.h"
 #include "Components/Rendering/AnimationComponent.h"
 #include "Components/Audio/AudioSourceComponent.h"
@@ -1224,6 +1226,72 @@ namespace Pillar {
 			}
 		);
 
+		registry.Register<SkyComponent>("sky",
+			[](Entity e) -> json {
+				if (!e.HasComponent<SkyComponent>()) return nullptr;
+				const auto& s = e.GetComponent<SkyComponent>();
+				return json{
+					{ "zenithColor", JsonHelpers::SerializeVec3(s.ZenithColor) },
+					{ "horizonColor", JsonHelpers::SerializeVec3(s.HorizonColor) },
+					{ "groundColor", JsonHelpers::SerializeVec3(s.GroundColor) },
+					{ "intensity", s.Intensity },
+					{ "sunSize", s.SunSize },
+					{ "sunBrightness", s.SunBrightness },
+					{ "sunGlow", s.SunGlow },
+					{ "clouds", s.Clouds },
+					{ "time", s.Time }
+				};
+			},
+			[](Entity e, const json& j) {
+				auto& s = e.AddComponent<SkyComponent>();
+				if (j.contains("zenithColor")) s.ZenithColor = JsonHelpers::DeserializeVec3(j["zenithColor"]);
+				if (j.contains("horizonColor")) s.HorizonColor = JsonHelpers::DeserializeVec3(j["horizonColor"]);
+				if (j.contains("groundColor")) s.GroundColor = JsonHelpers::DeserializeVec3(j["groundColor"]);
+				s.Intensity = j.value("intensity", s.Intensity);
+				s.SunSize = j.value("sunSize", s.SunSize);
+				s.SunBrightness = j.value("sunBrightness", s.SunBrightness);
+				s.SunGlow = j.value("sunGlow", s.SunGlow);
+				s.Clouds = j.value("clouds", s.Clouds);
+				s.Time = j.value("time", s.Time);
+			},
+			[](Entity src, Entity dst) {
+				if (src.HasComponent<SkyComponent>())
+					dst.AddComponent<SkyComponent>(src.GetComponent<SkyComponent>());
+			}
+		);
+
+		registry.Register<FogComponent>("fog",
+			[](Entity e) -> json {
+				if (!e.HasComponent<FogComponent>()) return nullptr;
+				const auto& f = e.GetComponent<FogComponent>();
+				return json{
+					{ "color", JsonHelpers::SerializeVec3(f.Color) },
+					{ "intensity", f.Intensity },
+					{ "density", f.Density },
+					{ "falloff", f.Falloff },
+					{ "start", f.Start },
+					{ "most", f.Most },
+					{ "sunGlow", f.SunGlow },
+					{ "sunFocus", f.SunFocus }
+				};
+			},
+			[](Entity e, const json& j) {
+				auto& f = e.AddComponent<FogComponent>();
+				if (j.contains("color")) f.Color = JsonHelpers::DeserializeVec3(j["color"]);
+				f.Intensity = j.value("intensity", f.Intensity);
+				f.Density = j.value("density", f.Density);
+				f.Falloff = j.value("falloff", f.Falloff);
+				f.Start = j.value("start", f.Start);
+				f.Most = j.value("most", f.Most);
+				f.SunGlow = j.value("sunGlow", f.SunGlow);
+				f.SunFocus = j.value("sunFocus", f.SunFocus);
+			},
+			[](Entity src, Entity dst) {
+				if (src.HasComponent<FogComponent>())
+					dst.AddComponent<FogComponent>(src.GetComponent<FogComponent>());
+			}
+		);
+
 		registry.Register<LampComponent>("lamp",
 			[](Entity e) -> json {
 				if (!e.HasComponent<LampComponent>()) return nullptr;
@@ -1271,6 +1339,7 @@ namespace Pillar {
 					{ "projection", c.Projection == CameraProjection::Perspective ? "perspective" : "orthographic" },
 					{ "fieldOfView", c.FieldOfView },
 					{ "perspectiveNear", c.PerspectiveNear },
+					{ "exposure", c.Exposure },
 					{ "orthographicSize", c.OrthographicSize },
 					{ "orthographicNear", c.NearClip },
 					{ "orthographicFar", c.FarClip },
@@ -1285,6 +1354,7 @@ namespace Pillar {
 					c.Projection = CameraProjection::Perspective;
 				c.FieldOfView = j.value("fieldOfView", c.FieldOfView);
 				c.PerspectiveNear = j.value("perspectiveNear", c.PerspectiveNear);
+				c.Exposure = j.value("exposure", c.Exposure);
 				if (j.contains("orthographicSize"))
 					c.OrthographicSize = j["orthographicSize"].get<float>();
 				// Older files have "nearClip" and "farClip", which nothing used. Following them now

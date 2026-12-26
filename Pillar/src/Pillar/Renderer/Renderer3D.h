@@ -21,6 +21,8 @@ namespace Pillar {
     {
         glm::mat4 View{ 1.0f };       // Rotation and position only.
         glm::mat4 Projection{ 1.0f }; // From Projection.h.
+        // How much of all light the camera takes in, like an eye that opens wider. 2 makes everything twice as bright.
+        float Exposure = 1.0f;
 
         SceneView() = default;
         SceneView(const glm::mat4& view, const glm::mat4& projection) : View(view), Projection(projection) {}
@@ -66,13 +68,43 @@ namespace Pillar {
         float ShadowStart = 0.1f;
     };
 
+    // What is seen wherever there is no mesh. The sun in it is that of SceneLight. It gives no light by itself: that is
+    // what SceneLight::AmbientColor is for.
+    struct SceneSky
+    {
+        glm::vec3 ZenithColor{ 0.30f, 0.47f, 0.76f };  // Straight above
+        glm::vec3 HorizonColor{ 0.76f, 0.84f, 0.92f };
+        glm::vec3 GroundColor{ 0.35f, 0.33f, 0.30f };  // Below the horizon
+        float Intensity = 1.0f;     // Of all three
+        float SunSize = 0.0047f;    // Its radius as an angle, in radians. 0 hides it.
+        float SunBrightness = 60.0f; // How much brighter it is than what it lights
+        float SunGlow = 0.6f;       // How much the air around it shines
+        float Clouds = 0.0f;        // How much of the sky they cover, from 0 to 1
+        float Time = 0.0f;          // Seconds, for clouds that move
+    };
+
+    // Air that isn't clear. It hides what is far away behind its own light.
+    struct SceneFog
+    {
+        glm::vec3 Color{ 0.62f, 0.67f, 0.72f };
+        float Intensity = 1.0f;  // How bright it is
+        float Density = 0.03f;   // How much of the light gets lost in each metre. 0 is clear air.
+        // It is that thick at this height. Above, it gets thinner by this share in each metre. 0 is the same everywhere.
+        float Height = 0.0f;
+        float Falloff = 0.0f;
+        float Start = 0.0f;      // Up to this distance the air is clear.
+        float Most = 1.0f;       // How much it hides at most, however far away something is
+        float SunGlow = 0.0f;    // How much of the sun's light it gives back to those who look towards the sun
+        float SunFocus = 8.0f;   // How close to the sun one has to look for that. More is closer.
+    };
+
     // Draws meshes. They are collected first, then sorted and drawn in as few draw calls as
     // possible into an image of their own, because light can be brighter than a window can show and
     // an OpenGL window has too little depth precision. Composite then puts that image, with its
     // depth, into the pass that the rest of the scene is drawn in.
     //
     //   Renderer3D::BeginScene(view, light);
-    //   Renderer3D::AddLamp(lamp);
+    //   Renderer3D::AddLamp(lamp);                         // And SetSky, and SetFog
     //   Renderer3D::DrawMesh(mesh, 0, material, transform);
     //   Renderer3D::EndScene(commands, { width, height }); // Between render passes.
     //   commands.BeginRenderPass(pass);
@@ -123,6 +155,9 @@ namespace Pillar {
         // Each pixel only pays for the lamps near it. Add lamps that cast shadows before the meshes, or
         // things the camera can't see will be missing from the shadows.
         static void AddLamp(const SceneLamp& lamp);
+        // Without these there is no sky, and the air is clear. They only count for this scene.
+        static void SetSky(const SceneSky& sky);
+        static void SetFog(const SceneFog& fog);
         // The mesh and the material must live until EndScene. The object number is what
         // DrawObjectNumbers writes.
         static void DrawMesh(const Mesh& mesh, uint32_t subMesh, Material& material, const Transform& transform,

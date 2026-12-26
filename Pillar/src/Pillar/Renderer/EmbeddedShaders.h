@@ -587,15 +587,19 @@ void main()
     // Mesh shaders - Used by Renderer3D
     // ========================================================================
 
-    // Shared by the vertex and fragment stages of every mesh pipeline.
-#define PIL_MESH_BLOCKS R"(
+    // What all of them know about the scene
+#define PIL_SCENE_BLOCK R"(
 PIL_UNIFORM_BUFFER(0, 0) Scene
 {
     mat4 u_ViewProjection;
     vec4 u_Camera;       // Position and 1, or for a camera without perspective the way to it and 0.
     vec4 u_ToLight;
-    vec4 u_LightColor;
+    vec4 u_LightColor;   // w: how much of all light the camera takes in (SceneView::Exposure).
     vec4 u_AmbientColor;
+    vec4 u_Fog;          // The light it gives back, and how much of it there is per metre (0 without fog).
+    vec4 u_FogShape;     // The height where it is that thick, how fast it gets thinner above that, where
+                         // it starts, and the most it hides.
+    vec4 u_FogGlow;      // What it gives back of the sun's light, and how close to the sun one has to look.
     vec4 u_Forward;      // Its dot product with (position, 1) is the distance along the view.
     vec4 u_LampGrid;     // Tiles per pixel, whether there are any lamps, and samples per pixel.
     vec4 u_LampDepth;    // Distance to slice: x * log2(distance) + y * distance + z
@@ -606,7 +610,10 @@ PIL_UNIFORM_BUFFER(0, 0) Scene
     vec4 u_LampMaps[3 * 4]; // The rest is LampShadows::Constants. The first lamps have these maps.
     vec4 u_LampMapInfo;
 };
+)"
 
+    // Shared by the vertex and fragment stages of every mesh pipeline.
+#define PIL_MESH_BLOCKS PIL_SCENE_BLOCK R"(
 PIL_PUSH_CONSTANTS Material
 {
     vec4 u_BaseColor;
@@ -621,6 +628,26 @@ PIL_PUSH_CONSTANTS Material
     vec4 u_Detail;       // How often the detail map repeats, its strength (0 without one), and 1 if
                          // the blue of the metallic-roughness texture says how thin places are.
 };
+)"
+
+    // Air that isn't clear. The mesh shaders and the sky use it.
+#define PIL_FOG R"(
+// How much of the light from there gets lost on its way. The air gets thinner with the height, and this
+// adds up all of it along the way (Quilez, "Better Fog").
+float FogShare(vec3 from, vec3 ray, float distance)
+{
+    float start = u_FogShape.z, thinner = u_FogShape.y * ray.y;
+    float way = max(distance - start, 0.0), x = max(thinner * way, -60.0);
+    float thickness = u_Fog.w * exp(min(-u_FogShape.y * (from.y + ray.y * start - u_FogShape.x), 60.0));
+    float amount = abs(x) > 1e-3 ? (1.0 - exp(-x)) / thinner : way * (1.0 - 0.5 * x);
+    return min(1.0 - exp(-thickness * amount), u_FogShape.w);
+}
+
+// What it gives back instead. Towards the sun that is more.
+vec3 FogLight(vec3 ray)
+{
+    return u_Fog.rgb + u_FogGlow.rgb * pow(max(dot(ray, u_ToLight.xyz), 0.0), u_FogGlow.w);
+}
 )"
 
     // The matrix that takes a vertex into the world, as three rows. Position * rows is where it ends up.
@@ -691,7 +718,7 @@ void main()
     // SKIN is for materials with creases, pores, light that shines through them, or glassy edges.
     // LAMP_SHADOWS is for scenes with lamps that cast shadows. Both make shaders of their own, so that
     // all others don't pay for them.
-#define PIL_MESH_FRAGMENT PIL_MESH_BLOCKS R"(
+#define PIL_MESH_FRAGMENT PIL_MESH_BLOCKS PIL_FOG R"(
 layout(location = 0) in vec2 v_TexCoord;
 layout(location = 1) in vec3 v_Position;
 layout(location = 2) in vec3 v_Normal;
@@ -763,9 +790,10 @@ float SunShadow(vec3 normal, float lift)
     mat3 toSun = mat3(u_ShadowRows[0].xyz, u_ShadowRows[1].xyz, u_ShadowRows[2].xyz);
     vec3 turned = v_Position * toSun;
     // A pixel of the map covers a small square of the surface but knows only one depth. Starting a
-    // little above the surface keeps it from shading itself, more so where light hits it flatly.
+    // little above the surface keeps it from shading itself, more so where light hits it flatly. Where
+    // it comes straight down, one depth is right for the whole square, but numbers are never exact.
     vec3 above = normal * toSun;
-    above *= sqrt(clamp(1.0 - above.z * above.z, 0.0, 1.0));
+    above *= max(sqrt(clamp(1.0 - above.z * above.z, 0.0, 1.0)), 0.05);
 
     float light = 0.0, rest = 1.0;
     for (int i = 0; i < int(u_ShadowInfo.x); ++i)
@@ -794,7 +822,7 @@ float LampShadow(int lamp, vec3 from, vec3 beam, vec3 normal, float lift)
     vec4 right = u_LampMaps[lamp * 3], up = u_LampMaps[lamp * 3 + 1], tile = u_LampMaps[lamp * 3 + 2];
     // A little above the surface, as for the sun. Here a pixel of the map grows with the distance.
     float flatness = dot(normal, beam);
-    from += normal * (2.0 * up.w * max(dot(from, beam), 0.0) * sqrt(clamp(1.0 - flatness * flatness, 0.0, 1.0)) + lift);
+    from += normal * (2.0 * up.w * max(dot(from, beam), 0.0) * max(sqrt(clamp(1.0 - flatness * flatness, 0.0, 1.0)), 0.05) + lift);
     float along = max(dot(from, beam), 1e-4), edge = 1.0 - 3.0 * u_LampMapInfo.y / tile.z;
     vec2 inside = clamp(vec2(dot(from, right.xyz), dot(from, up.xyz)) / along, -edge, edge);
     return mix(1.0, ReadShadowMap(u_LampShadowMap, u_LampMapInfo.y, tile.xy + inside * tile.z, right.w / along), tile.w);
@@ -1134,7 +1162,14 @@ void main()
     }
 
     color += ToLinear(texture(u_EmissiveTexture, v_TexCoord).rgb) * u_Emissive.rgb;
-    color = min(color, vec3(60000.0)); // Brighter than this doesn't fit into the image.
+    if (u_Fog.w > 0.0)
+    {
+        vec3 way = u_Camera.w > 0.0 ? v_Position - u_Camera.xyz : -u_Camera.xyz * dot(u_Forward, vec4(v_Position, 1.0));
+        float distance = length(way);
+        vec3 ray = way / max(distance, 1e-4);
+        color = mix(color, FogLight(ray), FogShare(v_Position - way, ray, distance));
+    }
+    color = min(color * u_LightColor.w, vec3(60000.0)); // Brighter than this doesn't fit into the image.
 #ifdef SEE_THROUGH
     o_Color = vec4(color * alpha, alpha);
 #else
@@ -1244,6 +1279,103 @@ void main()
 #undef PIL_MESH_ROWS
 #undef PIL_MESH_BLOCKS
 
+    // The sky, wherever there is no mesh. It is part of the scene: its light has no upper end, and fog lies before it.
+#define PIL_SKY_CONSTANTS R"(
+PIL_PUSH_CONSTANTS Sky
+{
+    vec4 u_Zenith;  // The light from straight above, and how large the sun is (the cosine of its radius)
+    vec4 u_Horizon; // The light from the horizon, and how much the air around the sun shines
+    vec4 u_Ground;  // The light from below, and how much of the sky is covered by clouds
+    vec4 u_Right;   // From the middle of the picture to its right side, and seconds for the clouds
+    vec4 u_Up;      // To its upper side, and how much brighter than its light the sun itself is
+    vec4 u_Ahead;   // Into it, and 1 for a camera with perspective
+};
+)"
+
+    constexpr const char* SkyVertex = "#version 450 core\n" PIL_SKY_CONSTANTS R"(
+layout(location = 0) in vec2 a_Position;
+
+layout(location = 0) out vec3 v_Ray;
+
+void main()
+{
+    v_Ray = u_Ahead.xyz + (u_Right.xyz * a_Position.x + u_Up.xyz * a_Position.y) * u_Ahead.w;
+    gl_Position = vec4(a_Position, 0.0, 1.0); // As far away as possible
+}
+)";
+
+    constexpr const char* SkyFragment = "#version 450 core\n" PIL_SCENE_BLOCK PIL_SKY_CONSTANTS PIL_FOG R"(
+layout(location = 0) in vec3 v_Ray;
+
+layout(location = 0) out vec4 o_Color;
+
+float Hash(vec2 p)
+{
+    vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float Noise(vec2 p)
+{
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(Hash(i), Hash(i + vec2(1, 0)), f.x), mix(Hash(i + vec2(0, 1)), Hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+// Noise over noise, each layer turned a little so that no grid shows
+float Layers(vec2 p, int count)
+{
+    float sum = 0.0, weight = 0.5, all = 0.0;
+    for (int i = 0; i < count; ++i)
+    {
+        sum += weight * Noise(p);
+        all += weight;
+        weight *= 0.54;
+        p = mat2(1.62, 1.18, -1.18, 1.62) * p + 7.3;
+    }
+    return sum / all;
+}
+
+void main()
+{
+    vec3 ray = normalize(v_Ray);
+    float up = max(ray.y, 0.0), towards = dot(ray, u_ToLight.xyz);
+    vec3 color = mix(u_Zenith.rgb, u_Horizon.rgb, exp(-4.5 * up));
+
+    // The air scatters most of the sun's light straight on, so it shines around the sun.
+    float close = max(towards, 0.0), glow = 0.12 * pow(close, 6.0) + 0.30 * pow(close, 40.0) + 0.9 * pow(close, 400.0);
+    color += u_LightColor.rgb * u_Horizon.w * glow;
+    vec3 sun = u_LightColor.rgb * u_Up.w * smoothstep(u_Zenith.w - 2e-5, u_Zenith.w + 2e-5, towards);
+
+    if (u_Ground.w > 0.0 && ray.y > 0.0)
+    {
+        // A ceiling of clouds. Towards the horizon they get flatter and closer together.
+        vec2 p = ray.xz / (up + 0.12) * 1.3 + vec2(0.012, 0.007) * u_Right.w;
+        float bend = Layers(p * 0.5 + 3.1, 2), heap = Layers(p + 1.3 * bend, 6);
+        float edge = 1.0 - u_Ground.w;
+        float cloud = smoothstep(edge - 0.02, edge + 0.22, heap * 1.25 - 0.12) * smoothstep(0.0, 0.10, up);
+        // The side that the light falls on is where the next bit of cloud is thinner.
+        vec2 aside = normalize(u_ToLight.xz + 1e-4) * 0.16;
+        float lit = clamp(0.5 + 2.6 * (heap - Layers(p + aside + 1.3 * bend, 4)), 0.0, 1.0);
+        vec3 shade = mix(u_Zenith.rgb, u_Horizon.rgb, 0.6) * (0.85 - 0.45 * cloud);
+        vec3 light = u_LightColor.rgb * (0.30 + 0.35 * lit + u_Horizon.w * 1.4 * glow * (1.0 - 0.7 * cloud));
+        color = mix(color, shade + light, cloud);
+        sun *= pow(1.0 - cloud, 6.0);
+    }
+    color += sun;
+    color = mix(color, u_Ground.rgb, smoothstep(0.0, 0.06, -ray.y));
+
+    if (u_Fog.w > 0.0)
+        color = mix(color, FogLight(ray), FogShare(u_Camera.w > 0.0 ? u_Camera.xyz : vec3(0.0, u_FogShape.x, 0.0), ray, 1e6));
+    o_Color = vec4(min(color * u_LightColor.w, vec3(60000.0)), 1.0);
+}
+)";
+
+#undef PIL_SKY_CONSTANTS
+#undef PIL_FOG
+#undef PIL_SCENE_BLOCK
+
     // Puts the image Renderer3D drew into another render pass, depth included.
     constexpr const char* MeshCompositeVertex = R"(#version 450 core
 
@@ -1263,7 +1395,7 @@ layout(location = 0) in vec2 v_TexCoord;
 
 PIL_PUSH_CONSTANTS Composite
 {
-    // x: 0 when the colour has no alpha. Then depth says where there is a mesh.
+    // x: 0 when the colour has no alpha. Then depth says where there is a mesh. 2 when it is everywhere.
     // y: 1 when the tone curve has been applied already.
     // z: 1 to write amounts of light, for another shader, and not what a screen expects.
     // w: 1 when the image is smaller than the target.
@@ -1313,8 +1445,8 @@ vec4 Average(ivec2 pixel, out float farthest)
     {
         vec4 color = texelFetch(u_Color, pixel, i);
         float depth = texelFetch(u_Depth, pixel, i).r;
-        if (u_Image.x == 0.0)
-            color.a = depth > 0.0 ? 1.0 : 0.0;
+        if (u_Image.x != 1.0)
+            color.a = depth > 0.0 || u_Image.x > 1.0 ? 1.0 : 0.0;
         sum += ToneMap(color) * 0.25;
         farthest = min(farthest, depth);
     }
@@ -1348,8 +1480,8 @@ void main()
 #else
     vec4 color = texture(u_Color, v_TexCoord);
     float depth = u_Image.w > 0.0 ? DepthBetween() : texture(u_Depth, v_TexCoord).r;
-    if (u_Image.x == 0.0)
-        color.a = depth > 0.0 ? 1.0 : 0.0;
+    if (u_Image.x != 1.0)
+        color.a = depth > 0.0 || u_Image.x > 1.0 ? 1.0 : 0.0;
     if (u_Image.y == 0.0)
         color = ToneMap(color);
 #endif

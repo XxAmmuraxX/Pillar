@@ -39,6 +39,7 @@ namespace Pillar::VK {
         ~GraphicsPipeline() override;
         void Init();
         const PipelineSpecification& GetSpecification() const override { return Spec; }
+        void Exchange(Pipeline& other) override;
         const Program& Shaders() const { return static_cast<const Program&>(*Spec.ShaderProgram); }
 
         Device& GPU;

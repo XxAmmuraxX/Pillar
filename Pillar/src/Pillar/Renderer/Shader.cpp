@@ -1,4 +1,5 @@
 #include "Pillar/Renderer/Shader.h"
+#include "Pillar/Renderer/LiveShaders.h"
 #include "Pillar/Renderer/Renderer.h"
 #include "Pillar/Logger.h"
 #include "Pillar/Utils/AssetManager.h"
@@ -35,7 +36,9 @@ namespace Pillar {
     std::shared_ptr<Shader> Shader::Create(const std::string& vertexSrc, const std::string& fragmentSrc)
     {
         auto* device = Renderer::GetDevice();
-        return device ? device->CreateShader(vertexSrc, fragmentSrc) : nullptr;
+        auto shader = device ? device->CreateShader(LiveShaders::GetNewest(vertexSrc), LiveShaders::GetNewest(fragmentSrc)) : nullptr;
+        LiveShaders::Remember(shader, vertexSrc, fragmentSrc);
+        return shader;
     }
 
     std::shared_ptr<Shader> Shader::CreateFromFile(const std::string& vertexPath, const std::string& fragmentPath)

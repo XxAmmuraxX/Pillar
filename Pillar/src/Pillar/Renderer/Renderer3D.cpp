@@ -46,6 +46,9 @@ namespace Pillar {
             glm::vec4 ToLight;
             glm::vec4 LightColor;
             glm::vec4 AmbientColor;
+            glm::vec4 Fog;
+            glm::vec4 FogShape;
+            glm::vec4 FogGlow;
             glm::vec4 Forward;
             glm::vec4 LampGrid;
             glm::vec4 LampDepth;
@@ -63,6 +66,15 @@ namespace Pillar {
             glm::vec4 Through;
             glm::vec4 Skin;
             glm::vec4 Detail;
+        };
+        struct SkyConstants
+        {
+            glm::vec4 Zenith;
+            glm::vec4 Horizon;
+            glm::vec4 Ground;
+            glm::vec4 Right;
+            glm::vec4 Up;
+            glm::vec4 Ahead;
         };
         struct ShadowConstants
         {
@@ -143,6 +155,7 @@ namespace Pillar {
             std::array<std::array<std::shared_ptr<Pipeline>, 64>, 8> Pipelines;
             std::array<std::shared_ptr<Pipeline>, 8> NumberPipelines;
             std::array<std::shared_ptr<Pipeline>, 4> ShadowPipelines; // Solid and cut-out, then both with bones
+            std::array<std::shared_ptr<Pipeline>, 4> SkyPipelines;    // One per kind of image
             std::shared_ptr<Framebuffer> ShadowMap, LampShadowMap, NoShadowMap;
             std::shared_ptr<Texture2D> White;
             std::shared_ptr<VertexBuffer> FullscreenTriangle;
@@ -179,6 +192,9 @@ namespace Pillar {
             SceneView View;
             glm::vec3 Eye{ 0.0f }, Forward{ 0.0f }; // Of View
             SceneLight Light;
+            SceneSky Sky;
+            SceneFog Fog;
+            bool HasSky = false;
             std::vector<SceneLamp> Lamps, SortedLamps;
             LampGrid Grid;
             SunShadows Shadows;
@@ -194,7 +210,7 @@ namespace Pillar {
             std::vector<SortItem> ShadowOrder;
             std::vector<ObjectRecord> ShadowRecords;
             std::shared_ptr<Framebuffer> Image; // Of the finished scene, null if nothing was drawn
-            bool ImageHasAlpha = true;
+            float ImageAlpha = 1.0f; // 0: only the depth says where something is. 1: the colour has alpha. 2: there is something everywhere
             bool ImageIsToneMapped = false;
 
             const Draw& GetDraw(const SortItem& item) const { return Lists[item.List].Draws[item.Index]; }
@@ -495,8 +511,12 @@ namespace Pillar {
             scene.Camera = data.View.IsPerspective() ? glm::vec4(data.Eye, 1.0f) : glm::vec4(-data.Forward, 0.0f);
             const float length = glm::length(data.Light.Direction);
             scene.ToLight = glm::vec4(length > 0.0f ? -data.Light.Direction / length : glm::vec3(0.0f, 1.0f, 0.0f), 0.0f);
-            scene.LightColor = glm::vec4(SrgbToLinear(data.Light.Color) * data.Light.Intensity, 0.0f);
+            scene.LightColor = glm::vec4(SrgbToLinear(data.Light.Color) * data.Light.Intensity, std::max(data.View.Exposure, 0.0f));
             scene.AmbientColor = glm::vec4(SrgbToLinear(data.Light.AmbientColor) * data.Light.AmbientIntensity, 0.0f);
+            const SceneFog& fog = data.Fog;
+            scene.Fog = glm::vec4(SrgbToLinear(fog.Color) * fog.Intensity, std::max(fog.Density, 0.0f));
+            scene.FogShape = { fog.Height, std::max(fog.Falloff, 0.0f), std::max(fog.Start, 0.0f), std::clamp(fog.Most, 0.0f, 1.0f) };
+            scene.FogGlow = glm::vec4(glm::vec3(scene.LightColor) * fog.SunGlow, std::max(fog.SunFocus, 1.0f));
             scene.Forward = glm::vec4(data.Forward, -glm::dot(data.Forward, data.Eye));
             scene.LampGrid = glm::vec4(float(LampGrid::Columns) / size.Width, float(LampGrid::Rows) / size.Height, data.Grid.GetCount(), samples);
             scene.LampDepth = glm::vec4(data.Grid.GetSliceFormula(), 0.0f);
@@ -532,18 +552,28 @@ namespace Pillar {
         }
 
         // Draws everything in Order. Neighbours that only differ in their record share a draw call.
+        // beforeSeeThrough is called once, when everything solid has been drawn.
         void DrawSorted(Data& data, CommandList& commands, uint32_t set, const Pipeline* (*getPipeline)(uint32_t, uint32_t),
                         const std::shared_ptr<const DescriptorSet>& scene,
-                        const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
+                        const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&),
+                        const std::function<void()>& beforeSeeThrough = {})
         {
-            const uint32_t firstRecord = data.Instances->Upload(data.Sorted.data(), static_cast<uint32_t>(data.Sorted.size()));
-            commands.BindVertexBuffer(data.Instances->GetBuffer(), 2);
+            const uint32_t firstRecord = data.Sorted.empty() ? 0 : data.Instances->Upload(data.Sorted.data(), static_cast<uint32_t>(data.Sorted.size()));
+            const size_t seeThrough = std::lower_bound(data.Order.begin(), data.Order.end(), uint64_t(SeeThroughPass) << 60,
+                [](const SortItem& item, uint64_t key) { return item.Key < key; }) - data.Order.begin();
 
             const Draw* last = nullptr;
             bool ready = false;
             for (size_t i = 0, end; i < data.Order.size(); i = end)
             {
                 const Draw& draw = data.GetDraw(data.Order[i]);
+                if (i == seeThrough && beforeSeeThrough)
+                    beforeSeeThrough();
+                if (i == 0 || (i == seeThrough && beforeSeeThrough))
+                {
+                    commands.BindVertexBuffer(data.Instances->GetBuffer(), 2);
+                    last = nullptr;
+                }
                 end = i + 1;
                 while (data.Options.Instancing && end < data.Order.size() && data.AreEqual(data.Order[end], data.Order[i]))
                     ++end;
@@ -577,6 +607,47 @@ namespace Pillar {
                 draw.MeshData->Draw(commands, draw.SubMesh, data.Order[i].Level, static_cast<uint32_t>(end - i), firstRecord + static_cast<uint32_t>(i));
                 ++data.Stats.DrawCalls;
             }
+            if (seeThrough == data.Order.size() && beforeSeeThrough)
+                beforeSeeThrough();
+        }
+
+        // Fills what is left of the picture. The image is one of ImageFormats.
+        void DrawSky(Data& data, CommandList& commands, uint32_t image, const std::shared_ptr<const DescriptorSet>& scene)
+        {
+            auto& pipeline = data.SkyPipelines[image];
+            if (!pipeline)
+            {
+                PipelineSpecification spec;
+                spec.DebugName = "Sky";
+                spec.ShaderProgram = Shader::Create(EmbeddedShaders::SkyVertex, EmbeddedShaders::SkyFragment);
+                spec.VertexLayout = { { ShaderDataType::Float2, "a_Position" } };
+                spec.Layout.Sets = { SceneLayout };
+                spec.Layout.PushConstants = { sizeof(SkyConstants), ShaderStage::AllGraphics };
+                spec.DepthTest = true;
+                spec.DepthCompare = CompareOp::GreaterOrEqual;
+                spec.Attachments = ImageFormats[image];
+                pipeline = spec.ShaderProgram ? Pipeline::Create(spec) : nullptr;
+                if (!pipeline)
+                    return;
+            }
+            const SceneSky& sky = data.Sky;
+            const glm::mat4& view = data.View.View;
+            const glm::mat4& lens = data.View.Projection;
+            const glm::vec3 right(view[0][0], view[1][0], view[2][0]), up(view[0][1], view[1][1], view[2][1]);
+            const glm::vec3 ahead = data.Forward + right * (lens[2][0] / lens[0][0]) + up * (lens[2][1] / lens[1][1]);
+            SkyConstants constants;
+            constants.Zenith = glm::vec4(SrgbToLinear(sky.ZenithColor) * sky.Intensity, sky.SunSize > 0.0f ? std::cos(sky.SunSize) : 2.0f);
+            constants.Horizon = glm::vec4(SrgbToLinear(sky.HorizonColor) * sky.Intensity, sky.SunGlow);
+            constants.Ground = glm::vec4(SrgbToLinear(sky.GroundColor) * sky.Intensity, std::clamp(sky.Clouds, 0.0f, 1.0f));
+            constants.Right = glm::vec4(right / lens[0][0], sky.Time);
+            constants.Up = glm::vec4(up / lens[1][1], sky.SunBrightness);
+            constants.Ahead = data.View.IsPerspective() ? glm::vec4(ahead, 1.0f) : glm::vec4(data.Forward, 0.0f);
+            commands.BindPipeline(*pipeline);
+            commands.BindDescriptorSet(0, scene);
+            commands.SetPushConstants(constants);
+            commands.BindVertexBuffer(*data.FullscreenTriangle);
+            commands.Draw(3);
+            ++data.Stats.DrawCalls;
         }
 
         // Finds out where the sun's shadow map has to look, and what each map will show. Fills ShadowOrder
@@ -827,7 +898,7 @@ namespace Pillar {
             commands.BindPipeline(*pipeline);
             commands.BindDescriptorSet(0, DescriptorSet::Create(pipeline->GetSpecification().Layout.Sets[0], {
                 DescriptorWrite::ColorAttachment(0, data.Image), DescriptorWrite::DepthAttachment(1, data.Image) }));
-            commands.SetPushConstants(glm::vec4(data.ImageHasAlpha, data.ImageIsToneMapped, asLight, isSmaller));
+            commands.SetPushConstants(glm::vec4(data.ImageAlpha, data.ImageIsToneMapped, asLight, isSmaller));
             commands.BindVertexBuffer(*data.FullscreenTriangle);
             commands.Draw(3);
             return true;
@@ -868,6 +939,9 @@ namespace Pillar {
         data.Eye = view.GetPosition();
         data.Forward = view.GetForward();
         data.Light = light;
+        data.HasSky = false;
+        data.Fog = {};
+        data.Fog.Density = 0.0f;
         data.Lamps.clear();
         data.PixelsPerUnit = std::abs(view.Projection[1][1]) * 0.5f;
         data.Stats = {};
@@ -895,6 +969,23 @@ namespace Pillar {
         data.HasLampShadows |= data.Options.Shadows && lamp.CastsShadows && lamp.OuterAngle > 0.0f;
         data.LampMaps.Add(lamp, static_cast<uint32_t>(data.Lamps.size()));
         data.Lamps.push_back(lamp);
+    }
+
+    void Renderer3D::SetSky(const SceneSky& sky)
+    {
+        auto& data = Get();
+        if (!data.InScene)
+            PIL_CORE_ERROR("Renderer3D::SetSky needs BeginScene");
+        data.Sky = sky;
+        data.HasSky = data.InScene;
+    }
+
+    void Renderer3D::SetFog(const SceneFog& fog)
+    {
+        auto& data = Get();
+        if (!data.InScene)
+            PIL_CORE_ERROR("Renderer3D::SetFog needs BeginScene");
+        data.Fog = fog;
     }
 
     static bool CanDraw(const Mesh& mesh, uint32_t subMesh)
@@ -1106,7 +1197,8 @@ namespace Pillar {
         }
         data.InScene = false;
         CountMeshes(data);
-        if (data.Stats.Meshes == data.Stats.Culled || size.IsEmpty())
+        const bool hasMeshes = data.Stats.Meshes != data.Stats.Culled;
+        if ((!hasMeshes && !data.HasSky) || size.IsEmpty())
         {
             data.Finished = data.Stats;
             return;
@@ -1115,7 +1207,13 @@ namespace Pillar {
         CreateResources();
         UploadBones(data);
         Sort(data, size.Height);
-        PrepareShadows(data, size.Height);
+        if (hasMeshes)
+            PrepareShadows(data, size.Height);
+        else
+        {
+            data.Shadows.Clear();
+            data.LampMaps.Clear();
+        }
         const auto prepareMap = [](auto& shadows, std::shared_ptr<Framebuffer>& map, uint32_t mapSize) {
             if (!shadows.GetCount())
                 return;
@@ -1127,14 +1225,14 @@ namespace Pillar {
         prepareMap(data.Shadows, data.ShadowMap, data.Shadows.GetMapSize());
         prepareMap(data.LampMaps, data.LampShadowMap, data.LampMaps.GetImageSize());
         DrawShadows(data, commands, GetTextures);
-        const bool seeThrough = data.Order.back().Key >> 60 >= SeeThroughPass; // They sort last.
+        const bool seeThrough = !data.Order.empty() && data.Order.back().Key >> 60 >= SeeThroughPass; // They sort last.
         const bool smallTarget = data.Options.SmallTarget && !seeThrough;
         const uint32_t samples = data.Options.Samples > 1 ? 4 : 1;
         const uint32_t image = (smallTarget ? 1 : 0) | (samples > 1 ? 2 : 0);
         const float resolution = std::clamp(data.Options.Resolution, 0.25f, 1.0f);
         data.Image = GetTarget(data, { std::max(1u, static_cast<uint32_t>(size.Width * resolution + 0.5f)),
                                        std::max(1u, static_cast<uint32_t>(size.Height * resolution + 0.5f)) }, image);
-        data.ImageHasAlpha = !smallTarget;
+        data.ImageAlpha = data.HasSky ? 2.0f : smallTarget ? 0.0f : 1.0f;
         if (!data.Image)
             return;
         const auto& scene = UploadScene(data, { data.Image->GetWidth(), data.Image->GetHeight() }, samples);
@@ -1146,7 +1244,10 @@ namespace Pillar {
         pass.ClearColorValue = glm::vec4(0.0f);
         pass.ClearDepth = true;
         commands.BeginRenderPass(pass);
-        DrawSorted(data, commands, image + data.HasLampShadows * 4, GetPipeline, scene.Set, GetTextures);
+        DrawSorted(data, commands, image + data.HasLampShadows * 4, GetPipeline, scene.Set, GetTextures, [&] {
+            if (data.HasSky)
+                DrawSky(data, commands, image, scene.Set);
+        });
         commands.EndRenderPass();
         data.ImageIsToneMapped = false;
 
@@ -1163,7 +1264,8 @@ namespace Pillar {
             const bool drawn = DrawImage(data, commands, true, false);
             commands.EndRenderPass();
             data.Image = drawn ? smooth : nullptr;
-            data.ImageHasAlpha = data.ImageIsToneMapped = true;
+            data.ImageAlpha = 1.0f;
+            data.ImageIsToneMapped = true;
         }
         data.Finished = data.Stats;
     }
