@@ -853,12 +853,24 @@ void PreparePoints()
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     int number = (pixel.x & 1) + 2 * (pixel.y & 1);
     g_Step = (float(number) + 0.5) * 0.25;
-    float angle = 6.2831853 * fract(52.9829189 * fract(dot(vec2(pixel >> 1), vec2(0.06711056, 0.00583715)))) + 1.5707963 * float(number);
+    // The next four look at slightly other places. That hides the steps between so few points. More would look like grain.
+    float other = fract(52.9829189 * fract(dot(vec2(pixel >> 1), vec2(0.06711056, 0.00583715))));
+    float angle = 0.4 + 0.35 * other + 1.5707963 * float(number);
     g_FirstPoint = vec2(cos(angle), sin(angle));
 }
 
 // Each next point is 137.5 degrees farther round. That fills a circle evenly (Vogel's spiral).
 const mat2 NextPoint = mat2(-0.73736888, 0.67549029, -0.67549029, -0.73736888);
+#endif
+
+#ifdef LAMP_SHADOWS
+// What a lamp adds hardly shows where others are much brighter. There, its shadow can be sharp, which is quick. Share is
+// how much of the light here comes from this lamp. The change is gradual, so nobody sees where it happens.
+float GetSoftness(float share) { return clamp(share * 20.0 - 1.0, 0.0, 1.0); }
+
+// Where a shadow begins and ends, only one of the points is behind something or free. In the dark, that would show as grain
+// or as a line. So the light changes slowly there, and faster in between.
+float SmoothEnds(float light) { return light * light * (3.0 - 2.0 * light); }
 #endif
 
 #ifdef RAYS
@@ -911,17 +923,30 @@ void PrepareRays()
     g_AcrossY *= min(2.0 * size / max(sizeY, 1e-6), 1.0);
 }
 
+// The answers of QuickShadow for this pixel, one bit for each lamp
+uvec4 g_Seen;
+
+// Whether one can see the middle of a lamp from here
+float QuickShadow(int lamp, vec3 from, vec3 normal)
+{
+    vec3 way = -from - normal * g_Above;
+    float far = max(length(way), 1e-4);
+    bool isSeen = IsFree(v_Position + normal * g_Above, way / far, far - u_LampShadows[lamp * 6].w);
+    g_Seen[lamp >> 5] |= uint(isSeen) << (lamp & 31);
+    return isSeen ? 1.0 : 1.0 - u_LampShadows[lamp * 6 + 5].z;
+}
+
 // How much of a lamp one can see from here, as one would find out in reality: look at a few points of it.
 // The arguments are those of the other LampShadow below, which asks shadow maps.
 float LampShadow(int lamp, vec3 from, vec3 normal, float lift, float share, inout float noisy)
 {
     vec4 info = u_LampShadows[lamp * 6 + 5];
-    float start = u_LampShadows[lamp * 6].w, radius = 0.5 * info.w;
+    float start = u_LampShadows[lamp * 6].w, radius = 0.5 * info.w * GetSoftness(share);
     float above = g_Above + lift;
     vec3 way = -from - normal * above, place = v_Position + normal * above;
     float far = max(length(way), 1e-4), light = 0.0;
     if (share <= 0.05)
-        light = IsFree(place, way / far, far - start) ? 1.0 : 0.0;
+        light = float(g_Seen[lamp >> 5] >> (lamp & 31) & 1u);
     else
     {
         vec3 forward = way / far, right = normalize(cross(forward, abs(forward.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), up = cross(forward, right);
@@ -948,7 +973,7 @@ float LampShadow(int lamp, vec3 from, vec3 normal, float lift, float share, inou
             float length = length(beside);
             light += IsFree(place + across, beside / length, length - start) ? 1.0 : 0.0;
         }
-        light /= float(rays + more);
+        light = SmoothEnds(light / float(rays + more));
         noisy += share;
     }
     return mix(1.0, light, info.z);
@@ -1031,7 +1056,7 @@ vec2 GetPlace(vec2 tile, vec2 inside, float halfSize, float margin)
 float SoftLampShadow(int lamp, vec3 from, vec3 normal, float share, inout float noisy)
 {
     int first = lamp * 6;
-    float start = u_LampShadows[first].w, halfSize = u_LampShadows[first + 5].y, radius = 0.5 * u_LampShadows[first + 5].w;
+    float start = u_LampShadows[first].w, halfSize = u_LampShadows[first + 5].y, radius = 0.5 * u_LampShadows[first + 5].w * GetSoftness(share);
     // All distances are one divided by them. That is what the map stores, and how large the lamp looks.
     float away = 1.0 / max(length(from), 1e-4);
     vec3 way = from * away;
@@ -1054,10 +1079,14 @@ float SoftLampShadow(int lamp, vec3 from, vec3 normal, float share, inout float 
     int looks = share > 0.25 ? 12 : 6;
     vec2 turn = g_FirstPoint;
     float sum = 0.0, count = 0.0;
+    bool isAllHidden = true;
+    // Mostly near the middle: only what is close to the lamp can be far aside. So each look goes farther than the one before
+    // by the same factor, starting at the size of a pixel.
+    float least = 1.5 * pixel, steps = log2(1.0 + reach / least) / float(looks), grow = exp2(steps), next = exp2(steps * g_Step);
     for (int i = 0; i < looks; ++i)
     {
-        // Mostly near the middle: only what is close to the lamp can be far aside.
-        float share = (float(i) + g_Step) / float(looks), far = share * share * reach;
+        float far = least * (next - 1.0);
+        next *= grow;
         vec2 aside = turn * far;
         turn = NextPoint * turn;
         vec3 place = isInside ? ahead + aheadX * aside.x + aheadY * aside.y : vec3(0.0);
@@ -1075,7 +1104,8 @@ float SoftLampShadow(int lamp, vec3 from, vec3 normal, float share, inout float 
         // Up to the surface, but not farther than the place itself: what is behind it can't hide anything from it. And
         // only what is between the place and any part of the lamp counts.
         float limit = max(surface.x + surface.y * aside.x + surface.z * aside.y, away);
-        if (found > limit * 1.001 && far <= radius * (found - away) + 1.5 * pixel)
+        isAllHidden = isAllHidden && found > limit * 1.001;
+        if (found > limit * 1.001 && far <= radius * (found - away) + least)
         {
             sum += found;
             count += 1.0;
@@ -1091,12 +1121,16 @@ float SoftLampShadow(int lamp, vec3 from, vec3 normal, float share, inout float 
     }
 
     // Second: how much gets past it?
-    int reads = share > 0.25 ? int(clamp(soft / pixel * 0.6, 8.0, 24.0)) : 6; // Wide edges need more.
+    int reads = share > 0.25 ? int(clamp(soft / pixel, 16.0, 32.0)) : 8; // Wide edges need more.
     noisy += share;
     float light = 0.0;
     for (int i = 0; i < reads; ++i)
     {
-        vec2 aside = turn * (sqrt((float(i) + g_Step) / float(reads)) * soft);
+        // Starts at the rim of the lamp, which is where its light appears first. If none arrives from there and all that
+        // was found before was hidden too, this is the middle of a shadow. No need to look any further.
+        if (i == 8 && isAllHidden && light == 0.0)
+            return 0.0;
+        vec2 aside = turn * (sqrt((float(reads - 1 - i) + g_Step) / float(reads)) * soft);
         turn = NextPoint * turn;
         vec3 place = isInside ? ahead + aheadX * aside.x + aheadY * aside.y : vec3(0.0);
         vec2 read;
@@ -1113,8 +1147,17 @@ float SoftLampShadow(int lamp, vec3 from, vec3 normal, float share, inout float 
     }
     // Where hardly any of these points was behind something, chance decides whether one is found at all. There, the
     // shadow begins gradually.
-    float inside = float(looks) * sqrt(min((soft + 1.5 * pixel) / reach, 1.0)); // How many could have found it
-    return mix(1.0, light / float(reads), min(count / max(0.35 * inside, 1.0), 1.0));
+    float inside = min(log2(2.0 + soft / least) / steps, float(looks)); // How many could have found it
+    return mix(1.0, SmoothEnds(light / float(reads)), min(count / max(0.35 * inside, 1.0), 1.0));
+}
+
+// The same as LampShadow below with a single look at the map. That is enough to know how much a lamp matters here.
+float QuickShadow(int lamp, vec3 from, vec3 normal)
+{
+    vec4 info = u_LampShadows[lamp * 6 + 5];
+    Spot spot = FindSpot(lamp, from + normal * (2.0 * u_LampShadows[lamp * 6 + 1].w * length(from)), from);
+    vec2 place = GetPlace(spot.Tile, spot.Inside, info.y, 3.0);
+    return mix(1.0, textureLod(u_LampShadowMap, vec3(place, u_LampShadows[lamp * 6].w / spot.Far), 0.0), info.z);
 }
 
 // 1 where all of the light of a lamp arrives, and 0 in its shadow. From is the way from the lamp to the surface.
@@ -1291,12 +1334,14 @@ float LampStrength(vec3 way, float range, vec4 beam, float offset, out vec3 dire
 #ifdef LAMP_SHADOWS
 // The light of a lamp with shadows. All is that of all lamps together, if nothing were in the way. Full gets the light
 // that would be here then, and noisy how much of all light goes through a shadow that is only roughly right.
-vec3 ShadowedLamp(Surface s, int lamp, float all, inout vec3 full, inout float noisy)
+vec3 ShadowedLamp(Surface s, int lamp, vec3 all, inout vec3 full, inout float noisy)
 {
     vec4 place = u_Lamps[lamp * 3], color = u_Lamps[lamp * 3 + 1], beam = u_Lamps[lamp * 3 + 2];
     vec3 way = place.xyz - v_Position, direction;
     float strength = LampStrength(way, place.w, beam, color.w, direction), facing = dot(s.Normal, direction);
-    float share = strength * max(color.r, max(color.g, color.b)) * max(facing, 0.0) / max(all, 1e-9); // Large if nobody has counted
+    // Of the colour in which it stands out most. Large if nobody has counted
+    vec3 shares = color.rgb * (strength * max(facing, 0.0)) / max(all, vec3(1e-9));
+    float share = max(shares.r, max(shares.g, shares.b));
 #ifdef SKIN
     if (strength <= 0.0)
         return vec3(0.0);
@@ -1341,18 +1386,25 @@ vec3 LampLight(Surface s)
     PreparePoints();
 #ifdef RAYS
     PrepareRays();
+    g_Seen = uvec4(0u);
 #endif
     vec3 full = vec3(0.0), arrived = vec3(0.0);
-    float all = 0.0, noisy = 0.0;
+    vec3 all = vec3(0.0);
+    float noisy = 0.0;
     bool isSoft = u_LampShadowInfo.z > 0.0, countsAll = isSoft || u_LampShadowInfo.x > 8.0; // With few lamps, all of them matter.
     for (int word = 0; word < 4 && countsAll; ++word)
         for (uint bits = lamps[word]; bits != 0u; bits &= bits - 1u)
         {
-            int lamp = (word * 32 + findLSB(bits)) * 3;
-            vec4 place = u_Lamps[lamp], color = u_Lamps[lamp + 1];
-            vec3 direction;
-            if (place.w > 0.0)
-                all += LampStrength(place.xyz - v_Position, place.w, u_Lamps[lamp + 2], color.w, direction) * max(color.r, max(color.g, color.b)) * max(dot(s.Normal, direction), 0.0);
+            int lamp = word * 32 + findLSB(bits);
+            vec4 place = u_Lamps[lamp * 3], color = u_Lamps[lamp * 3 + 1];
+            vec3 way = place.xyz - v_Position, direction;
+            if (place.w <= 0.0)
+                continue;
+            float light = LampStrength(way, place.w, u_Lamps[lamp * 3 + 2], color.w, direction) * max(dot(s.Normal, direction), 0.0);
+            // Only what arrives counts. Behind its shade, even the brightest lamp outshines nothing.
+            if (light > 0.0 && lamp < int(u_LampShadowInfo.x))
+                light *= QuickShadow(lamp, -way, s.Flat);
+            all += color.rgb * light;
         }
 #endif
     for (int word = 0; word < 4; ++word)

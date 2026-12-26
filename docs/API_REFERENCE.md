@@ -517,7 +517,7 @@ Pillar::Renderer3D::Composite(commands);
 | `LampShadowMapSize` | 4096 | Pixels on a side of the one image that all lamps share. 4096 takes 64 MB |
 | `LampShadowDetail` | 1 | How large each lamp's maps are, as long as all fit: 1 is about one pixel for each one in the picture |
 | `Bulbs` | `SixPictures` | How lamps that shine all around cast shadows, see below |
-| `SoftLampShadows` | on | Shadows get softer with `SceneLamp::Size` and with the distance to what casts them |
+| `SoftLampShadows` | on | Shadows get softer with `SceneLamp::Size` and with the distance to what casts them. Where a lamp adds less than 5 to 10 % of the light that arrives, its shadow is sharp, which is quicker |
 | `LampShadowRays` | 4 | For `BulbShadows::Rays`: how many rays each pixel sends to a lamp that matters there. Edges of shadows get five times as many |
 | `KeepLampShadows` | on | Draws a map again only when something in it has changed |
 | `LampMapsPerPicture` | 0 | At most so many maps are drawn per picture. The others show for a moment how it was. 0 is all |

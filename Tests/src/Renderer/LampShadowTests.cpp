@@ -1362,13 +1362,16 @@ namespace {
     TEST_P(LampShadowTest, LargeLampsCastSoftShadows)
     {
         ForEachWay([&] {
-            Renderer3D::GetOptions().LampShadowDetail = 8.0f; // As in a picture that is 1000 pixels high
+            Renderer3D::GetOptions().LampShadowDetail = 2.0f; // As in a picture that is 1000 pixels high
             Renderer3D::GetOptions().LampShadowRays = 16;     // This is about how wide edges are, not how grainy.
+            constexpr float zoom = 4.0f;                      // The widest of them is 12 cm.
+            SceneView view = FlatView();
+            view.Projection = glm::scale(glm::mat4(1.0f), { zoom, zoom, 1.0f }) * view.Projection;
             Lamps = { SpotAt({ 0, 0, 6 }, { 0, 0, 0 }, 40.0f, 25.0f) };
             // How wide the strip is in which the light of the lamp is partly hidden, on the ground behind an edge that is so high
             const auto measure = [&](float size, float height) {
                 Lamps[0].Size = size;
-                Draw(FlatView(), [&] { DrawGround(); DrawThing(*White, { 5.0f, 0, height }, { 10.0f, 20.0f, 0.02f }); });
+                Draw(view, [&] { DrawGround(); DrawThing(*White, { 5.0f, 0, height }, { 10.0f, 20.0f, 0.02f }); });
                 const int full = ReadAt(-0.9f)[0];
                 EXPECT_GT(full, 150);
                 int between = 0;
@@ -1378,18 +1381,45 @@ namespace {
                         const int now = Picture->At<Color>(x, y)[0];
                         between += now < full * 0.985f && now > full * 0.03f;
                     }
-                return between / 64.0f * 2.0f / kPixels;
+                return between / 64.0f * 2.0f / kPixels / zoom;
             };
             // Six metres from a lamp of 0.6 that is hidden 1 m above the ground: 0.6 * 1 / 5. The edge itself hides the
             // darker half of it, and at its lighter end so little is missing that it doesn't count.
             const float low = measure(0.6f, 0.25f), high = measure(0.6f, 1.0f), larger = measure(1.2f, 1.0f), tiny = measure(0.0f, 1.0f);
             EXPECT_LT(tiny, 0.04f);
             EXPECT_GT(high, low * 2.0f);
-            EXPECT_GT(high, 0.005f);
+            EXPECT_GT(high, 0.015f);
             EXPECT_LT(high, 0.07f);
             EXPECT_GT(larger, high * 1.4f);
             Renderer3D::GetOptions().SoftLampShadows = false;
             EXPECT_NEAR(measure(1.2f, 1.0f), tiny, 0.01f);
+        });
+    }
+
+    // Where one lamp is much brighter, the shadows of the others may be sharp, because nobody sees them. But a bright lamp
+    // that can't be seen from there outshines nothing.
+    TEST_P(LampShadowTest, ABrightLampBehindAWallChangesNoOtherShadow)
+    {
+        ForEachWay([&] {
+            Renderer3D::GetOptions().LampShadowDetail = 8.0f;
+            SceneLamp weak = SpotAt({ 0, 0, 6 }, { 0, 0, 0 }, 40.0f, 15.0f), bright = SpotAt({ 6, 0, 6 }, { 0, 0, 0 }, 40.0f, 0.0f);
+            weak.Size = 1.2f;
+            const auto draw = [&](float strength) {
+                bright.Intensity = strength;
+                Lamps = { weak, bright };
+                Draw(FlatView(), [&] {
+                    DrawGround();
+                    DrawThing(*White, { 5.0f, 0, 1.0f }, { 10.0f, 20.0f, 0.02f });
+                    DrawThing(*White, { 4.0f, 0, 4.0f }, glm::vec3(2.0f)); // The wall
+                });
+                return GetAll();
+            };
+            const auto alone = draw(0.0f), both = draw(5000.0f);
+            int largest = 0;
+            for (size_t i = 0; i < alone.size(); ++i)
+                largest = std::max(largest, std::abs(int(alone[i][0]) - int(both[i][0])));
+            EXPECT_GT(alone[kPixels * 64 + 8][0], 100);
+            EXPECT_LE(largest, 2);
         });
     }
 

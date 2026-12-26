@@ -607,6 +607,7 @@ Seen in the places, in the order in which they show most. Each one gets a switch
   - [x] Maps in which nothing has changed are kept. A swinging lamp only draws its own again.
   - [x] Soft edges that depend on how large the lamp is.
   - [x] The hidden lamps that stood in for lampshades are gone from the hallway and the mansion hall.
+  - [x] A lamp that something hides no longer makes the shadows of others sharp, and soft edges have hardly any grain.
 - [ ] Light that bounces off walls. Now every corner gets the same flat light, so shadows are too dark in the chamber and too even in the hall.
 - [ ] Darker corners and creases, where little light gets in.
 - [ ] Reflections. Mirrors are black, and polished wood and wet asphalt mirror a flat grey.
@@ -626,6 +627,10 @@ Another program used more than half of the graphics card meanwhile, so only comp
 to be drawn again, six flat ones take 1.0 to 5.2 ms and two bent ones 1.7 to 17.5 ms: bent maps need large triangles cut into small ones.
 
 Six flat maps are the default. They are the fastest, work everywhere, and look the same as rays but for tiny details.
+
+Since then, only light that arrives counts when it is decided which shadows may be sharp, and each pixel reads more of the maps.
+To pay for that, it stops in the middle of a shadow. Measured again in the same way as before that change, with soft edges and six
+flat maps: 17.5 instead of 17.3 to 17.8 ms in the mansion hall, and 12.8 instead of 10.6 to 11.8 ms in the test chamber.
 
 ## Later: better 2D
 
@@ -736,4 +741,6 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-26 | A simpler shape is as wrong as the widest piece that it leaves out, and more if much of the surface is gone | Measured by area, thin things such as grass vanished close to the camera |
 | 2026-12-26 | Bulbs cast shadows with six flat maps. Two bent maps and rays stay as choices | All three were tried in the same places. Bent maps save maps but cost more, and rays are exact but take one and a half to three times as long |
 | 2026-12-26 | A shadow map is only drawn again if something in it has moved | In most places hardly anything does. In the mansion hall about 20 of 113 are left to draw |
+| 2026-12-26 | How much a lamp matters somewhere is judged by the light that arrives there | A bright lamp behind its own shade made the moonlight beside it flip from soft to sharp |
+| 2026-12-26 | The hanging lamp in the hallway fades out like a beam, although its shade casts a real shadow | Light that bounces inside a shade makes its edge gentle. This goes away once light can bounce |
 | 2026-12-26 | Where shadows start is a ball around the lamp, and a box of maps must fit inside of it | The corners of a larger box cut holes into lampshades |
