@@ -45,7 +45,7 @@ namespace {
 	{
 		if (!from.is_object())
 			return;
-		xray.Shows = static_cast<LightXray::Light>(std::clamp(from.value("shows", static_cast<int>(xray.Shows)), 0, 2));
+		xray.Shows = static_cast<LightXray::Light>(std::clamp(from.value("shows", static_cast<int>(xray.Shows)), 0, 3));
 		xray.WhiteWalls = from.value("whiteWalls", xray.WhiteWalls);
 		xray.Lamps = from.value("lamps", xray.Lamps);
 		xray.Rays = from.value("rays", xray.Rays);
@@ -383,6 +383,8 @@ void Lab::Render(const Look& look, Watcher& watcher, const SceneView& view, cons
 	eye.Finish.FilmContrast = look.FilmContrast;
 	eye.Finish.FilmColor = look.FilmColor;
 	eye.Finish.HideSteps = look.HideSteps;
+	if (look.Corners)
+		eye.Corners = { look.CornerShade, look.CornerRadius, look.CornerThickness, look.CornerLamps };
 	if (look.Adapts)
 	{
 		if (!watcher.Sees)

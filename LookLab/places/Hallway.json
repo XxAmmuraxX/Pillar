@@ -15,7 +15,7 @@
 		{ "name": "Back", "eye": [ 11.9, 1.62, -8.8 ], "target": [ 4.0, 1.30, -8.9 ], "fieldOfView": 60 }
 	],
 	"look": {
-		"glow": true, "glowStrength": 0.035, "hideSteps": true, "bounces": true, "bounceStrength": 0.5, "bounceFlat": 0.3, "adapts": true, "adaptNormal": 0.055, "adaptLimit": 0.6, "sun": false, "bulbShadows": true, "softShadows": true, "ambient": 0.035, "ambientColor": [ 0.75, 0.80, 1.0 ],
+		"glow": true, "glowStrength": 0.035, "hideSteps": true, "bounces": true, "bounceStrength": 0.5, "bounceFlat": 0.3, "corners": true, "cornerRadius": 0.8, "adapts": true, "adaptNormal": 0.055, "adaptLimit": 0.6, "sun": false, "bulbShadows": true, "softShadows": true, "ambient": 0.035, "ambientColor": [ 0.75, 0.80, 1.0 ],
 		"groups": {
 			"lamp": { "color": [ 1.0, 0.74, 0.44 ], "strength": 14.0, "range": 16, "size": 0.06, "start": 0.09, "bulb": 70, "angle": 80, "edge": 0.35, "shadows": true },
 			"ceiling": { "color": [ 1.0, 0.78, 0.52 ], "strength": 0.8, "range": 8, "size": 0.2, "bulb": 15, "start": 0.4 },

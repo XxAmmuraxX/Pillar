@@ -442,6 +442,7 @@ void Place::Apply(const Look& look, Stage& stage) const
 	auto& options = Renderer3D::GetOptions();
 	options.Samples = look.SmoothEdges ? 4 : 1;
 	options.DetailLevels = look.DetailLevels;
+	options.DepthFirst = look.DepthFirst;
 	options.Resolution = look.Sharpness;
 	options.Bulbs = static_cast<BulbShadows>(look.ShadowWay);
 	options.SoftLampShadows = look.SoftShadows;

@@ -51,6 +51,8 @@ struct Look
 	float LampStrength = 1.0f; // Of all of them
 	bool Bounces = false;      // Off walls (Pillar::BounceLight::Settings)
 	float BounceStrength = 1.0f, BounceFlat = 0.0f, BounceSpacing = 0.7f, BounceRays = 64.0f;
+	bool Corners = false;      // Little light gets into them (Pillar::CornerShade)
+	float CornerShade = 1.0f, CornerRadius = 0.6f, CornerThickness = 0.25f, CornerLamps = 0.0f;
 
 	// Shadows
 	bool SunShadows = true;
@@ -74,7 +76,7 @@ struct Look
 	float FogStrength = 1.0f, FogDensity = 0.03f, FogHeight = 0.0f, FogFalloff = 0.0f, FogStart = 0.0f, FogMost = 1.0f, FogSun = 0.0f, FogFocus = 8.0f;
 
 	// Edges and details
-	bool SmoothEdges = true, DetailLevels = true;
+	bool SmoothEdges = true, DetailLevels = true, DepthFirst = true;
 	float Sharpness = 1.0f;
 
 	// On top of the finished picture

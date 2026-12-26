@@ -21,6 +21,12 @@ const std::vector<LookEntry>& GetLookEntries()
 		{ "Light that bounces", "bounceSpacing", "Points are apart", "Those next to you. Closer together shows smaller things, but the fine ones don't reach as far then.", &L::BounceSpacing, 0.3f, 4.0f, "%.2f m", true, &L::Bounces },
 		{ "Light that bounces", "bounceRays", "Rays for each point", "And picture: 16, 32 or 64. More is smoother, and takes longer.", &L::BounceRays, 16.0f, 64.0f, "%.0f", true, &L::Bounces },
 
+		{ "Darker corners", "corners", "Darker corners", "Little of the light from all around gets into corners, creases, and below things. So they are darker.", &L::Corners },
+		{ "Darker corners", "cornerShade", "How dark##corners2", "1 is about as much as there really would be.", &L::CornerShade, 0.0f, 3.0f, "%.2f", false, &L::Corners },
+		{ "Darker corners", "cornerRadius", "How wide##corners2", "How far away something can be and still darken a place", &L::CornerRadius, 0.05f, 3.0f, "%.2f m", true, &L::Corners },
+		{ "Darker corners", "cornerThickness", "Things are thick", "The picture only shows their front. Light gets past behind thin ones, so they leave no dark edge around them.", &L::CornerThickness, 0.02f, 2.0f, "%.2f m", true, &L::Corners },
+		{ "Darker corners", "cornerLamps", "Straight light, too", "Light straight from a lamp has shadows of its own, so 0 is right. More draws everything like with a pencil.", &L::CornerLamps, 0.0f, 1.0f, "%.2f", false, &L::Corners },
+
 		{ "Eye", "exposure", "Exposure", "How much light the eye takes in. 2 makes everything twice as bright.", &L::Exposure, 0.05f, 16.0f, "%.2f", true },
 		{ "Eye", "glow", "Glow", "Some of all light spreads on its way through the eye. So lamps glow.", &L::Glow },
 		{ "Eye", "glowStrength", "How much##glow", "The share that spreads. 0.05 is about like an eye.", &L::GlowStrength, 0.0f, 0.5f, "%.3f", true, &L::Glow },
@@ -85,6 +91,7 @@ const std::vector<LookEntry>& GetLookEntries()
 
 		{ "Edges and details", "smoothEdges", "Smooth edges", "Four samples for each pixel at the edges of things", &L::SmoothEdges },
 		{ "Edges and details", "detailLevels", "Simpler shapes far away", "", &L::DetailLevels },
+		{ "Edges and details", "depthFirst", "Distances first", "Draws how far away everything is before anything else. Then no light is worked out for what something hides. This changes nothing that you see, only how fast it is. Darker corners need it anyway.", &L::DepthFirst },
 		{ "Edges and details", "sharpness", "Sharpness", "How large the picture is before it gets enlarged to the window. Less is blurry, but faster.", &L::Sharpness, 0.25f, 1.0f, "%.2f" },
 
 		{ "Drawing style", "inkLines", "Ink lines", "Around everything", &L::InkLines },
@@ -98,7 +105,7 @@ const std::vector<LookEntry>& GetLookEntries()
 		{ "Drawing style", "grey", "Grey", "Shows how bright things are, without their colours", &L::Grey },
 		{ "Drawing style", "fringes", "Colour fringes", "", &L::Fringes },
 		{ "Drawing style", "fringeStrength", "How strong##fringes", "", &L::FringeStrength, 0.0f, 1.0f, "%.2f", false, &L::Fringes },
-		{ "Drawing style", "darkCorners", "Dark corners of the picture", "", &L::DarkCorners },
+		{ "Drawing style", "darkCorners", "Dark edges of the picture", "", &L::DarkCorners },
 		{ "Drawing style", "cornerStrength", "How strong##corners", "", &L::CornerStrength, 0.0f, 1.0f, "%.2f", false, &L::DarkCorners },
 	};
 	return entries;

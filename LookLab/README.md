@@ -84,6 +84,23 @@ points all around you catch the light with rays, and every surface asks those ne
 What glows gives light, too. Where a place has a lamp for it already, such as the one inside of a bulb, the glow gives none, or it
 would count twice.
 
+## Darker corners
+
+The buttons *Off* and *On* are under *Compare*, below those for light that bounces, and the sliders under *Darker corners*. Little of
+the light from all around gets into corners, creases, and below things. The light of a lamp stays as it is, because it has shadows.
+
+| Slider | |
+|---|---|
+| How dark | 1 is as much as there really would be |
+| How wide | How far away something can be and still darken a place. Rooms look right with less than a metre, the street with more |
+| Things are thick | The picture only shows their front. With more, there is more dark behind a pole |
+| Straight light, too | Also darkens the light of lamps. That looks like drawn with a pencil |
+
+*Only corners* in the light X-ray shows nothing but this, on white.
+
+For it, the lab draws how far away everything is before anything else. That is *Distances first* under *Edges and details*. It
+changes nothing that you see, and in the mansion hall it saves a quarter of the time.
+
 ## Light X-ray
 
 It shows how light gets to where it is. **L** switches it on and off, and its buttons are in the panel above *Compare*.
@@ -96,10 +113,11 @@ It shows how light gets to where it is. **L** switches it on and off, and its bu
 | Points | The measuring points. Each ball shows how much light comes to it from each side |
 | Rays of a point | Everything that the most important one for this spot looks at |
 | Only straight, Only bounced | Leaves out the other half of the light |
+| Only corners | How much light gets into each corner. White is all of it |
 | White walls | Paints everything white, so that one only sees the light |
 
 **K** holds the spot, so that you can walk around it and look at its rays from the side. All but *Lamps*, *Only straight*,
-*Only bounced* and *White walls* needs Vulkan. F12 leaves the X-ray out of its pictures.
+*Only bounced*, *Only corners* and *White walls* needs Vulkan. F12 leaves the X-ray out of its pictures.
 
 ## Moving and trying things
 

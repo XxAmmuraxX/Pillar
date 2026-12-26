@@ -74,7 +74,7 @@ void Lab::DrawPanel()
 				                         (std::string(section) == "Lamps" && m_Now.LampGroups != m_Before.LampGroups);
 				if (isDifferent)
 					ImGui::PushStyleColor(ImGuiCol_Text, Different);
-				const bool startsOpen = std::string(section) == "Light that bounces" || std::string(section) == "Eye" || std::string(section) == "Lamps" || std::string(section) == "Sun and sky light" || std::string(section) == "Shadows";
+				const bool startsOpen = std::string(section) == "Light that bounces" || std::string(section) == "Darker corners" || std::string(section) == "Eye" || std::string(section) == "Lamps" || std::string(section) == "Sun and sky light" || std::string(section) == "Shadows";
 				isOpen = ImGui::CollapsingHeader(section, startsOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0);
 				if (isDifferent)
 					ImGui::PopStyleColor();
@@ -269,6 +269,14 @@ void Lab::DrawComparison()
 		ImGui::SameLine();
 		ImGui::TextColored(Quiet, "(needs Vulkan)");
 	}
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Darker corners:");
+	for (const bool corners : { false, true })
+	{
+		ImGui::SameLine();
+		if (Pick(corners ? "On##corners" : "Off##corners", m_Now.Corners == corners))
+			m_Now.Corners = corners;
+	}
 
 	if (ImGui::Button("Save this look"))
 	{
@@ -361,6 +369,7 @@ void Lab::DrawXray()
 	show("All of it", LightXray::Light::All, "As always");
 	show("Only straight", LightXray::Light::Straight, "Only what comes straight from lamps and the sun");
 	show("Only bounced", LightXray::Light::Bounced, "Only what comes from walls and from the sky");
+	show("Only corners", LightXray::Light::Corners, "Not light at all, but how much of it gets into each corner: white is all of it. Needs the darker corners to be on.");
 	turn("White walls", m_Xray.WhiteWalls, "As if everything was painted white. Then one only sees the light.");
 
 	if (!canRay)
