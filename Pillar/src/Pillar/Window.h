@@ -11,6 +11,14 @@
 
 namespace Pillar
 {
+	// Where a window is when it appears
+	enum class WindowStart
+	{
+		InFront, // It gets the keyboard, as somebody expects who has just started the program.
+		Behind,  // Below all other windows, for programs that start by themselves while somebody does something else
+		Hidden   // Nobody sees it. Everything else works, such as drawing into framebuffers.
+	};
+
 	struct WindowProps
 	{
 		std::string Title;
@@ -21,6 +29,8 @@ namespace Pillar
 		bool Resizable;
 		// OpenGL, unless the environment variable PILLAR_RENDERER is "vulkan" when the program starts.
 		RendererAPI API = GraphicsDevice::GetLaunchAPI();
+		// InFront, unless the environment variable PILLAR_WINDOW is "behind" or "hidden" when the program starts.
+		WindowStart Start = GetLaunchStart();
 		WindowProps(const std::string& title = "Pillar Engine",
 			unsigned int width = 1280,
 			unsigned int height = 720,
@@ -29,6 +39,8 @@ namespace Pillar
 			bool resizable = true)
 			: Title(title), Width(width), Height(height), VSync(vsync), Fullscreen(fullscreen), Resizable(resizable) {
 		}
+
+		PIL_API static WindowStart GetLaunchStart();
 	};
 
 	class PIL_API Window

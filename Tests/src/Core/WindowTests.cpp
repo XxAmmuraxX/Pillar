@@ -5,7 +5,9 @@
 #include "Pillar/Events/ApplicationEvent.h"
 #include "Pillar/Events/KeyEvent.h"
 #include "Pillar/Events/MouseEvent.h"
+#include <cstdlib>
 #include <memory>
+#include <string>
 #include <GLFW/glfw3.h>
 
 using namespace Pillar;
@@ -127,6 +129,37 @@ TEST_F(WindowTest, GraphicsAPISelectionIsIsolatedPerWindow)
 
     auto second = Window::Create(props);
     EXPECT_EQ(glfwGetWindowAttrib(static_cast<GLFWwindow*>(second->GetNativeWindow()), GLFW_CLIENT_API), GLFW_NO_API);
+}
+
+// Somebody who plays or writes while a program starts by itself must not be interrupted.
+TEST_F(WindowTest, WindowsCanStartWithoutDisturbingAnybody)
+{
+    const auto isVisible = [](Window& window) { return glfwGetWindowAttrib(static_cast<GLFWwindow*>(window.GetNativeWindow()), GLFW_VISIBLE) == GLFW_TRUE; };
+    const auto hasKeyboard = [](Window& window) { return glfwGetWindowAttrib(static_cast<GLFWwindow*>(window.GetNativeWindow()), GLFW_FOCUSED) == GLFW_TRUE; };
+    WindowProps props("Quiet", 160, 120);
+    props.API = RendererAPI::None;
+    props.Start = WindowStart::Hidden;
+    auto hidden = Window::Create(props);
+    hidden->PollEvents();
+    EXPECT_FALSE(isVisible(*hidden));
+    EXPECT_FALSE(hasKeyboard(*hidden));
+    EXPECT_GT(hidden->GetFramebufferSize().Width, 0u);
+
+    props.Start = WindowStart::Behind;
+    auto behind = Window::Create(props);
+    behind->PollEvents();
+    EXPECT_TRUE(isVisible(*behind));
+    EXPECT_FALSE(hasKeyboard(*behind));
+
+    const char* before = std::getenv("PILLAR_WINDOW");
+    const std::string launch = before ? before : "";
+    _putenv_s("PILLAR_WINDOW", "hidden");
+    EXPECT_EQ(WindowProps().Start, WindowStart::Hidden);
+    _putenv_s("PILLAR_WINDOW", "behind");
+    EXPECT_EQ(WindowProps().Start, WindowStart::Behind);
+    _putenv_s("PILLAR_WINDOW", "");
+    EXPECT_EQ(WindowProps().Start, WindowStart::InFront);
+    _putenv_s("PILLAR_WINDOW", launch.c_str());
 }
 
 TEST_F(WindowTest, Window_VSync_EnabledByDefault) {

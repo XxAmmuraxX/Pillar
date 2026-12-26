@@ -10,9 +10,26 @@
 #include <GLFW/glfw3.h>
 #include <stdexcept>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#ifdef _WIN32
+	#ifndef NOMINMAX
+		#define NOMINMAX
+	#endif
+	#define GLFW_EXPOSE_NATIVE_WIN32
+	#include <GLFW/glfw3native.h>
+#endif
 
 namespace Pillar
 {
+	WindowStart WindowProps::GetLaunchStart()
+	{
+		const char* start = std::getenv("PILLAR_WINDOW");
+		if (start && std::strcmp(start, "behind") == 0)
+			return WindowStart::Behind;
+		return start && std::strcmp(start, "hidden") == 0 ? WindowStart::Hidden : WindowStart::InFront;
+	}
+
 	static bool s_GLFWInitialized = false;
 	static unsigned int s_GLFWWindowCount = 0;
 
@@ -64,6 +81,12 @@ namespace Pillar
 		glfwDefaultWindowHints();
 		glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 		glfwWindowHint(GLFW_RESIZABLE, props.Resizable ? GLFW_TRUE : GLFW_FALSE);
+		if (props.Start != WindowStart::InFront)
+		{
+			glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+			glfwWindowHint(GLFW_FOCUSED, GLFW_FALSE);
+			glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
+		}
 		if (backend.ConfigureWindow)
 			backend.ConfigureWindow();
 
@@ -75,6 +98,13 @@ namespace Pillar
 			throw std::runtime_error("Failed to create GLFW window");
 		}
 		++s_GLFWWindowCount;
+		if (props.Start == WindowStart::Behind)
+		{
+#ifdef _WIN32
+			SetWindowPos(glfwGetWin32Window(m_Window), HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#endif
+			glfwShowWindow(m_Window);
+		}
 
 		glfwSetWindowUserPointer(m_Window, &m_Data);
 		m_Data.EventCallback = [](Event&) {};
