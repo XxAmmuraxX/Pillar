@@ -12,6 +12,7 @@ namespace Pillar {
             case RenderFormat::RGBA8:        return GL_RGBA8;
             case RenderFormat::RGBA16F:      return GL_RGBA16F;
             case RenderFormat::RG16F:        return GL_RG16F;
+            case RenderFormat::R32F:         return GL_R32F;
             case RenderFormat::R11G11B10F:   return GL_R11F_G11F_B10F;
             case RenderFormat::R32UInt:      return GL_R32UI;
             case RenderFormat::Depth:        return GL_DEPTH_COMPONENT32F;

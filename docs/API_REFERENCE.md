@@ -510,6 +510,7 @@ Pillar::Renderer3D::Composite(commands);
 | `Culling` | on | Skips meshes the camera can't see |
 | `Instancing` | on | Draws equal meshes with equal materials in one draw call |
 | `DetailLevels`, `DetailError` | on, 1 pixel | Uses simpler versions of meshes that are small on screen |
+| `DepthFirst` | off | Draws only how far away everything is before anything else. Then no light is worked out for what something else hides. In places with many lamps that saves up to a quarter of the time. It costs 0.1 to 0.2 ms, and as many draw calls again, so leave it off where light is simple and there are very many small things. [Dark corners](#dark-corners) switch it on by themselves |
 | `SmallTarget` | off | Half the bytes per pixel when nothing is see-through. Smooth gradients can show faint steps |
 | `Resolution` | 1 | Size of the 3D image, from 0.25 to 1. Sprites and text stay sharp |
 | `Samples` | 4 | Smooths the edges of meshes. 1 leaves them jagged and is faster |
@@ -1244,6 +1245,35 @@ view->Xray.Time = seconds;                  // For the sparks that show where th
 ```
 
 `Spot` with `SpotEye` and `SpotWay` shows where one place gets its light from, and which lamps something hides from it.
+
+#### Dark corners
+
+**Header:** `Pillar/Renderer/CornerShade.h`
+
+Little of the light from all around gets into corners, into creases, and below things. Without that, a car seems to float above
+the road. A camera of a scene has these settings (`CameraComponent::Corners`), and so does a `SceneView`:
+
+```cpp
+camera.Corners.Strength = 1.0f;
+camera.Corners.Radius = 0.8f;
+```
+
+| `CornerShade` | Usual | |
+|---|---|---|
+| `Strength` | 0 | 1 is about as much as there really would be. More is darker, and 0 is off |
+| `Radius` | 0.6 | How far away something can be and still darken a place, in metres. Half of `BounceLight::Settings::Spacing` up to all of it fits well with light that bounces. Outside, 1 to 2 metres look right |
+| `Thickness` | 0.25 | The picture only shows the front of things. This is how thick they are taken to be, in metres. Light gets past behind thin ones, so they have no dark edge around them |
+| `Lamps` | 0 | Light straight from a lamp or the sun has shadows of its own and stays as it is. This much of it gets darkened anyway, from 0 to 1. It looks good where lamps have no shadows |
+
+- It works with OpenGL and Vulkan, and needs no rays.
+- It is found out from the depth of the picture. So what the camera doesn't see darkens nothing, and at the border of the picture
+  corners are a little lighter.
+- A crease that is painted into a material (`OcclusionStrength`) isn't darkened twice. The darker one of both counts.
+- See-through things neither darken anything nor get darker.
+- The pattern is the same for every picture, so nothing flickers.
+- It takes 0.8 to 1.5 ms on an RTX 4050 in 1920 x 1080. For it, the depth is drawn first (`Options::DepthFirst`), and in places with
+  many lamps that saves more than it takes.
+- `Xray.Shows = LightXray::Light::Corners` shows only this: white is all of the light.
 
 #### The sky and the air
 

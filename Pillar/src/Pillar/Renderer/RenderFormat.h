@@ -17,6 +17,7 @@ namespace Pillar {
         RGBA8,
         RGBA16F,
         RG16F,      // Two numbers, for data
+        R32F,       // One precise number, such as a distance
         R11G11B10F, // Bright colours in half the memory of RGBA16F. No alpha, no negative values.
         // Whole numbers, such as object ids: the fragment shader writes a uint. Pipelines cannot
         // blend into it, shaders and ImGui cannot sample it, and passes clear it to

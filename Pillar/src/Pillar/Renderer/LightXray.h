@@ -16,7 +16,8 @@ namespace Pillar {
         {
             All,
             Straight, // Only what comes from lamps and the sun without touching anything on its way
-            Bounced   // Only what comes from everything else
+            Bounced,  // Only what comes from everything else
+            Corners   // Not light at all, but how much of it CornerShade lets through: white is all of it
         };
         Light Shows = Light::All;
         bool WhiteWalls = false; // As if everything was painted white. Then one only sees the light.

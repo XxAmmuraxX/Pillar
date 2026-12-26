@@ -1348,6 +1348,11 @@ namespace Pillar {
 						{ "filmContrast", finish.FilmContrast },
 						{ "filmColor", finish.FilmColor },
 						{ "hideSteps", finish.HideSteps } } },
+					{ "corners", {
+						{ "strength", c.Corners.Strength },
+						{ "radius", c.Corners.Radius },
+						{ "thickness", c.Corners.Thickness },
+						{ "lamps", c.Corners.Lamps } } },
 					{ "orthographicSize", c.OrthographicSize },
 					{ "orthographicNear", c.NearClip },
 					{ "orthographicFar", c.FarClip },
@@ -1371,6 +1376,13 @@ namespace Pillar {
 					c.Finish.FilmContrast = finish->value("filmContrast", c.Finish.FilmContrast);
 					c.Finish.FilmColor = finish->value("filmColor", c.Finish.FilmColor);
 					c.Finish.HideSteps = finish->value("hideSteps", c.Finish.HideSteps);
+				}
+				if (const auto corners = j.find("corners"); corners != j.end() && corners->is_object())
+				{
+					c.Corners.Strength = corners->value("strength", c.Corners.Strength);
+					c.Corners.Radius = corners->value("radius", c.Corners.Radius);
+					c.Corners.Thickness = corners->value("thickness", c.Corners.Thickness);
+					c.Corners.Lamps = corners->value("lamps", c.Corners.Lamps);
 				}
 				if (j.contains("orthographicSize"))
 					c.OrthographicSize = j["orthographicSize"].get<float>();

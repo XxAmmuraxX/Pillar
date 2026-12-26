@@ -603,6 +603,7 @@ PIL_UNIFORM_BUFFER(0, 0) Scene
     vec4 u_Forward;      // Its dot product with (position, 1) is the distance along the view.
     vec4 u_LampGrid;     // Tiles per pixel, whether there are any lamps, and samples per pixel.
     vec4 u_LampDepth;    // Distance to slice: x * log2(distance) + y * distance + z
+    vec4 u_Corners;      // How dark corners are (0 for not at all), and for how much of the light of lamps that counts, too
     vec4 u_ShadowRows[3];   // This and the next three are SunShadows::Constants.
     vec4 u_ShadowPlaces[4];
     vec4 u_ShadowTiles[4];
@@ -679,24 +680,30 @@ layout(location = 4) in vec4 a_Row1;
 layout(location = 5) in vec4 a_Row2;
 layout(location = 6) in int a_Object;
 )" PIL_MESH_ROWS R"(
+#if !defined(ONLY_DEPTH) || defined(CUTOUT)
 layout(location = 0) out vec2 v_TexCoord;
+#endif
 #ifdef OBJECT_NUMBERS
 layout(location = 1) flat out int v_Object;
-#else
+#elif !defined(ONLY_DEPTH)
 layout(location = 1) out vec3 v_Position;
 layout(location = 2) out vec3 v_Normal;
 #endif
+// The depth can be drawn first by a smaller shader, and has to be the same to the last bit then.
+invariant gl_Position;
 
 void main()
 {
     mat3x4 rows = GetRows();
     vec3 position = vec4(a_Position, 1.0) * rows;
+#if !defined(ONLY_DEPTH) || defined(CUTOUT)
     v_TexCoord = a_TexCoord * u_TexCoord.xy + u_TexCoord.zw;
+#endif
     gl_Position = u_ViewProjection * vec4(position, 1.0);
 
 #ifdef OBJECT_NUMBERS
     v_Object = a_Object;
-#else
+#elif !defined(ONLY_DEPTH)
     v_Position = position;
     // Stretching an object must tilt its normals the other way, or they stop pointing away from
     // the surface. These cross products do that. Mirroring flips them, so flip them back.
@@ -712,6 +719,37 @@ void main()
     constexpr const char* MeshNumberVertex = "#version 450 core\n#define OBJECT_NUMBERS\n" PIL_MESH_VERTEX;
     constexpr const char* BentMeshVertex = "#version 450 core\n#define BENDS 7\n#define BONES_SET 2\n" PIL_MESH_VERTEX;
     constexpr const char* BentMeshNumberVertex = "#version 450 core\n#define OBJECT_NUMBERS\n#define BENDS 7\n#define BONES_SET 2\n" PIL_MESH_VERTEX;
+    constexpr const char* MeshDepthVertex = "#version 450 core\n#define ONLY_DEPTH\n" PIL_MESH_VERTEX;
+    constexpr const char* MeshDepthCutoutVertex = "#version 450 core\n#define ONLY_DEPTH\n#define CUTOUT\n" PIL_MESH_VERTEX;
+    constexpr const char* BentMeshDepthVertex = "#version 450 core\n#define ONLY_DEPTH\n#define BENDS 7\n#define BONES_SET 2\n" PIL_MESH_VERTEX;
+    constexpr const char* BentMeshDepthCutoutVertex = "#version 450 core\n#define ONLY_DEPTH\n#define CUTOUT\n#define BENDS 7\n#define BONES_SET 2\n" PIL_MESH_VERTEX;
+
+    // Leaves out what a cut-out texture says isn't there.
+#define PIL_CUT_OUT R"(
+void CutOut(float alpha)
+{
+    gl_SampleMask[0] = ~0;
+    if (u_LampGrid.w > 1.0 && u_Emissive.w > 0.0)
+    {
+        // Covers as many of the pixel's samples as the shape covers of the pixel.
+        float covered = (alpha - u_Emissive.w) / max(fwidth(alpha), 1e-4) + 0.5;
+        int samples = int(clamp(covered, 0.0, 1.0) * 4.0 + 0.5);
+        if (samples == 0)
+            discard;
+        gl_SampleMask[0] = samples == 1 ? 1 : samples == 2 ? 9 : samples == 3 ? 13 : 15;
+    }
+    else if (alpha < u_Emissive.w)
+        discard;
+}
+)"
+
+    constexpr const char* MeshDepthCutoutFragment = "#version 450 core\n" PIL_MESH_BLOCKS R"(
+layout(location = 0) in vec2 v_TexCoord;
+
+PIL_TEXTURE(1, 0) sampler2D u_BaseColorTexture;
+)" PIL_CUT_OUT R"(
+void main() { CutOut(texture(u_BaseColorTexture, v_TexCoord).a * u_BaseColor.a); }
+)";
 
     // What a ray can find out about what it hits: Part in VulkanRays.h. One for each part of an object
 #define PIL_PARTS R"(
@@ -926,6 +964,9 @@ vec3 GetBounced(vec3 place, vec3 normal, vec3 toCamera, vec3 leans, vec3 mirrors
     // LAMP_SHADOWS is for scenes with lamps that cast shadows. Both make shaders of their own, so that
     // all others don't pay for them.
 #define PIL_MESH_FRAGMENT PIL_MESH_BLOCKS PIL_FOG PIL_BOUNCE_READ R"(
+#ifndef SEE_THROUGH
+PIL_TEXTURE(0, 13) sampler2D u_CornerShade; // How much light from all around gets to each pixel, and how far away that is (see CornerShade)
+#endif
 layout(location = 0) in vec2 v_TexCoord;
 layout(location = 1) in vec3 v_Position;
 layout(location = 2) in vec3 v_Normal;
@@ -1644,23 +1685,55 @@ vec3 ApplyNormalMap(vec3 normal, vec2 detail)
     return normalize((right * slope.x + up * slope.y) * side * inversesqrt(size) + normal * height);
 }
 
+#ifdef CUTOUT
+)" PIL_CUT_OUT R"(
+#endif
+
+#ifndef SEE_THROUGH
+// How much light from all around gets to this place, from 0 to 1. The picture for that has one value per pixel, but at the edge of
+// something, a pixel shows two surfaces. So if this one isn't what the value is for, a neighbour may know better.
+float GetOpenness()
+{
+    if (u_Corners.x <= 0.0)
+        return 1.0;
+    ivec2 pixel = ivec2(gl_FragCoord.xy), last = textureSize(u_CornerShade, 0) - 1;
+    float distance = dot(u_Forward, vec4(v_Position, 1.0));
+    vec2 best = texelFetch(u_CornerShade, min(pixel, last), 0).rg;
+    float off = abs(best.g - distance);
+    if (off > 0.02 * abs(distance))
+        for (int i = 0; i < 4; ++i)
+        {
+            ivec2 way = i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5);
+            vec2 other = texelFetch(u_CornerShade, clamp(pixel + way, ivec2(0), last), 0).rg;
+            if (abs(other.g - distance) < off)
+            {
+                off = abs(other.g - distance);
+                best = other;
+            }
+        }
+    return pow(max(best.r, 1e-3), u_Corners.x);
+}
+#endif
+
+// Some light bounces around in a crease, the more the brighter it is (Jimenez, "Practical Realtime Strategies for Accurate
+// Indirect Occlusion").
+vec3 BrightenCrease(float open, vec3 diffuse)
+{
+    return max(vec3(open), ((open * (2.0404 * diffuse - 0.3324) - 4.7951 * diffuse + 0.6417) * open + 2.7552 * diffuse + 0.6903) * open);
+}
+
+// What a crease mirrors is mostly itself (Lagarde, "Moving Frostbite to PBR").
+float DarkenMirrored(float open, float toEye, float roughness)
+{
+    return clamp(pow(toEye + open, exp2(-16.0 * roughness - 1.0)) - 1.0 + open, 0.0, 1.0);
+}
+
 void main()
 {
     vec4 baseColor = texture(u_BaseColorTexture, v_TexCoord);
     baseColor = vec4(ToLinear(baseColor.rgb), baseColor.a) * u_BaseColor;
 #ifdef CUTOUT
-    gl_SampleMask[0] = ~0;
-    if (u_LampGrid.w > 1.0 && u_Emissive.w > 0.0)
-    {
-        // Covers as many of the pixel's samples as the shape covers of the pixel.
-        float covered = (baseColor.a - u_Emissive.w) / max(fwidth(baseColor.a), 1e-4) + 0.5;
-        int samples = int(clamp(covered, 0.0, 1.0) * 4.0 + 0.5);
-        if (samples == 0)
-            discard;
-        gl_SampleMask[0] = samples == 1 ? 1 : samples == 2 ? 9 : samples == 3 ? 13 : 15;
-    }
-    else if (baseColor.a < u_Emissive.w)
-        discard;
+    CutOut(baseColor.a);
 #endif
     int flags = int(u_Surface.w);
     vec3 color = baseColor.rgb;
@@ -1746,14 +1819,29 @@ void main()
         vec2 sky = vec2(-1.04, 1.04) * grazing + fit.zw;
         float fromSky = 0.75 + 0.25 * normal.y;
         float mirroredSky = 0.75 + 0.25 * reflect(-toCamera, normal).y;
+#ifdef SEE_THROUGH
+        float reached = 1.0;
+#else
+        float reached = GetOpenness();
+        direct *= mix(1.0, reached, u_Corners.y);
+        if (shows == 3)
+        {
+            o_Color = vec4(vec3(reached), 1.0);
+            return;
+        }
+#endif
 #ifdef SKIN
-        // Creases get less light from the sky, but some of it bounces around in them, the more the
-        // brighter they are (Jimenez, "Practical Realtime Strategies for Accurate Indirect Occlusion").
-        vec3 reached = max(vec3(open), ((open * (2.0404 * diffuse - 0.3324) - 4.7951 * diffuse + 0.6417) * open + 2.7552 * diffuse + 0.6903) * open);
+        // A crease that is painted on already isn't darkened twice.
+        reached = min(reached, open);
         // Thin parts also get light from the sky on their other side.
-        diffuse *= reached + s.Through * (0.75 - 0.25 * normal.y) / fromSky;
-        // What a crease mirrors is mostly itself (Lagarde, "Moving Frostbite to PBR").
-        mirroredSky *= clamp(pow(toEye + open, exp2(-16.0 * roughness - 1.0)) - 1.0 + open, 0.0, 1.0) * shine;
+        diffuse *= BrightenCrease(reached, diffuse) + s.Through * (0.75 - 0.25 * normal.y) / fromSky;
+        mirroredSky *= DarkenMirrored(reached, toEye, roughness) * shine;
+#else
+        if (reached < 1.0)
+        {
+            diffuse *= BrightenCrease(reached, diffuse);
+            mirroredSky *= DarkenMirrored(reached, toEye, roughness);
+        }
 #endif
         vec3 around = u_AmbientColor.rgb * fromSky, aroundMirrored = u_AmbientColor.rgb;
         if (u_BounceInfo.x > 0.0)
@@ -1767,7 +1855,7 @@ void main()
         }
         vec3 ambient = diffuse * around + (mirrored * sky.x + sky.y) * mirroredSky * aroundMirrored;
 
-        color = shows == 0 ? direct + ambient : shows == 1 ? direct : ambient;
+        color = shows == 1 ? direct : shows == 2 ? ambient : direct + ambient;
     }
 
     color += ToLinear(texture(u_EmissiveTexture, v_TexCoord).rgb) * u_Emissive.rgb;
@@ -3203,6 +3291,227 @@ void main()
     // ---- Glow: light that spreads on its way through the lens of an eye ----
 
     // Light can be so bright that it isn't a number any more. Spread around, a single such pixel would eat the whole picture.
+    // Dark corners (CornerShade). First, one distance for each pixel. An average of the samples at an edge would be a place where
+    // nothing is, so this takes one of them.
+#define PIL_CORNERS "#version 450 core\n" R"(
+PIL_PUSH_CONSTANTS Corners
+{
+    vec4 u_Lens;  // How large a pixel is at a distance of 1, and how to get from depth to distance
+    vec4 u_Size;  // Of the picture, whether there is perspective, and how many pixels the radius takes at a distance of 1
+    vec4 u_Reach; // The radius and how thick things are, in metres, and the most pixels to go
+};
+const float Nothing = 60000.0; // Farther away than this is only the sky.
+
+bool IsInside(ivec2 pixel) { return pixel == clamp(pixel, ivec2(0), ivec2(u_Size.xy) - 1); }
+
+float ToDistance(float depth)
+{
+    return depth <= 0.0 ? 65000.0 : min(u_Size.z > 0.0 ? u_Lens.w / (depth + u_Lens.z) : (depth + u_Lens.z) * u_Lens.w, 65000.0);
+}
+)"
+
+    constexpr const char* CornerDistancesFragment = PIL_CORNERS R"(
+PIL_TEXTURE(0, 0) sampler2D u_Depth;
+layout(location = 0) out float o_Distance;
+void main() { o_Distance = ToDistance(texelFetch(u_Depth, ivec2(gl_FragCoord.xy), 0).r); }
+)";
+    constexpr const char* CornerDistancesSamplesFragment = PIL_CORNERS R"(
+PIL_TEXTURE(0, 0) sampler2DMS u_Depth;
+layout(location = 0) out float o_Distance;
+void main() { o_Distance = ToDistance(texelFetch(u_Depth, ivec2(gl_FragCoord.xy), 0).r); }
+)";
+
+    // The same picture half as large, and right of it 1/4, 1/8, 1/16 and 1/32 below each other
+    constexpr const char* CornerShrinkFragment = PIL_CORNERS R"(
+PIL_TEXTURE(0, 0) sampler2D u_Distances;
+layout(location = 0) out float o_Distance;
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy), size = ivec2(u_Size.xy), last = size - 1;
+    int level = 1;
+    if (pixel.x >= size.x / 2)
+    {
+        pixel.x -= size.x / 2;
+        for (level = 2; level < 5 && pixel.y >= size.y >> level; ++level)
+            pixel.y -= size.y >> level;
+    }
+    // Up to 4 x 4 of the pixels that this one stands for. What is far in front of the rest is too thin for a small picture.
+    int count = min(1 << level, 4), apart = (1 << level) / count;
+    float far[16], most = -65000.0, sum = 0.0, all = 0.0; // A flat camera also sees what is behind it, and that is less than 0 away.
+    for (int i = 0; i < count * count; ++i)
+    {
+        far[i] = texelFetch(u_Distances, min((pixel << level) + ivec2(i % count, i / count) * apart + apart / 2, last), 0).r;
+        most = max(most, far[i]);
+    }
+    for (int i = 0; i < count * count; ++i)
+    {
+        float counts = clamp(1.25 - (most - far[i]) / u_Reach.x, 0.0, 1.0);
+        sum += far[i] * counts;
+        all += counts;
+    }
+    o_Distance = sum / all;
+}
+)";
+
+    // How much light from all around gets to each place. It looks into three directions there and back, each time along a cut
+    // through the picture. What is in the way there hides a part of the half circle above the surface. That is noted in 32 bits,
+    // so light can still get past behind thin things (Therrien, Levesque and Gilet, "Screen Space Indirect Lighting with Visibility
+    // Bitmask"). Each bit stands for the same amount of light (the integral is from Jimenez, "Practical Realtime Strategies for
+    // Accurate Indirect Occlusion").
+    constexpr const char* CornerShadeFragment = PIL_CORNERS R"(
+PIL_TEXTURE(0, 0) sampler2D u_Distances;
+PIL_TEXTURE(0, 1) sampler2D u_Smaller;
+layout(location = 0) out vec2 o_Shade;
+const float Pi = 3.14159265;
+
+float GetDistance(ivec2 pixel) { return texelFetch(u_Distances, clamp(pixel, ivec2(0), ivec2(u_Size.xy) - 1), 0).r; }
+
+vec3 GetPlace(vec2 pixel, float distance)
+{
+    vec2 side = (pixel - 0.5 * u_Size.xy) * u_Lens.xy;
+    return vec3(u_Size.z > 0.0 ? side * distance : side, distance);
+}
+
+// The way from here to the next pixel, on the side that belongs to the same surface. There, the next two lie on a line with this one.
+vec3 GetStep(ivec2 pixel, ivec2 way, float distance, vec3 place)
+{
+    vec4 beside = vec4(GetDistance(pixel - way), GetDistance(pixel - 2 * way), GetDistance(pixel + way), GetDistance(pixel + 2 * way));
+    // With perspective, 1 / distance is what grows evenly along a flat surface.
+    vec4 even = u_Size.z > 0.0 ? 1.0 / beside : beside;
+    float here = u_Size.z > 0.0 ? 1.0 / distance : distance;
+    bool isBefore = abs(2.0 * even.x - even.y - here) < abs(2.0 * even.z - even.w - here);
+    if (IsInside(pixel - 2 * way) && (isBefore || !IsInside(pixel + 2 * way)))
+        return place - GetPlace(vec2(pixel - way) + 0.5, beside.x);
+    return GetPlace(vec2(pixel + way) + 0.5, beside.z) - place;
+}
+
+// Of up to two angles at once
+vec2 Acos(vec2 x)
+{
+    vec2 a = abs(x), angle = (-0.156583 * a + 0.5 * Pi) * sqrt(max(1.0 - a, 0.0));
+    return mix(Pi - angle, angle, greaterThanEqual(x, vec2(0.0)));
+}
+
+// What is there. The farther away it is, the smaller is the picture that knows.
+vec3 GetThing(ivec2 spot, float pixels)
+{
+    if (pixels < 16.0)
+        return GetPlace(vec2(spot) + 0.5, texelFetch(u_Distances, spot, 0).r);
+    int level = min(int(log2(pixels)) - 3, 5);
+    ivec2 size = ivec2(u_Size.xy), start = ivec2(0);
+    if (level > 1) // Those above it are 1/4, 1/8... as high as the whole picture.
+        start = ivec2(size.x / 2, (size.y >> 2) * int(level > 2) + (size.y >> 3) * int(level > 3) + (size.y >> 4) * int(level > 4));
+    spot = min(spot >> level, (size >> level) - 1);
+    // The middle of those pixels that CornerShrinkFragment has looked at
+    return GetPlace((vec2(spot) + 0.5) * float(1 << level) + (level > 2 ? 0.5 : 0.0), texelFetch(u_Smaller, start + spot, 0).r);
+}
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy), last = ivec2(u_Size.xy) - 1;
+    float distance = GetDistance(pixel);
+    o_Shade = vec2(1.0, distance);
+    bool hasDepth = u_Size.z > 0.0;
+    float reach = u_Size.w / (hasDepth ? distance : 1.0), radius = u_Reach.x;
+    if (distance > Nothing || reach < 1.5)
+        return;
+    float fades = min((reach - 1.5) / 3.0, 1.0);
+    if (reach > u_Reach.z)
+    {
+        radius *= u_Reach.z / reach;
+        reach = u_Reach.z;
+    }
+
+    vec3 place = GetPlace(gl_FragCoord.xy, distance), toCamera = hasDepth ? -normalize(place) : vec3(0.0, 0.0, -1.0);
+    vec3 normal = normalize(cross(GetStep(pixel, ivec2(1, 0), distance, place), GetStep(pixel, ivec2(0, 1), distance, place)));
+    if (dot(normal, toCamera) < 0.0)
+        normal = -normal;
+    place += toCamera * (0.001 * abs(distance)); // Or a surface would be in its own way.
+
+    // The 16 pixels of each 4 x 4 block look into other directions, and the next step mixes them. It is always the same
+    // pattern, so nothing flickers.
+    float turn = float(((pixel.x + pixel.y & 3) << 2) + (pixel.x & 3)) / 16.0;
+    vec2 line = vec2(cos(turn * Pi / 3.0), sin(turn * Pi / 3.0));
+    float open = 0.0, all = 0.0;
+    for (int i = 0; i < 3; ++i)
+    {
+        // The golden ratio spreads the steps so that directions next to each other have others.
+        vec3 steps = (vec3(0.0, 1.0, 2.0) + fract((float(i) + turn) * (16.0 * 0.618034) + 0.5)) / 3.0;
+        steps = max(steps * steps * reach, vec3(1.0, 2.0, 3.0));
+        // The surface leans by this angle against the way to the camera, as far as one sees it in this cut.
+        vec3 axis = normalize(cross(vec3(line, 0.0), toCamera)), leans = normal - axis * dot(normal, axis);
+        float size = max(length(leans), 1e-4), cosine = clamp(dot(leans, toCamera) / size, 0.0, 1.0), sine = sqrt(1.0 - cosine * cosine);
+        if (dot(line, leans.xy) - dot(line, toCamera.xy) * dot(toCamera, leans) < 0.0)
+            sine = -sine;
+        float angle = Acos(vec2(cosine)).x;
+        // The light that arrives from the angles between the way to the camera and a is (cos(n) - cos(2 a - n) + 2 a sin(n)) / 4.
+        // This is that for both ends of the half circle above the surface.
+        vec2 ends = 0.5 * (cosine + vec2(0.5 * Pi + angle, angle - 0.5 * Pi) * abs(sine));
+        float before = sine > 0.0 ? ends.y : ends.x, sum = ends.x + ends.y;
+        uint hidden = 0u;
+        for (int j = 0; j < 6; ++j)
+        {
+            float side = float(j & 1) * 2.0 - 1.0, far = steps[j >> 1];
+            ivec2 spot = pixel + ivec2(round(line * (side * far)));
+            vec3 way = GetThing(clamp(spot, ivec2(0), last), far) - place;
+            float squared = dot(way, way), ahead = dot(way, toCamera);
+            // From where to where it hides the half circle, first as cosines of angles to the camera
+            vec2 places = vec2(ahead, ahead - u_Reach.y) * inversesqrt(vec2(squared, squared + u_Reach.y * (u_Reach.y - 2.0 * ahead)) + 1e-9);
+            places = clamp(places, side > 0.0 ? -sine : sine, 1.0);
+            vec2 light = 0.5 * (cosine * (1.0 - places * places) + side * sine * (Acos(places) - places * sqrt(1.0 - places * places)));
+            light = (light * side + before) * (32.0 / sum);
+            // What is almost out of reach hides less.
+            light.y = mix(light.x, light.y, clamp(3.0 - 3.0 * squared / (radius * radius), 0.0, 1.0));
+            ivec2 bits = ivec2(light + 0.5);
+            if (IsInside(spot))
+                hidden |= bitfieldInsert(0u, ~0u, min(bits.x, bits.y), abs(bits.x - bits.y));
+        }
+        open += size * sum * (1.0 - float(bitCount(hidden)) / 32.0);
+        all += size * sum;
+        line = vec2(0.5 * line.x - 0.8660254 * line.y, 0.8660254 * line.x + 0.5 * line.y); // 60 degrees further
+    }
+    o_Shade.x = mix(1.0, open / all, fades);
+}
+)";
+
+    // Mixes the 16 directions that neighbours have looked into. The outer pixels of these 5 x 5 count half, so each of the 16 counts
+    // the same. Other surfaces don't count.
+    constexpr const char* CornerSmoothFragment = PIL_CORNERS R"(
+PIL_TEXTURE(0, 0) sampler2D u_Shade;
+layout(location = 0) out vec2 o_Shade;
+
+vec2 Get(ivec2 pixel) { return texelFetch(u_Shade, clamp(pixel, ivec2(0), ivec2(u_Size.xy) - 1), 0).rg; }
+float ToEven(float distance) { return u_Size.z > 0.0 ? 1.0 / distance : distance; }
+float GetSlope(ivec2 pixel, ivec2 way, float here)
+{
+    float before = here - ToEven(Get(pixel - way).g), after = ToEven(Get(pixel + way).g) - here;
+    return IsInside(pixel - way) && (abs(before) < abs(after) || !IsInside(pixel + way)) ? before : after;
+}
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    vec2 middle = Get(pixel);
+    o_Shade = middle;
+    if (middle.g > Nothing)
+        return;
+    float here = ToEven(middle.g), slopeX = GetSlope(pixel, ivec2(1, 0), here), slopeY = GetSlope(pixel, ivec2(0, 1), here);
+    float near = 0.15 * u_Reach.x + 0.003 * abs(middle.g), sum = 0.0, all = 0.0;
+    for (int y = -2; y <= 2; ++y)
+        for (int x = -2; x <= 2; ++x)
+        {
+            vec2 other = Get(pixel + ivec2(x, y));
+            float even = here + slopeX * float(x) + slopeY * float(y); // If it was all one flat surface
+            float off = abs(other.g - (u_Size.z > 0.0 ? 1.0 / max(even, 1e-6) : even));
+            float counts = (abs(x) == 2 ? 0.5 : 1.0) * (abs(y) == 2 ? 0.5 : 1.0) * max(1.0 - off / near, 0.0);
+            sum += other.r * counts;
+            all += counts;
+        }
+    o_Shade.r = all > 0.0 ? sum / all : middle.r;
+}
+)";
+
 #define PIL_CLEAN_LIGHT R"(
 vec3 Clean(vec3 light)
 {

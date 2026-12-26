@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Pillar/Core.h"
+#include "Pillar/Renderer/CornerShade.h"
 #include "Pillar/Renderer/LightXray.h"
 #include "Pillar/Renderer/RenderFormat.h"
 #include "Pillar/Renderer/SceneFinish.h"
@@ -28,6 +29,7 @@ namespace Pillar {
         // How much of all light the camera takes in, like an eye that opens wider. 2 makes everything twice as bright.
         float Exposure = 1.0f;
         SceneFinish Finish;
+        CornerShade Corners; // Darkens corners and creases
         // Gets used to how bright the picture is, and comes on top of the exposure. Must live until EndScene.
         Eye* Adapts = nullptr;
         // Lets light bounce off walls, if the graphics card can send rays. Must live until EndScene.
@@ -149,6 +151,10 @@ namespace Pillar {
             bool Instancing = true;   // Draw equal meshes with equal materials in one draw call.
             bool DetailLevels = true; // Use simpler versions of meshes that are small on screen.
             float DetailError = 1.0f; // How many pixels a simpler version may be off.
+            // Draw only how far away everything is first. Then no light is worked out for what something else hides. It pays off
+            // where that takes long, and costs a little where there are many small triangles. SceneView::Corners needs it, and
+            // switches it on by itself.
+            bool DepthFirst = false;
             // Half the bytes per pixel when nothing is see-through. Smooth gradients, mostly blue
             // ones, can show faint steps.
             bool SmallTarget = false;
@@ -185,6 +191,7 @@ namespace Pillar {
             uint32_t LampMaps = 0;        // How many shadow maps those have,
             uint32_t LampMapsDrawn = 0;   // and how many of them were drawn for this picture.
             uint32_t ShadowDrawCalls = 0; // For all shadow maps. Not part of DrawCalls.
+            uint32_t DepthDrawCalls = 0;  // For Options::DepthFirst. Not part of DrawCalls either.
             uint32_t RayThings = 0;       // How many parts of objects rays can hit,
             uint32_t RayTriangles = 0;    // and how many triangles had to be sorted for that (see RayScene).
             uint32_t BounceRays = 0;      // How many rays the measuring points of BounceLight have sent

@@ -109,6 +109,17 @@ namespace PillarEditor {
             }
             Label("Hide stripes", "A little noise, so that smooth dark walls show no stripes");
             ImGui::Checkbox("##HideSteps", &camera.Finish.HideSteps);
+            Label("Dark corners", "Darkens corners, creases and the ground right below things, where little light gets to. 1 is about as much as there really would be, and 0 is off.");
+            ImGui::SliderFloat("##Corners", &camera.Corners.Strength, 0.0f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            if (camera.Corners.IsOn())
+            {
+                Label("Corner size", "How far away something can be and still darken a place");
+                ImGui::SliderFloat("##CornerRadius", &camera.Corners.Radius, 0.05f, 3.0f, "%.2f m", ImGuiSliderFlags_AlwaysClamp);
+                Label("Thickness", "How thick things are behind what one sees of them. Light gets past behind thin ones.");
+                ImGui::SliderFloat("##CornerThickness", &camera.Corners.Thickness, 0.02f, 2.0f, "%.2f m", ImGuiSliderFlags_AlwaysClamp);
+                Label("Lamps too", "How much of the light that comes straight from lamps and the sun gets darkened, too. 0 is right, and more looks good where lamps have no shadows.");
+                ImGui::SliderFloat("##CornerLamps", &camera.Corners.Lamps, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            }
             Label("Fixed aspect", "Maintain aspect ratio for pixel-perfect rendering");
             ImGui::Checkbox("##FixedAspect", &camera.FixedAspectRatio);
             ImGui::TreePop();

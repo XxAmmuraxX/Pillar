@@ -1,5 +1,6 @@
 #include "Pillar/Renderer/Renderer3D.h"
 #include "Pillar/Renderer/BounceLight.h"
+#include "Pillar/Renderer/CornerShadePainter.h"
 #include "Pillar/Renderer/Eye.h"
 #include "Pillar/Renderer/LampGrid.h"
 #include "Pillar/Renderer/LampShadows.h"
@@ -58,6 +59,7 @@ namespace Pillar {
             glm::vec4 Forward;
             glm::vec4 LampGrid;
             glm::vec4 LampDepth;
+            glm::vec4 Corners;
             SunShadows::Constants Shadows;
         };
         static_assert(Renderer3D::MaxLamps == LampGrid::MaxLamps);
@@ -151,6 +153,8 @@ namespace Pillar {
         constexpr size_t RangeSize = 1024;
         // Of the sun and then of lamps
         constexpr uint32_t MaxShadowMaps = SunShadows::MaxCascades + LampShadows::MaxMaps;
+        // Added to the number of a set of pipelines that find the depth there already
+        constexpr uint32_t AfterDepth = 12;
 
         struct Data
         {
@@ -158,9 +162,11 @@ namespace Pillar {
             Renderer3D::Stats Stats, Finished;
 
             // Made when the first mesh is drawn, so 2D games don't pay for them.
-            // One set per kind of image, four more for scenes with lamps that cast shadows, and four if those send rays
-            std::array<std::array<std::shared_ptr<Pipeline>, 64>, 12> Pipelines;
+            // One set per kind of image, four more for scenes with lamps that cast shadows, and four if those send rays.
+            // Then all of them again for when the depth is there already
+            std::array<std::array<std::shared_ptr<Pipeline>, 64>, 2 * AfterDepth> Pipelines;
             std::array<std::shared_ptr<Pipeline>, 8> NumberPipelines;
+            std::array<std::array<std::shared_ptr<Pipeline>, 16>, 4> DepthPipelines; // Per kind of image: 8 for cut-out, 4 with bones, and CullMode
             std::array<std::shared_ptr<Pipeline>, 8> ShadowPipelines; // Solid and cut-out, then both with bones, then all of them for bent maps
             std::array<std::shared_ptr<Pipeline>, 4> SkyPipelines;    // One per kind of image
             std::shared_ptr<Framebuffer> ShadowMap, LampShadowMap, NoShadowMap;
@@ -184,7 +190,7 @@ namespace Pillar {
                 std::shared_ptr<const DescriptorSet> RaySet; // Like Set, with that
                 std::shared_ptr<const DescriptorSet> WorkSet; // What rays know about lamps and walls
                 std::vector<std::shared_ptr<const Texture2D>> HoleTextures; // Those in RaySet
-                const Framebuffer *ShadowMap = nullptr, *LampShadowMap = nullptr, *BounceLight = nullptr; // Those in Set
+                const Framebuffer *ShadowMap = nullptr, *LampShadowMap = nullptr, *BounceLight = nullptr, *Corners = nullptr; // Those in Set
             };
             std::vector<SceneBuffers> Scenes;
             uint32_t ScenesUsed = 0;
@@ -194,6 +200,7 @@ namespace Pillar {
             {
                 std::shared_ptr<Framebuffer> Image;
                 uint64_t LastUsed;
+                uint32_t Which;
             };
             std::vector<Target> Targets;
             std::vector<std::shared_ptr<Pipeline>> CompositePipelines[4]; // One per target format. Bit 0: with samples, bit 1: with glow
@@ -217,6 +224,8 @@ namespace Pillar {
             TextureColors Colors;        // For rays that want to know what they have hit
             BounceLight::Tools BounceTools;
             LightXrayPainter Xray;
+            CornerShadePainter CornerPainter;
+            std::shared_ptr<Framebuffer> Corners; // How dark they are in this picture. Null if they aren't
             std::vector<RayScene::Thing> RayThings;
             std::vector<std::shared_ptr<const Texture2D>> HoleTextures; // Of these things
             ViewVolume Volume;
@@ -273,7 +282,8 @@ namespace Pillar {
                                                { 9, DescriptorType::UniformBuffer, ShaderStage::Fragment },
                                                { 10, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                { 11, DescriptorType::SampledTexture, ShaderStage::Fragment },
-                                               { 12, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+                                               { 12, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                               { 13, DescriptorType::SampledTexture, ShaderStage::Fragment } };
         const DescriptorSetLayout RayLayout = [] {
             auto bindings = SceneLayout.GetBindings();
             bindings.push_back({ 7, DescriptorType::RayScene, ShaderStage::Fragment });
@@ -307,7 +317,7 @@ namespace Pillar {
         }
 
         std::shared_ptr<Pipeline> CreateMeshPipeline(const char* vertex, const char* fragment, const DescriptorSetLayout& scene, CullMode cull,
-                                                     uint32_t pass, bool bends, const AttachmentFormats& formats, const char* name)
+                                                     uint32_t pass, bool bends, const AttachmentFormats& formats, const char* name, bool hasDepth = false, bool onlyDepth = false)
         {
             PipelineSpecification spec;
             spec.DebugName = name;
@@ -324,7 +334,12 @@ namespace Pillar {
             spec.Cull = cull;
             spec.DepthTest = true;
             spec.DepthWrite = pass != SeeThroughPass;
-            spec.ColorWrite = pass != LateDepthPass;
+            spec.ColorWrite = pass != LateDepthPass && !onlyDepth;
+            if (hasDepth && pass <= CutoutPass)
+            {
+                spec.DepthCompare = CompareOp::GreaterOrEqual;
+                spec.DepthWrite = false;
+            }
             spec.Blend = pass == SeeThroughPass ? BlendMode::Premultiplied : BlendMode::None;
             spec.Attachments = formats;
             return spec.ShaderProgram ? Pipeline::Create(spec) : nullptr;
@@ -336,6 +351,8 @@ namespace Pillar {
             auto& pipeline = Get().Pipelines[set][index];
             if (!pipeline)
             {
+                const bool hasDepth = set >= AfterDepth;
+                set %= AfterDepth;
                 namespace S = EmbeddedShaders;
                 constexpr const char* fragments[][6] = {
                     { S::MeshSolidFragment, S::SkinSolidFragment, S::LampShadowSolidFragment, S::LampShadowSkinSolidFragment, S::LampRaySolidFragment, S::LampRaySkinSolidFragment },
@@ -346,7 +363,22 @@ namespace Pillar {
                 const uint32_t pass = index >> 4;
                 const bool skin = (index & 8) != 0, bends = (index & 4) != 0;
                 pipeline = CreateMeshPipeline(bends ? S::BentMeshVertex : S::MeshVertex, fragments[pass][skin + set / 4 * 2], set >= 8 ? RayLayout : SceneLayout,
-                                              static_cast<CullMode>(index & 3), pass, bends, ImageFormats[set & 3], names[pass]);
+                                              static_cast<CullMode>(index & 3), pass, bends, ImageFormats[set & 3], names[pass], hasDepth);
+            }
+            return pipeline.get();
+        }
+
+        // For drawing the depth first. Image is one of ImageFormats.
+        const Pipeline* GetDepthPipeline(uint32_t index, uint32_t image)
+        {
+            const bool cutout = index >> 4 == CutoutPass, bends = (index & 4) != 0;
+            auto& pipeline = Get().DepthPipelines[image][cutout * 8 + (index & 7)];
+            if (!pipeline)
+            {
+                namespace S = EmbeddedShaders;
+                pipeline = CreateMeshPipeline(cutout ? (bends ? S::BentMeshDepthCutoutVertex : S::MeshDepthCutoutVertex) : bends ? S::BentMeshDepthVertex : S::MeshDepthVertex,
+                                              cutout ? S::MeshDepthCutoutFragment : S::MeshShadowFragment, NumberLayout, static_cast<CullMode>(index & 3), SolidPass, bends,
+                                              ImageFormats[image], cutout ? "Cut-out mesh, only depth" : "Mesh, only depth", false, true);
             }
             return pipeline.get();
         }
@@ -527,8 +559,10 @@ namespace Pillar {
             const auto& lampMap = data.LampMaps.GetMapCount() ? data.LampShadowMap : data.NoShadowMap;
             const BounceLight* bounces = data.View.Bounces;
             const Framebuffer* bounceLight = bounces ? bounces->GetLight().get() : nullptr;
-            if (shadowMap && lampMap && (buffers.ShadowMap != shadowMap.get() || buffers.LampShadowMap != lampMap.get() || buffers.BounceLight != bounceLight))
+            if (shadowMap && lampMap && (buffers.ShadowMap != shadowMap.get() || buffers.LampShadowMap != lampMap.get() || buffers.BounceLight != bounceLight ||
+                                         buffers.Corners != data.Corners.get()))
             {
+                buffers.Corners = data.Corners.get();
                 buffers.ShadowMap = shadowMap.get();
                 buffers.LampShadowMap = lampMap.get();
                 buffers.BounceLight = bounceLight;
@@ -539,7 +573,8 @@ namespace Pillar {
                                                                    DescriptorWrite::ShadowMap(2, shadowMap), DescriptorWrite::DepthAttachment(3, shadowMap),
                                                                    DescriptorWrite::ShadowMap(4, lampMap), DescriptorWrite::DepthAttachment(5, lampMap),
                                                                    DescriptorWrite::Uniform(6, buffers.LampShadows), DescriptorWrite::Uniform(9, buffers.Bounce),
-                                                                   image(10, &BounceLight::GetLight), image(11, &BounceLight::GetDistances), image(12, &BounceLight::GetPlaces) });
+                                                                   image(10, &BounceLight::GetLight), image(11, &BounceLight::GetDistances), image(12, &BounceLight::GetPlaces),
+                                                                   data.Corners ? DescriptorWrite::ColorAttachment(13, data.Corners) : DescriptorWrite::Sampled(13, data.White) });
                 buffers.RaySet = nullptr;
             }
             const BounceLight::Constants bounce = bounces ? bounces->GetConstants() : BounceLight::Constants();
@@ -586,6 +621,7 @@ namespace Pillar {
             scene.Forward = glm::vec4(data.Forward, -glm::dot(data.Forward, data.Eye));
             scene.LampGrid = glm::vec4(float(LampGrid::Columns) / size.Width, float(LampGrid::Rows) / size.Height, data.Grid.GetCount(), samples);
             scene.LampDepth = glm::vec4(data.Grid.GetSliceFormula(), 0.0f);
+            scene.Corners = glm::vec4(data.Corners ? data.View.Corners.Strength : 0.0f, std::clamp(data.View.Corners.Lamps, 0.0f, 1.0f), 0.0f, 0.0f);
             scene.Shadows = data.Shadows.GetConstants();
             buffers.Constants->SetData(&scene, sizeof(scene));
             return buffers;
@@ -616,16 +652,77 @@ namespace Pillar {
                                look.MetallicRoughnessTexture ? 1.0f : 0.0f, 0.0f) };
         }
 
-        // Draws everything in Order. Neighbours that only differ in their record share a draw call.
+        // Where the first draw is in Order that isn't solid
+        size_t FindSeeThrough(const Data& data)
+        {
+            return std::lower_bound(data.Order.begin(), data.Order.end(), uint64_t(SeeThroughPass) << 60,
+                [](const SortItem& item, uint64_t key) { return item.Key < key; }) - data.Order.begin();
+        }
+
+        // Only leaves behind how far away all solid things are. Image is one of ImageFormats.
+        void DrawDepth(Data& data, CommandList& commands, uint32_t image, const std::shared_ptr<const DescriptorSet>& scene, uint32_t firstRecord,
+                       const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
+        {
+            const size_t count = FindSeeThrough(data);
+            const Draw* last = nullptr;
+            const Pipeline* pipeline = nullptr;
+            if (count > 0)
+                commands.BindVertexBuffer(data.Instances->GetBuffer(), 2);
+            for (size_t i = 0, end; i < count; i = end)
+            {
+                const Draw& draw = data.GetDraw(data.Order[i]);
+                const uint32_t look = draw.Pipeline & ~8u; // Skin is as deep as everything else.
+                const bool isCutout = draw.GetPass() == CutoutPass;
+                const auto isEqual = [&](const SortItem& item) {
+                    const Draw& other = data.GetDraw(item);
+                    return item.Level == data.Order[i].Level && other.MeshData == draw.MeshData && other.SubMesh == draw.SubMesh &&
+                           (other.Pipeline & ~8u) == look && (!isCutout || other.Look == draw.Look);
+                };
+                end = i + 1;
+                while (data.Options.Instancing && end < count && isEqual(data.Order[end]))
+                    ++end;
+
+                const bool newPipeline = !last || (last->Pipeline & ~8u) != look;
+                if (newPipeline)
+                {
+                    pipeline = GetDepthPipeline(look, image);
+                    if (pipeline)
+                    {
+                        commands.BindPipeline(*pipeline);
+                        commands.BindDescriptorSet(0, scene);
+                        commands.BindDescriptorSet(1, getTextures(*draw.Look));
+                        if (draw.Bends())
+                            commands.BindDescriptorSet(2, data.Bones.Set);
+                    }
+                }
+                if (!pipeline)
+                {
+                    last = &draw;
+                    continue;
+                }
+                if (isCutout && !newPipeline && last->Look != draw.Look)
+                    commands.BindDescriptorSet(1, getTextures(*draw.Look));
+                if (newPipeline || (isCutout && (last->Look != draw.Look || last->MeshData != draw.MeshData)))
+                    commands.SetPushConstants(GetConstants(*draw.Look, *draw.MeshData));
+                if (!last || last->MeshData != draw.MeshData)
+                    draw.MeshData->Bind(commands);
+                last = &draw;
+
+                draw.MeshData->Draw(commands, draw.SubMesh, data.Order[i].Level, static_cast<uint32_t>(end - i), firstRecord + static_cast<uint32_t>(i));
+                ++data.Stats.DepthDrawCalls;
+            }
+        }
+
+        uint32_t UploadOrder(Data& data) { return data.Sorted.empty() ? 0 : data.Instances->Upload(data.Sorted.data(), static_cast<uint32_t>(data.Sorted.size())); }
+
+        // Draws everything in Order, after UploadOrder. Neighbours that only differ in their record share a draw call.
         // beforeSeeThrough is called once, when everything solid has been drawn.
-        void DrawSorted(Data& data, CommandList& commands, uint32_t set, const Pipeline* (*getPipeline)(uint32_t, uint32_t),
+        void DrawSorted(Data& data, CommandList& commands, uint32_t firstRecord, uint32_t set, const Pipeline* (*getPipeline)(uint32_t, uint32_t),
                         const std::shared_ptr<const DescriptorSet>& scene,
                         const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&),
                         const std::function<void()>& beforeSeeThrough = {})
         {
-            const uint32_t firstRecord = data.Sorted.empty() ? 0 : data.Instances->Upload(data.Sorted.data(), static_cast<uint32_t>(data.Sorted.size()));
-            const size_t seeThrough = std::lower_bound(data.Order.begin(), data.Order.end(), uint64_t(SeeThroughPass) << 60,
-                [](const SortItem& item, uint64_t key) { return item.Key < key; }) - data.Order.begin();
+            const size_t seeThrough = FindSeeThrough(data);
 
             const Draw* last = nullptr;
             bool ready = false;
@@ -1121,7 +1218,8 @@ namespace Pillar {
             }
         }
 
-        std::shared_ptr<Framebuffer> GetTarget(Data& data, Extent2D size, const AttachmentFormats& formats)
+        // Which tells pictures apart that are needed at the same time and are the same otherwise.
+        std::shared_ptr<Framebuffer> GetTarget(Data& data, Extent2D size, const AttachmentFormats& formats, uint32_t which = 0)
         {
             const uint64_t frame = Renderer::GetFrameIndex();
             // A window that is being resized leaves a trail of old sizes.
@@ -1132,7 +1230,7 @@ namespace Pillar {
             {
                 const auto& spec = target.Image->GetSpecification();
                 if (target.Image->GetWidth() == size.Width && target.Image->GetHeight() == size.Height &&
-                    spec.Attachments == formats)
+                    spec.Attachments == formats && target.Which == which)
                 {
                     target.LastUsed = frame;
                     return target.Image;
@@ -1142,7 +1240,7 @@ namespace Pillar {
             spec.Width = size.Width;
             spec.Height = size.Height;
             spec.Attachments = formats;
-            data.Targets.push_back({ Framebuffer::Create(spec), frame });
+            data.Targets.push_back({ Framebuffer::Create(spec), frame, which });
             return data.Targets.back().Image;
         }
 
@@ -1638,6 +1736,9 @@ namespace Pillar {
         data.ImageAlpha = data.HasSky ? 2.0f : smallTarget ? 0.0f : 1.0f;
         if (!data.Image)
             return;
+        const auto getTarget = [&data](Extent2D one, const AttachmentFormats& formats, uint32_t which) { return GetTarget(data, one, formats, which); };
+        data.Corners = hasMeshes && data.View.Corners.IsOn() && data.CornerPainter.IsReady() ?
+            CornerShadePainter::GetResult(getTarget, { data.Image->GetWidth(), data.Image->GetHeight() }) : nullptr;
         auto& scene = UploadScene(data, { data.Image->GetWidth(), data.Image->GetHeight() }, samples);
         std::shared_ptr<const DescriptorSet> rays;
         const bool lampsSendRays = data.UsesRays && data.HasLampShadows;
@@ -1651,14 +1752,26 @@ namespace Pillar {
         if (!lampsSendRays)
             rays = nullptr; // The meshes don't need them.
 
+        const uint32_t firstRecord = UploadOrder(data);
+        const bool depthFirst = data.Options.DepthFirst || data.Corners;
         RenderPassInfo pass;
-        pass.Name = "3D meshes";
         pass.Target = data.Image.get();
+        pass.ClearDepth = true;
+        if (depthFirst)
+        {
+            pass.Name = "Depth first";
+            commands.BeginRenderPass(pass);
+            DrawDepth(data, commands, image, scene.NumberSet, firstRecord, GetTextures);
+            commands.EndRenderPass();
+            pass.ClearDepth = false;
+            if (data.Corners)
+                data.CornerPainter.Draw(commands, data.View.Corners, data.View.Projection, data.Image, getTarget, *data.FullscreenTriangle);
+        }
+        pass.Name = "3D meshes";
         pass.ClearColor = true;
         pass.ClearColorValue = glm::vec4(0.0f);
-        pass.ClearDepth = true;
         commands.BeginRenderPass(pass);
-        DrawSorted(data, commands, image + (rays ? 8 : data.HasLampShadows * 4), GetPipeline, rays ? rays : scene.Set, GetTextures, [&] {
+        DrawSorted(data, commands, firstRecord, image + (rays ? 8 : data.HasLampShadows * 4) + (depthFirst ? AfterDepth : 0), GetPipeline, rays ? rays : scene.Set, GetTextures, [&] {
             if (data.HasSky)
                 DrawSky(data, commands, image, scene.Set);
         });
@@ -1702,9 +1815,11 @@ namespace Pillar {
         CreateResources();
         data.Shadows.Clear();
         data.LampMaps.Clear();
+        data.Corners = nullptr;
         UploadBones(data);
         Sort(data, size.Height);
-        DrawSorted(data, commands, 0, GetNumberPipeline, UploadScene(data, size, 1).NumberSet, GetTextures);
+        const uint32_t firstRecord = UploadOrder(data);
+        DrawSorted(data, commands, firstRecord, 0, GetNumberPipeline, UploadScene(data, size, 1).NumberSet, GetTextures);
     }
 
     bool Renderer3D::Composite(CommandList& commands)

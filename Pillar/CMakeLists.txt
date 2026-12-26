@@ -58,6 +58,7 @@ add_library(Pillar STATIC
     src/Pillar/Renderer/ViewVolume.cpp
     src/Pillar/Renderer/Eye.cpp
     src/Pillar/Renderer/BounceLight.cpp
+    src/Pillar/Renderer/CornerShadePainter.cpp
     src/Pillar/Renderer/TextureColors.cpp
     src/Pillar/Renderer/LightXrayPainter.cpp
     src/Pillar/Renderer/LampGrid.cpp

@@ -621,7 +621,11 @@ before mirrors, because all five places need it.
   - [x] What glows gives light, too, unless a lamp stands for it already.
   - [x] An X-ray for light (`LightXray`): where the lamps are, how rays bounce, where one spot gets its light from, and what the measuring points know.
   - [ ] Points that were worked out before, for OpenGL and for graphics cards without rays.
-- [ ] Darker corners and creases, where little light gets in.
+- [x] Darker corners and creases, where little light gets in. 0.8 to 1.5 ms, with OpenGL and Vulkan.
+  - [x] The depth of everything is drawn first (`Options::DepthFirst`), and light is only worked out for what one sees. That alone saves 0.5 to 4 ms.
+  - [x] Dark corners (`CornerShade`): each pixel looks along three cuts through the picture and notes in 32 bits which directions are blocked. Light gets past behind thin things.
+  - [x] Only light from all around gets darker, never that of a lamp or the sun. They have shadows.
+  - [x] A camera of a scene keeps the settings, and the editor shows them.
 - [ ] Reflections. Mirrors are black, and polished wood and wet asphalt mirror a flat grey.
 - [ ] Beams of light in dusty or foggy air.
 
@@ -653,8 +657,19 @@ Light that bounces, measured alone on the computer, with soft shadows, glow and 
 | Foggy street | 2.6 | 5.9 |
 | Wide plain | 2.9 | 5.6 |
 
-About 1 ms of it is for the points themselves, no matter how large the place is. The rest is for each pixel that asks them. Meshes
-hidden behind others ask as well, so it gets cheaper once the depth of everything is drawn first. The next point needs that anyway.
+About 1 ms of it is for the points themselves, no matter how large the place is. The rest is for each pixel that asks them.
+
+Dark corners, measured in the same way, with everything above switched on:
+
+| Milliseconds of the graphics card, 1920 x 1080, RTX 4050, Vulkan, Release | Before | Only depth first | With dark corners |
+|---|---|---|---|
+| Hallway, entrance | 9.4 | 7.8 | 9.2 |
+| Mansion hall, 23 lamps with shadows | 17.3 | 13.1 | 14.6 |
+| Test chamber, 29 lamps with shadows | 13.7 | 11.0 | 12.3 |
+| Foggy street | 5.9 | 5.1 | 6.5 |
+| Wide plain | 5.6 | 5.1 | 5.9 |
+
+With OpenGL, the mansion hall went from 15.2 to 12.8 ms, without light that bounces.
 
 ## Later: better 2D
 
@@ -771,4 +786,8 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-26 | The light for glow is the plain average of the four samples, and the picture still averages after the curve | One of the two alone leaves either jagged lamps or almost no glow around small ones |
 | 2026-12-26 | An eye reads the picture back and counts on the processor | No new kind of shader is needed, and it is two pictures late, which nobody sees |
 | 2026-12-26 | The clear curve stays the default, and film is a choice | Clear shows the colours as they were painted. Film is better into the sun, and greyer elsewhere |
+| 2026-12-26 | Dark corners note blocked directions as 32 bits, instead of one angle for each side | With one angle, everything is as thick as the picture is deep, and every pole gets a dark edge around it |
+| 2026-12-26 | Dark corners are worked out for every pixel, in the same pattern each time | Half as many pixels are cheaper but swim along edges, and patterns that change flicker without a mix over time, which would blur everything |
+| 2026-12-26 | Where a pixel shows two things, each one takes the shade of the neighbour that is as far away as itself | An average of both leaves a rim around everything |
+| 2026-12-26 | The depth is only drawn first if somebody asks for it, or for dark corners. In the lab it always is | It saves a lot where light is expensive, and costs a little where it isn't |
 | 2026-12-26 | Where shadows start is a ball around the lamp, and a box of maps must fit inside of it | The corners of a larger box cut holes into lampshades |
