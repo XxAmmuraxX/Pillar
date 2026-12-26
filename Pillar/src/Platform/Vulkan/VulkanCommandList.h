@@ -15,6 +15,7 @@ namespace Pillar::VK {
         void ResetScissor() override;
         void SetStencilReference(uint32_t reference) override;
         void ClearStencil(uint32_t value) override;
+        void ClearDepth(float value) override;
         void BindIndexBuffer(const IndexBuffer& buffer) override;
         VkCommandBuffer Handle{};
 

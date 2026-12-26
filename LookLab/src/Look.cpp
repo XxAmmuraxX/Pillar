@@ -30,7 +30,15 @@ const std::vector<LookEntry>& GetLookEntries()
 
 		{ "Shadows", "sunShadows", "Of the sun", "", &L::SunShadows, 0.0f, 1.0f, "", false, &L::Sun },
 		{ "Shadows", "shadowDistance", "As far as", "How far away there are any. Shorter makes the near ones sharper.", &L::ShadowDistance, 5.0f, 400.0f, "%.0f m", true, &L::SunShadows },
-		{ "Shadows", "lampShadows", "Of lamps with a beam", "At most four lamps at a time. Bulbs that shine all around can't cast any yet.", &L::LampShadows, 0.0f, 1.0f, "", false, &L::Lamps },
+		{ "Shadows", "lampShadows", "Of lamps with a beam", "Such as torches, street lamps, and lamps with a shade", &L::BeamShadows, 0.0f, 1.0f, "", false, &L::Lamps },
+		{ "Shadows", "bulbShadows", "Of bulbs", "Lamps that shine all around", &L::BulbShadows, 0.0f, 1.0f, "", false, &L::Lamps },
+		{ "Shadows", "shadowWay", "How a bulb does it", "", &L::ShadowWay, 0.0f, 2.0f, "", false, &L::BulbShadows,
+		  { { "six pictures", "Six flat pictures", "Looks out of the six sides of a box around the bulb." },
+		    { "two bowls", "Two bent pictures", "One looks up and one down, and each shows half of everything, like a mirror ball." },
+		    { "rays", "Rays", "No pictures: every pixel looks along the way to the lamp. Beams do that too then. Only with Vulkan." } } },
+		{ "Shadows", "softShadows", "Softer far from what casts them", "The larger a lamp is, the more. Otherwise all edges are equally sharp.", &L::SoftShadows, 0.0f, 1.0f, "", false, &L::Lamps },
+		{ "Shadows", "keepShadowMaps", "Keep what didn't change", "Pictures in which nothing moves aren't drawn again. This changes nothing that you see, only how fast it is.", &L::KeepShadowMaps, 0.0f, 1.0f, "", false, &L::Lamps },
+		{ "Shadows", "shadowDetail", "How sharp##lamps", "1 is about one pixel in a shadow picture for each one that you see.", &L::ShadowDetail, 0.125f, 4.0f, "%.2f", true, &L::Lamps },
 
 		{ "Sky", "sky", "Sky", "What is seen where there is nothing", &L::Sky },
 		{ "Sky", "skyZenith", "Above", "", &L::SkyZenith, 0.0f, 1.0f, "", false, &L::Sky },
@@ -136,7 +144,12 @@ json ToJson(const Look& look)
 	json result = json::object();
 	for (const LookEntry& entry : GetLookEntries())
 		if (IsDifferent(entry, look, usual))
-			std::visit([&](auto member) { result[entry.Key] = Write(look.*member); }, entry.Value);
+		{
+			if (const auto* choice = std::get_if<int Look::*>(&entry.Value))
+				result[entry.Key] = entry.Choices[look.**choice].Key;
+			else
+				std::visit([&](auto member) { if constexpr (!std::is_same_v<decltype(member), int Look::*>) result[entry.Key] = Write(look.*member); }, entry.Value);
+		}
 	// Lamps completely, because what is usual for them depends on their name.
 	for (const auto& [name, lamp] : look.LampGroups)
 	{
@@ -153,7 +166,16 @@ void FromJson(const json& json, Look& look)
 		return;
 	for (const LookEntry& entry : GetLookEntries())
 		if (const auto value = json.find(entry.Key); value != json.end())
-			std::visit([&](auto member) { Read(*value, look.*member); }, entry.Value);
+		{
+			if (const auto* choice = std::get_if<int Look::*>(&entry.Value))
+			{
+				for (int i = 0; i < static_cast<int>(entry.Choices.size()); ++i)
+					if (value->is_string() && value->get<std::string>() == entry.Choices[i].Key)
+						look.**choice = i;
+			}
+			else
+				std::visit([&](auto member) { if constexpr (!std::is_same_v<decltype(member), int Look::*>) Read(*value, look.*member); }, entry.Value);
+		}
 	if (const auto groups = json.find("groups"); groups != json.end() && groups->is_object())
 		for (const auto& [name, group] : groups->items())
 		{

@@ -38,10 +38,15 @@ public:
 	// The files of all places, in the order that they ask for
 	static std::vector<std::filesystem::path> FindAll(const std::filesystem::path& folder);
 
+	// What the file of a place says. If somebody has saved views and looks of their own, those count instead of the ones
+	// in it. They are in LookLab/saved, so the file of the place itself always stays as it came.
+	static nlohmann::json Read(const std::filesystem::path& file, bool withSaved = true);
+	static std::filesystem::path GetSavedFile(const std::filesystem::path& file);
+
 	// False if something is missing. What isn't is there all the same, and GetProblem tells the rest.
 	bool Load(Stage& stage, const std::filesystem::path& file);
 	const std::string& GetProblem() const { return m_Problem; }
-	// Writes the views and the look back into its file.
+	// Writes the views and the look into the file of what is saved.
 	bool Save() const;
 
 	void SetTime(float seconds); // Everything that moves by itself is where it is at that time.
@@ -56,6 +61,7 @@ public:
 	std::vector<std::filesystem::path> ModelFolders; // Below the assets, for noticing changes
 	std::vector<View> Views; // The first one is where somebody starts.
 	Look Usual;              // As it is saved
+	Look Original;           // As it came
 	std::vector<std::pair<std::string, Look>> Looks; // Others, with names
 	bool Flies = false;      // Too large for walking
 	bool HasGround = true;   // An endless flat ground at a height of 0, for the feet

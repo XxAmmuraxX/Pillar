@@ -26,6 +26,19 @@ namespace Pillar {
                     return false;
             return true;
         }
+        // The same for anything whose corners these are and that is nowhere hollow. It can also say yes too often.
+        bool TouchesAny(const glm::vec3* corners, uint32_t count) const
+        {
+            for (uint32_t i = 0; i < m_Count; ++i)
+            {
+                bool isOutside = true;
+                for (uint32_t corner = 0; corner < count && isOutside; ++corner)
+                    isOutside = glm::dot(glm::vec3(m_Walls[i]), corners[corner]) + m_Walls[i].w < 0.0f;
+                if (isOutside)
+                    return false;
+            }
+            return true;
+        }
 
     private:
         // dot(wall, vec4(point, 1)) is how far the point is on the visible side.

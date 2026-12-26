@@ -135,6 +135,17 @@ namespace Pillar::VK {
         vkCmdClearAttachments(Handle, 1, &clear, 1, &rect);
     }
 
+    void VulkanCommandList::ClearDepth(float value)
+    {
+        if (Formats.DepthStencil == RenderFormat::None || !Scissor.extent.width || !Scissor.extent.height)
+            return;
+        VkClearAttachment clear{};
+        clear.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+        clear.clearValue.depthStencil.depth = value;
+        VkClearRect rect{ Scissor, 0, 1 };
+        vkCmdClearAttachments(Handle, 1, &clear, 1, &rect);
+    }
+
     void VulkanCommandList::ApplyVertexBuffer(const VertexBuffer& buffer, uint32_t slot)
     {
         const auto& data = static_cast<const Vertices&>(buffer).Data;

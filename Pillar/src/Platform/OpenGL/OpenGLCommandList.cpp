@@ -145,6 +145,15 @@ namespace Pillar {
             OpenGLState::SetStencilWriteMask(m_Pipeline->GetSpecification().Stencil.WriteMask);
     }
 
+    void OpenGLCommandList::ClearDepth(float value)
+    {
+        OpenGLState::SetDepthWrite(true);
+        glClearDepth(value);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        if (m_Pipeline)
+            OpenGLState::SetDepthWrite(m_Pipeline->GetSpecification().DepthWrite);
+    }
+
     void OpenGLCommandList::ApplyVertexBuffer(const VertexBuffer& buffer, uint32_t slot)
     {
         const auto& vertices = static_cast<const OpenGLVertexBuffer&>(buffer);

@@ -39,6 +39,8 @@ Look MakeOther()
 	{
 		if (const auto* isOn = std::get_if<bool Look::*>(&entry.Value))
 			look.**isOn = !(look.**isOn);
+		else if (const auto* choice = std::get_if<int Look::*>(&entry.Value))
+			look.**choice = static_cast<int>(entry.Choices.size()) - 1;
 		else if (const auto* value = std::get_if<float Look::*>(&entry.Value))
 			look.**value = Shorten(look.**value + number);
 		else
@@ -91,6 +93,9 @@ TEST(LookLabTests, EveryNameIsUsedOnce)
 	{
 		EXPECT_TRUE(names.insert(entry.Key).second) << entry.Key;
 		EXPECT_LT(entry.Low, entry.IsSwitch() ? 2.0f : entry.High) << entry.Key;
+		EXPECT_EQ(entry.IsChoice(), !entry.Choices.empty()) << entry.Key;
+		for (const LookEntry::Choice& choice : entry.Choices)
+			EXPECT_TRUE(names.insert(choice.Key).second) << choice.Key;
 	}
 }
 
@@ -145,6 +150,35 @@ TEST(LookLabTests, PlacesOnlyNameWhatExists)
 		for (const auto& [material, group] : glows.items())
 			EXPECT_NE(models.find("\"Light | " + group.get<std::string>() + " 1\""), std::string::npos) << group;
 	}
+}
+
+// Whatever somebody saves, the place stays as it came, so that a reset can bring it back.
+TEST(LookLabTests, SavedLooksLieOverTheOriginal)
+{
+	const auto folder = std::filesystem::temp_directory_path() / "Pillar look lab test";
+	std::filesystem::remove_all(folder);
+	std::filesystem::create_directories(folder / "places");
+	const auto file = folder / "places" / "Room.json", saved = Place::GetSavedFile(file);
+	EXPECT_EQ(saved.parent_path(), folder / "saved");
+	std::ofstream(file) << R"({ "title": "Room", "models": [ "One" ], "views": [ { "name": "Door" } ], "look": { "exposure": 2.0 }, "looks": { "Night": {} } })";
+	const nlohmann::json original = Read(file);
+	EXPECT_EQ(Place::Read(file), original) << "Nobody has saved anything.";
+
+	std::filesystem::create_directories(folder / "saved");
+	std::ofstream(saved) << R"({ "title": "Not this", "views": [ { "name": "Door" }, { "name": "Mine" } ], "look": { "exposure": 3.0 }, "looks": {} })";
+	const nlohmann::json now = Place::Read(file);
+	EXPECT_EQ(now["title"], "Room");
+	EXPECT_EQ(now["models"], original["models"]);
+	EXPECT_EQ(now["views"].size(), 2u);
+	EXPECT_EQ(now["look"]["exposure"], 3.0);
+	EXPECT_TRUE(now["looks"].empty());
+	EXPECT_EQ(Place::Read(file, false), original);
+
+	std::ofstream(saved) << "This is no JSON";
+	EXPECT_EQ(Place::Read(file), original) << "A file that can't be read takes nothing away.";
+	std::filesystem::remove(saved);
+	EXPECT_EQ(Place::Read(file), original);
+	std::filesystem::remove_all(folder);
 }
 
 } // namespace

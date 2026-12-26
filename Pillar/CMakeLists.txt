@@ -59,6 +59,7 @@ add_library(Pillar STATIC
     src/Pillar/Renderer/LampGrid.cpp
     src/Pillar/Renderer/SunShadows.cpp
     src/Pillar/Renderer/LampShadows.cpp
+    src/Pillar/Renderer/ShadowSheet.cpp
     src/Pillar/Renderer/Renderer3D.h
     src/Pillar/Renderer/Shader.cpp
     src/Pillar/Renderer/ShaderSource.cpp

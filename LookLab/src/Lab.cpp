@@ -65,7 +65,7 @@ Lab::Lab(std::filesystem::path folder) : m_Folder(std::move(folder))
 	if (pictures || film || place || order)
 	{
 		Enter(place ? FindPlace(place) : 0);
-		if (order)
+		if (order && !std::getenv("LAB_TIMES"))
 			Do(ReadJson(std::filesystem::u8path(order)));
 	}
 	else
@@ -77,13 +77,24 @@ Lab::Lab(std::filesystem::path folder) : m_Folder(std::move(folder))
 		if (isNew && m_OrderTime != std::filesystem::file_time_type{})
 			Do(ReadJson(m_Folder / "do.json"));
 	}
+	if (std::getenv("LAB_TIMES")) // Views times orders, and then it closes. LAB_DO can hold a list of orders.
+	{
+		const char* only = std::getenv("LAB_VIEW");
+		const json orders = order ? ReadJson(std::filesystem::u8path(order)) : json::object();
+		m_Times.emplace();
+		m_Times->Orders = orders.is_array() ? orders.get<std::vector<json>>() : std::vector<json>{ orders };
+		m_Times->View = only ? std::max(std::atoi(only), 1) - 1 : 0;
+		m_Times->LastView = only ? m_Times->View : std::max<size_t>(m_Place->Views.size(), 1) - 1;
+		m_ClosesAfterJobs = true;
+		Application::Get().GetWindow().SetVSync(false);
+	}
 	if (pictures) // All views of one place or of all of them, and then it closes.
 	{
 		const char* only = std::getenv("LAB_VIEW"); // Counted from 1
 		for (size_t i = 0; i < m_Files.size(); ++i)
 			if (!place || i == m_Number)
 			{
-				const size_t views = ReadJson(m_Files[i]).value("views", json::array()).size();
+				const size_t views = Place::Read(m_Files[i]).value("views", json::array()).size();
 				for (size_t view = 0; view < std::max<size_t>(views, 1); ++view)
 					if (!only || std::atoi(only) == static_cast<int>(view) + 1)
 						m_Jobs.push_back({ i, view, std::filesystem::u8path(pictures) / (m_Files[i].stem().u8string() + " " + std::to_string(view + 1) + ".png") });
@@ -199,6 +210,44 @@ void Lab::GoTo(size_t view)
 	m_You.FieldOfView = one.FieldOfView;
 }
 
+void Lab::Reset(bool everyPlace)
+{
+	LastReset last{ GetSession(), {} };
+	for (size_t place = 0; place < m_Files.size(); ++place)
+	{
+		if (!everyPlace && place != m_Number)
+			continue;
+		const auto file = Place::GetSavedFile(m_Files[place]);
+		std::ifstream in(file, std::ios::binary);
+		if (!in)
+			continue;
+		last.Files.push_back({ file, std::string(std::istreambuf_iterator<char>(in), {}) });
+		in.close();
+		std::error_code error;
+		std::filesystem::remove(file, error);
+	}
+	Enter(m_Number);
+	m_Shows = Shows::Now;
+	m_Line = 0.5f;
+	m_Difference = 0.0f;
+	m_IsStill = false;
+	m_Message.clear();
+	m_LastReset = std::move(last);
+	Say(everyPlace ? "All places are as they came" : "This place is as it came");
+}
+
+void Lab::TakeBackReset()
+{
+	if (!m_LastReset)
+		return;
+	const LastReset last = *std::exchange(m_LastReset, {});
+	for (const auto& [file, text] : last.Files)
+		std::ofstream(file, std::ios::binary) << text;
+	Enter(FindPlace(last.Session.value("place", std::string())), last.Session.value("things", json::array()));
+	LoadSession(last.Session);
+	Say("Everything is as it was before the reset");
+}
+
 void Lab::Do(const json& order)
 {
 	if (!order.is_object())
@@ -263,7 +312,9 @@ void Lab::LookAtOrders()
 			}
 			Reload();
 			m_Now = m_Place->Usual;
-			Say("The file of this place has changed");
+			std::error_code error;
+			const bool hasOwn = std::filesystem::exists(Place::GetSavedFile(m_Files[m_Number]), error);
+			Say(hasOwn ? "The file of this place has changed, but what you have saved counts. A reset shows the new one." : "The file of this place has changed");
 		}
 }
 
@@ -350,6 +401,8 @@ void Lab::HandleKeys()
 	if (pressed(PIL_KEY_X) || pressed(PIL_KEY_DELETE))
 		if (m_Things->Remove(m_You))
 			Reload();
+	if (pressed(PIL_KEY_R))
+		Reset(false);
 	if (pressed(PIL_KEY_Z))
 		m_IsStill = !m_IsStill;
 	if (pressed(PIL_KEY_H) || pressed(PIL_KEY_F1))
@@ -424,6 +477,8 @@ void Lab::Update(float dt)
 	smooth(m_Processor, stats.CpuMs);
 	if (m_Cost)
 		MeasureCosts();
+	if (m_Times)
+		MeasureTimes();
 }
 
 void Lab::Draw()
@@ -435,8 +490,8 @@ void Lab::Draw()
 		Prepare(m_Large, 1920, 1080);
 		Compose(GetView(16.0f / 9.0f, m_Now), m_Large);
 		m_Pictures.Take(*m_Large, job.File);
-		PIL_INFO("{}: {} parts, {} lamps, {} with shadows, {} draw calls for those, {:.1f} ms on the graphics card", job.File.filename().u8string(), m_Drawn.Meshes, m_Drawn.Lamps, m_Drawn.LampShadows,
-			m_Drawn.ShadowDrawCalls, Renderer::GetStats().GpuMs);
+		PIL_INFO("{}: {} parts, {} lamps, {} with shadows, {} shadow pictures, {} drawn, {} draw calls for those, {:.2f} ms on the graphics card", job.File.filename().u8string(), m_Drawn.Meshes,
+			m_Drawn.Lamps, m_Drawn.LampShadows, m_Drawn.LampMaps, m_Drawn.LampMapsDrawn, m_Drawn.ShadowDrawCalls, Renderer::GetStats().GpuMs);
 		m_JobWaits = -1;
 	}
 	if (m_Film.IsRunning())
@@ -445,6 +500,12 @@ void Lab::Draw()
 		m_Film.Add();
 		if (m_Film.GetTime() >= m_FilmFor)
 			m_IsDone = true;
+		return;
+	}
+	if (m_Times)
+	{
+		Prepare(m_Large, 1920, 1080);
+		Compose(GetView(16.0f / 9.0f, m_Now), m_Large);
 		return;
 	}
 	const uint32_t width = Renderer::GetFrameWidth(), height = Renderer::GetFrameHeight();
@@ -494,7 +555,7 @@ void Lab::TakeAll(bool everyPlace)
 	{
 		if (!everyPlace && place != m_Number)
 			continue;
-		const size_t views = place == m_Number ? m_Place->Views.size() : ReadJson(m_Files[place]).value("views", json::array()).size();
+		const size_t views = place == m_Number ? m_Place->Views.size() : Place::Read(m_Files[place]).value("views", json::array()).size();
 		for (size_t view = 0; view < views; ++view)
 		{
 			// The last ones stay, for a comparison.
@@ -509,11 +570,50 @@ void Lab::TakeAll(bool everyPlace)
 	Say(std::to_string(m_Jobs.size()) + " pictures for LookLab/pictures");
 }
 
+void Lab::MeasureTimes()
+{
+	constexpr int Settles = 30, Counts = 40;
+	Times& times = *m_Times;
+	if (times.Pictures == 0)
+	{
+		m_Now = m_Before = m_Place->Usual;
+		m_Shows = Shows::Now;
+		Do(times.Orders[times.Order]);
+		GoTo(times.View);
+	}
+	if (++times.Pictures <= Settles)
+		return;
+	const FrameStats& stats = Renderer::GetStats();
+	times.Graphics += stats.GpuMs / Counts;
+	times.Processor += stats.CpuMs / Counts;
+	for (const PassStats& pass : stats.Passes)
+		times.Passes[pass.Name] += pass.GpuMs / Counts;
+	if (times.Pictures < Settles + Counts)
+		return;
+	std::string passes;
+	for (const auto& [name, time] : times.Passes)
+		if (time > 0.05)
+			passes += fmt::format(", {} {:.2f}", name, time);
+	PIL_INFO("Times: view {}, {}: graphics card {:.2f} ms, processor {:.2f} ms, {} lamps with shadows, {} pictures for them, {} drawn{}", times.View + 1, times.Orders[times.Order].value("name", std::string()),
+		times.Graphics, times.Processor, m_Drawn.LampShadows, m_Drawn.LampMaps, m_Drawn.LampMapsDrawn, passes);
+	times.Pictures = 0;
+	times.Graphics = times.Processor = 0.0;
+	times.Passes.clear();
+	if (++times.Order < times.Orders.size())
+		return;
+	times.Order = 0;
+	if (times.View++ == times.LastView)
+	{
+		m_Times.reset();
+		m_IsDone = true;
+	}
+}
+
 void Lab::NextPicture()
 {
 	if (m_Jobs.empty())
 	{
-		if (m_ClosesAfterJobs && !m_Pictures.IsBusy() && m_JobWaits < 0)
+		if (m_ClosesAfterJobs && !m_Times && !m_Pictures.IsBusy() && m_JobWaits < 0)
 			m_IsDone = true;
 		if (!m_AfterJobs.is_null() && m_JobWaits < 0)
 		{
@@ -579,8 +679,12 @@ void Lab::ShowMe()
 
 void Lab::SaveSession() const
 {
-	if (!m_Place || !m_Jobs.empty())
-		return;
+	if (m_Place && m_Jobs.empty())
+		std::ofstream(m_Folder / "session.json") << GetSession().dump(1, '\t') << "\n";
+}
+
+json Lab::GetSession() const
+{
 	json session;
 	session["place"] = m_Place->Name;
 	session["view"] = m_View + 1;
@@ -599,12 +703,13 @@ void Lab::SaveSession() const
 	session["before"] = ToJson(m_Before);
 	session["things"] = m_Things->ToJson();
 	session["millisecondsOfTheGraphicsCard"] = m_Graphics;
-	std::ofstream(m_Folder / "session.json") << session.dump(1, '\t') << "\n";
+	return session;
 }
 
-bool Lab::LoadSession()
+bool Lab::LoadSession() { return LoadSession(ReadJson(m_Folder / "session.json")); }
+
+bool Lab::LoadSession(const json& session)
 {
-	const json session = ReadJson(m_Folder / "session.json");
 	if (!session.is_object() || !session.contains("eye"))
 		return false;
 	if (!m_Place)
@@ -635,36 +740,49 @@ void Lab::MeasureCosts()
 {
 	constexpr int Round = 14, Settles = 6, Rounds = 6; // Its times arrive a few pictures late.
 	const auto& entries = GetLookEntries();
-	const auto isCounted = [&](const LookEntry& entry) { return entry.IsSwitch() && (!entry.Switch || m_NowBeforeCosts.*entry.Switch); };
+	const auto isCounted = [&](const LookEntry& entry) { return (entry.IsSwitch() || entry.IsChoice()) && (!entry.Switch || m_NowBeforeCosts.*entry.Switch); };
+	const auto start = [&](size_t entry) {
+		m_Cost = Cost();
+		m_Cost->Entry = entry;
+		if (entry < entries.size())
+			m_Cost->Ways.resize(entries[entry].IsChoice() ? entries[entry].Choices.size() : 2);
+	};
 	if (!m_Cost)
 	{
 		m_NowBeforeCosts = m_Now;
 		m_ShowsBeforeCosts = std::exchange(m_Shows, Shows::Now);
 		m_Costs.clear();
-		m_Cost = Cost();
-		m_Cost->Entry = std::find_if(entries.begin(), entries.end(), isCounted) - entries.begin();
+		start(std::find_if(entries.begin(), entries.end(), isCounted) - entries.begin());
 		Application::Get().GetWindow().SetVSync(false);
 		Say("Each switch gets turned off and on, to see what it costs");
 		return;
 	}
 	Cost& cost = *m_Cost;
 	const LookEntry& entry = entries[cost.Entry];
-	const auto member = std::get<bool Look::*>(entry.Value);
-	const bool isOn = (cost.Pictures / Round) % 2 == 0;
+	const int ways = static_cast<int>(cost.Ways.size());
 	if (cost.Pictures % Round >= Settles)
 	{
-		(isOn ? cost.With : cost.Without) += Renderer::GetStats().GpuMs;
-		++(isOn ? cost.CountWith : cost.CountWithout);
+		Cost::Way& way = cost.Ways[cost.Pictures / Round % ways];
+		way.Sum += Renderer::GetStats().GpuMs;
+		++way.Count;
 	}
 	++cost.Pictures;
+	const int now = cost.Pictures / Round % ways;
 	m_Now = m_NowBeforeCosts;
-	m_Now.*member = (cost.Pictures / Round) % 2 == 0;
-	if (cost.Pictures < Round * Rounds)
+	if (const auto* choice = std::get_if<int Look::*>(&entry.Value))
+		m_Now.**choice = now;
+	else
+		m_Now.*std::get<bool Look::*>(entry.Value) = now == 0;
+	if (cost.Pictures < Round * Rounds / 2 * ways)
 		return;
-	m_Costs[entry.Key] = cost.With / std::max(cost.CountWith, 1) - cost.Without / std::max(cost.CountWithout, 1);
+	std::vector<float>& result = m_Costs[entry.Key];
+	result.clear();
+	for (const Cost::Way& way : cost.Ways)
+		result.push_back(way.Sum / std::max(way.Count, 1));
+	if (entry.IsSwitch())
+		result = { result[0] - result[1] };
 	const size_t next = std::find_if(entries.begin() + cost.Entry + 1, entries.end(), isCounted) - entries.begin();
-	cost = Cost();
-	cost.Entry = next;
+	start(next);
 	if (next < entries.size())
 		return;
 	m_Cost.reset();

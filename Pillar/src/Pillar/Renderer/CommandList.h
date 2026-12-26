@@ -92,6 +92,8 @@ namespace Pillar {
         virtual void SetStencilReference(uint32_t reference) = 0;
         // Clears the stencil attachment within the active scissor rect.
         virtual void ClearStencil(uint32_t value = 0) = 0;
+        // The same for the depth.
+        virtual void ClearDepth(float value = 0.0f) = 0;
 
         // The slot selects one of the pipeline's vertex layouts. Bindings survive pipeline changes.
         void BindVertexBuffer(const VertexBuffer& buffer, uint32_t slot = 0);

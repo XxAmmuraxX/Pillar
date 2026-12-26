@@ -18,7 +18,7 @@ struct LampLook
 	float Size = 0.08f;    // Of the glowing part, in metres
 	float Angle = 0.0f;    // From the middle of the beam to its edge, in degrees. 0 shines all around.
 	float Edge = 0.5f;     // How soft that edge is, from 0 to 1
-	bool Shadows = true;   // Only beams can cast them so far.
+	bool Shadows = true;   // As far as the look has any (see Look::BeamShadows)
 	float Flicker = 0.0f;  // 0 is steady, 1 is a lamp that is about to die.
 
 	bool operator==(const LampLook& other) const;
@@ -42,8 +42,14 @@ struct Look
 	float LampStrength = 1.0f; // Of all of them
 
 	// Shadows
-	bool SunShadows = true, LampShadows = true;
+	bool SunShadows = true;
 	float ShadowDistance = 60.0f;
+	bool BeamShadows = true;   // Of lamps with a beam
+	bool BulbShadows = false;  // Of lamps that shine all around
+	int ShadowWay = 0;         // Pillar::BulbShadows
+	bool SoftShadows = false;
+	bool KeepShadowMaps = true;
+	float ShadowDetail = 1.0f;
 
 	// The sky
 	bool Sky = false;
@@ -80,13 +86,16 @@ struct LookEntry
 	const char* Key;
 	const char* Label;
 	const char* Hint;
-	std::variant<bool Look::*, float Look::*, glm::vec3 Look::*> Value;
+	std::variant<bool Look::*, float Look::*, glm::vec3 Look::*, int Look::*> Value;
 	float Low = 0.0f, High = 1.0f;
 	const char* Format = "%.2f";
 	bool IsFine = false;               // Small values matter more than large ones.
 	bool Look::* Switch = nullptr;     // This only matters while that is on.
+	struct Choice { const char *Key, *Label, *Hint; };
+	std::vector<Choice> Choices = {};  // For whole numbers: what each of them stands for
 
 	bool IsSwitch() const { return std::holds_alternative<bool Look::*>(Value); }
+	bool IsChoice() const { return std::holds_alternative<int Look::*>(Value); }
 };
 const std::vector<LookEntry>& GetLookEntries();
 

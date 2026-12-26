@@ -43,6 +43,8 @@ private:
 	void Enter(size_t place, const nlohmann::json& things = {});
 	void Reload(); // The same place at the same spot, after its files have changed
 	void GoTo(size_t view);
+	void Reset(bool everyPlace); // Everything as it came: the looks, the views, and nothing put anywhere
+	void TakeBackReset();
 	size_t FindPlace(const std::string& name) const;
 
 	// Pictures
@@ -58,10 +60,13 @@ private:
 
 	void HandleKeys();
 	void MeasureCosts();
+	void MeasureTimes();
 	void Tour(float dt);
 
 	void SaveSession() const;
 	bool LoadSession();
+	bool LoadSession(const nlohmann::json& session);
+	nlohmann::json GetSession() const;
 	void LookAtOrders();
 
 	void DrawPlaces();
@@ -116,11 +121,22 @@ private:
 	{
 		size_t Entry = 0;
 		int Pictures = 0;
-		float With = 0.0f, Without = 0.0f;
-		int CountWith = 0, CountWithout = 0;
+		struct Way { float Sum = 0.0f; int Count = 0; };
+		std::vector<Way> Ways; // On and off, or all that one can choose
 	};
 	std::optional<Cost> m_Cost;
-	std::map<std::string, float> m_Costs; // In milliseconds, by the key of the switch
+	// In milliseconds, by the key of the switch: how much more it is with it. Of a choice, all of the picture for each.
+	std::map<std::string, std::vector<float>> m_Costs;
+	// For LAB_TIMES: how long each view takes with each order, always in the same size
+	struct Times
+	{
+		std::vector<nlohmann::json> Orders;
+		size_t Order = 0, View = 0, LastView = 0;
+		int Pictures = 0;
+		double Graphics = 0.0, Processor = 0.0;
+		std::map<std::string, double> Passes;
+	};
+	std::optional<Times> m_Times;
 	Look m_NowBeforeCosts;
 	Shows m_ShowsBeforeCosts = Shows::Now;
 
@@ -131,6 +147,13 @@ private:
 	};
 	std::vector<News> m_News;
 	std::string m_Message; // From an order. Stays until the user closes it.
+	// For taking a reset back: where the user was, and what the files said that are gone now
+	struct LastReset
+	{
+		nlohmann::json Session;
+		std::vector<std::pair<std::filesystem::path, std::string>> Files;
+	};
+	std::optional<LastReset> m_LastReset;
 	std::filesystem::file_time_type m_OrderTime{}, m_PlaceTime{};
 	float m_NextLook = 0.0f, m_NextSave = 4.0f, m_Leaves = -1.0f;
 	bool m_ShowsPanel = true, m_IsDone = false;

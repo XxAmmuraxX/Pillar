@@ -85,12 +85,14 @@ void Lab::DrawPanel()
 		ImGui::Text("Graphics card %.2f ms, processor %.2f ms", m_Graphics, m_Processor);
 		ImGui::Text("%u parts, %u draw calls", m_Drawn.Meshes, m_Drawn.DrawCalls + m_Drawn.ShadowDrawCalls);
 		ImGui::Text("%u lamps, %u of them with shadows", m_Drawn.Lamps, m_Drawn.LampShadows);
+		if (m_Drawn.LampMaps > 0)
+			ImGui::Text("%u shadow pictures, %u of them drawn just now", m_Drawn.LampMaps, m_Drawn.LampMapsDrawn);
 		if (ImGui::Button("Measure every switch (M)"))
 			MeasureCosts();
 		Explain("Turns each switch off and on for a moment, and writes next to it how long the graphics card needs for it");
 		ImGui::SeparatorText("Keys");
 		ImGui::TextColored(Quiet, "W A S D Q E: move,  Shift: quickly,  Ctrl: slowly\nRight mouse button: look around.  Tab: the mouse looks around until Tab\nF: walk or fly.  T: torch.  1 to 9: views.  F5 to F9: places\n"
-		                          "B: before or now.  V: both.  N: before becomes like now\nEnter: put the last thing here again.  G: move it.  X: away with it\nZ: time stands still.  P: show me.  F12: take all pictures\nEsc: leave");
+		                          "B: before or now.  V: both.  N: before becomes like now\nEnter: put the last thing here again.  G: move it.  X: away with it\nR: everything here as it came.  Z: time stands still\nP: show me.  F12: take all pictures\nEsc: leave");
 	}
 	ImGui::End();
 }
@@ -133,8 +135,8 @@ void Lab::DrawPlaces()
 		m_Place->Views.push_back({ "View " + std::to_string(m_Place->Views.size() + 1), m_You.GetEye(), m_You.GetEye() + m_You.GetAhead() * 3.0f, m_You.FieldOfView });
 		m_View = m_Place->Views.size() - 1;
 		m_Place->Save();
-		m_PlaceTime = std::filesystem::last_write_time(m_Files[m_Number]);
 		Say("This view is saved");
+		m_LastReset.reset();
 	}
 	Explain("Keeps where you are as one more view of this place");
 	NextButton("Tour");
@@ -202,10 +204,10 @@ void Lab::DrawComparison()
 	{
 		m_Place->Usual = m_Now;
 		if (m_Place->Save())
-			Say("Saved. This place looks like that from now on.");
-		m_PlaceTime = std::filesystem::last_write_time(m_Files[m_Number]);
+			Say("Saved. This place looks like that until you reset it.");
+		m_LastReset.reset();
 	}
-	Explain("Writes it into the file of this place");
+	Explain("This place looks like that from now on, also when you come back. A reset brings the original back.");
 	ImGui::SameLine();
 	if (ImGui::Button("Back to the saved one"))
 		m_Now = m_Place->Usual;
@@ -232,10 +234,33 @@ void Lab::DrawComparison()
 		else
 			looks.push_back({ m_NewName, m_Now });
 		m_Place->Save();
-		m_PlaceTime = std::filesystem::last_write_time(m_Files[m_Number]);
+		m_LastReset.reset();
 		m_NewName[0] = 0;
 	}
 	Explain("Keeps this look under a name of its own");
+	if (ImGui::Button("Reset this place (R)"))
+	{
+		Reset(false);
+		return;
+	}
+	Explain("Everything here as it came: the look, the views, and nothing that you have put here. You can take it back.");
+	ImGui::SameLine();
+	if (ImGui::Button("Reset all"))
+	{
+		Reset(true);
+		return;
+	}
+	Explain("The same for all five places");
+	if (m_LastReset)
+	{
+		ImGui::SameLine();
+		if (ImGui::Button("Take it back"))
+		{
+			TakeBackReset();
+			return;
+		}
+		Explain("Everything as it was before the reset, with all that you had saved");
+	}
 	if (ImGui::Button("Show me (P)"))
 		ShowMe();
 	Explain("Saves a picture with all settings in LookLab/shown, so that Claude can see what you mean");
@@ -265,7 +290,28 @@ void Lab::DrawEntry(const LookEntry& entry)
 		if (const auto cost = m_Costs.find(entry.Key); cost != m_Costs.end())
 		{
 			ImGui::SameLine();
-			ImGui::TextColored(Quiet, "%.2f ms", std::max(cost->second, 0.0f));
+			ImGui::TextColored(Quiet, "%.2f ms", std::max(cost->second[0], 0.0f));
+		}
+	}
+	else if (const auto* choice = std::get_if<int Look::*>(&entry.Value))
+	{
+		int& now = m_Now.**choice;
+		const auto cost = m_Costs.find(entry.Key);
+		const auto label = [&](int i) {
+			char time[32] = "";
+			if (cost != m_Costs.end())
+				std::snprintf(time, sizeof(time), " (%.2f ms)", cost->second[i]);
+			return entry.Choices[i].Label + std::string(time);
+		};
+		if (ImGui::BeginCombo(entry.Label, label(now).c_str()))
+		{
+			for (int i = 0; i < static_cast<int>(entry.Choices.size()); ++i)
+			{
+				if (ImGui::Selectable(label(i).c_str(), i == now))
+					now = i;
+				Explain(entry.Choices[i].Hint);
+			}
+			ImGui::EndCombo();
 		}
 	}
 	else if (const auto* number = std::get_if<float Look::*>(&entry.Value))
@@ -317,12 +363,10 @@ void Lab::DrawLamps()
 			slide("Strength", lamp.Strength, 0.0f, 500.0f, "%.2f", "1 is as bright at a distance of one metre as a sun of strength 1.");
 			slide("Reach", lamp.Range, 0.5f, 150.0f, "%.1f m", "Nothing further away gets any of it.");
 			slide("Size", lamp.Size, 0.0f, 3.0f, "%.2f m", "Of the glowing part. What comes closer than this hardly gets any brighter.");
-			slide("Beam", lamp.Angle, 0.0f, 85.0f, lamp.Angle > 0.0f ? "%.0f degrees" : "all around", "From its middle to its edge. 0 shines all around, but then it can't cast shadows yet.", false);
+			slide("Beam", lamp.Angle, 0.0f, 85.0f, lamp.Angle > 0.0f ? "%.0f degrees" : "all around", "From its middle to its edge. 0 shines all around.", false);
 			if (lamp.Angle > 0.0f)
-			{
 				slide("Soft edge", lamp.Edge, 0.0f, 1.0f, "%.2f", "", false);
-				ImGui::Checkbox("Casts shadows", &lamp.Shadows);
-			}
+			ImGui::Checkbox("Casts shadows", &lamp.Shadows);
 			slide("Flickers", lamp.Flicker, 0.0f, 1.0f, "%.2f", "", false);
 			ImGui::TreePop();
 		}

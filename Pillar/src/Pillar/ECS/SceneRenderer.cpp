@@ -93,9 +93,9 @@ namespace Pillar {
 			{
 				lamp.InnerAngle = light.InnerAngle;
 				lamp.OuterAngle = std::max(light.OuterAngle, 0.001f); // 0 would mean all around
-				lamp.CastsShadows = light.CastsShadows;
-				lamp.ShadowStart = light.ShadowStart;
 			}
+			lamp.CastsShadows = light.CastsShadows;
+			lamp.ShadowStart = light.ShadowStart;
 			Renderer3D::AddLamp(lamp);
 		}
 

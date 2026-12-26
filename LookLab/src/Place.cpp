@@ -75,6 +75,25 @@ std::vector<std::filesystem::path> Place::FindAll(const std::filesystem::path& f
 	return files;
 }
 
+std::filesystem::path Place::GetSavedFile(const std::filesystem::path& file)
+{
+	return file.parent_path().parent_path() / "saved" / file.filename();
+}
+
+json Place::Read(const std::filesystem::path& file, bool withSaved)
+{
+	const auto read = [](const std::filesystem::path& path) {
+		std::ifstream in(path);
+		return in ? json::parse(in, nullptr, false) : json();
+	};
+	json place = read(file);
+	if (const json saved = withSaved ? read(GetSavedFile(file)) : json(); place.is_object() && saved.is_object())
+		for (const char* part : { "views", "look", "looks" })
+			if (saved.contains(part))
+				place[part] = saved[part];
+	return place;
+}
+
 LampLook Place::GuessLook(const std::string& group)
 {
 	LampLook look;
@@ -102,8 +121,7 @@ bool Place::Load(Stage& stage, const std::filesystem::path& path)
 {
 	m_File = path;
 	Name = path.stem().u8string();
-	std::ifstream file(path);
-	m_Json = json::parse(file, nullptr, false);
+	m_Json = Read(path);
 	if (!m_Json.is_object())
 	{
 		m_Problem = path.filename().u8string() + " can't be read. Is there a comma missing?";
@@ -173,6 +191,9 @@ bool Place::Load(Stage& stage, const std::filesystem::path& path)
 	Usual.LampGroups.emplace("torch", GuessLook("torch"));
 	const Look blank = Usual; // With all groups
 	FromJson(m_Json.value("look", json::object()), Usual);
+	Original = blank;
+	if (const json original = Read(path, false); original.is_object())
+		FromJson(original.value("look", json::object()), Original);
 	const json looks = m_Json.value("looks", json::object());
 	for (const auto& [name, look] : looks.items())
 	{
@@ -278,7 +299,7 @@ void Place::FindMarks(Stage& stage, Entity model)
 
 bool Place::Save() const
 {
-	json file = m_Json;
+	json file;
 	file["views"] = json::array();
 	for (const View& view : Views)
 		file["views"].push_back({ { "name", view.Name }, { "eye", WritePlace(view.Eye) }, { "target", WritePlace(view.Target) }, { "fieldOfView", std::round(view.FieldOfView) } });
@@ -286,7 +307,10 @@ bool Place::Save() const
 	file["looks"] = json::object();
 	for (const auto& [name, look] : Looks)
 		file["looks"][name] = ToJson(look);
-	std::ofstream out(m_File);
+	const auto path = GetSavedFile(m_File);
+	std::error_code error;
+	std::filesystem::create_directories(path.parent_path(), error);
+	std::ofstream out(path);
 	out << file.dump(1, '\t') << "\n";
 	return static_cast<bool>(out);
 }
@@ -381,7 +405,7 @@ void Place::Apply(const Look& look, Stage& stage) const
 		lamp.Size = shine.Size;
 		lamp.OuterAngle = glm::radians(std::min(shine.Angle, 85.0f));
 		lamp.InnerAngle = lamp.OuterAngle * (1.0f - std::clamp(shine.Edge, 0.0f, 1.0f));
-		lamp.CastsShadows = shine.Shadows && look.LampShadows;
+		lamp.CastsShadows = shine.Shadows && (shine.Angle > 0.0f ? look.BeamShadows : look.BulbShadows);
 		if (one.Mark)
 		{
 			const glm::mat4 mark = stage.Level.ComputeWorldTransform(one.Mark);
@@ -405,6 +429,10 @@ void Place::Apply(const Look& look, Stage& stage) const
 	options.Samples = look.SmoothEdges ? 4 : 1;
 	options.DetailLevels = look.DetailLevels;
 	options.Resolution = look.Sharpness;
+	options.Bulbs = static_cast<BulbShadows>(look.ShadowWay);
+	options.SoftLampShadows = look.SoftShadows;
+	options.KeepLampShadows = look.KeepShadowMaps;
+	options.LampShadowDetail = look.ShadowDetail;
 
 	ScreenEffects& effects = stage.Effects;
 	effects.InkLines->SetEnabled(look.InkLines);

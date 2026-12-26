@@ -28,8 +28,7 @@ namespace Pillar {
 		// inner angle, and none past the outer one.
 		float InnerAngle = 0.35f;
 		float OuterAngle = 0.5f;
-		// Things keep the light of a spot from what is behind them. Point lamps can't do this. At most
-		// four lamps cast shadows at a time: the brightest close to the camera.
+		// Things keep its light from what is behind them. The larger the lamp is, the softer those shadows are.
 		bool CastsShadows = false;
 		// Things closer to the lamp than this cast no shadow, such as its housing or the hand around it.
 		float ShadowStart = 0.1f;

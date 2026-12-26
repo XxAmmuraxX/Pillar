@@ -62,10 +62,18 @@ namespace Pillar {
         float InnerAngle = 0.0f;
         float OuterAngle = 0.0f;
         bool HasPlace = true;   // Without a place it is one more sun, which only uses the direction.
-        // Only for spots. At most four lamps cast shadows at a time: the brightest close to the camera.
+        // Any number of lamps can. What it costs depends on Renderer3D::Options::Bulbs.
         bool CastsShadows = false;
         // Things closer to the lamp than this cast none, such as the housing around it.
         float ShadowStart = 0.1f;
+    };
+
+    // How a lamp that shines all around finds out what is in the way of its light
+    enum class BulbShadows : uint8_t
+    {
+        SixPictures, // It looks in six directions, like out of the six sides of a box.
+        TwoBowls,    // It looks up and down, and each picture shows half of everything, bent like in a mirror ball.
+        Rays         // No pictures. Every pixel looks along the way to the lamp. Beams do that too then.
     };
 
     // What is seen wherever there is no mesh. The sun in it is that of SceneLight. It gives no light by itself: that is
@@ -135,7 +143,17 @@ namespace Pillar {
             uint32_t Samples = 4;     // 4 smooths the edges of meshes. 1 leaves them jagged but is faster.
             bool Shadows = true;
             uint32_t ShadowMapSize = 4096; // Pixels on a side, from 256 to 8192. More makes sharper shadows.
-            uint32_t LampShadowMapSize = 2048; // The same for lamps. Each of the four has a quarter of it.
+            uint32_t LampShadowMapSize = 4096; // The same for lamps. All of them share it (see LampShadows).
+            // How large each lamp's maps are, as long as they all fit: 1 is about one pixel for each one in the picture.
+            float LampShadowDetail = 1.0f;
+            BulbShadows Bulbs = BulbShadows::SixPictures;
+            // The shadow of a large lamp is sharp only right behind what casts it, and gets softer from there
+            // on. It depends on SceneLamp::Size. Otherwise all edges are equally sharp.
+            bool SoftLampShadows = true;
+            // Draw the shadow maps of lamps again only when something in them has changed.
+            bool KeepLampShadows = true;
+            // At most so many of them per picture. The others show for a moment how it was. 0 draws all at once.
+            uint32_t LampMapsPerPicture = 0;
         };
         static Options& GetOptions();
 
@@ -145,7 +163,9 @@ namespace Pillar {
             uint32_t Culled = 0; // Of those, how many the camera can't see.
             uint32_t DrawCalls = 0;
             uint32_t Lamps = 0;  // How many light something the camera may see.
-            uint32_t LampShadows = 0;     // How many lamps have a shadow map.
+            uint32_t LampShadows = 0;     // How many lamps cast shadows.
+            uint32_t LampMaps = 0;        // How many shadow maps those have,
+            uint32_t LampMapsDrawn = 0;   // and how many of them were drawn for this picture.
             uint32_t ShadowDrawCalls = 0; // For all shadow maps. Not part of DrawCalls.
         };
         // Of the last finished scene.

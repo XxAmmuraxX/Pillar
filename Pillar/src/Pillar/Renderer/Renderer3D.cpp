@@ -53,7 +53,6 @@ namespace Pillar {
             glm::vec4 LampGrid;
             glm::vec4 LampDepth;
             SunShadows::Constants Shadows;
-            LampShadows::Constants LampShadows;
         };
         static_assert(Renderer3D::MaxLamps == LampGrid::MaxLamps);
 
@@ -125,6 +124,8 @@ namespace Pillar {
         // Working memory: the draws in order, for the picture and for the shadow map
         std::vector<SortItem> Order, ShadowOrder;
         SunShadows Shadows;
+        std::vector<uint64_t> Contents; // For each map of a lamp, one number for all that it shows of this list
+        uint32_t FirstBone = 0;         // Of this list, in the buffer of all
 
         void Clear()
         {
@@ -171,7 +172,7 @@ namespace Pillar {
             // One per scene drawn in the same frame.
             struct SceneBuffers
             {
-                std::shared_ptr<UniformBuffer> Constants, Lamps;
+                std::shared_ptr<UniformBuffer> Constants, Lamps, LampShadows;
                 std::shared_ptr<const DescriptorSet> Set, NumberSet;
                 const Framebuffer *ShadowMap = nullptr, *LampShadowMap = nullptr; // Those in Set
             };
@@ -207,6 +208,9 @@ namespace Pillar {
             std::vector<SortItem> Order, Scratch;
             std::vector<ObjectRecord> Sorted;
             uint32_t MapStarts[MaxShadowMaps + 1]; // In ShadowOrder
+            std::vector<uint64_t> Contents;        // For each map of a lamp, one number for all that it shows
+            std::vector<uint32_t> DrawnMaps;       // Those of them that have to be drawn
+            LampShadows::Constants LampShadowConstants;
             std::vector<SortItem> ShadowOrder;
             std::vector<ObjectRecord> ShadowRecords;
             std::shared_ptr<Framebuffer> Image; // Of the finished scene, null if nothing was drawn
@@ -245,7 +249,8 @@ namespace Pillar {
                                                { 2, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                { 3, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                { 4, DescriptorType::SampledTexture, ShaderStage::Fragment },
-                                               { 5, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+                                               { 5, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                               { 6, DescriptorType::UniformBuffer, ShaderStage::Fragment } };
         const DescriptorSetLayout NumberLayout{ { 0, DescriptorType::UniformBuffer, ShaderStage::AllGraphics } };
         const DescriptorSetLayout MaterialLayout{ { 0, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                   { 1, DescriptorType::SampledTexture, ShaderStage::Fragment },
@@ -396,6 +401,7 @@ namespace Pillar {
                     continue;
                 constexpr uint32_t size = sizeof(Renderer3D::Transform);
                 bones.Buffer->SetData(list.Bones.data(), static_cast<uint32_t>(list.Bones.size()) * size, bones.Used * size);
+                list.FirstBone = bones.Used;
                 for (const uint32_t draw : list.Bent)
                     list.Records[draw].Rows[0].x += static_cast<float>(bones.Used);
                 bones.Used += static_cast<uint32_t>(list.Bones.size());
@@ -470,29 +476,36 @@ namespace Pillar {
                 Data::SceneBuffers buffers;
                 buffers.Constants = UniformBuffer::Create(sizeof(SceneConstants));
                 buffers.Lamps = UniformBuffer::Create(sizeof(LampGrid::Constants));
+                buffers.LampShadows = UniformBuffer::Create(sizeof(LampShadows::Constants));
                 buffers.NumberSet = DescriptorSet::Create(NumberLayout, { DescriptorWrite::Uniform(0, buffers.Constants) });
                 data.Scenes.push_back(std::move(buffers));
             }
             auto& buffers = data.Scenes[data.ScenesUsed++];
             const auto& shadowMap = data.Shadows.GetCount() ? data.ShadowMap : data.NoShadowMap;
-            const auto& lampMap = data.LampMaps.GetCount() ? data.LampShadowMap : data.NoShadowMap;
+            const auto& lampMap = data.LampMaps.GetMapCount() ? data.LampShadowMap : data.NoShadowMap;
             if (shadowMap && lampMap && (buffers.ShadowMap != shadowMap.get() || buffers.LampShadowMap != lampMap.get()))
             {
                 buffers.ShadowMap = shadowMap.get();
                 buffers.LampShadowMap = lampMap.get();
                 buffers.Set = DescriptorSet::Create(SceneLayout, { DescriptorWrite::Uniform(0, buffers.Constants), DescriptorWrite::Uniform(1, buffers.Lamps),
                                                                    DescriptorWrite::ShadowMap(2, shadowMap), DescriptorWrite::DepthAttachment(3, shadowMap),
-                                                                   DescriptorWrite::ShadowMap(4, lampMap), DescriptorWrite::DepthAttachment(5, lampMap) });
+                                                                   DescriptorWrite::ShadowMap(4, lampMap), DescriptorWrite::DepthAttachment(5, lampMap),
+                                                                   DescriptorWrite::Uniform(6, buffers.LampShadows) });
             }
 
-            // Lamps with a shadow map come first, in the order of the maps. So the shader knows which
-            // lamp a map belongs to.
-            const uint32_t maps = data.Stats.LampShadows = data.LampMaps.GetCount();
-            if (maps)
+            // Lamps with shadows come first, in the order of LampShadows. So the shader knows which lamp is which.
+            const uint32_t shadows = data.Stats.LampShadows = data.LampMaps.GetCount();
+            data.Stats.LampMaps = data.LampMaps.GetMapCount();
+            if (data.HasLampShadows)
+            {
+                data.LampMaps.GetConstants(data.LampShadowConstants);
+                buffers.LampShadows->SetData(&data.LampShadowConstants, static_cast<uint32_t>(sizeof(glm::vec4) + shadows * sizeof(LampShadows::Constants::Lamp)));
+            }
+            if (shadows)
             {
                 data.SortedLamps.clear();
                 std::vector<bool> isTaken(data.Lamps.size());
-                for (uint32_t i = 0; i < maps; ++i)
+                for (uint32_t i = 0; i < shadows; ++i)
                 {
                     data.SortedLamps.push_back(data.Lamps[data.LampMaps.GetLamp(i)]);
                     isTaken[data.LampMaps.GetLamp(i)] = true;
@@ -501,7 +514,7 @@ namespace Pillar {
                     if (!isTaken[i])
                         data.SortedLamps.push_back(data.Lamps[i]);
             }
-            data.Grid.Build(data.View, maps ? data.SortedLamps : data.Lamps, data.Options.Culling, maps);
+            data.Grid.Build(data.View, shadows ? data.SortedLamps : data.Lamps, data.Options.Culling, shadows);
             data.Stats.Lamps = data.Grid.GetCount();
             if (data.Grid.GetCount())
                 buffers.Lamps->SetData(&data.Grid.GetConstants(), sizeof(LampGrid::Constants));
@@ -521,7 +534,6 @@ namespace Pillar {
             scene.LampGrid = glm::vec4(float(LampGrid::Columns) / size.Width, float(LampGrid::Rows) / size.Height, data.Grid.GetCount(), samples);
             scene.LampDepth = glm::vec4(data.Grid.GetSliceFormula(), 0.0f);
             scene.Shadows = data.Shadows.GetConstants();
-            scene.LampShadows = data.LampMaps.GetConstants();
             buffers.Constants->SetData(&scene, sizeof(scene));
             return buffers;
         }
@@ -650,9 +662,54 @@ namespace Pillar {
             ++data.Stats.DrawCalls;
         }
 
+        std::shared_ptr<Framebuffer> CreateShadowMap(uint32_t size)
+        {
+            FramebufferSpecification spec;
+            spec.Width = spec.Height = size;
+            spec.Attachments = ShadowFormats;
+            return Framebuffer::Create(spec);
+        }
+
+        // One number that is another one as soon as anything in the bytes is. Their count must be a multiple of 8.
+        uint64_t AddToContent(uint64_t content, const void* bytes, size_t count)
+        {
+            for (size_t i = 0; i < count; i += sizeof(uint64_t))
+            {
+                uint64_t word;
+                std::memcpy(&word, static_cast<const char*>(bytes) + i, sizeof(word));
+                content = (content ^ word) * 0x9e3779b97f4a7c15ull;
+                content ^= content >> 32;
+            }
+            return content;
+        }
+
+        // For everything about a draw that a shadow map shows, except for its detail level
+        uint64_t GetContent(const MeshList& list, uint32_t index, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
+        {
+            const Draw& draw = list.Draws[index];
+            const uint64_t part = uint64_t(draw.MeshData->GetNumber()) << 32 | draw.SubMesh;
+            uint64_t content = AddToContent(1, &part, sizeof(part));
+            if (draw.Bends())
+            {
+                const size_t first = static_cast<size_t>(list.Records[index].Rows[0].x) - list.FirstBone;
+                content = AddToContent(content, &list.Bones[first], draw.MeshData->GetSkin()->Bones.size() * sizeof(Renderer3D::Transform));
+            }
+            else
+                content = AddToContent(content, &list.Records[index].Rows, sizeof(Renderer3D::Transform));
+            if (draw.GetPass() == CutoutPass)
+            {
+                const MaterialData& look = draw.Look->GetData();
+                const struct { const void* Texture; glm::vec2 Scale, Offset; float Alpha, Cutoff; } shape = {
+                    getTextures(*draw.Look)->GetWrites()[0].Texture.get(), look.TexCoordScale, look.TexCoordOffset, look.BaseColor.a, look.AlphaCutoff };
+                content = AddToContent(content, &shape, sizeof(shape));
+            }
+            return content;
+        }
+
         // Finds out where the sun's shadow map has to look, and what each map will show. Fills ShadowOrder
-        // and ShadowRecords with one map after the other: the parts of the sun's, then those of lamps.
-        void PrepareShadows(Data& data, uint32_t height)
+        // and ShadowRecords with one map after the other: the parts of the sun's, then those of lamps. Maps of
+        // lamps that are still right are left out.
+        void PrepareShadows(Data& data, uint32_t height, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
         {
             const glm::vec3 forward = data.Forward, position = data.Eye;
             if (data.Shadows.GetCount() == 0 && data.Shadows.IsActive()) // No perspective: fit it to what the camera sees
@@ -668,13 +725,22 @@ namespace Pillar {
                 data.Shadows.PlaceFlat(data.View, nearest, farthest);
             }
 
-            if (!data.Shadows.GetCount() && !data.LampMaps.GetCount())
+            data.LampMaps.Arrange(height);
+            const uint32_t lampMaps = data.LampMaps.GetMapCount();
+            data.DrawnMaps.clear();
+            if (!data.Shadows.GetCount() && !lampMaps)
                 return;
+            if (lampMaps)
+                for (size_t i = 0; i < data.ListCount; ++i) // The threads below only read them.
+                    for (const Draw& draw : data.Lists[i].Draws)
+                        if (draw.CastsShadow && draw.GetPass() == CutoutPass)
+                            getTextures(*draw.Look);
 
             ParallelFor(data.ListCount, [&](size_t listIndex) {
                 MeshList& list = data.Lists[listIndex];
                 list.ShadowOrder.clear();
                 list.Shadows = data.Shadows;
+                list.Contents.assign(lampMaps, 0);
                 for (uint32_t i = 0; i < list.Draws.size(); ++i)
                 {
                     const Draw& draw = list.Draws[i];
@@ -685,6 +751,7 @@ namespace Pillar {
                     const bool cutout = draw.GetPass() == CutoutPass;
                     const uint64_t material = cutout ? draw.Look->GetNumber() & 0xffff : 0;
                     int visibleLevel = -1; // Not known yet
+                    uint64_t content = 0; // Not known yet
                     const auto add = [&](uint32_t map, float pixelSize) {
                         // The map can be coarser than the picture. Then a simpler version will do. A
                         // finer one than the picture's would shade the surface that it sticks out of.
@@ -693,8 +760,9 @@ namespace Pillar {
                         const uint16_t level = std::max(static_cast<uint16_t>(visibleLevel),
                             ChooseLevel(data, *draw.MeshData, sphere.w, 1.0f / pixelSize, 0.5f * data.Options.DetailError));
                         const uint64_t mesh = (draw.MeshData->GetNumber() * 64 + level * 16 + draw.SubMesh) & 0xffffffff;
-                        list.ShadowOrder.push_back({ uint64_t(map) << 60 | uint64_t(cutout) << 56 | uint64_t(draw.Bends()) << 55 | material << 32 | mesh, i,
+                        list.ShadowOrder.push_back({ uint64_t(map) << 54 | uint64_t(cutout) << 49 | uint64_t(draw.Bends()) << 48 | material << 32 | mesh, i,
                                                      static_cast<uint16_t>(listIndex), level });
+                        return level;
                     };
                     for (uint32_t cascade = 0; cascade < data.Shadows.GetCount(); ++cascade)
                         if (data.Shadows.Touches(cascade, glm::vec3(sphere), sphere.w))
@@ -702,32 +770,45 @@ namespace Pillar {
                             list.Shadows.Include(cascade, glm::vec3(sphere), sphere.w);
                             add(cascade, data.Shadows.GetPixelSize(cascade));
                         }
-                    for (uint32_t map = 0; map < data.LampMaps.GetCount(); ++map)
-                        if (data.LampMaps.Touches(map, glm::vec3(sphere), sphere.w))
-                            add(SunShadows::MaxCascades + map, data.LampMaps.GetPixelSize(map, glm::vec3(sphere), sphere.w));
+                    data.LampMaps.ForEachMap(glm::vec3(sphere), sphere.w, [&](uint32_t map) {
+                        const uint64_t level = add(SunShadows::MaxCascades + map, data.LampMaps.GetPixelSize(map, glm::vec3(sphere), sphere.w));
+                        if (content == 0)
+                            content = GetContent(list, i, getTextures);
+                        list.Contents[map] += AddToContent(content, &level, sizeof(level)); // Their order doesn't matter.
+                    });
                 }
             });
             for (size_t i = 0; i < data.ListCount; ++i)
                 data.Shadows.Include(data.Lists[i].Shadows);
             data.Join(data.ShadowOrder, &MeshList::ShadowOrder);
+            if (lampMaps)
+            {
+                data.Contents.assign(lampMaps, 0);
+                for (size_t i = 0; i < data.ListCount; ++i)
+                    for (uint32_t map = 0; map < lampMaps; ++map)
+                        data.Contents[map] += data.Lists[i].Contents[map];
+                if (std::any_of(data.Contents.begin(), data.Contents.end(), [](uint64_t content) { return content != 0; }))
+                    data.LampMaps.Choose(data.Contents, data.DrawnMaps);
+                else
+                    data.LampMaps.Clear(); // Nothing casts a shadow there.
+                std::vector<bool> isDrawn(MaxShadowMaps, false);
+                std::fill_n(isDrawn.begin(), SunShadows::MaxCascades, true);
+                for (const uint32_t map : data.DrawnMaps)
+                    isDrawn[SunShadows::MaxCascades + map] = true;
+                data.ShadowOrder.erase(std::remove_if(data.ShadowOrder.begin(), data.ShadowOrder.end(), [&](const SortItem& item) { return !isDrawn[item.Key >> 54]; }),
+                                       data.ShadowOrder.end());
+            }
             SortByKey(data.ShadowOrder, data.Scratch);
+            uint32_t start = 0;
             for (uint32_t map = 0; map <= MaxShadowMaps; ++map)
-                data.MapStarts[map] = static_cast<uint32_t>(std::lower_bound(data.ShadowOrder.begin(), data.ShadowOrder.end(), map,
-                    [](const SortItem& item, uint32_t wanted) { return item.Key >> 60 < wanted; }) - data.ShadowOrder.begin());
-            // Nothing casts a shadow there.
+            {
+                while (start < data.ShadowOrder.size() && data.ShadowOrder[start].Key >> 54 < map)
+                    ++start;
+                data.MapStarts[map] = start;
+            }
             if (data.MapStarts[SunShadows::MaxCascades] == 0)
                 data.Shadows.Clear();
-            if (data.MapStarts[SunShadows::MaxCascades] == data.ShadowOrder.size())
-                data.LampMaps.Clear();
             data.CopyRecords(data.ShadowRecords, data.ShadowOrder);
-        }
-
-        std::shared_ptr<Framebuffer> CreateShadowMap(uint32_t size)
-        {
-            FramebufferSpecification spec;
-            spec.Width = spec.Height = size;
-            spec.Attachments = ShadowFormats;
-            return Framebuffer::Create(spec);
         }
 
         // Draws everything that PrepareShadows has found for one map into its part of the current target.
@@ -796,10 +877,20 @@ namespace Pillar {
                 commands.BeginRenderPass(pass);
                 commands.EndRenderPass();
             }
-            if (!data.Shadows.GetCount() && !data.LampMaps.GetCount())
-                return;
-
-            const uint32_t firstRecord = data.Instances->Upload(data.ShadowRecords.data(), static_cast<uint32_t>(data.ShadowRecords.size()));
+            if (data.LampMaps.GetMapCount() && (!data.LampShadowMap || data.LampShadowMap->GetWidth() != data.LampMaps.GetImageSize()))
+            {
+                data.LampShadowMap = CreateShadowMap(data.LampMaps.GetImageSize());
+                if (data.LampShadowMap)
+                {
+                    pass.Target = data.LampShadowMap.get();
+                    commands.BeginRenderPass(pass);
+                    commands.EndRenderPass();
+                }
+                else
+                    data.LampMaps.Clear();
+            }
+            const uint32_t firstRecord = data.ShadowRecords.empty() ? 0 :
+                data.Instances->Upload(data.ShadowRecords.data(), static_cast<uint32_t>(data.ShadowRecords.size()));
             if (data.Shadows.GetCount())
             {
                 pass.Target = data.ShadowMap.get();
@@ -809,15 +900,23 @@ namespace Pillar {
                     DrawShadowMap(data, commands, cascade, data.Shadows.GetMatrix(cascade), data.Shadows.GetTile(cascade), firstRecord, getTextures);
                 commands.EndRenderPass();
             }
-            if (data.LampMaps.GetCount())
+            if (data.LampMaps.GetMapCount() && !data.DrawnMaps.empty())
             {
+                // Only those maps are cleared that are drawn again.
                 pass.Name = "Lamp shadows";
                 pass.Target = data.LampShadowMap.get();
+                pass.ClearDepth = false;
                 commands.BeginRenderPass(pass);
                 commands.BindVertexBuffer(data.Instances->GetBuffer(), 2);
-                for (uint32_t map = 0; map < data.LampMaps.GetCount(); ++map)
-                    DrawShadowMap(data, commands, SunShadows::MaxCascades + map, data.LampMaps.GetMatrix(map), data.LampMaps.GetTile(map), firstRecord, getTextures);
+                for (const uint32_t map : data.DrawnMaps)
+                {
+                    const SunShadows::Rect tile = data.LampMaps.GetTile(map);
+                    commands.SetScissor(tile.X, tile.Y, tile.Size, tile.Size);
+                    commands.ClearDepth();
+                    DrawShadowMap(data, commands, SunShadows::MaxCascades + map, data.LampMaps.GetMatrix(map), tile, firstRecord, getTextures);
+                }
                 commands.EndRenderPass();
+                data.Stats.LampMapsDrawn = static_cast<uint32_t>(data.DrawnMaps.size());
             }
         }
 
@@ -953,7 +1052,14 @@ namespace Pillar {
         if (data.Options.Shadows && light.CastsShadows && light.Intensity > 0.0f)
             data.Shadows.Begin(view, light.Direction, light.ShadowDistance, std::clamp(data.Options.ShadowMapSize, 256u, Framebuffer::MaxSize) & ~1u);
         data.HasLampShadows = false;
-        data.LampMaps.Begin(view, data.Options.Shadows ? std::clamp(data.Options.LampShadowMapSize, 256u, Framebuffer::MaxSize) & ~1u : 0);
+        LampShadows::Settings lamps;
+        lamps.SheetSize = data.Options.Shadows ? std::clamp(data.Options.LampShadowMapSize, 256u, Framebuffer::MaxSize) : 0;
+        lamps.Detail = std::max(data.Options.LampShadowDetail, 0.0f);
+        lamps.Bulbs = data.Options.Bulbs;
+        lamps.SoftEdges = data.Options.SoftLampShadows;
+        lamps.Keep = data.Options.KeepLampShadows;
+        lamps.MostDrawn = data.Options.LampMapsPerPicture;
+        data.LampMaps.Begin(view, lamps);
     }
 
     void Renderer3D::AddLamp(const SceneLamp& lamp)
@@ -966,7 +1072,7 @@ namespace Pillar {
         }
         // Also those without light. So a torch gets its shaders when the scene is first drawn, and the
         // game doesn't stop when somebody switches it on.
-        data.HasLampShadows |= data.Options.Shadows && lamp.CastsShadows && lamp.OuterAngle > 0.0f;
+        data.HasLampShadows |= data.Options.Shadows && lamp.CastsShadows;
         data.LampMaps.Add(lamp, static_cast<uint32_t>(data.Lamps.size()));
         data.Lamps.push_back(lamp);
     }
@@ -1208,22 +1314,16 @@ namespace Pillar {
         UploadBones(data);
         Sort(data, size.Height);
         if (hasMeshes)
-            PrepareShadows(data, size.Height);
+            PrepareShadows(data, size.Height, GetTextures);
         else
         {
             data.Shadows.Clear();
             data.LampMaps.Clear();
         }
-        const auto prepareMap = [](auto& shadows, std::shared_ptr<Framebuffer>& map, uint32_t mapSize) {
-            if (!shadows.GetCount())
-                return;
-            if (!map || map->GetWidth() != mapSize)
-                map = CreateShadowMap(mapSize);
-            if (!map)
-                shadows.Clear();
-        };
-        prepareMap(data.Shadows, data.ShadowMap, data.Shadows.GetMapSize());
-        prepareMap(data.LampMaps, data.LampShadowMap, data.LampMaps.GetImageSize());
+        if (data.Shadows.GetCount() && (!data.ShadowMap || data.ShadowMap->GetWidth() != data.Shadows.GetMapSize()))
+            data.ShadowMap = CreateShadowMap(data.Shadows.GetMapSize());
+        if (!data.ShadowMap)
+            data.Shadows.Clear();
         DrawShadows(data, commands, GetTextures);
         const bool seeThrough = !data.Order.empty() && data.Order.back().Key >> 60 >= SeeThroughPass; // They sort last.
         const bool smallTarget = data.Options.SmallTarget && !seeThrough;
