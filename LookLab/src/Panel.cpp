@@ -160,6 +160,25 @@ void Lab::DrawPlaces()
 	if (ImGui::Button("Tour"))
 		m_Tour = 0.0f, m_TourPace = 0.25f;
 	Explain("Flies through all views. Esc stops it.");
+
+	// The same place at night, for example
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Look:");
+	const auto look = [&](const char* name, const Look& one, const char* hint) {
+		NextButton(name);
+		if (Pick(name, AreSame(m_Now, one)))
+			m_Now = one;
+		Explain(hint);
+		if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
+			m_Before = one, m_Photo.reset();
+	};
+	look("Usual", m_Place->Usual, "As this place is saved. Right mouse button: before = this one");
+	for (size_t i = 0; i < m_Place->Looks.size(); ++i)
+	{
+		ImGui::PushID(static_cast<int>(i));
+		look(m_Place->Looks[i].first.c_str(), m_Place->Looks[i].second, "Another look of this place. Right mouse button: before = this one");
+		ImGui::PopID();
+	}
 	bool walks = !m_You.IsFlying();
 	if (ImGui::Checkbox("Walk (F)", &walks))
 		m_You.SetFlying(!walks);
@@ -241,19 +260,6 @@ void Lab::DrawComparison()
 	}
 	Explain("This place looks like that from now on, also when you come back. A reset brings the original back.");
 	ImGui::SameLine();
-	if (ImGui::Button("Back to the saved one"))
-		m_Now = m_Place->Usual;
-	for (size_t i = 0; i < m_Place->Looks.size(); ++i)
-	{
-		ImGui::PushID(static_cast<int>(i));
-		if (ImGui::Button(m_Place->Looks[i].first.c_str()))
-			m_Now = m_Place->Looks[i].second;
-		Explain("A look with a name. Right mouse button: before = this one");
-		if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
-			m_Before = m_Place->Looks[i].second, m_Photo.reset();
-		ImGui::SameLine();
-		ImGui::PopID();
-	}
 	ImGui::SetNextItemWidth(120.0f);
 	ImGui::InputTextWithHint("##name", "name", m_NewName, sizeof(m_NewName));
 	ImGui::SameLine();
@@ -269,7 +275,7 @@ void Lab::DrawComparison()
 		m_LastReset.reset();
 		m_NewName[0] = 0;
 	}
-	Explain("Keeps this look under a name of its own");
+	Explain("Keeps this look under a name of its own. It then has a button at the top.");
 	if (ImGui::Button("Reset this place (R)"))
 	{
 		Reset(false);
@@ -310,6 +316,7 @@ void Lab::DrawEntry(const LookEntry& entry)
 	if ((entry.Switch && !(m_Now.*entry.Switch)) || (entry.Choosing && m_Now.*entry.Choosing != entry.Chosen))
 		return;
 	const bool isDifferent = IsDifferent(entry, m_Now, m_Before);
+	bool isExplained = false;
 	ImGui::PushID(entry.Key);
 	if (isDifferent)
 		ImGui::PushStyleColor(ImGuiCol_Text, Different);
@@ -337,7 +344,23 @@ void Lab::DrawEntry(const LookEntry& entry)
 				std::snprintf(time, sizeof(time), " (%.2f ms)", cost->second[i]);
 			return entry.Choices[i].Label + std::string(time);
 		};
-		if (ImGui::BeginCombo(entry.Label, label(now).c_str()))
+		if (entry.Choices.size() == 2) // Then nobody has to open a list to see that there is another one.
+		{
+			ImGui::BeginGroup();
+			ImGui::AlignTextToFramePadding();
+			ImGui::Text("%s:", entry.Label);
+			for (int i = 0; i < 2; ++i)
+			{
+				const std::string name = label(i);
+				NextButton(name.c_str());
+				if (Pick(name.c_str(), i == now))
+					now = i;
+				Explain(entry.Choices[i].Hint);
+				isExplained |= ImGui::IsItemHovered();
+			}
+			ImGui::EndGroup();
+		}
+		else if (ImGui::BeginCombo(entry.Label, label(now).c_str()))
 		{
 			for (int i = 0; i < static_cast<int>(entry.Choices.size()); ++i)
 			{
@@ -362,7 +385,7 @@ void Lab::DrawEntry(const LookEntry& entry)
 		ImGui::ColorEdit3(entry.Label, &(m_Now.*std::get<glm::vec3 Look::*>(entry.Value)).x, ImGuiColorEditFlags_NoInputs);
 	if (isDifferent)
 		ImGui::PopStyleColor();
-	if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort) && (*entry.Hint || isDifferent))
+	if (!isExplained && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort) && (*entry.Hint || isDifferent))
 		ImGui::SetTooltip("%s%s%s", entry.Hint, *entry.Hint && isDifferent ? "\n" : "", isDifferent ? "Not as before. Right mouse button: take it back" : "");
 	if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
 		Copy(entry, m_Before, m_Now);

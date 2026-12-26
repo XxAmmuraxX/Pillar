@@ -114,6 +114,7 @@ const std::vector<LookEntry>& GetLookEntries();
 // Whether something is different, so that the panel can show it
 bool IsDifferent(const LookEntry& entry, const Look& a, const Look& b);
 void Copy(const LookEntry& entry, const Look& from, Look& to);
+bool AreSame(const Look& a, const Look& b);
 
 // Writes only what isn't as in Look(). Reading leaves everything as it is that the file says nothing about.
 nlohmann::json ToJson(const Look& look);

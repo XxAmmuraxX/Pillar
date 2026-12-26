@@ -37,6 +37,9 @@ The lab always has two complete looks: **before** and **now**. The panel changes
 | M | Turns every switch off and on, and measures what it costs |
 | R | Everything in this place as it came: the look, the views, and nothing that you have put there. A button does it for all places, and another one takes it back |
 
+Some places have more than one **look**, such as the foggy street at night or the wide plain in the evening. The buttons for them are
+right below the views. A click changes *now*, and the right mouse button *before*.
+
 *Save this look* writes into `saved/`, never into `places/`. So a reset always knows the original.
 
 ## Three ways to do the shadows of bulbs

@@ -108,6 +108,12 @@ void Copy(const LookEntry& entry, const Look& from, Look& to)
 	std::visit([&](auto member) { to.*member = from.*member; }, entry.Value);
 }
 
+bool AreSame(const Look& a, const Look& b)
+{
+	const auto& entries = GetLookEntries();
+	return a.LampGroups == b.LampGroups && std::none_of(entries.begin(), entries.end(), [&](const LookEntry& entry) { return IsDifferent(entry, a, b); });
+}
+
 namespace {
 
 	// Numbers as somebody would write them, and not as 0.30000001192092896
