@@ -1335,11 +1335,19 @@ namespace Pillar {
 			[](Entity e) -> json {
 				if (!e.HasComponent<CameraComponent>()) return nullptr;
 				auto& c = e.GetComponent<CameraComponent>();
+				const SceneFinish& finish = c.Finish;
 				return json{
 					{ "projection", c.Projection == CameraProjection::Perspective ? "perspective" : "orthographic" },
 					{ "fieldOfView", c.FieldOfView },
 					{ "perspectiveNear", c.PerspectiveNear },
 					{ "exposure", c.Exposure },
+					{ "finish", {
+						{ "glow", finish.Glow },
+						{ "glowWidth", finish.GlowWidth },
+						{ "curve", finish.Curve == ToneCurve::Film ? "film" : "clear" },
+						{ "filmContrast", finish.FilmContrast },
+						{ "filmColor", finish.FilmColor },
+						{ "hideSteps", finish.HideSteps } } },
 					{ "orthographicSize", c.OrthographicSize },
 					{ "orthographicNear", c.NearClip },
 					{ "orthographicFar", c.FarClip },
@@ -1355,6 +1363,15 @@ namespace Pillar {
 				c.FieldOfView = j.value("fieldOfView", c.FieldOfView);
 				c.PerspectiveNear = j.value("perspectiveNear", c.PerspectiveNear);
 				c.Exposure = j.value("exposure", c.Exposure);
+				if (const auto finish = j.find("finish"); finish != j.end() && finish->is_object())
+				{
+					c.Finish.Glow = finish->value("glow", c.Finish.Glow);
+					c.Finish.GlowWidth = finish->value("glowWidth", c.Finish.GlowWidth);
+					c.Finish.Curve = finish->value("curve", "") == "film" ? ToneCurve::Film : ToneCurve::Clear;
+					c.Finish.FilmContrast = finish->value("filmContrast", c.Finish.FilmContrast);
+					c.Finish.FilmColor = finish->value("filmColor", c.Finish.FilmColor);
+					c.Finish.HideSteps = finish->value("hideSteps", c.Finish.HideSteps);
+				}
 				if (j.contains("orthographicSize"))
 					c.OrthographicSize = j["orthographicSize"].get<float>();
 				// Older files have "nearClip" and "farClip", which nothing used. Following them now

@@ -1151,6 +1151,53 @@ lamp.CastsShadows = true;
 - Each part of the picture only pays for the lamps that reach it. 128 can light one picture; if there are more, the farthest go out.
 - `CameraComponent::Exposure` (1) is how much light the camera takes in. 2 makes everything twice as bright, as if the eye had got used to the dark.
 
+#### Glow, eyes that adjust, and bright light
+
+Everything here is off at first, and a scene without it looks as it always did.
+
+```cpp
+auto& finish = camera.GetComponent<Pillar::CameraComponent>().Finish; // The editor has it as well.
+finish.Glow = 0.05f;                       // This share of all light spreads around where it comes from.
+finish.Curve = Pillar::ToneCurve::Film;    // Very bright things stay apart from each other.
+finish.HideSteps = true;                   // Smooth dark walls show no stripes.
+```
+
+| `SceneFinish` | Usual | |
+|---|---|---|
+| `Glow` | 0 | How much light spreads. It is missing where it comes from, so the picture as a whole gets no brighter |
+| `GlowWidth` | 0.7 | How far, from 0 to 1. A large picture glows as wide as a small one |
+| `Curve` | `Clear` | `Clear` leaves everything alone that a screen can show, and squeezes only what is brighter. `Film` squeezes from middle grey on, and bright colours get paler |
+| `FilmContrast`, `FilmColor` | 1.15, 1.1 | Only for `Film` |
+| `HideSteps` | false | A little noise, never more than two of the 255 steps between black and white |
+
+Only what is really bright glows. A bulb that is as bright as the wall next to it doesn't, so give the material of a bulb an
+`EmissiveStrength` of 100 to 1500, a frosted dome or a shop sign 5 to 50. Bulbs should be at least one pixel wide on the screen, or they
+flicker from afar. Sprites are drawn after all this, and stay as they are.
+
+An `Eye` gets used to how bright a place is. It belongs to whoever watches, so a scene doesn't keep one:
+
+```cpp
+Pillar::Eye m_Eye;                          // One for each camera, for as long as it is in use
+
+auto view = Pillar::SceneRenderer::FindCamera(scene, width / height);
+view->Adapts = &m_Eye;                      // On top of the exposure of the camera
+Pillar::SceneRenderer::Render(scene, *view, pass);
+m_Eye.Update(deltaTime, settings);          // And m_Eye.Forget() after a jump to somewhere else
+```
+
+| `Eye::Settings` | Usual | |
+|---|---|---|
+| `Strength` | 0.6 | 1 makes every place equally bright, also those that should be dark. 0 never adjusts |
+| `Normal` | 0.18 | How bright it is where the light needs no adjusting. Go there and take what `GetBrightness()` says |
+| `Limit` | 1.5 | How far it goes at most. 1 is half or twice the light, 2 a quarter or four times. Keep it small where it should stay dark |
+| `ToBright`, `ToDark` | 3, 1 | How fast, per second |
+
+It judges by the brighter half of the picture without the brightest twentieth. So dark corners don't turn a hallway bright, and a lamp
+that swings into view doesn't make everything else dark. What it has seen arrives two pictures later, which nobody can notice.
+
+Light goes through all this in the same order as through an eye: exposure, glow, curve, noise. Glow and eyes together take about
+0.3 ms, and 1 ms at most, on an RTX 4050 in 1920 x 1080.
+
 #### The sky and the air
 
 ```cpp

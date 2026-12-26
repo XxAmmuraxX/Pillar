@@ -30,6 +30,7 @@
 #include "Pillar/Renderer/Renderer.h"
 #include "Pillar/Renderer/Renderer2D.h"
 #include "Pillar/Renderer/Renderer3D.h"
+#include "Pillar/Renderer/Eye.h"
 #include "Pillar/Renderer/GraphicsDevice.h"
 #include "Pillar/Renderer/Swapchain.h"
 #include "Pillar/Renderer/CommandList.h"

@@ -89,6 +89,26 @@ namespace PillarEditor {
             }
             Label("Exposure", "How much light the camera takes in. 2 makes meshes and their sky twice as bright.");
             ImGui::DragFloat("##Exposure", &camera.Exposure, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            Label("Glow", "How much of all light spreads around where it comes from, so that lamps glow. 0.05 is about right, and 0 is off.");
+            ImGui::SliderFloat("##Glow", &camera.Finish.Glow, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+            if (camera.Finish.Glow > 0.0f)
+            {
+                Label("Glow width", "How far it spreads");
+                ImGui::SliderFloat("##GlowWidth", &camera.Finish.GlowWidth, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            }
+            Label("Bright light", "How light that is too bright for a screen gets shown. Clear leaves everything else as it is. Film keeps bright things apart, and makes them paler.");
+            int curve = static_cast<int>(camera.Finish.Curve);
+            if (ImGui::Combo("##Curve", &curve, "Clear\0Like film\0"))
+                camera.Finish.Curve = static_cast<Pillar::ToneCurve>(curve);
+            if (camera.Finish.Curve == Pillar::ToneCurve::Film)
+            {
+                Label("Contrast", "1 is flat.");
+                ImGui::SliderFloat("##FilmContrast", &camera.Finish.FilmContrast, 0.8f, 1.8f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                Label("Colour", "0 is grey.");
+                ImGui::SliderFloat("##FilmColor", &camera.Finish.FilmColor, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            }
+            Label("Hide stripes", "A little noise, so that smooth dark walls show no stripes");
+            ImGui::Checkbox("##HideSteps", &camera.Finish.HideSteps);
             Label("Fixed aspect", "Maintain aspect ratio for pixel-perfect rendering");
             ImGui::Checkbox("##FixedAspect", &camera.FixedAspectRatio);
             ImGui::TreePop();

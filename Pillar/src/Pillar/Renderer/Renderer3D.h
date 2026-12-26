@@ -2,6 +2,7 @@
 
 #include "Pillar/Core.h"
 #include "Pillar/Renderer/RenderFormat.h"
+#include "Pillar/Renderer/SceneFinish.h"
 
 #include <glm/glm.hpp>
 #include <cstdint>
@@ -15,6 +16,7 @@ namespace Pillar {
     class DescriptorSet;
     class Material;
     class Mesh;
+    class Eye;
 
     // Where a scene is seen from. Works with any camera, perspective or orthographic.
     struct PIL_API SceneView
@@ -23,6 +25,9 @@ namespace Pillar {
         glm::mat4 Projection{ 1.0f }; // From Projection.h.
         // How much of all light the camera takes in, like an eye that opens wider. 2 makes everything twice as bright.
         float Exposure = 1.0f;
+        SceneFinish Finish;
+        // Gets used to how bright the picture is, and comes on top of the exposure. Must live until EndScene.
+        Eye* Adapts = nullptr;
 
         SceneView() = default;
         SceneView(const glm::mat4& view, const glm::mat4& projection) : View(view), Projection(projection) {}

@@ -1,4 +1,5 @@
 #include "Pillar/Renderer/Renderer3D.h"
+#include "Pillar/Renderer/Eye.h"
 #include "Pillar/Renderer/LampGrid.h"
 #include "Pillar/Renderer/LampShadows.h"
 #include "Pillar/Renderer/RayScene.h"
@@ -25,6 +26,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace Pillar {
@@ -190,7 +192,9 @@ namespace Pillar {
                 uint64_t LastUsed;
             };
             std::vector<Target> Targets;
-            std::vector<std::shared_ptr<Pipeline>> CompositePipelines[2]; // One per target format, without and with samples
+            std::vector<std::shared_ptr<Pipeline>> CompositePipelines[4]; // One per target format. Bit 0: with samples, bit 1: with glow
+            std::shared_ptr<Pipeline> GlowPipelines[3]; // GlowStep
+            bool HasGlowPipelines = false; // Or tried to make them
 
             // The scene being collected
             bool InScene = false;
@@ -223,6 +227,7 @@ namespace Pillar {
             std::shared_ptr<Framebuffer> Image; // Of the finished scene, null if nothing was drawn
             float ImageAlpha = 1.0f; // 0: only the depth says where something is. 1: the colour has alpha. 2: there is something everywhere
             bool ImageIsToneMapped = false;
+            std::shared_ptr<Framebuffer> Glow; // The light of the image, spread. Null without glow
 
             const Draw& GetDraw(const SortItem& item) const { return Lists[item.List].Draws[item.Index]; }
             // Whether one draw call can show both
@@ -278,6 +283,7 @@ namespace Pillar {
                                                         { RenderFormat::R11G11B10F, RenderFormat::Depth },
                                                         { RenderFormat::RGBA16F, RenderFormat::Depth, 4 },
                                                         { RenderFormat::R11G11B10F, RenderFormat::Depth, 4 } };
+        constexpr AttachmentFormats GlowFormats{ RenderFormat::R11G11B10F, RenderFormat::None };
         constexpr AttachmentFormats NumberFormats{ RenderFormat::R32UInt, RenderFormat::Depth };
         constexpr AttachmentFormats ShadowFormats{ RenderFormat::None, RenderFormat::Depth };
 
@@ -1041,7 +1047,7 @@ namespace Pillar {
             }
         }
 
-        std::shared_ptr<Framebuffer> GetTarget(Data& data, Extent2D size, uint32_t image)
+        std::shared_ptr<Framebuffer> GetTarget(Data& data, Extent2D size, const AttachmentFormats& formats)
         {
             const uint64_t frame = Renderer::GetFrameIndex();
             // A window that is being resized leaves a trail of old sizes.
@@ -1052,7 +1058,7 @@ namespace Pillar {
             {
                 const auto& spec = target.Image->GetSpecification();
                 if (target.Image->GetWidth() == size.Width && target.Image->GetHeight() == size.Height &&
-                    spec.Attachments == ImageFormats[image])
+                    spec.Attachments == formats)
                 {
                     target.LastUsed = frame;
                     return target.Image;
@@ -1061,30 +1067,129 @@ namespace Pillar {
             FramebufferSpecification spec;
             spec.Width = size.Width;
             spec.Height = size.Height;
-            spec.Attachments = ImageFormats[image];
+            spec.Attachments = formats;
             data.Targets.push_back({ Framebuffer::Create(spec), frame });
             return data.Targets.back().Image;
+        }
+
+        enum GlowStep : uint32_t { Flatten, Shrink, Spread };
+
+        void CreateGlowPipelines(Data& data)
+        {
+            if (std::exchange(data.HasGlowPipelines, true))
+                return;
+            constexpr const char* fragments[] = { EmbeddedShaders::GlowSamplesFragment, EmbeddedShaders::GlowShrinkFragment, EmbeddedShaders::GlowSpreadFragment };
+            constexpr const char* names[] = { "Glow, samples", "Glow, smaller", "Glow, larger" };
+            for (uint32_t i = 0; i < 3; ++i)
+            {
+                PipelineSpecification spec;
+                spec.DebugName = names[i];
+                spec.ShaderProgram = Shader::Create(EmbeddedShaders::MeshCompositeVertex, fragments[i]);
+                spec.VertexLayout = { { ShaderDataType::Float2, "a_Position" } };
+                spec.Layout.Sets = { { { 0, DescriptorType::SampledTexture, ShaderStage::Fragment } } };
+                if (i != Flatten)
+                    spec.Layout.PushConstants = { sizeof(glm::vec4), ShaderStage::Fragment };
+                spec.Blend = i == Spread ? BlendMode::Alpha : BlendMode::None;
+                spec.Attachments = GlowFormats;
+                data.GlowPipelines[i] = spec.ShaderProgram ? Pipeline::Create(spec) : nullptr;
+            }
+        }
+
+        // Spreads the light around where it comes from, and lets the eye see how much there is. For that, the picture gets
+        // smaller and smaller, and then larger again.
+        void SpreadLight(Data& data, CommandList& commands)
+        {
+            data.Glow.reset();
+            const SceneFinish& finish = data.View.Finish;
+            const bool glows = finish.Glow > 0.0f;
+            Extent2D size{ data.Image->GetWidth(), data.Image->GetHeight() };
+            if ((!glows && !data.View.Adapts) || size.Width < 4 || size.Height < 4)
+                return;
+            CreateGlowPipelines(data);
+            if (!data.GlowPipelines[Flatten] || !data.GlowPipelines[Shrink] || !data.GlowPipelines[Spread])
+                return;
+
+            const auto draw = [&](GlowStep step, const std::shared_ptr<Framebuffer>& from, const std::shared_ptr<Framebuffer>& to) {
+                RenderPassInfo pass;
+                pass.Name = "Glow and eye";
+                pass.Target = to.get();
+                commands.BeginRenderPass(pass);
+                commands.BindPipeline(*data.GlowPipelines[step]);
+                commands.BindDescriptorSet(0, DescriptorSet::Create(data.GlowPipelines[step]->GetSpecification().Layout.Sets[0],
+                    { DescriptorWrite::ColorAttachment(0, from) }));
+                if (step != Flatten)
+                    commands.SetPushConstants(glm::vec4(1.0f / from->GetWidth(), 1.0f / from->GetHeight(), std::clamp(finish.GlowWidth, 0.0f, 1.0f), 0.0f));
+                commands.BindVertexBuffer(*data.FullscreenTriangle);
+                commands.Draw(3);
+                commands.EndRenderPass();
+            };
+
+            std::shared_ptr<Framebuffer> last = data.Image;
+            if (data.Image->GetSpecification().Attachments.Samples > 1)
+            {
+                last = GetTarget(data, size, GlowFormats);
+                if (!last)
+                    return;
+                draw(Flatten, data.Image, last);
+            }
+            // The last one is always about as small, so the glow is as wide in a large picture as in a small one.
+            const int count = std::clamp(static_cast<int>(std::lround(std::log2(static_cast<float>(size.Height)))) - 4, 1, 10);
+            const int measured = std::max(count - 2, 1); // Small enough to look at every pixel, and not too blurred yet
+            std::vector<std::shared_ptr<Framebuffer>> pictures;
+            for (int i = 1; i <= (glows ? count : measured); ++i)
+            {
+                size = { std::max(size.Width / 2, 1u), std::max(size.Height / 2, 1u) };
+                const auto next = GetTarget(data, size, GlowFormats);
+                if (!next)
+                    return;
+                draw(Shrink, last, next);
+                if (i == measured && data.View.Adapts)
+                    data.View.Adapts->Look(commands, *next, data.View.Exposure);
+                pictures.push_back(next);
+                last = next;
+            }
+            if (!glows)
+                return;
+            for (size_t i = pictures.size() - 1; i-- > 0;)
+                draw(Spread, pictures[i + 1], pictures[i]);
+            data.Glow = pictures[0];
+        }
+
+        // The numbers for the curve of film (see LikeFilm in EmbeddedShaders.h). It goes through middle grey, and 16.29
+        // times as bright as white is the first that is as bright as the screen can be.
+        glm::vec4 GetFilm(const SceneFinish& finish)
+        {
+            constexpr float Grey = 0.18f, White = 16.29f;
+            const float contrast = std::clamp(finish.FilmContrast, 0.5f, 3.0f), power = std::pow(Grey, contrast);
+            const float toe = (1.0f / Grey - 1.0f) * power;
+            const float slope = contrast * std::pow(Grey, contrast - 1.0f) * toe / ((power + toe) * (power + toe));
+            return { contrast, toe, slope, slope * (White - Grey) * (White - Grey) / (1.0f - Grey) };
         }
 
         // Draws the finished image into the current render pass. Light is for another shader to read.
         bool DrawImage(Data& data, CommandList& commands, bool asLight, bool isSmaller)
         {
             const AttachmentFormats formats = commands.GetTargetFormats();
-            const bool samples = data.Image->GetSpecification().Attachments.Samples > 1;
+            const bool samples = data.Image->GetSpecification().Attachments.Samples > 1, glows = data.Glow && !data.ImageIsToneMapped;
+            auto& pipelines = data.CompositePipelines[(samples ? 1 : 0) + (glows ? 2 : 0)];
             std::shared_ptr<Pipeline> pipeline;
-            for (const auto& existing : data.CompositePipelines[samples])
+            for (const auto& existing : pipelines)
                 if (existing->IsCompatibleWith(formats))
                     pipeline = existing;
             if (!pipeline)
             {
                 PipelineSpecification spec;
                 spec.DebugName = "3D composite";
-                spec.ShaderProgram = Shader::Create(EmbeddedShaders::MeshCompositeVertex,
-                                                     samples ? EmbeddedShaders::MeshCompositeSamplesFragment : EmbeddedShaders::MeshCompositeFragment);
+                spec.ShaderProgram = Shader::Create(EmbeddedShaders::MeshCompositeVertex, glows ?
+                    (samples ? EmbeddedShaders::MeshCompositeGlowSamplesFragment : EmbeddedShaders::MeshCompositeGlowFragment) :
+                    (samples ? EmbeddedShaders::MeshCompositeSamplesFragment : EmbeddedShaders::MeshCompositeFragment));
                 spec.VertexLayout = { { ShaderDataType::Float2, "a_Position" } };
-                spec.Layout.Sets = { { { 0, DescriptorType::SampledTexture, ShaderStage::Fragment },
-                                       { 1, DescriptorType::SampledTexture, ShaderStage::Fragment } } };
-                spec.Layout.PushConstants = { sizeof(glm::vec4), ShaderStage::Fragment };
+                std::vector<DescriptorBinding> bindings{ { 0, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                                         { 1, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+                if (glows)
+                    bindings.push_back({ 2, DescriptorType::SampledTexture, ShaderStage::Fragment });
+                spec.Layout.Sets = { DescriptorSetLayout(std::move(bindings)) };
+                spec.Layout.PushConstants = { 3 * sizeof(glm::vec4), ShaderStage::Fragment };
                 spec.Blend = BlendMode::Premultiplied;
                 spec.DepthTest = true;
                 spec.DepthWrite = true;
@@ -1093,13 +1198,20 @@ namespace Pillar {
                 pipeline = spec.ShaderProgram ? Pipeline::Create(spec) : nullptr;
                 if (!pipeline)
                     return false;
-                data.CompositePipelines[samples].push_back(pipeline);
+                pipelines.push_back(pipeline);
             }
 
             commands.BindPipeline(*pipeline);
-            commands.BindDescriptorSet(0, DescriptorSet::Create(pipeline->GetSpecification().Layout.Sets[0], {
-                DescriptorWrite::ColorAttachment(0, data.Image), DescriptorWrite::DepthAttachment(1, data.Image) }));
-            commands.SetPushConstants(glm::vec4(data.ImageAlpha, data.ImageIsToneMapped, asLight, isSmaller));
+            std::vector<DescriptorWrite> writes{ DescriptorWrite::ColorAttachment(0, data.Image), DescriptorWrite::DepthAttachment(1, data.Image) };
+            if (glows)
+                writes.push_back(DescriptorWrite::ColorAttachment(2, data.Glow));
+            commands.BindDescriptorSet(0, DescriptorSet::Create(pipeline->GetSpecification().Layout.Sets[0], std::move(writes)));
+            const SceneFinish& finish = data.View.Finish;
+            const struct { glm::vec4 Image, Finish, Film; } constants = {
+                { data.ImageAlpha, data.ImageIsToneMapped, asLight, isSmaller },
+                { data.Glow ? std::clamp(finish.Glow, 0.0f, 1.0f) : 0.0f, finish.Curve == ToneCurve::Film, finish.HideSteps && formats.Color == RenderFormat::RGBA8, finish.FilmColor },
+                GetFilm(finish) };
+            commands.SetPushConstants(constants);
             commands.BindVertexBuffer(*data.FullscreenTriangle);
             commands.Draw(3);
             return true;
@@ -1137,6 +1249,8 @@ namespace Pillar {
             PIL_CORE_ERROR("Renderer3D::BeginScene called before the previous scene ended");
         data.InScene = true;
         data.View = view;
+        if (view.Adapts)
+            data.View.Exposure *= view.Adapts->GetExposure();
         data.Eye = view.GetPosition();
         data.Forward = view.GetForward();
         data.Light = light;
@@ -1443,7 +1557,7 @@ namespace Pillar {
         const uint32_t image = (smallTarget ? 1 : 0) | (samples > 1 ? 2 : 0);
         const float resolution = std::clamp(data.Options.Resolution, 0.25f, 1.0f);
         data.Image = GetTarget(data, { std::max(1u, static_cast<uint32_t>(size.Width * resolution + 0.5f)),
-                                       std::max(1u, static_cast<uint32_t>(size.Height * resolution + 0.5f)) }, image);
+                                       std::max(1u, static_cast<uint32_t>(size.Height * resolution + 0.5f)) }, ImageFormats[image]);
         data.ImageAlpha = data.HasSky ? 2.0f : smallTarget ? 0.0f : 1.0f;
         if (!data.Image)
             return;
@@ -1468,12 +1582,14 @@ namespace Pillar {
         });
         commands.EndRenderPass();
         data.ImageIsToneMapped = false;
+        SpreadLight(data, commands);
+        data.View.Adapts = nullptr; // It may be gone before the picture is put anywhere.
 
         if (samples > 1 && resolution < 1.0f)
         {
             // Enlarging reads four pixels for each new one. With four samples each, that would cost
             // more than the small image saves.
-            const auto smooth = GetTarget(data, { data.Image->GetWidth(), data.Image->GetHeight() }, 0);
+            const auto smooth = GetTarget(data, { data.Image->GetWidth(), data.Image->GetHeight() }, ImageFormats[0]);
             if (!smooth)
                 return;
             pass.Name = "Smooth edges";

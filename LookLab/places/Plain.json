@@ -15,13 +15,13 @@
 		{ "name": "Above", "eye": [ -70.0, 62.0, 110.0 ], "target": [ 20.0, 0.0, -80.0 ], "fieldOfView": 60 }
 	],
 	"look": {
-		"sun": true, "sunStrength": 3.2, "sunColor": [ 1.0, 0.93, 0.80 ], "sunHeight": 30, "sunTurn": 62, "ambient": 0.42, "ambientColor": [ 0.78, 0.87, 1.0 ], "shadowDistance": 140,
+		"glow": true, "hideSteps": true, "adapts": true, "adaptNormal": 0.46, "adaptLimit": 1.2, "sun": true, "sunStrength": 3.2, "sunColor": [ 1.0, 0.93, 0.80 ], "sunHeight": 30, "sunTurn": 62, "ambient": 0.42, "ambientColor": [ 0.78, 0.87, 1.0 ], "shadowDistance": 140,
 		"sky": true, "skyZenith": [ 0.42, 0.55, 0.68 ], "skyHorizon": [ 0.80, 0.83, 0.82 ], "skyGround": [ 0.55, 0.54, 0.48 ], "skyStrength": 1.0, "clouds": 0.45, "sunSize": 1.0, "sunGlow": 0.7,
 		"fog": true, "fogColor": [ 0.74, 0.79, 0.81 ], "fogStrength": 0.95, "fogDensity": 0.00060, "fogHeight": 20, "fogFalloff": 0.004, "fogMost": 0.97, "fogSun": 0.9, "fogFocus": 12
 	},
 	"looks": {
 		"Evening": {
-			"sun": true, "sunStrength": 2.4, "sunColor": [ 1.0, 0.62, 0.34 ], "sunHeight": 11, "sunTurn": -6, "ambient": 0.22, "ambientColor": [ 0.66, 0.72, 1.0 ], "shadowDistance": 160,
+			"glow": true, "hideSteps": true, "adapts": true, "adaptNormal": 0.42, "adaptLimit": 1.2, "sun": true, "sunStrength": 2.4, "sunColor": [ 1.0, 0.62, 0.34 ], "sunHeight": 11, "sunTurn": -6, "ambient": 0.22, "ambientColor": [ 0.66, 0.72, 1.0 ], "shadowDistance": 160,
 			"sky": true, "skyZenith": [ 0.20, 0.27, 0.44 ], "skyHorizon": [ 0.86, 0.60, 0.42 ], "skyGround": [ 0.30, 0.26, 0.24 ], "skyStrength": 0.75, "clouds": 0.5, "sunSize": 1.6, "sunGlow": 2.2,
 			"fog": true, "fogColor": [ 0.70, 0.55, 0.50 ], "fogStrength": 0.6, "fogDensity": 0.0011, "fogHeight": 12, "fogFalloff": 0.006, "fogMost": 0.96, "fogSun": 2.0, "fogFocus": 7
 		}

@@ -267,31 +267,6 @@ namespace Pillar {
     };
 
     /**
-     * @brief Bloom effect (glowing bright areas)
-     */
-    class PIL_API BloomEffect : public PostProcessEffect
-    {
-    public:
-        ~BloomEffect() override;
-        void Init() override;
-        void Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input) override;
-
-        void SetThreshold(float threshold) { m_Threshold = threshold; }
-        void SetBlurPasses(int passes) { m_BlurPasses = passes; }
-
-    private:
-        std::shared_ptr<Shader> m_ExtractBrightShader = nullptr;
-        std::shared_ptr<Shader> m_BlurShader = nullptr;
-        std::shared_ptr<Shader> m_CompositeShader = nullptr;
-        std::shared_ptr<Framebuffer> m_BrightFB;
-        std::shared_ptr<Framebuffer> m_BlurFB1;
-        std::shared_ptr<Framebuffer> m_BlurFB2;
-        
-        float m_Threshold = 1.0f;
-        int m_BlurPasses = 2;
-    };
-
-    /**
      * @brief Chromatic aberration effect (color fringing)
      */
     class PIL_API ChromaticAberrationEffect : public PostProcessEffect

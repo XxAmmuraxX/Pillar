@@ -5,6 +5,8 @@
 #include "Pictures.h"
 #include "Place.h"
 #include "SplitPicture.h"
+
+#include "Pillar/Renderer/Eye.h"
 #include "Stage.h"
 #include "Things.h"
 #include "Visitor.h"
@@ -48,7 +50,8 @@ private:
 	size_t FindPlace(const std::string& name) const;
 
 	// Pictures
-	void Render(const Look& look, const Pillar::SceneView& view, const std::shared_ptr<Pillar::Framebuffer>& output);
+	struct Watcher;
+	void Render(const Look& look, Watcher& watcher, const Pillar::SceneView& view, const std::shared_ptr<Pillar::Framebuffer>& output);
 	void Compose(const Pillar::SceneView& view, const std::shared_ptr<Pillar::Framebuffer>& output); // As m_Shows says. Null: to the window
 	void Prepare(std::shared_ptr<Pillar::Framebuffer>& picture, uint32_t width, uint32_t height) const;
 	Pillar::SceneView GetView(float shape, const Look& look) const;
@@ -93,6 +96,12 @@ private:
 	bool m_IsStill = false; // Time doesn't pass.
 
 	Look m_Now, m_Before;
+	struct Watcher // Each of the two gets used to what it sees by itself, or they couldn't be compared.
+	{
+		Pillar::Eye Eye;
+		bool Sees = false; // In the last picture
+	};
+	Watcher m_NowWatcher, m_BeforeWatcher;
 	Shows m_Shows = Shows::Now;
 	float m_Line = 0.5f, m_Difference = 0.0f;
 	bool m_DragsLine = false;

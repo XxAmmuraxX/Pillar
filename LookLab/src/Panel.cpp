@@ -307,7 +307,7 @@ void Lab::DrawComparison()
 
 void Lab::DrawEntry(const LookEntry& entry)
 {
-	if (entry.Switch && !(m_Now.*entry.Switch))
+	if ((entry.Switch && !(m_Now.*entry.Switch)) || (entry.Choosing && m_Now.*entry.Choosing != entry.Chosen))
 		return;
 	const bool isDifferent = IsDifferent(entry, m_Now, m_Before);
 	ImGui::PushID(entry.Key);
@@ -366,6 +366,14 @@ void Lab::DrawEntry(const LookEntry& entry)
 		ImGui::SetTooltip("%s%s%s", entry.Hint, *entry.Hint && isDifferent ? "\n" : "", isDifferent ? "Not as before. Right mouse button: take it back" : "");
 	if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
 		Copy(entry, m_Before, m_Now);
+	if (std::string_view(entry.Key) == "adaptNormal")
+	{
+		ImGui::TextColored(Quiet, "You see %.4f, and it lets in %.2f times the light", m_NowWatcher.Eye.GetBrightness(), m_NowWatcher.Eye.GetExposure());
+		ImGui::SameLine();
+		if (ImGui::SmallButton("Take this"))
+			m_Now.AdaptNormal = std::max(m_NowWatcher.Eye.GetBrightness(), entry.Low);
+		Explain("From now on, what you see at the moment needs no adjusting.");
+	}
 	if (entry.Switch)
 		ImGui::Unindent(12.0f);
 	ImGui::PopID();
@@ -411,6 +419,7 @@ void Lab::DrawLamps()
 			ImGui::Checkbox("Casts shadows", &lamp.Shadows);
 			slide("Shadows start at", lamp.Start, 0.005f, 1.0f, "%.3f m", "What is closer to the lamp casts none, such as its own glass.", true);
 			slide("Flickers", lamp.Flicker, 0.0f, 1.0f, "%.2f", "", false);
+			slide("Bulb", lamp.Bulb, 0.0f, 500.0f, "%.1f times", "How bright its glowing part looks. It lights nothing, but the brighter it is, the more glow there is around it.");
 			ImGui::TreePop();
 		}
 		ImGui::PopID();

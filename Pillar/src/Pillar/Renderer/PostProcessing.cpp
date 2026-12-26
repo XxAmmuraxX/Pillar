@@ -403,26 +403,6 @@ namespace Pillar {
     }
 
     // ========================================================================
-    // BloomEffect (Stubbed - Complex Implementation)
-    // ========================================================================
-
-    BloomEffect::~BloomEffect() = default;
-
-    void BloomEffect::Init()
-    {
-        PIL_CORE_WARN("PostProcessing: BloomEffect::Init() - NOT IMPLEMENTED (requires multi-pass rendering)");
-        // TODO: Implement bloom effect with:
-        // 1. Extract bright pixels (threshold)
-        // 2. Gaussian blur (multiple passes)
-        // 3. Composite with original
-    }
-
-    void BloomEffect::Apply(CommandList& cmd, const std::shared_ptr<const DescriptorSet>& input)
-    {
-        PIL_CORE_WARN("PostProcessing: BloomEffect::Apply() - NOT IMPLEMENTED");
-    }
-
-    // ========================================================================
     // ChromaticAberrationEffect
     // ========================================================================
 

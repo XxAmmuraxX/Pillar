@@ -599,7 +599,9 @@ The lab found two mistakes in the engine before it was finished:
 
 ### Phase 18: Better light
 
-Seen in the places, in the order in which they show most. Each one gets a switch in the lab first, and is only kept if it looks better there.
+Each one gets a switch in the lab first, and is only kept if it looks better there. The order comes from
+[a comparison of all known methods](research/reports/Best%20real%20time%20lighting%20methods.md), with one change: light that bounces comes
+before mirrors, because all five places need it.
 
 - [x] Shadows of all lamps, also of those that shine all around. There were four at most, and only for beams.
   - [x] One image for all lamps (`ShadowSheet`). Near and bright ones get large maps, far ones small ones.
@@ -608,11 +610,15 @@ Seen in the places, in the order in which they show most. Each one gets a switch
   - [x] Soft edges that depend on how large the lamp is.
   - [x] The hidden lamps that stood in for lampshades are gone from the hallway and the mansion hall.
   - [x] A lamp that something hides no longer makes the shadows of others sharp, and soft edges have hardly any grain.
-- [ ] Light that bounces off walls. Now every corner gets the same flat light, so shadows are too dark in the chamber and too even in the hall.
+- [x] A glow around bright lamps, and eyes that get used to the dark. 0.3 ms for most pictures, and 1 ms at most.
+  - [x] Glow (`SceneFinish::Glow`): the light of a picture, made smaller six times and enlarged again. No threshold, so nothing pops in and out.
+  - [x] Eyes (`Eye`) that judge by what is lit, not by dark corners or by lamps. Each place has its own limit, so the hallway stays dark.
+  - [x] A second curve for bright light, like film. The clear one stays the default.
+  - [x] Noise that hides the stripes in dark walls.
+- [ ] Light that bounces off walls: small measuring points all over the room that catch it with rays. Now every corner gets the same flat light, so shadows are too dark in the chamber and too even in the hall.
 - [ ] Darker corners and creases, where little light gets in.
 - [ ] Reflections. Mirrors are black, and polished wood and wet asphalt mirror a flat grey.
 - [ ] Beams of light in dusty or foggy air.
-- [ ] Eyes that get used to the dark, and a glow around bright lamps.
 
 | Milliseconds of the graphics card, 1920 x 1080, RTX 4050, Vulkan, Release | None | Six flat | Two bent | Rays |
 |---|---|---|---|---|
@@ -648,7 +654,7 @@ Ideas for flat games, collected while Box2D was replaced. None is needed for the
 
 A render graph, which is worth revisiting once there are several drawing passes.
 
-Good next steps: Slug text can be added at any time. If bloom is built, use a chain of half-size images.
+Good next steps: Slug text can be added at any time.
 
 Skip for now: everything marked Skip in Group C of the report.
 
@@ -743,4 +749,8 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-26 | A shadow map is only drawn again if something in it has moved | In most places hardly anything does. In the mansion hall about 20 of 113 are left to draw |
 | 2026-12-26 | How much a lamp matters somewhere is judged by the light that arrives there | A bright lamp behind its own shade made the moonlight beside it flip from soft to sharp |
 | 2026-12-26 | The hanging lamp in the hallway fades out like a beam, although its shade casts a real shadow | Light that bounces inside a shade makes its edge gentle. This goes away once light can bounce |
+| 2026-12-26 | Glow has no threshold, and takes away as much light as it spreads | A threshold makes glow jump when a lamp swings, and glow that only adds makes the whole picture brighter |
+| 2026-12-26 | The light for glow is the plain average of the four samples, and the picture still averages after the curve | One of the two alone leaves either jagged lamps or almost no glow around small ones |
+| 2026-12-26 | An eye reads the picture back and counts on the processor | No new kind of shader is needed, and it is two pictures late, which nobody sees |
+| 2026-12-26 | The clear curve stays the default, and film is a choice | Clear shows the colours as they were painted. Film is better into the sun, and greyer elsewhere |
 | 2026-12-26 | Where shadows start is a ball around the lamp, and a box of maps must fit inside of it | The corners of a larger box cut holes into lampshades |

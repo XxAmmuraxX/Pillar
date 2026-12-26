@@ -21,6 +21,7 @@ struct LampLook
 	bool Shadows = true;   // As far as the look has any (see Look::BeamShadows)
 	float Start = 0.1f;    // What is closer to it casts none, such as its own glass. In metres
 	float Flicker = 0.0f;  // 0 is steady, 1 is a lamp that is about to die.
+	float Bulb = 1.0f;     // How bright its glowing part looks, compared to how the model has it. It lights nothing.
 
 	bool operator==(const LampLook& other) const;
 	bool operator!=(const LampLook& other) const { return !(*this == other); }
@@ -32,6 +33,13 @@ struct Look
 {
 	// The eye
 	float Exposure = 1.0f;
+	bool Glow = false;                       // Around everything that is bright
+	float GlowStrength = 0.05f, GlowWidth = 0.7f;
+	bool Adapts = false;                     // Like eyes that get used to the dark
+	float AdaptStrength = 0.6f, AdaptNormal = 0.18f, AdaptLimit = 1.5f, AdaptToBright = 3.0f, AdaptToDark = 1.0f; // Pillar::Eye::Settings
+	int Curve = 0;                           // Pillar::ToneCurve
+	float FilmContrast = 1.15f, FilmColor = 1.1f;
+	bool HideSteps = false;                  // Stripes in dark walls
 
 	// Light
 	bool Sun = false;
@@ -95,6 +103,8 @@ struct LookEntry
 	bool Look::* Switch = nullptr;     // This only matters while that is on.
 	struct Choice { const char *Key, *Label, *Hint; };
 	std::vector<Choice> Choices = {};  // For whole numbers: what each of them stands for
+	int Look::* Choosing = nullptr;    // This only matters while that is
+	int Chosen = 0;                    // this one.
 
 	bool IsSwitch() const { return std::holds_alternative<bool Look::*>(Value); }
 	bool IsChoice() const { return std::holds_alternative<int Look::*>(Value); }

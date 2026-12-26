@@ -35,6 +35,7 @@ namespace Pillar {
 			{
 				SceneView view(CameraComponent::GetViewMatrix(scene.ComputeWorldTransform(entity)), camera.GetProjectionMatrix(aspectRatio));
 				view.Exposure = camera.Exposure;
+				view.Finish = camera.Finish;
 				return view;
 			}
 		return std::nullopt;

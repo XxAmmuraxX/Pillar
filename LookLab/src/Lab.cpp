@@ -208,6 +208,7 @@ void Lab::GoTo(size_t view)
 	m_You.SetFlying(true);
 	m_You.PutAt(one.Eye, one.Target);
 	m_You.FieldOfView = one.FieldOfView;
+	m_NowWatcher.Sees = m_BeforeWatcher.Sees = false; // As if you had been there for a while.
 }
 
 void Lab::Reset(bool everyPlace)
@@ -338,10 +339,23 @@ void Lab::Prepare(std::shared_ptr<Framebuffer>& picture, uint32_t width, uint32_
 		picture = Framebuffer::Create({ width, height });
 }
 
-void Lab::Render(const Look& look, const SceneView& view, const std::shared_ptr<Framebuffer>& output)
+void Lab::Render(const Look& look, Watcher& watcher, const SceneView& view, const std::shared_ptr<Framebuffer>& output)
 {
 	SceneView eye = view;
 	eye.Exposure = look.Exposure;
+	eye.Finish.Glow = look.Glow ? look.GlowStrength : 0.0f;
+	eye.Finish.GlowWidth = look.GlowWidth;
+	eye.Finish.Curve = static_cast<ToneCurve>(look.Curve);
+	eye.Finish.FilmContrast = look.FilmContrast;
+	eye.Finish.FilmColor = look.FilmColor;
+	eye.Finish.HideSteps = look.HideSteps;
+	if (look.Adapts)
+	{
+		if (!watcher.Sees)
+			watcher.Eye.Forget();
+		watcher.Sees = true;
+		eye.Adapts = &watcher.Eye;
+	}
 	m_Place->Apply(look, *m_Stage);
 	m_Stage->Effects.Output = output;
 	m_Stage->Effects.Render(m_Stage->Level, eye, glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
@@ -354,18 +368,20 @@ void Lab::Compose(const SceneView& view, const std::shared_ptr<Framebuffer>& out
 	const bool hasPhoto = m_Photo != nullptr;
 	if (m_Shows == Shows::Now || (m_Shows == Shows::Before && !hasPhoto))
 	{
-		Render(m_Shows == Shows::Now ? m_Now : m_Before, view, output);
+		const bool isNow = m_Shows == Shows::Now;
+		Render(isNow ? m_Now : m_Before, isNow ? m_NowWatcher : m_BeforeWatcher, view, output);
+		(isNow ? m_BeforeWatcher : m_NowWatcher).Sees = false;
 		return;
 	}
 	const uint32_t width = output ? output->GetWidth() : Renderer::GetFrameWidth(), height = output ? output->GetHeight() : Renderer::GetFrameHeight();
 	Prepare(m_NowPicture, width, height);
-	Render(m_Now, view, m_NowPicture);
+	Render(m_Now, m_NowWatcher, view, m_NowPicture);
 	if (hasPhoto)
 		m_Split->SetOther(m_Photo);
 	else
 	{
 		Prepare(m_BeforePicture, width, height);
-		Render(m_Before, view, m_BeforePicture);
+		Render(m_Before, m_BeforeWatcher, view, m_BeforePicture);
 		m_Split->SetOther(m_BeforePicture);
 	}
 	m_Split->OtherIsLeft = true;
@@ -480,6 +496,11 @@ void Lab::Update(float dt)
 	m_Stage->Update(dt); // You walk even while time stands still.
 	m_Things->Follow(passes);
 	m_You.Follow(dt);
+	for (auto [watcher, look] : { std::pair(&m_NowWatcher, &m_Now), std::pair(&m_BeforeWatcher, &m_Before) })
+		if (look->Adapts)
+			watcher->Eye.Update(dt, { look->AdaptStrength, look->AdaptNormal, look->AdaptLimit, look->AdaptToBright, look->AdaptToDark });
+		else
+			watcher->Sees = false;
 
 	const FrameStats& stats = Renderer::GetStats();
 	const auto smooth = [](float& value, float now) { value += (now - value) * 0.06f; };
@@ -501,8 +522,8 @@ void Lab::Draw()
 		Prepare(m_Large, 1920, 1080);
 		Compose(GetView(16.0f / 9.0f, m_Now), m_Large);
 		m_Pictures.Take(*m_Large, job.File);
-		PIL_INFO("{}: {} parts, {} lamps, {} with shadows, {} shadow pictures, {} drawn, {} draw calls for those, {:.2f} ms on the graphics card", job.File.filename().u8string(), m_Drawn.Meshes,
-			m_Drawn.Lamps, m_Drawn.LampShadows, m_Drawn.LampMaps, m_Drawn.LampMapsDrawn, m_Drawn.ShadowDrawCalls, Renderer::GetStats().GpuMs);
+		PIL_INFO("{}: {} parts, {} lamps, {} with shadows, {} shadow pictures, {} drawn, {} draw calls for those, {:.2f} ms on the graphics card, brightness {:.4f}", job.File.filename().u8string(), m_Drawn.Meshes,
+			m_Drawn.Lamps, m_Drawn.LampShadows, m_Drawn.LampMaps, m_Drawn.LampMapsDrawn, m_Drawn.ShadowDrawCalls, Renderer::GetStats().GpuMs, m_NowWatcher.Eye.GetBrightness());
 		m_JobWaits = -1;
 	}
 	if (m_Film.IsRunning())
@@ -651,7 +672,7 @@ void Lab::NextPicture()
 	GoTo(job.View);
 	m_Place->SetTime(0.0f); // So that everything hangs where it did last time.
 	const char* waits = std::getenv("LAB_WAIT"); // For creatures that have to get to their feet
-	m_JobWaits = m_ClosesAfterJobs && waits ? std::atoi(waits) : 4;
+	m_JobWaits = m_ClosesAfterJobs && waits ? std::atoi(waits) : 8; // Eyes need a few pictures to get used to a place.
 }
 
 void Lab::SetPhoto(const std::filesystem::path& file)
@@ -710,6 +731,8 @@ json Lab::GetSession() const
 	session["line"] = m_Line;
 	session["panel"] = m_ShowsPanel;
 	session["still"] = m_IsStill;
+	if (m_Now.Adapts)
+		session["brightnessOfWhatYouSee"] = m_NowWatcher.Eye.GetBrightness();
 	session["now"] = ToJson(m_Now);
 	session["before"] = ToJson(m_Before);
 	session["things"] = m_Things->ToJson();

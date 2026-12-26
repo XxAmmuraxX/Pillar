@@ -1980,6 +1980,10 @@ PIL_PUSH_CONSTANTS Composite
     // z: 1 to write amounts of light, for another shader, and not what a screen expects.
     // w: 1 when the image is smaller than the target.
     vec4 u_Image;
+    // x: how much of the light glows around where it comes from. y: 1 for the curve of film.
+    // z: how much noise hides the steps between the colours of a screen. w: how colourful film is.
+    vec4 u_Finish;
+    vec4 u_Film; // The contrast of film, and three numbers that follow from it (see GetFilm in Renderer3D.cpp)
 };
 
 #ifdef SAMPLES
@@ -1989,28 +1993,71 @@ PIL_TEXTURE(0, 1) sampler2DMS u_Depth;
 PIL_TEXTURE(0, 0) sampler2D u_Color;
 PIL_TEXTURE(0, 1) sampler2D u_Depth;
 #endif
+#ifdef GLOW
+PIL_TEXTURE(0, 2) sampler2D u_Glow; // The light of the picture, spread around where it comes from
+#endif
 
 layout(location = 0) out vec4 o_Color;
 
 // Leaves everything up to 0.8 as it is and squeezes what is brighter into the rest, so bright
 // spots keep their colour and shape instead of turning into flat patches. Extremely bright
 // ones fade to white. This is the curve of the Khronos PBR Neutral tone mapper, except that
-// colours a screen can show don't fade at all. The colour stays multiplied by its alpha.
+// colours a screen can show don't fade at all.
+vec3 KeepClear(vec3 light)
+{
+    float peak = max(max(light.r, light.g), light.b);
+    if (peak <= 0.8)
+        return light;
+    float squeezed = 1.0 - 0.04 / (peak - 0.6);
+    return mix(light * (squeezed / peak), vec3(squeezed), 1.0 - 1.0 / (0.15 * max(peak - 1.0, 0.0) + 1.0));
+}
+
+// Like film: what is brighter gets paler and is squeezed from middle grey on. So a lampshade, its bulb and a window stay
+// apart. Troy Sobotka's AgX mixes the colours a little first, so that a bright one fades to white without turning into
+// another one. The curve is that of Allen Pestaluky. See THIRD_PARTY_NOTICES.md.
+const mat3 IntoFilm = mat3(0.544814746, 0.140416948, 0.088810420, 0.373787398, 0.754137555, 0.178871756, 0.081397855, 0.105445497, 0.732317824);
+const mat3 OutOfFilm = mat3(1.964887412, -0.299313365, -0.164352743, -0.855988496, 1.326397965, -0.238183969, -0.108898916, -0.027084600, 1.402536712);
+vec3 LikeFilm(vec3 light)
+{
+    light = max(IntoFilm * max(light, 0.0), 0.0);
+    vec3 above = light - 0.18, rising = u_Film.z * above;
+    vec3 bright = rising * (1.0 + above / u_Film.w) / (1.0 + rising / 0.82) + 0.18;
+    vec3 powers = pow(light, vec3(u_Film.x)), dark = powers / (powers + u_Film.y);
+    light = min(mix(bright, dark, lessThan(light, vec3(0.18))), 1.0);
+    light = mix(vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), light, u_Finish.w);
+    return clamp(OutOfFilm * max(light, 0.0), 0.0, 1.0);
+}
+
+vec3 Develop(vec3 light) { return u_Finish.y > 0.0 ? LikeFilm(light) : KeepClear(light); }
+
+// Turns light into what a screen can show. The colour stays multiplied by its alpha.
 vec4 ToneMap(vec4 color)
 {
+    vec3 light = color.a > 0.0 ? color.rgb / color.a : vec3(0.0), around = vec3(0.0);
+#ifdef GLOW
+    vec3 glow = textureLod(u_Glow, v_TexCoord, 0.0).rgb;
+    // What glows is missing where it comes from. So the picture as a whole gets no brighter.
+    light = mix(light, glow, u_Finish.x);
+    around = glow * u_Finish.x; // Glow is also seen where nothing is.
+#else
     if (color.a <= 0.0)
         return vec4(0.0);
-    vec3 light = color.rgb / color.a;
+#endif
     float peak = max(max(light.r, light.g), light.b);
-    if (peak > 0.8)
-    {
-        float squeezed = 1.0 - 0.04 / (peak - 0.6);
-        light = mix(light * (squeezed / peak), vec3(squeezed), 1.0 - 1.0 / (0.15 * max(peak - 1.0, 0.0) + 1.0));
-        // A highlight on clear glass is brighter than the glass is there. It hides what is behind it
-        // about as much as a screen can show of it (the root is close to the curve of sRGB).
-        color.a += (1.0 - color.a) * sqrt(clamp(color.a * (peak - 1.0), 0.0, 1.0));
-    }
-    return vec4(light * color.a, color.a);
+    // A highlight on clear glass is brighter than the glass is there. It hides what is behind it
+    // about as much as a screen can show of it (the root is close to the curve of sRGB).
+    color.a += (1.0 - color.a) * sqrt(clamp(color.a * (peak - 1.0), 0.0, 1.0));
+    vec3 result = Develop(light) * color.a;
+#ifdef GLOW
+    if (color.a < 1.0)
+        result += Develop(around) * (1.0 - color.a);
+#endif
+    return vec4(result, color.a);
+}
+
+vec3 ToScreen(vec3 light)
+{
+    return mix(light * 12.92, 1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, greaterThan(light, vec3(0.0031308)));
 }
 
 #ifdef SAMPLES
@@ -2065,14 +2112,23 @@ void main()
     if (u_Image.y == 0.0)
         color = ToneMap(color);
 #endif
-    if (color.a <= 0.0)
+    bool hasGlow = u_Finish.x > 0.0; // It may lie over what is drawn behind this image.
+    if (color.a <= 0.0 && !(hasGlow && max(color.r, max(color.g, color.b)) > 0.0))
         discard;
 
     if (u_Image.z == 0.0)
     {
-        vec3 light = color.rgb / color.a;
-        light = mix(light * 12.92, 1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, greaterThan(light, vec3(0.0031308)));
-        color.rgb = light * color.a;
+        vec3 shown = color.a > 0.0 ? ToScreen(color.rgb / color.a) * color.a : vec3(0.0);
+        color.rgb = hasGlow && color.a < 1.0 ? mix(ToScreen(color.rgb), shown, color.a) : shown;
+        if (u_Finish.z > 0.0)
+        {
+            // A screen only knows 256 steps from black to white. In a dark, smooth wall one can see each of them as a line.
+            // With a bit of noise, each pixel falls on either side of it, and the line is gone.
+            float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+            vec3 noises = fract(noise + vec3(0.0, 1.0 / 3.0, 2.0 / 3.0)) * 2.0 - 1.0;
+            noises = sign(noises) * (1.0 - sqrt(1.0 - abs(noises)));
+            color.rgb += noises * clamp(color.rgb * 255.0, 0.0, 1.0) * (color.a * u_Finish.z / 255.0);
+        }
     }
     o_Color = color;
     gl_FragDepth = depth;
@@ -2081,7 +2137,82 @@ void main()
 
     constexpr const char* MeshCompositeFragment = "#version 450 core\n" PIL_MESH_COMPOSITE;
     constexpr const char* MeshCompositeSamplesFragment = "#version 450 core\n#define SAMPLES\n" PIL_MESH_COMPOSITE;
+    constexpr const char* MeshCompositeGlowFragment = "#version 450 core\n#define GLOW\n" PIL_MESH_COMPOSITE;
+    constexpr const char* MeshCompositeGlowSamplesFragment = "#version 450 core\n#define GLOW\n#define SAMPLES\n" PIL_MESH_COMPOSITE;
 
 #undef PIL_MESH_COMPOSITE
+
+    // ---- Glow: light that spreads on its way through the lens of an eye ----
+
+    // Light can be so bright that it isn't a number any more. Spread around, a single such pixel would eat the whole picture.
+#define PIL_CLEAN_LIGHT R"(
+vec3 Clean(vec3 light)
+{
+    return min(mix(max(light, 0.0), vec3(0.0), isnan(light)), 60000.0);
+}
+)"
+
+    // The plain average of the samples. The picture itself averages what they look like (see MeshCompositeSamplesFragment),
+    // and that would leave next to nothing of the light of a small lamp.
+    constexpr const char* GlowSamplesFragment = "#version 450 core\n" PIL_CLEAN_LIGHT R"(
+layout(location = 0) in vec2 v_TexCoord;
+PIL_TEXTURE(0, 0) sampler2DMS u_Light;
+layout(location = 0) out vec4 o_Color;
+
+void main()
+{
+    ivec2 pixel = ivec2(v_TexCoord * vec2(textureSize(u_Light)));
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 4; ++i)
+        sum += Clean(texelFetch(u_Light, pixel, i).rgb);
+    o_Color = vec4(sum * 0.25, 1.0);
+}
+)";
+
+    // Halves the picture. Looks at 13 places, so that a small lamp doesn't flicker while it moves from one pixel to the
+    // next (Jimenez, "Next Generation Post Processing in Call of Duty: Advanced Warfare").
+    constexpr const char* GlowShrinkFragment = "#version 450 core\n" PIL_CLEAN_LIGHT R"(
+layout(location = 0) in vec2 v_TexCoord;
+PIL_TEXTURE(0, 0) sampler2D u_Light;
+PIL_PUSH_CONSTANTS Glow
+{
+    vec4 u_Glow; // The size of a pixel of the larger picture
+};
+layout(location = 0) out vec4 o_Color;
+
+vec3 Read(float x, float y) { return Clean(textureLod(u_Light, v_TexCoord + vec2(x, y) * u_Glow.xy, 0.0).rgb); }
+
+void main()
+{
+    vec3 sum = Read(0.0, 0.0) * 0.125;
+    sum += (Read(-1.0, -1.0) + Read(1.0, -1.0) + Read(-1.0, 1.0) + Read(1.0, 1.0)) * 0.125;
+    sum += (Read(-2.0, 0.0) + Read(2.0, 0.0) + Read(0.0, -2.0) + Read(0.0, 2.0)) * 0.0625;
+    sum += (Read(-2.0, -2.0) + Read(2.0, -2.0) + Read(-2.0, 2.0) + Read(2.0, 2.0)) * 0.03125;
+    o_Color = vec4(sum, 1.0);
+}
+)";
+
+    // Doubles the picture and mixes it into the finer one that is there already.
+    constexpr const char* GlowSpreadFragment = R"(#version 450 core
+layout(location = 0) in vec2 v_TexCoord;
+PIL_TEXTURE(0, 0) sampler2D u_Light;
+PIL_PUSH_CONSTANTS Glow
+{
+    vec4 u_Glow; // The size of a pixel of the smaller picture, and how much of it to take
+};
+layout(location = 0) out vec4 o_Color;
+
+vec3 Read(float x, float y) { return textureLod(u_Light, v_TexCoord + vec2(x, y) * u_Glow.xy, 0.0).rgb; }
+
+void main()
+{
+    vec3 sum = Read(0.0, 0.0) * 4.0;
+    sum += (Read(-1.0, 0.0) + Read(1.0, 0.0) + Read(0.0, -1.0) + Read(0.0, 1.0)) * 2.0;
+    sum += Read(-1.0, -1.0) + Read(1.0, -1.0) + Read(-1.0, 1.0) + Read(1.0, 1.0);
+    o_Color = vec4(sum / 16.0, u_Glow.z);
+}
+)";
+
+#undef PIL_CLEAN_LIGHT
 
 } // namespace Pillar::EmbeddedShaders

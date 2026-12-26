@@ -425,8 +425,13 @@ void Place::Apply(const Look& look, Stage& stage) const
 	{
 		const auto group = look.LampGroups.find(glow.Group);
 		const bool isOn = look.Lamps && group != look.LampGroups.end() && group->second.On && group->second.Strength > 0.0f && look.LampStrength > 0.0f;
+		// All lamps of a group share a bulb. So it only flickers along where there is just one of them.
+		const auto isOwn = [&](const Lamp& one) { return one.Group == glow.Group; };
+		const auto lamp = std::find_if(m_Lamps.begin(), m_Lamps.end(), isOwn);
+		const bool isAlone = isOn && std::count_if(m_Lamps.begin(), m_Lamps.end(), isOwn) == 1;
+		const float steady = isAlone ? glm::mix(1.0f, Unsteady(m_Time, lamp->Phase), group->second.Flicker) : 1.0f;
 		MaterialData data = glow.Paint->GetData();
-		data.EmissiveStrength = isOn ? glow.Strength : 0.0f;
+		data.EmissiveStrength = isOn ? glow.Strength * group->second.Bulb * steady : 0.0f;
 		glow.Paint->SetData(data);
 	}
 

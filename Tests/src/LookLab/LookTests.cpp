@@ -57,6 +57,7 @@ Look MakeOther()
 	lamp.Edge = 0.25f;
 	lamp.Shadows = false;
 	lamp.Flicker = 0.75f;
+	lamp.Bulb = 40.0f;
 	look.LampGroups["candle"] = lamp;
 	return look;
 }

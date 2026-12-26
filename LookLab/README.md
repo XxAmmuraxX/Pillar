@@ -53,6 +53,19 @@ under *Shadows*.
 The lab starts with Vulkan if it can, and with OpenGL otherwise. A button under *What it costs* closes it and opens it again with
 the other one. `PILLAR_RENDERER` (`vulkan` or `opengl`) decides if it is set.
 
+## What the eye does
+
+At the top of the panel, under *Eye*:
+
+| Switch | |
+|---|---|
+| Glow | Some of all light spreads, so lamps glow. How bright a bulb itself is stands at each lamp, under *Lamps*: the brighter, the more glow |
+| Gets used to the dark | And to bright places. The panel shows how bright what you see is. *Take this* means: here the light is right as it is |
+| Very bright light | *Clear* or *Like film*. Film keeps the sun, the clouds and a lamp apart where clear shows white, and makes bright colours paler |
+| No stripes in the dark | A bit of noise that nobody sees |
+
+*Before* and *now* each have eyes of their own. After a jump to another view they have been there for a while already.
+
 ## Moving and trying things
 
 | Key | |

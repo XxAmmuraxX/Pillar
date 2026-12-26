@@ -8,7 +8,7 @@ using nlohmann::json;
 bool LampLook::operator==(const LampLook& other) const
 {
 	return On == other.On && Color == other.Color && Strength == other.Strength && Range == other.Range && Size == other.Size && Angle == other.Angle &&
-	       Edge == other.Edge && Shadows == other.Shadows && Start == other.Start && Flicker == other.Flicker;
+	       Edge == other.Edge && Shadows == other.Shadows && Start == other.Start && Flicker == other.Flicker && Bulb == other.Bulb;
 }
 
 const std::vector<LookEntry>& GetLookEntries()
@@ -16,6 +16,21 @@ const std::vector<LookEntry>& GetLookEntries()
 	using L = Look;
 	static const std::vector<LookEntry> entries = {
 		{ "Eye", "exposure", "Exposure", "How much light the eye takes in. 2 makes everything twice as bright.", &L::Exposure, 0.05f, 16.0f, "%.2f", true },
+		{ "Eye", "glow", "Glow", "Some of all light spreads on its way through the eye. So lamps glow.", &L::Glow },
+		{ "Eye", "glowStrength", "How much##glow", "The share that spreads. 0.05 is about like an eye.", &L::GlowStrength, 0.0f, 0.5f, "%.3f", true, &L::Glow },
+		{ "Eye", "glowWidth", "How wide##glow", "", &L::GlowWidth, 0.0f, 1.0f, "%.2f", false, &L::Glow },
+		{ "Eye", "adapts", "Gets used to the dark", "And to bright places. It takes a moment.", &L::Adapts },
+		{ "Eye", "adaptStrength", "How much##adapt", "1 makes every place equally bright, also those that should be dark.", &L::AdaptStrength, 0.0f, 1.0f, "%.2f", false, &L::Adapts },
+		{ "Eye", "adaptNormal", "Needs no adjusting at", "How bright the lit part of what you see is, where the light looks right as it is", &L::AdaptNormal, 0.0005f, 4.0f, "%.4f", true, &L::Adapts },
+		{ "Eye", "adaptLimit", "At most", "In both directions. 1 is twice or half the light, and 2 is four times or a quarter.", &L::AdaptLimit, 0.0f, 6.0f, "%.1f stops", false, &L::Adapts },
+		{ "Eye", "adaptToBright", "Into the light", "How fast", &L::AdaptToBright, 0.1f, 10.0f, "%.1f", true, &L::Adapts },
+		{ "Eye", "adaptToDark", "Into the dark", "How fast. Real eyes take longer for this than for the other way.", &L::AdaptToDark, 0.1f, 10.0f, "%.1f", true, &L::Adapts },
+		{ "Eye", "curve", "Very bright light", "How it becomes something that a screen can show", &L::Curve, 0.0f, 1.0f, "", false, nullptr,
+		  { { "clear", "Clear", "Everything that a screen can show stays as it is. What is brighter ends up almost white." },
+		    { "film", "Like film", "Bright things stay apart from each other, and bright colours get paler." } } },
+		{ "Eye", "filmContrast", "Contrast##film", "Of film. 1 is flat.", &L::FilmContrast, 0.8f, 1.8f, "%.2f", false, nullptr, {}, &L::Curve, 1 },
+		{ "Eye", "filmColor", "Colour##film", "Of film. 0 is grey.", &L::FilmColor, 0.0f, 2.0f, "%.2f", false, nullptr, {}, &L::Curve, 1 },
+		{ "Eye", "hideSteps", "No stripes in the dark", "A screen has few dark colours, and in a smooth dark wall one can see where one ends. A tiny bit of noise hides that.", &L::HideSteps },
 
 		{ "Sun and sky light", "sun", "Sun", "Light from one direction that reaches everything", &L::Sun },
 		{ "Sun and sky light", "sunColor", "Its colour", "", &L::SunColor, 0.0f, 1.0f, "", false, &L::Sun },
@@ -136,6 +151,7 @@ namespace {
 		use("shadows", a.Shadows, b.Shadows);
 		use("start", a.Start, b.Start);
 		use("flicker", a.Flicker, b.Flicker);
+		use("bulb", a.Bulb, b.Bulb);
 	}
 
 }
