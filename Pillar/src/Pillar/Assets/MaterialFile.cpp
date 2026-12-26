@@ -83,6 +83,7 @@ namespace Pillar {
         Read(json, "detailStrength", material.DetailStrength);
         Read(json, "emissive", material.Emissive);
         Read(json, "emissiveStrength", material.EmissiveStrength);
+        Read(json, "givesLight", material.GivesLight);
         Read(json, "translucency", material.Translucency);
         Read(json, "translucencyColor", material.TranslucencyColor);
         Read(json, "translucencyDepth", material.TranslucencyDepth);
@@ -115,6 +116,7 @@ namespace Pillar {
         json["emissive"] = ToJson(material.Emissive);
         json["emissiveStrength"] = material.EmissiveStrength;
         WriteTexture(json, "emissiveTexture", material.EmissiveTexture);
+        json["givesLight"] = material.GivesLight;
         json["translucency"] = material.Translucency;
         json["translucencyColor"] = ToJson(material.TranslucencyColor);
         json["translucencyDepth"] = material.TranslucencyDepth;

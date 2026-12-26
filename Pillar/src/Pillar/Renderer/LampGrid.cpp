@@ -36,25 +36,24 @@ namespace Pillar {
             return { first, end };
         }
 
-        LampGrid::Constants::Lamp Pack(const SceneLamp& lamp)
+    }
+
+    LampGrid::Constants::Lamp LampGrid::Pack(const SceneLamp& lamp)
+    {
+        const glm::vec3 color = SrgbToLinear(lamp.Color) * std::max(lamp.Intensity, 0.0f);
+        const glm::vec3 direction = Normalize(lamp.Direction);
+        if (!lamp.HasPlace)
+            return { glm::vec4(-direction, -1.0f), glm::vec4(color, 1.0f), glm::vec4(0.0f) };
+
+        float scale = 0.0f, offset = 1.0f;
+        if (lamp.OuterAngle > 0.0f)
         {
-            LampGrid::Constants::Lamp result;
-            const glm::vec3 color = SrgbToLinear(lamp.Color) * std::max(lamp.Intensity, 0.0f);
-            const glm::vec3 direction = Normalize(lamp.Direction);
-            if (!lamp.HasPlace)
-                return { glm::vec4(-direction, -1.0f), glm::vec4(color, 1.0f), glm::vec4(0.0f) };
-
-            float scale = 0.0f, offset = 1.0f;
-            if (lamp.OuterAngle > 0.0f)
-            {
-                const float outer = std::cos(std::min(lamp.OuterAngle, glm::pi<float>()));
-                const float inner = std::cos(std::clamp(lamp.InnerAngle, 0.0f, std::min(lamp.OuterAngle, glm::pi<float>())));
-                scale = 1.0f / std::max(inner - outer, 0.001f);
-                offset = -outer * scale;
-            }
-            return { glm::vec4(lamp.Position, 1.0f / (lamp.Range * lamp.Range)), glm::vec4(color, offset), glm::vec4(direction * scale, lamp.Size * lamp.Size) };
+            const float outer = std::cos(std::min(lamp.OuterAngle, glm::pi<float>()));
+            const float inner = std::cos(std::clamp(lamp.InnerAngle, 0.0f, std::min(lamp.OuterAngle, glm::pi<float>())));
+            scale = 1.0f / std::max(inner - outer, 0.001f);
+            offset = -outer * scale;
         }
-
+        return { glm::vec4(lamp.Position, 1.0f / (lamp.Range * lamp.Range)), glm::vec4(color, offset), glm::vec4(direction * scale, lamp.Size * lamp.Size) };
     }
 
     glm::vec4 LampGrid::FindSphere(const SceneLamp& lamp)

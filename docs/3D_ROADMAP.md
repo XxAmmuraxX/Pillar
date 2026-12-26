@@ -615,7 +615,12 @@ before mirrors, because all five places need it.
   - [x] Eyes (`Eye`) that judge by what is lit, not by dark corners or by lamps. Each place has its own limit, so the hallway stays dark.
   - [x] A second curve for bright light, like film. The clear one stays the default.
   - [x] Noise that hides the stripes in dark walls.
-- [ ] Light that bounces off walls: small measuring points all over the room that catch it with rays. Now every corner gets the same flat light, so shadows are too dark in the chamber and too even in the hall.
+- [x] Light that bounces off walls. Every corner got the same flat light before. 2.4 to 3.8 ms, only with Vulkan.
+  - [x] Measuring points (`BounceLight`) in four boxes around the camera catch the light with rays, and every surface asks the eight around it.
+  - [x] They know how far they can see, so no light gets through walls. They always look in the same directions, so nothing flickers.
+  - [x] What glows gives light, too, unless a lamp stands for it already.
+  - [x] An X-ray for light (`LightXray`): where the lamps are, how rays bounce, where one spot gets its light from, and what the measuring points know.
+  - [ ] Points that were worked out before, for OpenGL and for graphics cards without rays.
 - [ ] Darker corners and creases, where little light gets in.
 - [ ] Reflections. Mirrors are black, and polished wood and wet asphalt mirror a flat grey.
 - [ ] Beams of light in dusty or foggy air.
@@ -637,6 +642,19 @@ Six flat maps are the default. They are the fastest, work everywhere, and look t
 Since then, only light that arrives counts when it is decided which shadows may be sharp, and each pixel reads more of the maps.
 To pay for that, it stops in the middle of a shadow. Measured again in the same way as before that change, with soft edges and six
 flat maps: 17.5 instead of 17.3 to 17.8 ms in the mansion hall, and 12.8 instead of 10.6 to 11.8 ms in the test chamber.
+
+Light that bounces, measured alone on the computer, with soft shadows, glow and eyes switched on:
+
+| Milliseconds of the graphics card, 1920 x 1080, RTX 4050, Vulkan, Release | Without | With |
+|---|---|---|
+| Hallway, entrance | 6.9 | 9.4 |
+| Mansion hall, 23 lamps with shadows | 13.6 | 17.4 |
+| Test chamber, 29 lamps with shadows | 10.6 | 13.8 |
+| Foggy street | 2.6 | 5.9 |
+| Wide plain | 2.9 | 5.6 |
+
+About 1 ms of it is for the points themselves, no matter how large the place is. The rest is for each pixel that asks them. Meshes
+hidden behind others ask as well, so it gets cheaper once the depth of everything is drawn first. The next point needs that anyway.
 
 ## Later: better 2D
 

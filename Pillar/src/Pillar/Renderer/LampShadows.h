@@ -55,7 +55,7 @@ namespace Pillar {
                 glm::vec4 Tiles[3]; // The middle of each map in the image, two at a time
                 glm::vec4 Info;     // Kind; half the size of a map in the image; how strong the shadow is; how large the lamp is
             };
-            uint64_t Holes = 0, Unused = 0; // Only for rays: RayScene::GetHoles
+            uint64_t Parts = 0, Unused = 0; // Only for rays: RayScene::GetParts
             glm::vec4 Info; // How many lamps have shadows, the size of a pixel of the image, and 1 if any has soft edges
             Lamp Lamps[MaxLamps];
         };

@@ -50,13 +50,21 @@ namespace Pillar {
             uint32_t Texture = 0; // Which of the textures that the shader knows
             glm::vec4 TexCoord{ 1.0f, 1.0f, 0.0f, 0.0f }; // Scale and offset for the numbers in the vertex buffer
             float Alpha = 1.0f, Cutoff = 0.0f;
+
+            // For shaders that want to know what it is that they have hit (Part in the shaders). Without that, only its holes
+            // are known.
+            bool HasLook = false;
+            bool TwoSided = false; // Otherwise a ray that hits its back is inside of something.
+            // How much of the light it gives back, and how much it gives off by itself. The last number says which of the
+            // average colours of textures to multiply it with.
+            glm::vec4 Color{ 1.0f, 1.0f, 1.0f, 0.0f }, Glow{ 0.0f };
         };
         // Takes the place of whatever was in it. The parts of one object that bends must follow each other. Bones are
         // the matrices of all of them, as Mesh::GetBoneUnpackRows makes them.
         virtual void Build(CommandList& commands, const std::vector<Thing>& things, const StorageBuffer* bones) = 0;
 
-        // For shaders: where the graphics card finds out about the holes of the last call (Holes in the mesh shaders)
-        virtual uint64_t GetHoles() const = 0;
+        // For shaders: where the graphics card finds out more about the things of the last call (Parts in the shaders)
+        virtual uint64_t GetParts() const = 0;
 
         // How many triangles the last call had to sort into boxes again: those of new meshes and of what bends
         virtual uint32_t GetSortedTriangles() const = 0;

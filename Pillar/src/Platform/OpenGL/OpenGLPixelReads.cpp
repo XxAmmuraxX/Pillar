@@ -27,6 +27,7 @@ namespace Pillar {
         switch (result->Format)
         {
             case RenderFormat::RGBA16F:    type = GL_HALF_FLOAT; break;
+            case RenderFormat::RG16F:      components = GL_RG; type = GL_HALF_FLOAT; break;
             case RenderFormat::R11G11B10F: components = GL_RGB; type = GL_UNSIGNED_INT_10F_11F_11F_REV; break;
             case RenderFormat::R32UInt:    components = GL_RED_INTEGER; type = GL_UNSIGNED_INT; break;
             default: break;

@@ -556,6 +556,8 @@ namespace PillarEditor {
             Label("Glow strength");
             done(ImGui::DragFloat("##EmissiveStrength", &data.EmissiveStrength, 0.05f, 0.0f, 100.0f, "%.2f"));
             texture("Glow picture", "##EmissiveTexture", data.EmissiveTexture, "Multiplies the glow");
+            Label("Glow gives light", "Where light bounces, what glows also lights what is around it.\nSwitch that off if there is a lamp in the same place.");
+            done(ImGui::Checkbox("##GivesLight", &data.GivesLight));
             Label("Repeat", "How often the pictures repeat across the surface");
             done(ImGui::DragFloat2("##TexCoordScale", &data.TexCoordScale.x, 0.02f, 0.0f, 0.0f, "%.2f"));
             Label("Shift");

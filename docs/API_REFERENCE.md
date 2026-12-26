@@ -465,7 +465,8 @@ const Pillar::AssetID id = assets.Add(Pillar::Material::Create(brick));
 | `MetallicRoughnessTexture` | Green multiplies `Roughness`, blue multiplies `Metallic`, as in glTF. With `Translucency`, blue is how thin a place is instead |
 | `OcclusionStrength` | How much the red of that texture darkens creases. 0 ignores it |
 | `Translucency`, `TranslucencyColor`, `TranslucencyDepth`, `Thinness` | Light gets into the surface, as with skin, wax and leaves. See below |
-| `Emissive`, `EmissiveStrength`, `EmissiveTexture` | Light the surface gives off by itself. It doesn't light other objects |
+| `Emissive`, `EmissiveStrength`, `EmissiveTexture` | Light the surface gives off by itself. It only lights other things if light [bounces](#light-that-bounces) |
+| `GivesLight` | Whether it does so then. Switch it off where a lamp stands for the glow already, or the light counts twice |
 | `AlphaCutoff` | `Cutout` pixels with less alpha than this are missing |
 | `Glassy` | For `SeeThrough`. 0 fades everything with alpha. 1 keeps highlights strong and hides more at the edges, like glass and wet skin |
 | `SolidDepth` | For `SeeThrough`. Counts as solid for ink lines and for sprites drawn later: the outline goes around it, and what is inside gets no lines |
@@ -1197,6 +1198,52 @@ that swings into view doesn't make everything else dark. What it has seen arrive
 
 Light goes through all this in the same order as through an eye: exposure, glow, curve, noise. Glow and eyes together take about
 0.3 ms, and 1 ms at most, on an RTX 4050 in 1920 x 1080.
+
+#### Light that bounces
+
+**Headers:** `Pillar/Renderer/BounceLight.h`, `Pillar/Renderer/LightXray.h`
+
+Without this, what no lamp reaches gets the same flat light everywhere (`AmbientColor`). With it, light bounces off walls and takes
+their colours with it. It needs Vulkan and a graphics card that can send rays: `BounceLight::IsSupported()`. Everywhere else nothing
+happens, and the flat light stays.
+
+```cpp
+Pillar::BounceLight m_Bounces;              // One for each camera, for as long as it is in use
+
+m_Bounces.Use.Strength = 0.7f;
+view->Bounces = &m_Bounces;                 // And m_Bounces.Forget() when everything has changed at once
+Pillar::SceneRenderer::Render(scene, *view, pass);
+```
+
+| `BounceLight::Settings` | Usual | |
+|---|---|---|
+| `Strength` | 1 | 1 is as much as there really would be |
+| `Flat` | 0 | The flat light only gets to where one can see the sky from now. This much of it comes on top everywhere, as before |
+| `Spacing` | 0.7 | How far the measuring points next to the camera are apart, in metres. About a third of the height of a room is right |
+| `Boxes` | 4 | Each one is twice as large as the one before. With 0.7 the last one reaches about 40 metres far, and half as far up and down |
+| `Rays` | 64 | How many each point sends for each picture: 16, 32 or 64 |
+
+- Measuring points stand in boxes around the camera. Each one finds out how much light comes to it from each side, and a surface asks
+  the eight around it. A point also knows how far it can see, so no light gets through a wall that is at least 10 cm thick.
+- A point always looks in the same 512 directions, some of them for each picture. So a scene in which nothing moves doesn't flicker.
+  If a lamp goes off, more than half of its bounced light is gone after 16 pictures, and nearly all after 80. Far away it takes three
+  times as long.
+- What glows gives light, see `GivesLight` in [Materials](#materials).
+- It takes 2.4 to 3.8 ms on an RTX 4050 in 1920 x 1080.
+- Shiny things mirror nothing yet. Their shine from all around takes on the colour of the light next to them.
+
+`SceneView::Xray` shows all this over the finished picture. It is for finding out why something looks the way it does:
+
+```cpp
+view->Xray.Lamps = true;                    // Where the lamps are, and how far they reach. This also works with OpenGL
+view->Xray.Rays = true;                     // Light on its way, with everything it bounces off
+view->Xray.Points = true;                   // The measuring points
+view->Xray.Shows = Pillar::LightXray::Light::Bounced; // Only this half of the light
+view->Xray.WhiteWalls = true;               // As if everything was painted white
+view->Xray.Time = seconds;                  // For the sparks that show where the light goes
+```
+
+`Spot` with `SpotEye` and `SpotWay` shows where one place gets its light from, and which lamps something hides from it.
 
 #### The sky and the air
 

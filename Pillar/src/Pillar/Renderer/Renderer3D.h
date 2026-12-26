@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Pillar/Core.h"
+#include "Pillar/Renderer/LightXray.h"
 #include "Pillar/Renderer/RenderFormat.h"
 #include "Pillar/Renderer/SceneFinish.h"
 
@@ -17,6 +18,7 @@ namespace Pillar {
     class Material;
     class Mesh;
     class Eye;
+    class BounceLight;
 
     // Where a scene is seen from. Works with any camera, perspective or orthographic.
     struct PIL_API SceneView
@@ -28,6 +30,10 @@ namespace Pillar {
         SceneFinish Finish;
         // Gets used to how bright the picture is, and comes on top of the exposure. Must live until EndScene.
         Eye* Adapts = nullptr;
+        // Lets light bounce off walls, if the graphics card can send rays. Must live until EndScene.
+        BounceLight* Bounces = nullptr;
+        // Shows how the light gets to where it is
+        LightXray Xray;
 
         SceneView() = default;
         SceneView(const glm::mat4& view, const glm::mat4& projection) : View(view), Projection(projection) {}
@@ -181,6 +187,7 @@ namespace Pillar {
             uint32_t ShadowDrawCalls = 0; // For all shadow maps. Not part of DrawCalls.
             uint32_t RayThings = 0;       // How many parts of objects rays can hit,
             uint32_t RayTriangles = 0;    // and how many triangles had to be sorted for that (see RayScene).
+            uint32_t BounceRays = 0;      // How many rays the measuring points of BounceLight have sent
         };
         // Of the last finished scene.
         static const Stats& GetStats();

@@ -44,6 +44,8 @@ namespace Pillar {
         // of the first ones.
         void Build(const SceneView& view, const std::vector<SceneLamp>& lamps, bool cull, uint32_t first = 0);
 
+        // One lamp, as shaders want it
+        static Constants::Lamp Pack(const SceneLamp& lamp);
         // The smallest ball around everything that the lamp lights: middle and radius.
         static glm::vec4 FindSphere(const SceneLamp& lamp);
 

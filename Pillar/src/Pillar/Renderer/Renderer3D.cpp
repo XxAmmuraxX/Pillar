@@ -1,7 +1,9 @@
 #include "Pillar/Renderer/Renderer3D.h"
+#include "Pillar/Renderer/BounceLight.h"
 #include "Pillar/Renderer/Eye.h"
 #include "Pillar/Renderer/LampGrid.h"
 #include "Pillar/Renderer/LampShadows.h"
+#include "Pillar/Renderer/LightXrayPainter.h"
 #include "Pillar/Renderer/RayScene.h"
 #include "Pillar/Renderer/SortKeys.h"
 #include "Pillar/Renderer/SunShadows.h"
@@ -20,6 +22,7 @@
 #include "Pillar/Renderer/Renderer.h"
 #include "Pillar/Renderer/StorageBuffer.h"
 #include "Pillar/Renderer/Texture.h"
+#include "Pillar/Renderer/TextureColors.h"
 #include "Pillar/Renderer/UniformBuffer.h"
 
 #include <algorithm>
@@ -175,12 +178,13 @@ namespace Pillar {
             // One per scene drawn in the same frame.
             struct SceneBuffers
             {
-                std::shared_ptr<UniformBuffer> Constants, Lamps, LampShadows;
+                std::shared_ptr<UniformBuffer> Constants, Lamps, LampShadows, Bounce, Work, WorkLamps, Xray;
                 std::shared_ptr<const DescriptorSet> Set, NumberSet;
                 std::shared_ptr<RayScene> Rays; // Null until a lamp sends some
                 std::shared_ptr<const DescriptorSet> RaySet; // Like Set, with that
+                std::shared_ptr<const DescriptorSet> WorkSet; // What rays know about lamps and walls
                 std::vector<std::shared_ptr<const Texture2D>> HoleTextures; // Those in RaySet
-                const Framebuffer *ShadowMap = nullptr, *LampShadowMap = nullptr; // Those in Set
+                const Framebuffer *ShadowMap = nullptr, *LampShadowMap = nullptr, *BounceLight = nullptr; // Those in Set
             };
             std::vector<SceneBuffers> Scenes;
             uint32_t ScenesUsed = 0;
@@ -210,6 +214,9 @@ namespace Pillar {
             LampShadows LampMaps;
             bool HasLampShadows = false; // Whether any lamp casts shadows, even if it is switched off or out of sight
             bool UsesRays = false;       // Whether it does so without maps
+            TextureColors Colors;        // For rays that want to know what they have hit
+            BounceLight::Tools BounceTools;
+            LightXrayPainter Xray;
             std::vector<RayScene::Thing> RayThings;
             std::vector<std::shared_ptr<const Texture2D>> HoleTextures; // Of these things
             ViewVolume Volume;
@@ -262,7 +269,11 @@ namespace Pillar {
                                                { 3, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                { 4, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                { 5, DescriptorType::SampledTexture, ShaderStage::Fragment },
-                                               { 6, DescriptorType::UniformBuffer, ShaderStage::Fragment } };
+                                               { 6, DescriptorType::UniformBuffer, ShaderStage::Fragment },
+                                               { 9, DescriptorType::UniformBuffer, ShaderStage::Fragment },
+                                               { 10, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                               { 11, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                               { 12, DescriptorType::SampledTexture, ShaderStage::Fragment } };
         const DescriptorSetLayout RayLayout = [] {
             auto bindings = SceneLayout.GetBindings();
             bindings.push_back({ 7, DescriptorType::RayScene, ShaderStage::Fragment });
@@ -507,22 +518,32 @@ namespace Pillar {
                 buffers.Constants = UniformBuffer::Create(sizeof(SceneConstants));
                 buffers.Lamps = UniformBuffer::Create(sizeof(LampGrid::Constants));
                 buffers.LampShadows = UniformBuffer::Create(sizeof(LampShadows::Constants));
+                buffers.Bounce = UniformBuffer::Create(sizeof(BounceLight::Constants));
                 buffers.NumberSet = DescriptorSet::Create(NumberLayout, { DescriptorWrite::Uniform(0, buffers.Constants) });
                 data.Scenes.push_back(std::move(buffers));
             }
             auto& buffers = data.Scenes[data.ScenesUsed++];
             const auto& shadowMap = data.Shadows.GetCount() ? data.ShadowMap : data.NoShadowMap;
             const auto& lampMap = data.LampMaps.GetMapCount() ? data.LampShadowMap : data.NoShadowMap;
-            if (shadowMap && lampMap && (buffers.ShadowMap != shadowMap.get() || buffers.LampShadowMap != lampMap.get()))
+            const BounceLight* bounces = data.View.Bounces;
+            const Framebuffer* bounceLight = bounces ? bounces->GetLight().get() : nullptr;
+            if (shadowMap && lampMap && (buffers.ShadowMap != shadowMap.get() || buffers.LampShadowMap != lampMap.get() || buffers.BounceLight != bounceLight))
             {
                 buffers.ShadowMap = shadowMap.get();
                 buffers.LampShadowMap = lampMap.get();
+                buffers.BounceLight = bounceLight;
+                const auto image = [&](uint32_t binding, const std::shared_ptr<Framebuffer>& (BounceLight::*get)() const) {
+                    return bounces ? DescriptorWrite::ColorAttachment(binding, (bounces->*get)()) : DescriptorWrite::Sampled(binding, data.White);
+                };
                 buffers.Set = DescriptorSet::Create(SceneLayout, { DescriptorWrite::Uniform(0, buffers.Constants), DescriptorWrite::Uniform(1, buffers.Lamps),
                                                                    DescriptorWrite::ShadowMap(2, shadowMap), DescriptorWrite::DepthAttachment(3, shadowMap),
                                                                    DescriptorWrite::ShadowMap(4, lampMap), DescriptorWrite::DepthAttachment(5, lampMap),
-                                                                   DescriptorWrite::Uniform(6, buffers.LampShadows) });
+                                                                   DescriptorWrite::Uniform(6, buffers.LampShadows), DescriptorWrite::Uniform(9, buffers.Bounce),
+                                                                   image(10, &BounceLight::GetLight), image(11, &BounceLight::GetDistances), image(12, &BounceLight::GetPlaces) });
                 buffers.RaySet = nullptr;
             }
+            const BounceLight::Constants bounce = bounces ? bounces->GetConstants() : BounceLight::Constants();
+            buffers.Bounce->SetData(&bounce, sizeof(bounce));
 
             // Lamps with shadows come first, in the order of LampShadows. So the shader knows which lamp is which.
             const uint32_t shadows = data.Stats.LampShadows = data.LampMaps.GetCount();
@@ -557,7 +578,7 @@ namespace Pillar {
             const float length = glm::length(data.Light.Direction);
             scene.ToLight = glm::vec4(length > 0.0f ? -data.Light.Direction / length : glm::vec3(0.0f, 1.0f, 0.0f), 0.0f);
             scene.LightColor = glm::vec4(SrgbToLinear(data.Light.Color) * data.Light.Intensity, std::max(data.View.Exposure, 0.0f));
-            scene.AmbientColor = glm::vec4(SrgbToLinear(data.Light.AmbientColor) * data.Light.AmbientIntensity, 0.0f);
+            scene.AmbientColor = glm::vec4(SrgbToLinear(data.Light.AmbientColor) * data.Light.AmbientIntensity, static_cast<float>(data.View.Xray.Shows) + (data.View.Xray.WhiteWalls ? 4.0f : 0.0f));
             const SceneFog& fog = data.Fog;
             scene.Fog = glm::vec4(SrgbToLinear(fog.Color) * fog.Intensity, std::max(fog.Density, 0.0f));
             scene.FogShape = { fog.Height, std::max(fog.Falloff, 0.0f), std::max(fog.Start, 0.0f), std::clamp(fog.Most, 0.0f, 1.0f) };
@@ -956,12 +977,17 @@ namespace Pillar {
             }
         }
 
-        // Collects everything that is in the way of any lamp's light, for lamps that send rays.
+        bool NeedsRays(const LightXray& xray) { return xray.NeedsRays() && RayScene::IsSupported(); }
+
+        // Collects everything that is in the way of any lamp's light, for lamps that send rays, and everything that light can
+        // bounce off.
         void FindRayThings(Data& data, uint32_t height, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
         {
             data.RayThings.clear();
             data.HoleTextures.clear();
-            if (data.LampMaps.GetCount() == 0)
+            const BounceLight* bounces = data.View.Bounces;
+            const bool needsAll = NeedsRays(data.View.Xray), needsLook = bounces || needsAll;
+            if (data.LampMaps.GetCount() == 0 && !needsLook)
                 return;
             for (size_t listIndex = 0; listIndex < data.ListCount; ++listIndex)
             {
@@ -970,7 +996,7 @@ namespace Pillar {
                 {
                     const Draw& draw = list.Draws[i];
                     const glm::vec4& sphere = list.Spheres[i];
-                    if (!draw.CastsShadow || !data.LampMaps.TouchesAny(glm::vec3(sphere), sphere.w))
+                    if (!draw.CastsShadow || !(needsAll || (bounces && bounces->Touches(glm::vec3(sphere), sphere.w)) || data.LampMaps.TouchesAny(glm::vec3(sphere), sphere.w)))
                         continue;
                     RayScene::Thing& thing = data.RayThings.emplace_back();
                     thing.MeshData = draw.MeshData;
@@ -997,24 +1023,41 @@ namespace Pillar {
                         thing.Alpha = look.BaseColor.a;
                         thing.Cutoff = look.Emissive.w;
                     }
+                    if (needsLook)
+                    {
+                        const MaterialData& look = draw.Look->GetData();
+                        const auto& textures = getTextures(*draw.Look)->GetWrites();
+                        const auto light = [&](const glm::vec3& color, float strength, uint32_t texture) {
+                            return glm::vec4(SrgbToLinear(color) * strength, static_cast<float>(data.Colors.Find(textures[texture].Texture)));
+                        };
+                        const bool isUnlit = look.Shading == MaterialShading::Unlit;
+                        thing.HasLook = true;
+                        thing.TwoSided = look.TwoSided;
+                        thing.Color = isUnlit ? glm::vec4(0.0f) : light(look.BaseColor, 1.0f, 0);
+                        thing.Glow = !look.GivesLight ? glm::vec4(0.0f) : isUnlit ? light(look.BaseColor, 1.0f, 0) :
+                                     look.EmissiveStrength > 0.0f && look.Emissive != glm::vec3(0.0f) ? light(look.Emissive, look.EmissiveStrength, 3) : glm::vec4(0.0f);
+                    }
                 }
             }
             data.Stats.RayThings = static_cast<uint32_t>(data.RayThings.size());
         }
 
-        // Gives lamps that send rays something to hit, and uploads their constants. Null if that didn't work.
+        // Gives rays something to hit, and uploads the constants of lamps that send some. Null if that didn't work.
         std::shared_ptr<const DescriptorSet> BuildRays(Data& data, Data::SceneBuffers& scene, CommandList& commands)
         {
             if (!scene.Rays)
                 scene.Rays = RayScene::Create();
             if (!scene.Rays || !scene.Set)
                 return nullptr;
-            commands.BeginWork("Lamp shadows");
+            commands.BeginWork("Things for rays");
             scene.Rays->Build(commands, data.RayThings, data.Bones.Buffer.get());
             commands.EndWork();
             data.Stats.RayTriangles = scene.Rays->GetSortedTriangles();
-            data.LampShadowConstants.Holes = scene.Rays->GetHoles();
-            scene.LampShadows->SetData(&data.LampShadowConstants, static_cast<uint32_t>(offsetof(LampShadows::Constants, Lamps) + data.LampMaps.GetCount() * sizeof(LampShadows::Constants::Lamp)));
+            if (data.UsesRays && data.HasLampShadows)
+            {
+                data.LampShadowConstants.Parts = scene.Rays->GetParts();
+                scene.LampShadows->SetData(&data.LampShadowConstants, static_cast<uint32_t>(offsetof(LampShadows::Constants, Lamps) + data.LampMaps.GetCount() * sizeof(LampShadows::Constants::Lamp)));
+            }
 
             if (!scene.RaySet || scene.HoleTextures != data.HoleTextures)
             {
@@ -1026,6 +1069,37 @@ namespace Pillar {
                 scene.HoleTextures = data.HoleTextures;
             }
             return scene.RaySet;
+        }
+
+        // Lets the measuring points look around, and finds out what LightXray wants to show. Rays may be null.
+        void FollowLight(Data& data, Data::SceneBuffers& scene, CommandList& commands, const std::shared_ptr<const DescriptorSet>& rays, Extent2D size)
+        {
+            BounceLight* bounces = rays ? data.View.Bounces : nullptr;
+            const bool works = !rays || data.Colors.Measure(commands, *data.FullscreenTriangle);
+            if (!works || (!bounces && !data.View.Xray.Draws()))
+                return;
+            if (!scene.Work)
+            {
+                scene.Work = UniformBuffer::Create(BounceLight::GetWorkSize());
+                scene.WorkLamps = UniformBuffer::Create(BounceLight::GetLampsSize());
+            }
+            const std::vector<SceneLamp> lamps = BounceLight::FindLamps(bounces, data.Lamps);
+            BounceLight::Upload(bounces, lamps, rays ? scene.Rays->GetParts() : 0, *scene.Work, *scene.WorkLamps);
+            if (rays && !scene.WorkSet)
+                scene.WorkSet = DescriptorSet::Create(BounceLight::GetWorkLayout(), { DescriptorWrite::Uniform(0, scene.Work), DescriptorWrite::Uniform(1, scene.WorkLamps),
+                                                                                      DescriptorWrite::ColorAttachment(2, data.Colors.GetImage()) });
+            if (bounces)
+            {
+                bounces->Update(commands, data.BounceTools, { rays, scene.WorkSet, scene.Bounce, scene.Work, data.Colors.GetImage(), *data.FullscreenTriangle }, RayLayout);
+                data.Stats.BounceRays = bounces->GetRaysSent();
+            }
+            if (!data.View.Xray.Draws())
+                return;
+            if (!scene.Xray)
+                scene.Xray = UniformBuffer::Create(LightXrayPainter::GetSize());
+            const float exposure = std::max(data.View.Exposure, 0.0f) * (data.View.Adapts ? data.View.Adapts->GetExposure() : 1.0f);
+            data.Xray.Prepare(commands, { data.View.Xray, rays, rays ? scene.WorkSet : nullptr, RayLayout, scene.Constants, scene.Bounce, scene.Work, scene.WorkLamps, scene.Xray,
+                                          bounces, lamps, data.Eye, data.Forward, exposure, size, data.White, *data.FullscreenTriangle });
         }
 
         void AddLists(Data& data, size_t count)
@@ -1253,6 +1327,8 @@ namespace Pillar {
             data.View.Exposure *= view.Adapts->GetExposure();
         data.Eye = view.GetPosition();
         data.Forward = view.GetForward();
+        if (view.Bounces && !(BounceLight::IsSupported() && view.Bounces->Begin(data.Eye)))
+            data.View.Bounces = nullptr;
         data.Light = light;
         data.HasSky = false;
         data.Fog = {};
@@ -1383,9 +1459,10 @@ namespace Pillar {
                            uint32_t object, bool castsShadow)
     {
         list.Visible = !data.Options.Culling || data.Volume.Touches(center, radius);
-        list.CastsShadow = castsShadow && (data.Shadows.IsActive() || data.LampMaps.GetCount());
-        // The shadow of something out of sight may still reach into the picture.
-        if (!list.Visible && !(list.CastsShadow && (data.Shadows.TouchesAny(center, radius) || data.LampMaps.TouchesAny(center, radius))))
+        const BounceLight* bounces = data.View.Bounces;
+        list.CastsShadow = castsShadow && (data.Shadows.IsActive() || data.LampMaps.GetCount() || bounces || NeedsRays(data.View.Xray));
+        // The shadow of something out of sight may still reach into the picture, and light can bounce off it.
+        if (!list.Visible && !(list.CastsShadow && (data.Shadows.TouchesAny(center, radius) || data.LampMaps.TouchesAny(center, radius) || NeedsRays(data.View.Xray) || (bounces && bounces->Touches(center, radius)))))
         {
             list.Meshes += parts;
             list.Culled += parts;
@@ -1563,11 +1640,16 @@ namespace Pillar {
             return;
         auto& scene = UploadScene(data, { data.Image->GetWidth(), data.Image->GetHeight() }, samples);
         std::shared_ptr<const DescriptorSet> rays;
-        if (data.UsesRays && data.HasLampShadows)
+        const bool lampsSendRays = data.UsesRays && data.HasLampShadows;
+        if (lampsSendRays || data.View.Bounces || NeedsRays(data.View.Xray))
         {
             FindRayThings(data, size.Height, GetTextures);
             rays = BuildRays(data, scene, commands);
         }
+        data.Xray.Forget();
+        FollowLight(data, scene, commands, rays, size);
+        if (!lampsSendRays)
+            rays = nullptr; // The meshes don't need them.
 
         RenderPassInfo pass;
         pass.Name = "3D meshes";
@@ -1583,7 +1665,8 @@ namespace Pillar {
         commands.EndRenderPass();
         data.ImageIsToneMapped = false;
         SpreadLight(data, commands);
-        data.View.Adapts = nullptr; // It may be gone before the picture is put anywhere.
+        data.View.Adapts = nullptr; // Both may be gone before the picture is put anywhere.
+        data.View.Bounces = nullptr;
 
         if (samples > 1 && resolution < 1.0f)
         {
@@ -1627,7 +1710,10 @@ namespace Pillar {
     bool Renderer3D::Composite(CommandList& commands)
     {
         auto& data = Get();
-        return data.Image && DrawImage(data, commands, false, data.Options.Resolution < 1.0f);
+        if (!data.Image || !DrawImage(data, commands, false, data.Options.Resolution < 1.0f))
+            return false;
+        data.Xray.Draw(commands, *data.FullscreenTriangle);
+        return true;
     }
 
     const std::shared_ptr<const DescriptorSet>& Renderer3D::GetTextures(Material& material)

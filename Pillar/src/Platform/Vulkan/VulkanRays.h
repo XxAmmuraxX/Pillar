@@ -43,9 +43,9 @@ namespace Pillar::VK {
 
         // Finds the boxes of every thing, and records the commands that make those that are missing. Returns how
         // many triangles that sorts. Addresses gets one for each thing, or 0 for a part of a bent object that is
-        // in the boxes of the part before.
+        // in the boxes of the part before. Positions gets where the corners of each thing are.
         uint32_t Prepare(VkCommandBuffer commands, const std::vector<RayScene::Thing>& things, const StorageBuffer* bones,
-                         std::vector<VkDeviceAddress>& addresses);
+                         std::vector<VkDeviceAddress>& addresses, std::vector<VkDeviceAddress>& positions);
 
         // Sorts several at once, as many as fit into the memory for that. It must not grow much larger than it has to.
         struct Job
@@ -93,7 +93,7 @@ namespace Pillar::VK {
         explicit Rays(Device& device) : GPU(device) {}
         void Build(CommandList& commands, const std::vector<Thing>& things, const StorageBuffer* bones) override;
         uint32_t GetSortedTriangles() const override { return m_Sorted; }
-        uint64_t GetHoles() const override { return m_Holes ? m_Holes->GetAddress() + m_Holes->Offset() : 0; }
+        uint64_t GetParts() const override { return m_Parts ? m_Parts->GetAddress() + m_Parts->Offset() : 0; }
         const Boxes* GetTree() const { return m_Tree.get(); }
 
         Device& GPU;
@@ -101,19 +101,20 @@ namespace Pillar::VK {
     private:
         std::unique_ptr<Boxes> m_Tree;
         std::unique_ptr<Buffer> m_Objects; // One VkAccelerationStructureInstanceKHR for each
-        // What a shader has to know about a part with holes. The same as in the mesh shaders
-        struct Hole
+        // What a shader can find out about a part. The same as in the shaders (PIL_PARTS)
+        struct Part
         {
-            VkDeviceAddress Indices, Corners;
-            uint32_t FirstIndex, IndexSize, Texture;
-            float Alpha;
-            glm::vec4 TexCoord;
-            glm::vec4 Cutoff;
+            enum : uint32_t { Floats = 1, TwoSided = 2 }; // Its corners are three plain numbers each. / Its back looks like its front.
+            VkDeviceAddress Indices, Corners, Positions;
+            uint32_t FirstIndex, IndexSize, Texture, Flags;
+            float Alpha, Cutoff;
+            glm::vec4 TexCoord, Color, Glow;
         };
-        std::unique_ptr<Buffer> m_Holes;
-        std::vector<Hole> m_HoleList;
+        static_assert(sizeof(Part) == 96);
+        std::unique_ptr<Buffer> m_Parts;
+        std::vector<Part> m_PartList;
         uint32_t m_Capacity = 0, m_Sorted = 0;
-        std::vector<VkDeviceAddress> m_Addresses;
+        std::vector<VkDeviceAddress> m_Addresses, m_Positions;
         std::vector<VkAccelerationStructureInstanceKHR> m_List;
     };
 

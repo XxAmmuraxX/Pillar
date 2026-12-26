@@ -192,10 +192,11 @@ namespace Pillar::VK {
     }
 
     uint32_t RayMeshes::Prepare(VkCommandBuffer commands, const std::vector<RayScene::Thing>& things, const StorageBuffer* bones,
-                                std::vector<VkDeviceAddress>& addresses)
+                                std::vector<VkDeviceAddress>& addresses, std::vector<VkDeviceAddress>& places)
     {
         Forget();
         addresses.assign(things.size(), 0);
+        places.assign(things.size(), 0);
         std::vector<Job> jobs;
         std::unordered_map<uint32_t, uint32_t> bentCount; // How many objects with this mesh there were so far
         bool hasWaited = false, isBending = false;
@@ -236,6 +237,7 @@ namespace Pillar::VK {
                     finish(std::move(job), stiff.Tree);
                 }
                 addresses[i] = stiff.Tree->Address;
+                places[i] = positions.GetAddress();
                 continue;
             }
 
@@ -261,8 +263,8 @@ namespace Pillar::VK {
                     CreateBender();
                 if (!isBending)
                 {
-                    // The boxes of the picture before were made of the same buffers.
-                    Wait(commands, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, 0, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0);
+                    // The boxes of the picture before were made of the same buffers, and its rays may still read them.
+                    Wait(commands, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0);
                     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, m_Bender);
                     isBending = true;
                 }
@@ -288,10 +290,12 @@ namespace Pillar::VK {
             }
             bent.LastUse = GPU.Submissions;
             addresses[i] = bent.Tree->Address;
+            std::fill(places.begin() + i, places.begin() + end, bent.Positions->GetAddress());
             i = end - 1;
         }
         if (isBending)
-            Wait(commands, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, VK_ACCESS_SHADER_READ_BIT);
+            Wait(commands, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT,
+                 VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
         // Rays of the picture before may still be in those that are made again.
         if (!jobs.empty())
             Wait(commands, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR);
@@ -302,15 +306,15 @@ namespace Pillar::VK {
     void Rays::Build(CommandList& commandList, const std::vector<Thing>& things, const StorageBuffer* bones)
     {
         const VkCommandBuffer commands = static_cast<VulkanCommandList&>(commandList).Handle;
-        m_Sorted = GPU.RayParts->Prepare(commands, things, bones, m_Addresses);
+        m_Sorted = GPU.RayParts->Prepare(commands, things, bones, m_Addresses, m_Positions);
 
         m_List.clear();
-        m_HoleList.clear();
+        m_PartList.clear();
         for (size_t i = 0; i < things.size(); ++i)
         {
             if (!m_Addresses[i])
                 continue;
-            // The parts of an object that bends share its boxes. If one has holes, there is an entry for each.
+            // The parts of an object that bends share its boxes. If one has holes or a look, there is an entry for each.
             size_t end = i + 1;
             while (end < things.size() && !m_Addresses[end])
                 ++end;
@@ -324,23 +328,24 @@ namespace Pillar::VK {
             object.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR |
                            (!hasHoles ? VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR : things[i].Bends ? 0 : VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR);
             object.accelerationStructureReference = m_Addresses[i];
-            if (!hasHoles)
+            if (!hasHoles && !things[i].HasLook)
                 continue;
-            object.instanceCustomIndex = static_cast<uint32_t>(m_HoleList.size());
+            object.instanceCustomIndex = static_cast<uint32_t>(m_PartList.size());
             for (size_t part = i; part < end; ++part)
             {
                 const Thing& thing = things[part];
                 const auto& indices = static_cast<const Indices&>(thing.MeshData->GetIndexBuffer());
-                m_HoleList.push_back({ indices.Data.GetAddress(), static_cast<const Vertices&>(thing.MeshData->GetAttributes()).Data.GetAddress(),
+                m_PartList.push_back({ indices.Data.GetAddress(), static_cast<const Vertices&>(thing.MeshData->GetAttributes()).Data.GetAddress(), m_Positions[part],
                                        thing.MeshData->GetLevels()[thing.Level].SubMeshes[thing.SubMesh].FirstIndex, indices.IndexSize, thing.Texture,
-                                       thing.Alpha, thing.TexCoord, glm::vec4(thing.Cutoff, 0.0f, 0.0f, 0.0f) });
+                                       (thing.Bends ? Part::Floats : 0u) | (thing.TwoSided ? Part::TwoSided : 0u), thing.Alpha, thing.Cutoff,
+                                       thing.TexCoord, thing.Color, thing.Glow });
             }
         }
-        if (const auto size = static_cast<uint32_t>(m_HoleList.size() * sizeof(Hole)))
+        if (const auto size = static_cast<uint32_t>(m_PartList.size() * sizeof(Part)))
         {
-            if (!m_Holes || m_Holes->Size < size)
-                m_Holes = std::make_unique<Buffer>(GPU, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, size * 2);
-            m_Holes->Write(m_HoleList.data(), size, 0);
+            if (!m_Parts || m_Parts->Size < size)
+                m_Parts = std::make_unique<Buffer>(GPU, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, size * 2);
+            m_Parts->Write(m_PartList.data(), size, 0);
         }
         const auto count = static_cast<uint32_t>(m_List.size());
 

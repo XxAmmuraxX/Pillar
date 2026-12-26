@@ -595,7 +595,7 @@ PIL_UNIFORM_BUFFER(0, 0) Scene
     vec4 u_Camera;       // Position and 1, or for a camera without perspective the way to it and 0.
     vec4 u_ToLight;
     vec4 u_LightColor;   // w: how much of all light the camera takes in (SceneView::Exposure).
-    vec4 u_AmbientColor;
+    vec4 u_AmbientColor; // w: which light one sees (LightXray::Light), and 4 more if everything is white.
     vec4 u_Fog;          // The light it gives back, and how much of it there is per metre (0 without fog).
     vec4 u_FogShape;     // The height where it is that thick, how fast it gets thinner above that, where
                          // it starts, and the most it hides.
@@ -713,10 +713,219 @@ void main()
     constexpr const char* BentMeshVertex = "#version 450 core\n#define BENDS 7\n#define BONES_SET 2\n" PIL_MESH_VERTEX;
     constexpr const char* BentMeshNumberVertex = "#version 450 core\n#define OBJECT_NUMBERS\n#define BENDS 7\n#define BONES_SET 2\n" PIL_MESH_VERTEX;
 
+    // What a ray can find out about what it hits: Part in VulkanRays.h. One for each part of an object
+#define PIL_PARTS R"(
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer Words { uint Data[]; };
+struct Part
+{
+    Words Indices, Corners, Positions;
+    uint FirstIndex, IndexSize, Texture, Flags; // 1: the corners are three plain numbers each. 2: the back looks like the front.
+    float Alpha, Cutoff;
+    vec4 TexCoord;
+    vec4 Color, Glow; // Of light. w: which of the average colours of textures belongs to it
+};
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Parts { Part Data[]; };
+)"
+
+    // Needs u_Parts, u_Things and u_HoleTextures.
+#define PIL_FIND_THING R"(
+uint GetIndex(Part part, int triangle, int corner)
+{
+    uint i = part.FirstIndex + 3 * triangle + corner;
+    return part.IndexSize == 2 ? part.Indices.Data[i / 2] >> (16 * (i & 1u)) & 0xffffu : part.Indices.Data[i];
+}
+vec2 GetCorner(Part part, int triangle, int corner)
+{
+    return unpackUnorm2x16(part.Corners.Data[GetIndex(part, triangle, corner) * 2 + 1]);
+}
+
+// Whether something is where a ray goes through a triangle of a material that may have a hole there
+bool IsSolid(int number, int triangle, vec2 place)
+{
+    Part part = u_Parts.Data[number];
+    vec2 spot = GetCorner(part, triangle, 0) * (1.0 - place.x - place.y) + GetCorner(part, triangle, 1) * place.x + GetCorner(part, triangle, 2) * place.y;
+    return textureLod(u_HoleTextures[PIL_NONUNIFORM(part.Texture)], spot * part.TexCoord.xy + part.TexCoord.zw, 0.0).a * part.Alpha >= part.Cutoff;
+}
+
+// Goes on until the ray has hit the first thing, or any if its flags say so.
+#define PIL_FOLLOW(ray) while (rayQueryProceedEXT(ray)) \
+        if (IsSolid(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, false) + rayQueryGetIntersectionGeometryIndexEXT(ray, false), \
+                    rayQueryGetIntersectionPrimitiveIndexEXT(ray, false), rayQueryGetIntersectionBarycentricsEXT(ray, false))) \
+            rayQueryConfirmIntersectionEXT(ray)
+
+// How far along this way the first thing is, or far if there is none. The direction has the length 1. With isAny, it may
+// be some other thing than the first.
+float FindThing(vec3 from, float near, vec3 direction, float far, bool isAny)
+{
+    rayQueryEXT ray;
+    rayQueryInitializeEXT(ray, u_Things, isAny ? gl_RayFlagsTerminateOnFirstHitEXT : gl_RayFlagsNoneEXT, 0xff, from, near, direction, max(far, near));
+    PIL_FOLLOW(ray);
+    return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT ? far : rayQueryGetIntersectionTEXT(ray, true);
+}
+)"
+
+    // Light that bounces off walls (see BounceLight): boxes of measuring points around the camera, fine ones close to it and
+    // coarse ones farther away. Each point knows how much light comes from all around, and how far it can see. Both are kept as
+    // small square pictures: all directions, unfolded like the sides of a crystal with eight faces.
+#define PIL_BOUNCE_BOXES R"(
+PIL_UNIFORM_BUFFER(0, 9) Bounce
+{
+    vec4 u_BounceInfo;     // How many boxes there are (0 for none), how strong the light is, how much of the flat light
+                           // comes on top, and how many rays each point has sent.
+    vec4 u_BounceBoxes[4]; // The corner with the lowest numbers, counted in points, and how far they are apart
+};
+const ivec3 Points = ivec3(16, 8, 16);
+const int LightSize = 8, DistanceSize = 16; // Of the small pictures, in pixels, with a border of one
+
+// The box moves with the camera, but each point stays where it is in these pictures. One that is left behind makes room for
+// one ahead: the place of a point only depends on the last bits of its numbers.
+ivec2 GetTile(int box, ivec3 slot) { return ivec2(slot.x + Points.x * slot.y, slot.z + Points.z * box); }
+ivec3 GetSlot(ivec2 tile, out int box)
+{
+    box = tile.y / Points.z;
+    return ivec3(tile.x % Points.x, tile.x / Points.x, tile.y % Points.z);
+}
+int GetRow(ivec3 slot) { return slot.x + Points.x * (slot.y + Points.y * slot.z); }
+ivec3 GetPoint(int box, ivec3 slot)
+{
+    ivec3 low = ivec3(u_BounceBoxes[box].xyz);
+    return low + ((slot - low) & (Points - 1));
+}
+
+// From a direction to a place in a square from -1 to 1, and back
+vec2 Unfold(vec3 way)
+{
+    way /= abs(way.x) + abs(way.y) + abs(way.z);
+    return way.y >= 0.0 ? way.xz : (1.0 - abs(way.zx)) * vec2(way.x >= 0.0 ? 1.0 : -1.0, way.z >= 0.0 ? 1.0 : -1.0);
+}
+vec3 Fold(vec2 place)
+{
+    vec3 way = vec3(place.x, 1.0 - abs(place.x) - abs(place.y), place.y);
+    if (way.y < 0.0)
+        way.xz = (1.0 - abs(way.zx)) * vec2(way.x >= 0.0 ? 1.0 : -1.0, way.z >= 0.0 ? 1.0 : -1.0);
+    return normalize(way);
+}
+vec2 GetTexel(ivec2 tile, vec3 way, int size)
+{
+    return (vec2(tile * size) + 0.5 * float(size) + Unfold(way) * (0.5 * float(size) - 1.0)) / vec2(Points.x * Points.y * size, Points.z * 4 * size);
+}
+
+)"
+
+    // How to ask them
+#define PIL_BOUNCE_READ PIL_BOUNCE_BOXES R"(
+PIL_TEXTURE(0, 10) sampler2D u_BounceLight;
+PIL_TEXTURE(0, 11) sampler2D u_BounceDistances; // On average, and squared on average
+PIL_TEXTURE(0, 12) sampler2D u_BouncePlaces;    // How far beside its place in the box a point is, counted in points, and 0 if it sleeps
+#ifdef BOUNCE_WORK
+bool IsNew(int box, ivec3 slot);
+#endif
+
+// A little above a surface, or it would be in its own way.
+vec3 GetAbove(int box, vec3 place, vec3 normal, vec3 toCamera)
+{
+    return place + (normal * 0.2 + toCamera * 0.8) * (0.25 * min(u_BounceBoxes[box].w, 2.0));
+}
+
+// Eight points stand around a place. How much one of them counts there, and where it is
+float GetWeight(int box, int number, vec3 place, vec3 normal, vec3 above, out ivec2 tile, out vec3 point)
+{
+    float apart = u_BounceBoxes[box].w;
+    vec3 spot = above / apart, first = floor(spot), between = spot - first;
+    ivec3 side = ivec3(number & 1, number >> 1 & 1, number >> 2);
+    tile = GetTile(box, (ivec3(first) + side) & (Points - 1));
+    vec3 near = mix(1.0 - between, between, vec3(side));
+    float close = near.x * near.y * near.z;
+    point = vec3(0.0);
+    if (close < 0.01)
+        return 0.0;
+    vec4 info = texelFetch(u_BouncePlaces, tile, 0);
+    point = (first + vec3(side) + info.xyz) * apart;
+    if (info.w == 0.0)
+        return 0.0;
+
+    // Points in front of the surface count more than those behind it.
+    float facing = dot(normalize(point - place), normal) * 0.5 + 0.5;
+    float weight = facing * facing + 0.05;
+    // Does the point see this place? It only knows roughly how far it can see in each direction. So this asks how likely it is,
+    // from how much the distances there differ (Chebyshev, as in "Variance Shadow Maps").
+    vec3 way = above - point;
+    float distance = max(length(way), 1e-4);
+    vec2 seen = textureLod(u_BounceDistances, GetTexel(tile, way / distance, DistanceSize), 0.0).rg;
+    float beyond = distance - seen.x;
+    if (beyond > 0.0)
+    {
+        float spread = abs(seen.y - seen.x * seen.x), chance = spread / (spread + beyond * beyond);
+        weight *= max(chance * chance * chance, 0.0);
+    }
+    // Very little is most likely nothing.
+    if (weight < 0.2)
+        weight *= weight * weight * 25.0;
+    return weight * close;
+}
+
+// How much light walls send to this place, for a surface that faces this way. Leans is the way that it leans with all its bumps,
+// Mirrors is where it mirrors, and mirrored what comes from there. Certain says how well the points know, from 0 to 1.
+vec3 GetBounced(int box, vec3 place, vec3 normal, vec3 toCamera, vec3 leans, vec3 mirrors, out vec3 mirrored, out float certain)
+{
+    vec3 above = GetAbove(box, place, normal, toCamera), sum = vec3(0.0), point;
+    mirrored = vec3(0.0);
+    float total = 0.0;
+    for (int i = 0; i < 8; ++i)
+    {
+        ivec2 tile;
+        float weight = GetWeight(box, i, place, normal, above, tile, point);
+        if (weight <= 0.0)
+            continue;
+#ifdef BOUNCE_WORK
+        int same;
+        if (IsNew(box, GetSlot(tile, same))) // It doesn't know anything yet.
+            continue;
+#endif
+        // Mixing square roots looks more even, because eyes see the dark ones better.
+        sum += sqrt(textureLod(u_BounceLight, GetTexel(tile, leans, LightSize), 0.0).rgb) * weight;
+#ifndef BOUNCE_WORK
+        mirrored += sqrt(textureLod(u_BounceLight, GetTexel(tile, mirrors, LightSize), 0.0).rgb) * weight;
+#endif
+        total += weight;
+    }
+    certain = clamp(total * 12.0, 0.0, 1.0);
+    sum /= max(total, 1e-5);
+    mirrored /= max(total, 1e-5);
+    mirrored *= mirrored;
+    return sum * sum;
+}
+
+// The same from all boxes together. Where a box ends, the next one takes over. What is left is how much none of them knows.
+vec3 GetBounced(vec3 place, vec3 normal, vec3 toCamera, vec3 leans, vec3 mirrors, out vec3 mirrored, out float left)
+{
+    vec3 sum = vec3(0.0), one;
+    mirrored = vec3(0.0);
+    left = 1.0;
+    for (int box = 0; box < int(u_BounceInfo.x) && left > 0.004; ++box)
+    {
+        vec3 inside = place / u_BounceBoxes[box].w - u_BounceBoxes[box].xyz - 0.5, end = vec3(Points) - 2.0 - inside;
+        float edge = min(min(min(inside.x, end.x), min(inside.y, end.y)), min(inside.z, end.z));
+        if (edge <= 0.0)
+            continue;
+        float certain;
+        vec3 light = GetBounced(box, place, normal, toCamera, leans, mirrors, one, certain);
+        // There is nobody else to ask after the last box, so its points only have to know a little. What lies behind it gets the
+        // flat light, so it ends slowly.
+        bool isLast = box + 1 == int(u_BounceInfo.x);
+        float part = left * min(edge * (isLast ? 0.33 : 2.0), 1.0) * (isLast ? min(certain * 100.0, 1.0) : certain);
+        sum += light * part;
+        mirrored += one * part;
+        left -= part;
+    }
+    return sum;
+}
+)"
+
     // SKIN is for materials with creases, pores, light that shines through them, or glassy edges.
     // LAMP_SHADOWS is for scenes with lamps that cast shadows. Both make shaders of their own, so that
     // all others don't pay for them.
-#define PIL_MESH_FRAGMENT PIL_MESH_BLOCKS PIL_FOG R"(
+#define PIL_MESH_FRAGMENT PIL_MESH_BLOCKS PIL_FOG PIL_BOUNCE_READ R"(
 layout(location = 0) in vec2 v_TexCoord;
 layout(location = 1) in vec3 v_Position;
 layout(location = 2) in vec3 v_Normal;
@@ -749,23 +958,14 @@ PIL_TEXTURE(0, 4) sampler2DShadow u_LampShadowMap;
 PIL_TEXTURE(0, 5) sampler2D u_LampShadowDepths;
 
 #ifdef RAYS
-// What a ray has to know where a material may have holes: Hole in VulkanRays.h. One for each part of an object
-layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer Words { uint Data[]; };
-struct Hole
-{
-    Words Indices, Corners;
-    uint FirstIndex, IndexSize, Texture;
-    float Alpha;
-    vec4 TexCoord, Cutoff;
-};
-layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Holes { Hole Data[]; };
+)" PIL_PARTS R"(
 #endif
 
 // This is LampShadows::Constants. The first lamps of the list have shadows.
 PIL_UNIFORM_BUFFER(0, 6) LampShadows
 {
 #ifdef RAYS
-    Holes u_Holes;
+    Parts u_Parts;
     uvec2 u_Unused;
 #else
     uvec4 u_Unused;
@@ -874,33 +1074,7 @@ float SmoothEnds(float light) { return light * light * (3.0 - 2.0 * light); }
 #endif
 
 #ifdef RAYS
-vec2 GetCorner(Hole hole, int triangle, int corner)
-{
-    uint i = hole.FirstIndex + 3 * triangle + corner;
-    uint index = hole.IndexSize == 2 ? hole.Indices.Data[i / 2] >> (16 * (i & 1u)) & 0xffffu : hole.Indices.Data[i];
-    return unpackUnorm2x16(hole.Corners.Data[index * 2 + 1]);
-}
-
-// Whether something is where a ray goes through a triangle of a material that may have a hole there
-bool IsSolid(int part, int triangle, vec2 place)
-{
-    Hole hole = u_Holes.Data[part];
-    vec2 spot = GetCorner(hole, triangle, 0) * (1.0 - place.x - place.y) + GetCorner(hole, triangle, 1) * place.x + GetCorner(hole, triangle, 2) * place.y;
-    return textureLod(u_HoleTextures[PIL_NONUNIFORM(hole.Texture)], spot * hole.TexCoord.xy + hole.TexCoord.zw, 0.0).a * hole.Alpha >= hole.Cutoff.x;
-}
-
-// How far along this way the first thing is, or far if there is none. The direction has the length 1. With isAny, it may
-// be some other thing than the first.
-float FindThing(vec3 from, float near, vec3 direction, float far, bool isAny)
-{
-    rayQueryEXT ray;
-    rayQueryInitializeEXT(ray, u_Things, isAny ? gl_RayFlagsTerminateOnFirstHitEXT : gl_RayFlagsNoneEXT, 0xff, from, near, direction, max(far, near));
-    while (rayQueryProceedEXT(ray))
-        if (IsSolid(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, false) + rayQueryGetIntersectionGeometryIndexEXT(ray, false),
-                    rayQueryGetIntersectionPrimitiveIndexEXT(ray, false), rayQueryGetIntersectionBarycentricsEXT(ray, false)))
-            rayQueryConfirmIntersectionEXT(ray);
-    return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT ? far : rayQueryGetIntersectionTEXT(ray, true);
-}
+)" PIL_FIND_THING R"(
 
 // From this pixel to the next ones, how far above a surface a ray starts, so that it doesn't hit that itself, and what is
 // too close to its start to count. In a corner of a room, the middle of a pixel can lie a little behind the other wall.
@@ -1519,6 +1693,14 @@ void main()
             normal = ApplyNormalMap(normal, vec2(0.0));
 #endif
 
+        int shows = int(u_AmbientColor.w); // For looking into how the light works (LightXray)
+        if (shows >= 4)
+        {
+            baseColor.rgb = vec3(0.8);
+            metallic = 0.0;
+            shows -= 4;
+        }
+
         // Metals tint what they mirror and have no colour of their own. Everything else mirrors 4 %.
         vec3 diffuse = baseColor.rgb * (1.0 - metallic);
         vec3 mirrored = mix(vec3(0.04), baseColor.rgb, metallic);
@@ -1573,9 +1755,19 @@ void main()
         // What a crease mirrors is mostly itself (Lagarde, "Moving Frostbite to PBR").
         mirroredSky *= clamp(pow(toEye + open, exp2(-16.0 * roughness - 1.0)) - 1.0 + open, 0.0, 1.0) * shine;
 #endif
-        vec3 ambient = (diffuse * fromSky + (mirrored * sky.x + sky.y) * mirroredSky) * u_AmbientColor.rgb;
+        vec3 around = u_AmbientColor.rgb * fromSky, aroundMirrored = u_AmbientColor.rgb;
+        if (u_BounceInfo.x > 0.0)
+        {
+            // What is around knows better than the flat light how much comes from where.
+            vec3 fromMirror;
+            float left;
+            vec3 bounced = GetBounced(v_Position, flatNormal, toCamera, normal, reflect(-toCamera, normal), fromMirror, left);
+            around = bounced * u_BounceInfo.y + around * max(left, u_BounceInfo.z);
+            aroundMirrored = fromMirror * (u_BounceInfo.y / (0.75 + 0.25 * reflect(-toCamera, normal).y)) + aroundMirrored * max(left, u_BounceInfo.z);
+        }
+        vec3 ambient = diffuse * around + (mirrored * sky.x + sky.y) * mirroredSky * aroundMirrored;
 
-        color = direct + ambient;
+        color = shows == 0 ? direct + ambient : shows == 1 ? direct : ambient;
     }
 
     color += ToLinear(texture(u_EmissiveTexture, v_TexCoord).rgb) * u_Emissive.rgb;
@@ -1618,6 +1810,863 @@ void main()
     constexpr const char* LampRaySkinCutoutFragment = PIL_RAYS "#define SKIN\n#define CUTOUT\n" PIL_MESH_FRAGMENT;
     constexpr const char* LampRaySkinSeeThroughFragment = PIL_RAYS "#define SKIN\n#define SEE_THROUGH\n" PIL_MESH_FRAGMENT;
 #undef PIL_RAYS
+
+    // ========================================================================
+    // Bounced light - Used by BounceLight. Only Vulkan knows these, because they send rays.
+    // ========================================================================
+
+#define PIL_BOUNCE_HEAD "#version 460 core\n#extension GL_EXT_ray_query : require\n#extension GL_EXT_buffer_reference : require\n#define BOUNCE_WORK\n"
+
+    // Everything that rays need to find out how much light comes from where they go
+#define PIL_BOUNCE_WORK PIL_SCENE_BLOCK PIL_FOG PIL_PARTS R"(
+PIL_RAY_SCENE(0, 7) u_Things;
+PIL_TEXTURE(0, 8) sampler2D u_HoleTextures[16];
+)" PIL_BOUNCE_READ R"(
+PIL_UNIFORM_BUFFER(1, 0) Work
+{
+    Parts u_Parts;
+    uvec2 u_Unused;
+    uvec4 u_New[4];  // For each box: one bit for each slice of points that is new, along X, Y and Z
+    vec4 u_Work;     // How many lamps there are, the number of this picture, how many rays a point has in all, and how far they go
+    vec4 u_Ways[512]; // The directions of all rays
+};
+PIL_UNIFORM_BUFFER(1, 1) WorkLamps
+{
+    // Position and 1 / range^2, or below 0 for a sun and then the way to it; colour and offset of the beam; the way the beam goes times
+    // its scale, and size^2; and where shadows start, or below 0 without any.
+    vec4 u_WorkLamps[4 * 128];
+};
+PIL_TEXTURE(1, 2) sampler2D u_Averages; // The average colours of textures
+
+bool IsNew(int box, ivec3 slot)
+{
+    uvec3 bits = u_New[box].xyz >> uvec3(slot) & 1u;
+    return (bits.x | bits.y | bits.z) != 0u;
+}
+)" PIL_FIND_THING R"(
+struct Hit
+{
+    float Distance;
+    vec3 Place, Normal; // The normal of the side that was hit
+    bool IsBehind;      // It is the back of something that has none.
+    vec3 Color, Glow;
+};
+
+vec3 GetPosition(Part part, int triangle, int corner)
+{
+    uint i = GetIndex(part, triangle, corner);
+    if ((part.Flags & 1u) != 0u)
+        return uintBitsToFloat(uvec3(part.Positions.Data[i * 3u], part.Positions.Data[i * 3u + 1u], part.Positions.Data[i * 3u + 2u]));
+    return vec3(unpackSnorm2x16(part.Positions.Data[i * 2u]), unpackSnorm2x16(part.Positions.Data[i * 2u + 1u]).x);
+}
+
+bool FindHit(vec3 from, vec3 direction, float far, out Hit hit)
+{
+    rayQueryEXT ray;
+    rayQueryInitializeEXT(ray, u_Things, gl_RayFlagsNoneEXT, 0xff, from, 0.0, direction, far);
+    PIL_FOLLOW(ray);
+    if (rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT)
+        return false;
+    int triangle = rayQueryGetIntersectionPrimitiveIndexEXT(ray, true);
+    Part part = u_Parts.Data[rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionGeometryIndexEXT(ray, true)];
+    mat4x3 toWorld = rayQueryGetIntersectionObjectToWorldEXT(ray, true);
+    vec3 a = GetPosition(part, triangle, 0), b = GetPosition(part, triangle, 1), c = GetPosition(part, triangle, 2);
+    vec3 normal = cross(mat3(toWorld) * (b - a), mat3(toWorld) * (c - a));
+    hit.Distance = rayQueryGetIntersectionTEXT(ray, true);
+    hit.Place = from + direction * hit.Distance;
+    hit.Normal = normalize(dot(normal, direction) > 0.0 ? -normal : normal);
+    hit.IsBehind = (part.Flags & 2u) == 0u && !rayQueryGetIntersectionFrontFaceEXT(ray, true);
+    // White paint gives back 90 % at most. More would let the light grow forever.
+    hit.Color = min(part.Color.rgb * texelFetch(u_Averages, ivec2(int(part.Color.w), 0), 0).rgb, vec3(0.9));
+    hit.Glow = part.Glow.rgb * texelFetch(u_Averages, ivec2(int(part.Glow.w), 0), 0).rgb;
+    return true;
+}
+
+// Where nothing is, the flat light comes from: that of the sky. On average it is as bright as without bounced light.
+vec3 GetSky(vec3 direction) { return u_AmbientColor.rgb * (0.75 + 0.375 * direction.y); }
+
+vec3 AddFog(vec3 light, vec3 from, vec3 direction, float distance)
+{
+    return u_Fog.w > 0.0 ? mix(light, FogLight(direction), FogShare(from, direction, distance)) : light;
+}
+
+// A number from 0 to 1 that is always the same for the same place in the picture
+float GetChance(uvec2 pixel)
+{
+    uint number = pixel.x * 73856093u ^ pixel.y * 19349663u;
+    number = number * 747796405u + 2891336453u;
+    number = ((number >> ((number >> 28) + 4u)) ^ number) * 277803737u;
+    return float((number >> 22 ^ number) & 0xffffffu) / 16777216.0;
+}
+
+// How bright one lamp is at a place that faces this way, if nothing is between them
+vec3 GetLamp(int lamp, vec3 place, vec3 normal, out vec3 direction, out float distance)
+{
+    vec4 from = u_WorkLamps[lamp * 4], color = u_WorkLamps[lamp * 4 + 1], beam = u_WorkLamps[lamp * 4 + 2];
+    if (from.w < 0.0)
+    {
+        direction = from.xyz;
+        distance = u_Work.w;
+        return color.rgb * max(dot(normal, direction), 0.0);
+    }
+    vec3 way = from.xyz - place;
+    float squared = max(dot(way, way), 1e-8), window = clamp(1.0 - squared * squared * from.w * from.w, 0.0, 1.0);
+    distance = sqrt(squared);
+    direction = way / distance;
+    float inBeam = clamp(dot(-direction, beam.xyz) + color.w, 0.0, 1.0);
+    return color.rgb * (window * window * inBeam * inBeam * max(dot(normal, direction), 0.0) / max(squared + beam.w, 1e-4));
+}
+
+bool Arrives(int lamp, vec3 place, vec3 direction, float distance)
+{
+    float start = u_WorkLamps[lamp * 4 + 3].x;
+    return start < 0.0 || FindThing(place, 0.0, direction, distance - start, true) >= distance - start;
+}
+
+// How much light comes straight from the sun and from lamps. The strongest lamp is looked at for sure. One of the others stands for
+// all of them: the stronger one is, the more likely it is that one, and then it counts for more than itself.
+vec3 GetStraight(vec3 place, vec3 normal, float chance)
+{
+    vec3 light = vec3(0.0), direction;
+    float facing = dot(normal, u_ToLight.xyz);
+    if (facing > 0.0 && dot(u_LightColor.rgb, vec3(1.0)) > 0.0 && FindThing(place, 0.0, u_ToLight.xyz, u_Work.w, true) >= u_Work.w)
+        light += u_LightColor.rgb * facing;
+
+    int strongest = -1, other = -1;
+    float most = 0.0, all = 0.0, others = 0.0, distance;
+    for (int lamp = 0; lamp < int(u_Work.x); ++lamp)
+    {
+        vec3 one = GetLamp(lamp, place, normal, direction, distance);
+        float weight = one.r + one.g + one.b;
+        if (weight <= 0.0)
+            continue;
+        int candidate = lamp;
+        if (weight > most)
+        {
+            float last = most;
+            candidate = strongest;
+            strongest = lamp;
+            most = weight;
+            weight = last;
+        }
+        if (candidate < 0)
+            continue;
+        others += weight;
+        float share = weight / others;
+        if (chance < share)
+        {
+            other = candidate;
+            all = weight;
+            chance /= share;
+        }
+        else
+            chance = (chance - share) / max(1.0 - share, 1e-6);
+    }
+    if (strongest >= 0)
+    {
+        vec3 one = GetLamp(strongest, place, normal, direction, distance);
+        if (Arrives(strongest, place, direction, distance))
+            light += one;
+    }
+    if (other >= 0 && others > most * 0.001)
+    {
+        vec3 one = GetLamp(other, place, normal, direction, distance);
+        if (Arrives(other, place, direction, distance))
+            light += one * (others / all);
+    }
+    return light;
+}
+
+// What a thing sends back from where a ray has hit it
+vec3 GetLight(Hit hit, vec3 direction, float chance)
+{
+    vec3 place = hit.Place + hit.Normal * (0.002 + 0.0005 * hit.Distance), unused;
+    vec3 light = GetStraight(place, hit.Normal, chance);
+    float left;
+    light += GetBounced(place, hit.Normal, -direction, hit.Normal, hit.Normal, unused, left);
+    light += u_AmbientColor.rgb * ((0.75 + 0.25 * hit.Normal.y) * left);
+    return min(hit.Color * light + hit.Glow, vec3(1000.0));
+}
+)"
+
+    // Finds a good place for a point: not inside of anything, and not too close to a wall. Where nothing is around, it sleeps.
+    constexpr const char* BouncePlacesFragment = PIL_BOUNCE_HEAD PIL_BOUNCE_WORK R"(
+layout(location = 0) out vec4 o_Place;
+
+void main()
+{
+    int box;
+    ivec3 slot = GetSlot(ivec2(gl_FragCoord.xy), box);
+    // The others get their turn later. So a point also notices when something was put where it is.
+    if (!IsNew(box, slot) && (GetRow(slot) * 37 + int(u_Work.y)) % 256 != 0)
+        discard;
+    float apart = u_BounceBoxes[box].w, room = 0.2 * apart;
+    vec3 middle = vec3(GetPoint(box, slot)) * apart, moved = vec3(0.0);
+    bool isInside = false, hasWork = false, isCramped = false;
+    for (int turn = 0; turn < 4; ++turn)
+    {
+        float front = 1e9, back = 1e9;
+        vec3 toFront = vec3(0.0), toBack = vec3(0.0);
+        int hits = 0, backs = 0;
+        for (int i = 0; i < 64; ++i)
+        {
+            vec3 direction = u_Ways[i * 5 & (int(u_Work.z) - 1)].xyz;
+            Hit hit;
+            if (!FindHit(middle + moved, direction, 100.0, hit))
+                continue;
+            ++hits;
+            if (hit.IsBehind)
+            {
+                ++backs;
+                if (hit.Distance < back)
+                    back = hit.Distance, toBack = direction;
+            }
+            else if (hit.Distance < front)
+                front = hit.Distance, toFront = direction;
+        }
+        hasWork = min(front, back) < 2.0 * apart;
+        // In a narrow gap, such as between a coat and the wall behind it, it only knows how dark it is in there.
+        isCramped = front < 0.5 * room;
+        isInside = backs * 4 > 64;
+        if (isInside)
+            moved += toBack * (back + room);
+        else if (front < room)
+            moved -= toFront * (room - front);
+        else
+            break;
+        if (max(max(abs(moved.x), abs(moved.y)), abs(moved.z)) > 0.45 * apart)
+        {
+            // It can't get out of there.
+            if (!isInside)
+                moved = clamp(moved, vec3(-0.45 * apart), vec3(0.45 * apart));
+            break;
+        }
+        isInside = false;
+    }
+    o_Place = vec4(moved / apart, isInside || isCramped || !hasWork ? 0.0 : 1.0);
+}
+)";
+
+    // Each pixel is one ray of one point: the light that comes from there, and how far away that is. Below 0, it is the back of something.
+    constexpr const char* BounceRaysFragment = PIL_BOUNCE_HEAD PIL_BOUNCE_WORK R"(
+PIL_PUSH_CONSTANTS Turn { ivec4 u_Turn; }; // 1 if it is only the turn of new points
+
+layout(location = 0) out vec4 o_Light;
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    int rays = int(u_Work.z), box = pixel.x / rays, number = pixel.x % rays;
+    ivec3 slot = ivec3(pixel.y % Points.x, pixel.y / Points.x % Points.y, pixel.y / (Points.x * Points.y));
+    if (IsNew(box, slot) != (u_Turn.x == 1))
+        discard;
+    vec4 info = texelFetch(u_BouncePlaces, GetTile(box, slot), 0);
+    if (info.w == 0.0)
+    {
+        o_Light = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+    vec3 from = (vec3(GetPoint(box, slot)) + info.xyz) * u_BounceBoxes[box].w, direction = u_Ways[number].xyz;
+    Hit hit;
+    if (!FindHit(from, direction, u_Work.w, hit))
+        o_Light = vec4(AddFog(GetSky(direction), from, direction, 10000.0), 10000.0);
+    else if (hit.IsBehind)
+        o_Light = vec4(0.0, 0.0, 0.0, -hit.Distance);
+    else
+        o_Light = vec4(AddFog(GetLight(hit, direction, GetChance(uvec2(pixel))), from, direction, hit.Distance), hit.Distance);
+}
+)";
+
+    // Adds up the rays of a point. The first is the light for a surface that faces each way, and the second how far the point can see.
+#define PIL_BOUNCE_SUM "#version 450 core\n" PIL_BOUNCE_BOXES R"(
+PIL_UNIFORM_BUFFER(1, 0) Work
+{
+    uvec4 u_Unused;
+    uvec4 u_New[4];
+    vec4 u_Work;
+    vec4 u_Ways[512];
+};
+PIL_TEXTURE(1, 1) sampler2D u_Rays;
+PIL_TEXTURE(1, 2) sampler2D u_BouncePlaces;
+PIL_TEXTURE(1, 3) sampler2D u_Near; // What BounceNearFragment has found
+
+layout(location = 0) out vec4 o_Sum;
+
+const int NearRows = 24;
+
+// Around each small picture, there is one more row of pixels. They are the same as those that come next on the crystal, so that
+// a place between two pixels gets a bit of both.
+vec3 GetWay(ivec2 inside, int size)
+{
+    vec2 place = (vec2(inside) - 0.5) / float(size - 2) * 2.0 - 1.0;
+    if (abs(place.x) > 1.0)
+        place = vec2(sign(place.x) * 2.0 - place.x, -place.y);
+    if (abs(place.y) > 1.0)
+        place = vec2(-place.x, sign(place.y) * 2.0 - place.y);
+    return Fold(place);
+}
+)"
+    constexpr const char* BounceLightFragment = PIL_BOUNCE_SUM R"(
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    int box, rays = int(u_Work.z);
+    ivec3 slot = GetSlot(pixel / LightSize, box);
+    o_Sum = vec4(0.0);
+    if (texelFetch(u_BouncePlaces, pixel / LightSize, 0).w == 0.0) // It sleeps.
+        return;
+    vec3 way = GetWay(pixel % LightSize, LightSize), sum = vec3(0.0);
+    float total = 0.0;
+    for (int i = 0; i < rays; ++i)
+    {
+        float weight = dot(way, u_Ways[i].xyz);
+        if (weight <= 0.0)
+            continue;
+        vec4 ray = texelFetch(u_Rays, ivec2(box * rays + i, GetRow(slot)), 0);
+        if (ray.w < 0.0)
+            continue;
+        sum += ray.rgb * weight;
+        total += weight;
+    }
+    o_Sum = vec4(sum / max(total, 1e-3), 1.0);
+}
+)";
+    constexpr const char* BounceDistancesFragment = PIL_BOUNCE_SUM R"(
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    int box, rays = int(u_Work.z);
+    ivec3 slot = GetSlot(pixel / DistanceSize, box);
+    o_Sum = vec4(0.0);
+    if (texelFetch(u_BouncePlaces, pixel / DistanceSize, 0).w == 0.0)
+        return;
+    ivec2 inside = pixel % DistanceSize;
+    float most = 2.6 * u_BounceBoxes[box].w;
+    for (int i = 0; i < NearRows; ++i)
+    {
+        vec4 two = texelFetch(u_Near, ivec2(inside.x + DistanceSize * inside.y, i), 0);
+        if (two.y == 0.0)
+            break;
+        vec2 distances = vec2(texelFetch(u_Rays, ivec2(box * rays + int(two.x), GetRow(slot)), 0).w, texelFetch(u_Rays, ivec2(box * rays + int(two.z), GetRow(slot)), 0).w);
+        distances = min(mix(distances, -0.2 * distances, lessThan(distances, vec2(0.0))), most); // Behind the back of something, nobody should trust it.
+        o_Sum.x += dot(distances, two.yw);
+        o_Sum.y += dot(distances * distances, two.yw);
+    }
+}
+)";
+
+    // Which rays go nearly the same way as each pixel of a small picture of distances, and how much each counts there. It stays the same
+    // for all points and all pictures. A column for each pixel, and two rays in each row: their numbers and their shares
+    constexpr const char* BounceNearFragment = PIL_BOUNCE_SUM R"(
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    vec3 way = GetWay(ivec2(pixel.x % DistanceSize, pixel.x / DistanceSize), DistanceSize);
+    float total = 0.0;
+    int found = 0;
+    o_Sum = vec4(0.0);
+    for (int i = 0; i < int(u_Work.z); ++i)
+    {
+        float weight = dot(way, u_Ways[i].xyz);
+        if (weight < 0.88)
+            continue;
+        weight = pow(weight, 50.0);
+        total += weight;
+        if (found == pixel.y * 2)
+            o_Sum.xy = vec2(float(i), weight);
+        else if (found == pixel.y * 2 + 1)
+            o_Sum.zw = vec2(float(i), weight);
+        ++found;
+    }
+    o_Sum.yw /= max(total, 1e-6);
+}
+)";
+
+    // ========================================================================
+    // How light gets to where it is (see LightXray). All positions in the images are counted from the camera.
+    // ========================================================================
+
+#define PIL_XRAY_FIELDS R"( Xray
+{
+    vec4 u_XrayRays; // How many each lamp sends, how often they bounce, how many lamps send some, and how far apart those of the sun are
+    vec4 u_XrayLook; // The size of the picture in pixels, the time, and how much light the camera takes in
+    vec4 u_XrayEye;  // Where the camera is, and which box of points one sees (below 0 for all)
+    vec4 u_XraySpot; // Where the way to the spot starts, and 1 if there is one
+    vec4 u_XrayWay;  // Its direction, and which of the lamps below the camera looks at
+    uvec4 u_XrayLamps[32]; // Which lamps have a place, the closest first
+};
+const int SunRays = 256, PathEnds = 6; // The first rays are those of the sun. The ends of all parts of a way, with its start
+)"
+
+    // Follows light on its way. Each row is one ray. Each end has two pixels: where it is and how far the light has come (below 0:
+    // there is none), and the light that gets there and 1 if it flies on into the air.
+    constexpr const char* XrayPathsFragment = PIL_BOUNCE_HEAD PIL_BOUNCE_WORK "PIL_UNIFORM_BUFFER(2, 0)" PIL_XRAY_FIELDS R"(
+layout(location = 0) out vec4 o_Part;
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    int number = pixel.y, rays = int(u_XrayRays.x), end = pixel.x / 2;
+    bool isPlace = (pixel.x & 1) == 0;
+    vec3 eye = u_XrayEye.xyz, from, way, light;
+    float far = u_Work.w;
+    uint seed;
+    o_Part = vec4(0.0, 0.0, 0.0, -1.0);
+    if (end > int(u_XrayRays.y) + 1)
+        return;
+    if (number < SunRays)
+    {
+        // They stand in a grid that doesn't move with the camera. Only those count that one can see where they land.
+        light = u_LightColor.rgb;
+        if (dot(light, vec3(1.0)) <= 0.0)
+            return;
+        vec3 sun = u_ToLight.xyz, side = normalize(abs(sun.y) < 0.9 ? cross(sun, vec3(0.0, 1.0, 0.0)) : cross(sun, vec3(1.0, 0.0, 0.0))), up = cross(side, sun);
+        vec3 middle = eye + u_Forward.xyz * (6.0 * u_XrayRays.w);
+        ivec2 cell = ivec2(round(vec2(dot(middle, side), dot(middle, up)) / u_XrayRays.w)) + ivec2(number % 16, number / 16) - 8;
+        seed = uint(cell.x * 7919 + cell.y * 104729);
+        vec2 beside = vec2(cell) + 0.8 * vec2(GetChance(uvec2(seed, 1u)), GetChance(uvec2(seed, 2u)));
+        from = (side * beside.x + up * beside.y) * u_XrayRays.w + sun * (dot(eye, sun) + 100.0);
+        way = -sun;
+        Hit hit;
+        if (!FindHit(from, way, far, hit))
+            return;
+        vec3 toEye = eye - hit.Place;
+        float distance = length(toEye);
+        if (FindThing(hit.Place + hit.Normal * 0.01, 0.0, toEye / distance, distance - 0.05, true) < distance - 0.05)
+            return;
+        from = hit.Place + sun * min(hit.Distance, 30.0);
+    }
+    else
+    {
+        number -= SunRays;
+        int place = number / rays, ray = number % rays;
+        if (place >= int(u_XrayRays.z))
+            return;
+        int lamp = int(u_XrayLamps[place / 4][place % 4]);
+        vec4 where = u_WorkLamps[lamp * 4], color = u_WorkLamps[lamp * 4 + 1], beam = u_WorkLamps[lamp * 4 + 2];
+        light = color.rgb;
+        if (dot(light, vec3(1.0)) <= 0.0)
+            return;
+        // Evenly to all sides, or evenly inside of the beam
+        float scale = length(beam.xyz), edge = scale > 0.0 ? -color.w / scale : -1.0;
+        float height = mix(1.0, edge, (float(ray) + 0.5) / float(rays)), beside = sqrt(max(1.0 - height * height, 0.0)), turn = float(ray) * 2.39996323;
+        vec3 axis = scale > 0.0 ? beam.xyz / scale : vec3(0.0, 1.0, 0.0), side = normalize(abs(axis.y) < 0.9 ? cross(axis, vec3(0.0, 1.0, 0.0)) : cross(axis, vec3(1.0, 0.0, 0.0)));
+        way = axis * height + (side * cos(turn) + cross(axis, side) * sin(turn)) * beside;
+        float start = u_WorkLamps[lamp * 4 + 3].x;
+        from = where.xyz + way * (start < 0.0 ? 0.05 : start);
+        far = inversesqrt(where.w);
+        seed = uint(lamp * 977 + ray);
+    }
+
+    float travelled = 0.0, air = 0.0;
+    for (int part = 1; part <= end; ++part)
+    {
+        if (air > 0.0)
+            return;
+        Hit hit;
+        if (!FindHit(from, way, far, hit))
+        {
+            hit.Distance = part == 1 ? min(far, 30.0) : 2.0;
+            from += way * hit.Distance;
+            travelled += hit.Distance;
+            air = 1.0;
+            continue;
+        }
+        if (part > 1 && hit.IsBehind)
+            return;
+        from = hit.Place + hit.Normal * 0.003;
+        travelled += hit.Distance;
+        far = u_Work.w;
+        if (part == end)
+            break;
+        // What is left takes the colour of the wall with it, and flies on in some direction: more likely away from the wall than along it.
+        light *= hit.Color;
+        float turn = 6.2831853 * GetChance(uvec2(seed, uint(part * 2 + 10))), height = 1.0 - 2.0 * GetChance(uvec2(seed, uint(part * 2 + 11)));
+        way = normalize(hit.Normal * 1.001 + vec3(cos(turn), 0.0, sin(turn)) * sqrt(max(1.0 - height * height, 0.0)) + vec3(0.0, height, 0.0));
+    }
+    o_Part = isPlace ? vec4(from - eye, travelled) : vec4(light, air);
+}
+)";
+
+    // Where one spot gets its light from. Pixel 0: its place, and 1 if there is one. 1: the way it faces. 2: the place of the measuring
+    // point that matters most to it in the pictures of all, its box, and 1 if there is one. 4 to 11: the places of those that it asks,
+    // and how much each counts. 12: the sun, and from 16 on all lamps: how far one can see towards it, and how strong it is, below 0
+    // if something is in the way.
+    constexpr const char* XraySpotFragment = PIL_BOUNCE_HEAD PIL_BOUNCE_WORK "PIL_UNIFORM_BUFFER(2, 0)" PIL_XRAY_FIELDS R"(
+layout(location = 0) out vec4 o_Part;
+
+void main()
+{
+    int number = int(gl_FragCoord.x);
+    vec3 eye = u_XrayEye.xyz, way = u_XrayWay.xyz;
+    o_Part = vec4(0.0);
+    Hit hit;
+    if (u_XraySpot.w == 0.0 || !FindHit(u_XraySpot.xyz, way, u_Work.w, hit))
+        return;
+    vec3 place = hit.Place + hit.Normal * (0.002 + 0.0005 * hit.Distance);
+    if (number == 0)
+        o_Part = vec4(place - eye, 1.0);
+    else if (number == 1)
+        o_Part = vec4(hit.Normal, 0.0);
+    else if (number == 2 || (number >= 4 && number < 12))
+    {
+        int box = 0;
+        for (; box < int(u_BounceInfo.x); ++box)
+        {
+            vec3 inside = place / u_BounceBoxes[box].w - u_BounceBoxes[box].xyz - 0.5, end = vec3(Points) - 2.0 - inside;
+            if (min(min(min(inside.x, end.x), min(inside.y, end.y)), min(inside.z, end.z)) > 0.0)
+                break;
+        }
+        if (box >= int(u_BounceInfo.x))
+            return;
+        vec3 above = GetAbove(box, place, hit.Normal, -way), point, mine = vec3(0.0);
+        ivec2 tile, best = ivec2(0);
+        float most = 0.0, all = 0.0, own = 0.0;
+        for (int i = 0; i < 8; ++i)
+        {
+            float weight = GetWeight(box, i, place, hit.Normal, above, tile, point);
+            all += weight;
+            if (weight > most)
+                most = weight, best = tile;
+            if (number - 4 == i)
+                own = weight, mine = point;
+        }
+        if (all > 0.0)
+            o_Part = number == 2 ? vec4(vec2(best), float(box), 1.0) : vec4(mine - eye, own / all);
+    }
+    else if (number == 12 || number >= 16)
+    {
+        int lamp = number - 16;
+        vec3 direction = u_ToLight.xyz, light = u_LightColor.rgb * max(dot(hit.Normal, direction), 0.0);
+        float distance = u_Work.w, start = 0.0;
+        if (number >= 16)
+        {
+            if (lamp >= int(u_Work.x))
+                return;
+            light = GetLamp(lamp, place, hit.Normal, direction, distance);
+            start = u_WorkLamps[lamp * 4 + 3].x;
+        }
+        float strength = light.r + light.g + light.b, far = distance - max(start, 0.0);
+        if (strength < 1e-4)
+            return;
+        float free = start < 0.0 ? far : FindThing(place, 0.0, direction, far, false);
+        bool arrives = free >= far;
+        o_Part = vec4(place + direction * min(arrives ? distance : free, 40.0) - eye, strength / (strength + 0.05) * (arrives ? 1.0 : -1.0));
+    }
+}
+)";
+
+    // Lines and balls over the finished picture
+#define PIL_XRAY_DRAW "#version 450 core\n" PIL_SCENE_BLOCK PIL_BOUNCE_BOXES "PIL_UNIFORM_BUFFER(1, 0)" PIL_XRAY_FIELDS R"(
+PIL_UNIFORM_BUFFER(1, 1) WorkLamps { vec4 u_WorkLamps[4 * 128]; };
+PIL_UNIFORM_BUFFER(1, 2) Work
+{
+    uvec4 u_Unused;
+    uvec4 u_New[4];
+    vec4 u_Work;
+    vec4 u_Ways[512];
+};
+PIL_TEXTURE(1, 3) sampler2D u_Paths;
+PIL_TEXTURE(1, 4) sampler2D u_Spot;
+PIL_TEXTURE(1, 5) sampler2D u_Rays;
+PIL_TEXTURE(1, 6) sampler2D u_Light;
+PIL_TEXTURE(1, 7) sampler2D u_Places;
+PIL_PUSH_CONSTANTS Turn { vec4 u_Turn; }; // Which lines or balls, how well one sees them, and how much fainter most of them are
+
+// Only the colour of light, as a screen wants it. How bright it is doesn't matter.
+vec3 GetTint(vec3 light)
+{
+    return pow(light / max(max(light.r, max(light.g, light.b)), 1e-6), vec3(1.0 / 2.2));
+}
+)"
+
+    constexpr const char* XrayLinesVertex = PIL_XRAY_DRAW R"(
+layout(location = 0) out vec4 v_Color;
+layout(location = 1) noperspective out float v_Across;
+layout(location = 2) out float v_Along;    // In metres, the way that light goes
+layout(location = 3) flat out vec2 v_Line; // Half of its width in pixels, and 1 if light runs along it, or below 0 for dashes
+
+void main()
+{
+    int corner = PIL_VERTEX_INDEX % 6, line = PIL_VERTEX_INDEX / 6, kind = int(u_Turn.x);
+    vec3 eye = u_XrayEye.xyz, a = vec3(0.0), b = vec3(0.0);
+    vec4 color = vec4(0.0); // Without anything in w, there is no line.
+    vec2 along = vec2(0.0), ends = vec2(1.0); // How well one sees both ends
+    float wide = 1.6, runs = 1.0;
+    if (kind == 0) // Light on its way
+    {
+        int part = line % (PathEnds - 1), row = line / (PathEnds - 1);
+        vec4 from = texelFetch(u_Paths, ivec2(part * 2, row), 0), to = texelFetch(u_Paths, ivec2(part * 2 + 2, row), 0);
+        if (from.w >= 0.0 && to.w >= 0.0)
+        {
+            vec4 light = texelFetch(u_Paths, ivec2(part * 2 + 3, row), 0), first = texelFetch(u_Paths, ivec2(1, row), 0);
+            float left = max(light.r, max(light.g, light.b)) / max(max(first.r, max(first.g, first.b)), 1e-6);
+            a = from.xyz;
+            b = to.xyz;
+            along = vec2(from.w, to.w);
+            color = vec4(GetTint(light.rgb), pow(clamp(left, 0.0, 1.0), 0.45) * (1.0 - u_Turn.z));
+            wide = part == 0 ? 2.0 : 1.6;
+            ends.y = 1.0 - light.w;
+        }
+    }
+    else if (kind == 1) // Where the spot gets its light from
+    {
+        vec4 spot = texelFetch(u_Spot, ivec2(0, 0), 0);
+        vec3 normal = texelFetch(u_Spot, ivec2(1, 0), 0).xyz;
+        if (spot.w > 0.0 && line <= 128)
+        {
+            vec4 lamp = texelFetch(u_Spot, ivec2(line == 128 ? 12 : 16 + line, 0), 0);
+            a = lamp.xyz;
+            b = spot.xyz;
+            along = vec2(0.0, distance(a, b));
+            float strength = abs(lamp.w);
+            if (lamp.w > 0.0)
+                color = vec4(GetTint(line == 128 ? u_LightColor.rgb : u_WorkLamps[line * 4 + 1].rgb), 0.4 + 0.6 * strength);
+            else if (lamp.w < 0.0)
+                color = vec4(1.0, 0.16, 0.1, 0.45 + 0.45 * strength), runs = -1.0;
+            wide = 1.5 + 2.5 * strength;
+        }
+        else if (spot.w > 0.0 && line < 137)
+        {
+            vec4 point = texelFetch(u_Spot, ivec2(line - 129 + 4, 0), 0);
+            a = point.xyz;
+            b = spot.xyz;
+            along = vec2(0.0, distance(a, b));
+            if (point.w > 0.01)
+                color = vec4(0.45, 0.9, 1.0, 0.35 + 0.65 * point.w);
+            wide = 1.0 + 6.0 * point.w;
+        }
+        else if (spot.w > 0.0) // A ring on the surface, and the way that it faces
+        {
+            float size = clamp(length(spot.xyz) * 0.03, 0.03, 0.5);
+            vec3 side = normalize(abs(normal.y) < 0.9 ? cross(normal, vec3(0.0, 1.0, 0.0)) : cross(normal, vec3(1.0, 0.0, 0.0))), up = cross(normal, side);
+            vec2 turn = vec2(line - 137, line - 136) * (6.2831853 / 24.0);
+            bool isRing = line < 161;
+            a = isRing ? spot.xyz + (side * cos(turn.x) + up * sin(turn.x)) * size : spot.xyz;
+            b = isRing ? spot.xyz + (side * cos(turn.y) + up * sin(turn.y)) * size : spot.xyz + normal * size * 2.0;
+            color = vec4(1.0);
+            wide = 2.5;
+            runs = 0.0;
+        }
+    }
+    else if (kind == 2) // What a lamp can reach
+    {
+        int rank = line / 96, side = line % 96, lamp = int(u_XrayLamps[rank / 4][rank % 4]);
+        vec4 where = u_WorkLamps[lamp * 4], light = u_WorkLamps[lamp * 4 + 1], beam = u_WorkLamps[lamp * 4 + 2];
+        if (where.w > 0.0 && dot(light.rgb, vec3(1.0)) > 0.0)
+        {
+            float range = inversesqrt(where.w), scale = length(beam.xyz), turn = float(side % 32) * (6.2831853 / 32.0), next = turn + 6.2831853 / 32.0;
+            vec3 middle = where.xyz - eye, axis = scale > 0.0 ? beam.xyz / scale : side < 32 ? vec3(0.0, 1.0, 0.0) : side < 64 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
+            vec3 right = normalize(abs(axis.y) < 0.9 ? cross(axis, vec3(0.0, 1.0, 0.0)) : cross(axis, vec3(1.0, 0.0, 0.0))), up = cross(axis, right);
+            float height = 0.0, beside = range;
+            color = vec4(mix(GetTint(light.rgb), vec3(1.0), 0.4), (rank == int(u_XrayWay.w) ? 0.75 : 0.2) * (1.0 - u_Turn.z));
+            runs = -1.0; // Long dashes, or it would look like a ray.
+            wide = rank == int(u_XrayWay.w) ? 1.8 : 1.3;
+            if (scale > 0.0)
+            {
+                float edge = clamp(-light.w / scale, -1.0, 1.0);
+                height = range * edge;
+                beside = range * sqrt(1.0 - edge * edge);
+                if (side >= 32 && side < 64)
+                    height *= 0.5, beside *= 0.5;
+            }
+            a = middle + axis * height + (right * cos(turn) + up * sin(turn)) * beside;
+            b = middle + axis * height + (right * cos(next) + up * sin(next)) * beside;
+            if (scale > 0.0 && side >= 64) // The sides of a beam
+            {
+                b = a;
+                a = middle;
+                if (side % 4 != 0)
+                    color.w = 0.0;
+            }
+            along = vec2(0.0, scale > 0.0 && side >= 64 ? round(distance(a, b) * 5.0) : 4.0) / 7.0;
+        }
+    }
+    else // All rays of one measuring point
+    {
+        vec4 info = texelFetch(u_Spot, ivec2(2, 0), 0);
+        int box, rays = int(u_BounceInfo.w);
+        ivec2 tile = ivec2(info.xy);
+        ivec3 slot = GetSlot(tile, box);
+        if (info.w > 0.0 && line < rays)
+        {
+            vec4 ray = texelFetch(u_Rays, ivec2(box * rays + line, GetRow(slot)), 0);
+            float distance = abs(ray.w), light = max(ray.r, max(ray.g, ray.b)) * u_XrayLook.w;
+            bool isSky = distance > 9000.0;
+            b = (vec3(GetPoint(box, slot)) + texelFetch(u_Places, tile, 0).xyz) * u_BounceBoxes[box].w - eye;
+            a = b + u_Ways[line].xyz * (isSky ? 4.0 : distance);
+            along = vec2(0.0, isSky ? 4.0 : distance);
+            ends.x = isSky ? 0.0 : 1.0;
+            color = ray.w < 0.0 ? vec4(0.5, 0.5, 0.5, 0.15) : vec4(GetTint(ray.rgb + 1e-6), 0.12 + 0.88 * sqrt(light / (light + 0.5)));
+            wide = 1.4;
+        }
+    }
+
+    // Two triangles that face the camera, as wide as that many pixels
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    v_Color = color;
+    v_Line = vec2(wide * 0.5, runs);
+    v_Along = v_Across = 0.0;
+    vec2 ahead = vec2(dot(u_Forward.xyz, a), dot(u_Forward.xyz, b));
+    const float near = 0.03;
+    if (color.w <= 0.0 || max(ahead.x, ahead.y) < near)
+        return;
+    vec2 cut = vec2(ahead.x < near ? (near - ahead.x) / (ahead.y - ahead.x) : 0.0, ahead.y < near ? (ahead.x - near) / (ahead.x - ahead.y) : 1.0);
+    vec4 first = u_ViewProjection * vec4(eye + mix(a, b, cut.x), 1.0), last = u_ViewProjection * vec4(eye + mix(a, b, cut.y), 1.0);
+    vec2 size = u_XrayLook.xy * 0.5, way = (last.xy / last.w - first.xy / first.w) * size;
+    way = dot(way, way) > 1e-6 ? normalize(way) : vec2(1.0, 0.0);
+    bool isLast = corner == 1 || corner == 2 || corner == 4;
+    float across = corner == 2 || corner == 4 || corner == 5 ? 1.0 : -1.0, reach = wide * 0.5 + 1.0, t = isLast ? cut.y : cut.x;
+    gl_Position = isLast ? last : first;
+    gl_Position.xy += (vec2(-way.y, way.x) * across * reach) / size * gl_Position.w;
+    gl_Position.z *= 1.002; // A little closer, or it would be half inside the walls where it ends.
+    v_Across = across * reach;
+    v_Along = mix(along.x, along.y, t);
+    v_Color.w *= mix(ends.x, ends.y, t);
+}
+)";
+
+    constexpr const char* XrayLinesFragment = PIL_XRAY_DRAW R"(
+layout(location = 0) in vec4 v_Color;
+layout(location = 1) noperspective in float v_Across;
+layout(location = 2) in float v_Along;
+layout(location = 3) flat in vec2 v_Line;
+
+layout(location = 0) out vec4 o_Color;
+
+void main()
+{
+    vec4 color = v_Color;
+    color.a *= clamp(v_Line.x + 0.5 - abs(v_Across), 0.0, 1.0) * u_Turn.y;
+    if (v_Line.y > 0.0) // Sparks with a tail show which way the light goes.
+    {
+        float spark = exp(-7.0 * fract(u_XrayLook.z * 0.9 - v_Along * 0.45));
+        color.rgb = mix(color.rgb, vec3(1.0), 0.7 * spark);
+        color.a *= 0.4 + 0.6 * spark;
+    }
+    else if (v_Line.y < 0.0)
+        color.a *= step(0.35, fract(v_Along * 7.0));
+    if (color.a < 0.004)
+        discard;
+    o_Color = color;
+}
+)";
+
+    constexpr const char* XrayBallsVertex = PIL_XRAY_DRAW R"(
+layout(location = 0) out vec2 v_Place;
+layout(location = 1) flat out vec4 v_Color;
+layout(location = 2) flat out ivec2 v_Tile;
+
+void main()
+{
+    int corner = PIL_VERTEX_INDEX % 6, number = PIL_VERTEX_INDEX / 6;
+    v_Place = vec2(corner == 1 || corner == 2 || corner == 4 ? 1.0 : -1.0, corner == 2 || corner == 4 || corner == 5 ? 1.0 : -1.0);
+    v_Color = vec4(0.0);
+    v_Tile = ivec2(0);
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vec3 middle;
+    float size, pixels = 2.0;
+    if (int(u_Turn.x) == 0) // Lamps
+    {
+        vec4 where = u_WorkLamps[number * 4], light = u_WorkLamps[number * 4 + 1];
+        if (where.w < 0.0)
+            return;
+        bool isOn = dot(light.rgb, vec3(1.0)) > 0.0;
+        middle = where.xyz;
+        size = clamp(sqrt(u_WorkLamps[number * 4 + 2].w), 0.03, 0.12);
+        v_Color = isOn ? vec4(GetTint(light.rgb), 1.0) : vec4(0.25, 0.25, 0.25, 1.0);
+        pixels = 5.0;
+    }
+    else // Measuring points
+    {
+        int box = number / (Points.x * Points.y * Points.z), row = number % (Points.x * Points.y * Points.z);
+        ivec3 slot = ivec3(row % Points.x, row / Points.x % Points.y, row / (Points.x * Points.y)), point = GetPoint(box, slot);
+        v_Tile = GetTile(box, slot);
+        vec4 info = texelFetch(u_Places, v_Tile, 0);
+        if (info.w == 0.0 || (u_XrayEye.w >= 0.0 && int(u_XrayEye.w) != box))
+            return;
+        middle = (vec3(point) + info.xyz) * u_BounceBoxes[box].w;
+        if (box > 0) // Where there are finer ones, nobody asks these.
+        {
+            vec3 inside = middle / u_BounceBoxes[box - 1].w - u_BounceBoxes[box - 1].xyz - 1.0, end = vec3(Points) - 3.0 - inside;
+            if (min(min(min(inside.x, end.x), min(inside.y, end.y)), min(inside.z, end.z)) > 0.0)
+                return;
+        }
+        size = 0.075 * u_BounceBoxes[box].w;
+    }
+    vec3 right = normalize(vec3(u_ViewProjection[0][0], u_ViewProjection[1][0], u_ViewProjection[2][0]));
+    vec3 up = normalize(vec3(u_ViewProjection[0][1], u_ViewProjection[1][1], u_ViewProjection[2][1]));
+    vec4 at = u_ViewProjection * vec4(middle, 1.0);
+    if (at.w < 0.05)
+        return;
+    // Lamps that are far away stay large enough to be seen.
+    float shown = length((u_ViewProjection * vec4(middle + up * size, 1.0)).xy / at.w - at.xy / at.w) * u_XrayLook.y * 0.5;
+    size *= max(pixels / max(shown, 1e-3), 1.0);
+    gl_Position = u_ViewProjection * vec4(middle + (right * v_Place.x + up * v_Place.y) * size, 1.0);
+}
+)";
+
+    constexpr const char* XrayBallsFragment = PIL_XRAY_DRAW R"(
+layout(location = 0) in vec2 v_Place;
+layout(location = 1) flat in vec4 v_Color;
+layout(location = 2) flat in ivec2 v_Tile;
+
+layout(location = 0) out vec4 o_Color;
+
+void main()
+{
+    float out2 = dot(v_Place, v_Place);
+    if (out2 > 1.0)
+        discard;
+    vec3 color;
+    if (int(u_Turn.x) == 0)
+        color = mix(vec3(1.0), v_Color.rgb, smoothstep(0.1, 0.6, out2)) * v_Color.a;
+    else
+    {
+        vec3 right = normalize(vec3(u_ViewProjection[0][0], u_ViewProjection[1][0], u_ViewProjection[2][0]));
+        vec3 up = normalize(vec3(u_ViewProjection[0][1], u_ViewProjection[1][1], u_ViewProjection[2][1]));
+        vec3 normal = right * v_Place.x + up * v_Place.y - u_Forward.xyz * sqrt(1.0 - out2);
+        vec3 light = textureLod(u_Light, GetTexel(v_Tile, normal, LightSize), 0.0).rgb * u_XrayLook.w;
+        // Its colour is a little stronger than it really is, because that is what one wants to know here.
+        light = max(mix(vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), light, 1.2), 0.0) * 0.6;
+        color = pow(light / (1.0 + max(light.r, max(light.g, light.b))), vec3(1.0 / 2.2));
+    }
+    color *= 1.0 - 0.75 * smoothstep(0.75, 0.95, out2); // A dark edge, so that one sees it in front of everything
+    o_Color = vec4(color, u_Turn.y);
+}
+)";
+
+    constexpr const char* XrayDimFragment = R"(#version 450 core
+PIL_PUSH_CONSTANTS Turn { vec4 u_Turn; };
+
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 0) out vec4 o_Color;
+
+void main() { o_Color = vec4(0.0, 0.0, 0.0, u_Turn.x); }
+)";
+
+    // The average colour of a texture, as light. For things that aren't looked at closely
+    constexpr const char* AverageColorFragment = R"(#version 450 core
+PIL_TEXTURE(0, 0) sampler2D u_Texture;
+
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 0) out vec4 o_Color;
+
+void main()
+{
+    ivec2 size = textureSize(u_Texture, 0);
+    float level = max(log2(float(max(size.x, size.y))) - 4.0, 0.0);
+    vec4 sum = vec4(0.0);
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x)
+        {
+            vec4 color = textureLod(u_Texture, (vec2(x, y) + 0.5) / 16.0, level);
+            color.rgb = mix(color.rgb / 12.92, pow((color.rgb + 0.055) / 1.055, vec3(2.4)), greaterThan(color.rgb, vec3(0.04045)));
+            sum += vec4(color.rgb * color.a, color.a); // Where nothing is, there is no colour either.
+        }
+    o_Color = vec4(sum.rgb / max(sum.a, 1e-3), 1.0);
+}
+)";
 
     // Bends all corners of a mesh, as PIL_MESH_ROWS does for drawing, and writes down where they are. Rays need that.
     constexpr const char* BendMeshCompute = R"(#version 460 core
@@ -1954,6 +3003,15 @@ void main()
 
 #undef PIL_SKY_CONSTANTS
 #undef PIL_FOG
+#undef PIL_BOUNCE_READ
+#undef PIL_XRAY_FIELDS
+#undef PIL_XRAY_DRAW
+#undef PIL_BOUNCE_BOXES
+#undef PIL_BOUNCE_WORK
+#undef PIL_BOUNCE_HEAD
+#undef PIL_BOUNCE_SUM
+#undef PIL_PARTS
+#undef PIL_FIND_THING
 #undef PIL_SCENE_BLOCK
 
     // Puts the image Renderer3D drew into another render pass, depth included.

@@ -35,6 +35,7 @@ namespace {
         data.Emissive = { 0.8f, 0.9f, 1.0f };
         data.EmissiveStrength = 4.0f;
         data.EmissiveTexture = Add("wood_e.png", 4);
+        data.GivesLight = false;
         data.AlphaCutoff = 0.25f;
         data.TexCoordScale = { 2, 3 };
         data.TexCoordOffset = { 0.5f, 0.75f };
@@ -66,6 +67,7 @@ namespace {
         EXPECT_EQ(loaded->Emissive, data.Emissive);
         EXPECT_EQ(loaded->EmissiveStrength, data.EmissiveStrength);
         EXPECT_EQ(loaded->EmissiveTexture, data.EmissiveTexture);
+        EXPECT_EQ(loaded->GivesLight, data.GivesLight);
         EXPECT_EQ(loaded->AlphaCutoff, data.AlphaCutoff);
         EXPECT_EQ(loaded->TexCoordScale, data.TexCoordScale);
         EXPECT_EQ(loaded->TexCoordOffset, data.TexCoordOffset);

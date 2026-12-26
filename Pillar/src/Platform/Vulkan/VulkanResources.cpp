@@ -15,6 +15,7 @@ namespace Pillar::VK {
         {
             case RenderFormat::RGBA8: return VK_FORMAT_R8G8B8A8_UNORM;
             case RenderFormat::RGBA16F: return VK_FORMAT_R16G16B16A16_SFLOAT;
+            case RenderFormat::RG16F: return VK_FORMAT_R16G16_SFLOAT;
             case RenderFormat::R11G11B10F: return VK_FORMAT_B10G11R11_UFLOAT_PACK32;
             case RenderFormat::R32UInt: return VK_FORMAT_R32_UINT;
             case RenderFormat::Depth: return Depths.Depth;

@@ -59,6 +59,9 @@ namespace Pillar {
         glm::vec3 Emissive{ 0.0f }; // Light the surface gives off by itself.
         float EmissiveStrength = 1.0f;
         AssetID EmissiveTexture;
+        // Where light bounces (BounceLight), what glows also lights what is around it. Switch that off if there is a lamp in
+        // the same place that stands for it, or the light would come twice.
+        bool GivesLight = true;
 
         // For skin, wax and leaves: light gets in, spreads, and comes out again nearby. The edge
         // between light and shadow becomes soft and takes on the colour, and light from behind shines

@@ -103,6 +103,7 @@ add_executable(PillarTests
     src/Renderer/AttachmentTests.cpp
     src/Renderer/Renderer3DTests.cpp
     src/Renderer/SceneFinishTests.cpp
+    src/Renderer/BounceLightTests.cpp
     src/Renderer/LampTests.cpp
     src/Renderer/SkinLightTests.cpp
     src/Renderer/PrintEffectTests.cpp
