@@ -64,7 +64,8 @@ namespace Pillar {
         bool HasPlace = true;   // Without a place it is one more sun, which only uses the direction.
         // Any number of lamps can. What it costs depends on Renderer3D::Options::Bulbs.
         bool CastsShadows = false;
-        // Things closer to the lamp than this cast none, such as the housing around it.
+        // Things closer to the lamp than this cast none, such as its glass. With six pictures, things between half of
+        // this and this can cast one. So give it some more than what is around the lamp needs.
         float ShadowStart = 0.1f;
     };
 
@@ -74,7 +75,7 @@ namespace Pillar {
         SixPictures, // It looks in six directions, like out of the six sides of a box.
         TwoBowls,    // It looks up and down, and each picture shows half of everything, bent like in a mirror ball.
         Rays         // No pictures. Every pixel looks along the way to the lamp. Beams do that too then. Needs Vulkan
-                     // and a graphics card that can do it. Cut-out materials cast the shadow of all their triangles.
+                     // and a graphics card that can do it. The holes of the first 16 cut-out textures let light through.
     };
 
     // What is seen wherever there is no mesh. The sun in it is that of SceneLight. It gives no light by itself: that is

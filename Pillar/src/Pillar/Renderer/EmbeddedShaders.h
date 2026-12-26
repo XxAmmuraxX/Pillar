@@ -884,6 +884,11 @@ float FindThing(vec3 from, float near, vec3 direction, float far, bool isAny)
 vec3 g_AcrossX, g_AcrossY;
 float g_Above, g_TooClose;
 
+// Four neighbours share what they find. Each sends its rays in a spiral of its own, a quarter further round than that of the
+// one before. Together that is one even pattern, which is much smoother than four that know nothing of each other.
+vec2 g_FirstPoint;
+float g_Corner;
+
 // Whether nothing is on this way
 bool IsFree(vec3 from, vec3 direction, float far) { return FindThing(from, g_TooClose, direction, far, true) >= far; }
 
@@ -896,6 +901,10 @@ void PrepareRays()
     g_Above = 0.002 + 0.5 * size;
     g_TooClose = 2.5 * size;
     // Where the surface turns away from the camera, the next pixel can be on another side of it.
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    g_Corner = float((pixel.x & 1) + 2 * (pixel.y & 1)) + 0.5;
+    float angle = 6.2831853 * fract(52.9829189 * fract(dot(vec2(pixel >> 1), vec2(0.06711056, 0.00583715)))) + 1.5707963 * g_Corner;
+    g_FirstPoint = vec2(cos(angle), sin(angle));
     g_AcrossX *= min(2.0 * size / max(sizeX, 1e-6), 1.0);
     g_AcrossY *= min(2.0 * size / max(sizeY, 1e-6), 1.0);
 }
@@ -914,20 +923,30 @@ float LampShadow(int lamp, vec3 from, vec3 normal, float lift, float share, inou
     else
     {
         vec3 forward = way / far, right = normalize(cross(forward, abs(forward.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), up = cross(forward, right);
-        float noise = GetNoise(), angle = noise * 6.2831853, step = fract(noise * 7.236068);
-        vec2 turn = vec2(cos(angle), sin(angle));
+        vec2 turn = g_FirstPoint;
         // Each ray starts at another place in the pixel. So even the shadow of a tiny lamp has no steps at its edge.
         int rays = max(int(u_LampShadowInfo.w) / (share > 0.25 ? 1 : 4), 1); // Four neighbours share what they find.
         for (int i = 0; i < rays; ++i)
         {
-            vec2 aside = turn * sqrt((float(i) + step) / float(rays));
+            vec2 aside = turn * sqrt((4.0 * float(i) + g_Corner) / float(4 * rays));
             turn = NextPoint * turn;
             vec3 across = 0.7 * (g_AcrossX * aside.y - g_AcrossY * aside.x);
             vec3 beside = way + (right * aside.x + up * aside.y) * radius - across;
             float length = length(beside);
             light += IsFree(place + across, beside / length, length - start) ? 1.0 : 0.0;
         }
-        light /= float(rays);
+        // If some of them get through, this is where the edge of a shadow is. There it is worth to know more.
+        int more = light > 0.0 && light < float(rays) ? 4 * rays : 0;
+        for (int i = 0; i < more; ++i)
+        {
+            vec2 aside = turn * sqrt((4.0 * float(i) + g_Corner) / float(4 * more));
+            turn = NextPoint * turn;
+            vec3 across = 0.7 * (g_AcrossX * aside.y - g_AcrossY * aside.x);
+            vec3 beside = way + (right * aside.x + up * aside.y) * radius - across;
+            float length = length(beside);
+            light += IsFree(place + across, beside / length, length - start) ? 1.0 : 0.0;
+        }
+        light /= float(rays + more);
         noisy += share;
     }
     return mix(1.0, light, info.z);

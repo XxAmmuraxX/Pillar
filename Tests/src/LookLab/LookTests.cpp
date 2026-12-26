@@ -160,18 +160,18 @@ TEST(LookLabTests, SavedLooksLieOverTheOriginal)
 	std::filesystem::create_directories(folder / "places");
 	const auto file = folder / "places" / "Room.json", saved = Place::GetSavedFile(file);
 	EXPECT_EQ(saved.parent_path(), folder / "saved");
-	std::ofstream(file) << R"({ "title": "Room", "models": [ "One" ], "views": [ { "name": "Door" } ], "look": { "exposure": 2.0 }, "looks": { "Night": {} } })";
+	std::ofstream(file) << R"({ "title": "Room", "models": [ "One" ], "views": [ { "name": "Door" } ], "look": { "exposure": 2.0 }, "looks": { "Night": {}, "Day": {} } })";
 	const nlohmann::json original = Read(file);
 	EXPECT_EQ(Place::Read(file), original) << "Nobody has saved anything.";
 
 	std::filesystem::create_directories(folder / "saved");
-	std::ofstream(saved) << R"({ "title": "Not this", "views": [ { "name": "Door" }, { "name": "Mine" } ], "look": { "exposure": 3.0 }, "looks": {} })";
+	std::ofstream(saved) << R"({ "title": "Not this", "views": [ { "name": "Door" }, { "name": "Mine" } ], "look": { "exposure": 3.0 }, "looks": { "Night": { "exposure": 4.0 }, "Own": {} } })";
 	const nlohmann::json now = Place::Read(file);
 	EXPECT_EQ(now["title"], "Room");
 	EXPECT_EQ(now["models"], original["models"]);
 	EXPECT_EQ(now["views"].size(), 2u);
 	EXPECT_EQ(now["look"]["exposure"], 3.0);
-	EXPECT_TRUE(now["looks"].empty());
+	EXPECT_EQ(now["looks"], nlohmann::json::parse(R"({ "Night": { "exposure": 4.0 }, "Day": {}, "Own": {} })")) << "The place can have got new ones after somebody saved.";
 	EXPECT_EQ(Place::Read(file, false), original);
 
 	std::ofstream(saved) << "This is no JSON";

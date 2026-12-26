@@ -16,6 +16,12 @@ namespace {
 
 	const ImVec4 Different(1.0f, 0.78f, 0.35f, 1.0f), Quiet(0.62f, 0.64f, 0.68f, 1.0f), Wrong(1.0f, 0.42f, 0.36f, 1.0f);
 
+	// Whether this graphics card can do it, with this graphics API
+	bool IsPossible(const LookEntry& entry, int choice)
+	{
+		return std::string(entry.Key) != "shadowWay" || Renderer3D::Supports(static_cast<BulbShadows>(choice));
+	}
+
 	void Explain(const char* text)
 	{
 		if (text && *text && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
@@ -87,6 +93,17 @@ void Lab::DrawPanel()
 		ImGui::Text("%u lamps, %u of them with shadows", m_Drawn.Lamps, m_Drawn.LampShadows);
 		if (m_Drawn.LampMaps > 0)
 			ImGui::Text("%u shadow pictures, %u of them drawn just now", m_Drawn.LampMaps, m_Drawn.LampMapsDrawn);
+		if (m_Drawn.RayThings > 0)
+			ImGui::Text("%u parts for rays, %u triangles sorted just now", m_Drawn.RayThings, m_Drawn.RayTriangles);
+		const bool isVulkan = Renderer::GetAPI() == RendererAPI::Vulkan;
+		ImGui::Text("Drawn with %s", isVulkan ? "Vulkan" : "OpenGL");
+		if (GraphicsDevice::IsBackendBuilt(RendererAPI::Vulkan))
+		{
+			ImGui::SameLine();
+			if (ImGui::Button(isVulkan ? "Try OpenGL" : "Try Vulkan"))
+				StartAgain(isVulkan ? RendererAPI::OpenGL : RendererAPI::Vulkan);
+			Explain("Closes the lab and opens it again, at the same spot with the same settings. Both should look the same. Only Vulkan can send rays.");
+		}
 		if (ImGui::Button("Measure every switch (M)"))
 			MeasureCosts();
 		Explain("Turns each switch off and on for a moment, and writes next to it how long the graphics card needs for it");
@@ -298,6 +315,8 @@ void Lab::DrawEntry(const LookEntry& entry)
 		int& now = m_Now.**choice;
 		const auto cost = m_Costs.find(entry.Key);
 		const auto label = [&](int i) {
+			if (!IsPossible(entry, i))
+				return entry.Choices[i].Label + std::string(" (not here)");
 			char time[32] = "";
 			if (cost != m_Costs.end())
 				std::snprintf(time, sizeof(time), " (%.2f ms)", cost->second[i]);
@@ -312,6 +331,14 @@ void Lab::DrawEntry(const LookEntry& entry)
 				Explain(entry.Choices[i].Hint);
 			}
 			ImGui::EndCombo();
+		}
+		if (!IsPossible(entry, now))
+		{
+			ImGui::PushTextWrapPos();
+			ImGui::TextColored(Wrong, GraphicsDevice::IsBackendBuilt(RendererAPI::Vulkan) && Renderer::GetAPI() != RendererAPI::Vulkan ?
+				"OpenGL can't send rays. You see six flat pictures. The lab can start again with Vulkan: see \"What it costs\"." :
+				"This graphics card can't send rays. You see six flat pictures.");
+			ImGui::PopTextWrapPos();
 		}
 	}
 	else if (const auto* number = std::get_if<float Look::*>(&entry.Value))
@@ -367,6 +394,7 @@ void Lab::DrawLamps()
 			if (lamp.Angle > 0.0f)
 				slide("Soft edge", lamp.Edge, 0.0f, 1.0f, "%.2f", "", false);
 			ImGui::Checkbox("Casts shadows", &lamp.Shadows);
+			slide("Shadows start at", lamp.Start, 0.005f, 1.0f, "%.3f m", "What is closer to the lamp casts none, such as its own glass.", true);
 			slide("Flickers", lamp.Flicker, 0.0f, 1.0f, "%.2f", "", false);
 			ImGui::TreePop();
 		}

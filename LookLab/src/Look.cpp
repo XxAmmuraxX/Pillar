@@ -8,7 +8,7 @@ using nlohmann::json;
 bool LampLook::operator==(const LampLook& other) const
 {
 	return On == other.On && Color == other.Color && Strength == other.Strength && Range == other.Range && Size == other.Size && Angle == other.Angle &&
-	       Edge == other.Edge && Shadows == other.Shadows && Flicker == other.Flicker;
+	       Edge == other.Edge && Shadows == other.Shadows && Start == other.Start && Flicker == other.Flicker;
 }
 
 const std::vector<LookEntry>& GetLookEntries()
@@ -38,6 +38,7 @@ const std::vector<LookEntry>& GetLookEntries()
 		    { "rays", "Rays", "No pictures: every pixel looks along the way to the lamp. Beams do that too then. Only with Vulkan." } } },
 		{ "Shadows", "softShadows", "Softer far from what casts them", "The larger a lamp is, the more. Otherwise all edges are equally sharp.", &L::SoftShadows, 0.0f, 1.0f, "", false, &L::Lamps },
 		{ "Shadows", "keepShadowMaps", "Keep what didn't change", "Pictures in which nothing moves aren't drawn again. This changes nothing that you see, only how fast it is.", &L::KeepShadowMaps, 0.0f, 1.0f, "", false, &L::Lamps },
+		{ "Shadows", "shadowRays", "Rays for each lamp", "Only for rays: how many each pixel sends to each lamp that matters there. More makes soft edges smoother, and takes longer.", &L::ShadowRays, 1.0f, 32.0f, "%.0f", true, &L::Lamps },
 		{ "Shadows", "shadowDetail", "How sharp##lamps", "1 is about one pixel in a shadow picture for each one that you see.", &L::ShadowDetail, 0.125f, 4.0f, "%.2f", true, &L::Lamps },
 
 		{ "Sky", "sky", "Sky", "What is seen where there is nothing", &L::Sky },
@@ -133,6 +134,7 @@ namespace {
 		use("angle", a.Angle, b.Angle);
 		use("edge", a.Edge, b.Edge);
 		use("shadows", a.Shadows, b.Shadows);
+		use("start", a.Start, b.Start);
 		use("flicker", a.Flicker, b.Flicker);
 	}
 

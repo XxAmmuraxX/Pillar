@@ -16,6 +16,9 @@ scripts\Play-LookLab.cmd
 | F8 | Mansion hall | Many small warm lamps, polished stone, a chandelier. In the style of Resident Evil |
 | F9 | Wide plain | Glaring sun, haze, great distances, and room for a giant. In the style of Shadow of the Colossus |
 
+The hallway and the mansion hall also have a look *As before*: how they were when bulbs cast no shadows and hidden lamps stood in
+for what a real lampshade does.
+
 They are our own versions, with our own plans, pictures and signs. Nothing comes from those games.
 [Art/Lab](../Art/Lab/README.md) says how they are made.
 
@@ -32,6 +35,22 @@ The lab always has two complete looks: **before** and **now**. The panel changes
 | F12 | Takes a picture of every view of this place, and keeps the last series. A button in the panel does it for all places |
 | P | Saves the picture, the spot and all settings in `shown/`, so that somebody can see what you mean |
 | M | Turns every switch off and on, and measures what it costs |
+| R | Everything in this place as it came: the look, the views, and nothing that you have put there. A button does it for all places, and another one takes it back |
+
+*Save this look* writes into `saved/`, never into `places/`. So a reset always knows the original.
+
+## Three ways to do the shadows of bulbs
+
+In the panel under *Shadows*, *How a bulb does it*:
+
+| Way | |
+|---|---|
+| Six flat pictures | The lamp looks out of the six sides of a box |
+| Two bent pictures | It looks up and down, and each picture shows half of everything, like a mirror ball |
+| Rays | No pictures. Every pixel looks along the way to the lamp. This needs Vulkan and a graphics card that can do it |
+
+The lab starts with Vulkan if it can, and with OpenGL otherwise. A button under *What it costs* closes it and opens it again with
+the other one. `PILLAR_RENDERER` (`vulkan` or `opengl`) decides if it is set.
 
 ## Moving and trying things
 
@@ -81,6 +100,8 @@ The lab reads `LookLab/do.json` as soon as somebody writes it. Everything in it 
 
 For pictures without anybody watching, set these before starting it: `LAB_PICTURES` (a folder), and if you like `LAB_PLACE`,
 `LAB_VIEW` (counted from 1) and `LAB_DO` (a file like the one above). With `PILLAR_WINDOW=hidden` nobody notices it.
+With `LAB_TIMES=1` instead of `LAB_PICTURES`, it writes how long each view takes, always in 1920 x 1080. `LAB_DO` can then hold a
+list of orders, each with a `name`, to compare them.
 
 ## A new feature of the engine
 

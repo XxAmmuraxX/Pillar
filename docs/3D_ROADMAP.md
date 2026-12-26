@@ -30,7 +30,7 @@ The team chose the best end result over the quickest route for each design quest
 | 15 | Muscles, so that people stumble when hit | Done |
 | 16 | Creatures with necks, arms, eyes and ears, and a demo of them: [The Brood](../TheBrood/README.md) | Done |
 | 17 | The look, part 1: [five places](../LookLab/README.md) for judging the light, with before and after. Sky and fog | Done |
-| 18 | The look, part 2: better light, one feature at a time, judged in those places | Next |
+| 18 | The look, part 2: better light, one feature at a time, judged in those places | Begun: all lamps cast soft shadows |
 
 The [optimisation report](research/reports/Pillar%203D%20rendering%20optimisation.md) explains the numbers and data layouts used below, with the evidence for each.
 
@@ -601,12 +601,31 @@ The lab found two mistakes in the engine before it was finished:
 
 Seen in the places, in the order in which they show most. Each one gets a switch in the lab first, and is only kept if it looks better there.
 
-- [ ] Shadows of lamps that shine all around, and more than four lamps with shadows. The hallway has six.
+- [x] Shadows of all lamps, also of those that shine all around. There were four at most, and only for beams.
+  - [x] One image for all lamps (`ShadowSheet`). Near and bright ones get large maps, far ones small ones.
+  - [x] Three ways for bulbs, to compare them: six flat maps, two bent ones, or rays (`BulbShadows`).
+  - [x] Maps in which nothing has changed are kept. A swinging lamp only draws its own again.
+  - [x] Soft edges that depend on how large the lamp is.
+  - [x] The hidden lamps that stood in for lampshades are gone from the hallway and the mansion hall.
 - [ ] Light that bounces off walls. Now every corner gets the same flat light, so shadows are too dark in the chamber and too even in the hall.
 - [ ] Darker corners and creases, where little light gets in.
 - [ ] Reflections. Mirrors are black, and polished wood and wet asphalt mirror a flat grey.
 - [ ] Beams of light in dusty or foggy air.
 - [ ] Eyes that get used to the dark, and a glow around bright lamps.
+
+| Milliseconds of the graphics card, 1920 x 1080, RTX 4050, Vulkan, Release | None | Six flat | Two bent | Rays |
+|---|---|---|---|---|
+| Mansion hall, 24 lamps, hard edges | 2.8 | 7.6 | 11.2 | 23.6 |
+| The same, soft edges | | 12.1 | 17.6 | 25.5 |
+| Hallway, hard edges | 1.8 | 3.7 | 6.7 | 9.4 |
+| The same, soft edges | | 8.8 | 12.4 | 11.1 |
+| Test chamber, hard edges | 2.8 | 5.8 | 6.1 | 12.1 |
+| The same, soft edges | | 9.3 | 9.5 | 14.3 |
+
+Another program used more than half of the graphics card meanwhile, so only compare these numbers with each other. If every map has
+to be drawn again, six flat ones take 1.0 to 5.2 ms and two bent ones 1.7 to 17.5 ms: bent maps need large triangles cut into small ones.
+
+Six flat maps are the default. They are the fastest, work everywhere, and look the same as rays but for tiny details.
 
 ## Later: better 2D
 
@@ -624,7 +643,7 @@ Ideas for flat games, collected while Box2D was replaced. None is needed for the
 
 A render graph, which is worth revisiting once there are several drawing passes.
 
-Good next steps: shadows from lamps that shine all around. Spots have them by now. Slug text can be added at any time. If bloom is built, use a chain of half-size images.
+Good next steps: Slug text can be added at any time. If bloom is built, use a chain of half-size images.
 
 Skip for now: everything marked Skip in Group C of the report.
 
@@ -715,3 +734,6 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-26 | Light is adjusted without the drawing style. That comes on top afterwards | Dots and ink lines hide mistakes in the light |
 | 2026-12-26 | A new feature of the light is off until it has a switch in the lab | Everything that was saved before still looks as it did |
 | 2026-12-26 | A simpler shape is as wrong as the widest piece that it leaves out, and more if much of the surface is gone | Measured by area, thin things such as grass vanished close to the camera |
+| 2026-12-26 | Bulbs cast shadows with six flat maps. Two bent maps and rays stay as choices | All three were tried in the same places. Bent maps save maps but cost more, and rays are exact but take one and a half to three times as long |
+| 2026-12-26 | A shadow map is only drawn again if something in it has moved | In most places hardly anything does. In the mansion hall about 20 of 113 are left to draw |
+| 2026-12-26 | Where shadows start is a ball around the lamp, and a box of maps must fit inside of it | The corners of a larger box cut holes into lampshades |

@@ -88,9 +88,13 @@ json Place::Read(const std::filesystem::path& file, bool withSaved)
 	};
 	json place = read(file);
 	if (const json saved = withSaved ? read(GetSavedFile(file)) : json(); place.is_object() && saved.is_object())
-		for (const char* part : { "views", "look", "looks" })
+	{
+		for (const char* part : { "views", "look" })
 			if (saved.contains(part))
 				place[part] = saved[part];
+		if (saved.contains("looks") && saved["looks"].is_object()) // The place can have got new ones since then.
+			place["looks"].update(saved["looks"]);
+	}
 	return place;
 }
 
@@ -405,6 +409,7 @@ void Place::Apply(const Look& look, Stage& stage) const
 		lamp.Size = shine.Size;
 		lamp.OuterAngle = glm::radians(std::min(shine.Angle, 85.0f));
 		lamp.InnerAngle = lamp.OuterAngle * (1.0f - std::clamp(shine.Edge, 0.0f, 1.0f));
+		lamp.ShadowStart = shine.Start;
 		lamp.CastsShadows = shine.Shadows && (shine.Angle > 0.0f ? look.BeamShadows : look.BulbShadows);
 		if (one.Mark)
 		{
@@ -433,6 +438,7 @@ void Place::Apply(const Look& look, Stage& stage) const
 	options.SoftLampShadows = look.SoftShadows;
 	options.KeepLampShadows = look.KeepShadowMaps;
 	options.LampShadowDetail = look.ShadowDetail;
+	options.LampShadowRays = static_cast<uint32_t>(std::max(look.ShadowRays, 1.0f) + 0.5f);
 
 	ScreenEffects& effects = stage.Effects;
 	effects.InkLines->SetEnabled(look.InkLines);

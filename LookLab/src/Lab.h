@@ -61,6 +61,7 @@ private:
 	void HandleKeys();
 	void MeasureCosts();
 	void MeasureTimes();
+	void StartAgain(Pillar::RendererAPI api);
 	void Tour(float dt);
 
 	void SaveSession() const;
@@ -156,6 +157,7 @@ private:
 	std::optional<LastReset> m_LastReset;
 	std::filesystem::file_time_type m_OrderTime{}, m_PlaceTime{};
 	float m_NextLook = 0.0f, m_NextSave = 4.0f, m_Leaves = -1.0f;
+	std::string m_NextRenderer; // For the lab that starts when this one leaves. Empty: the same
 	bool m_ShowsPanel = true, m_IsDone = false;
 	Pillar::Renderer3D::Stats m_Drawn;
 	float m_Picture = 16.0f, m_Graphics = 0.0f, m_Processor = 0.0f; // Milliseconds, smooth

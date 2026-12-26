@@ -514,7 +514,23 @@ Pillar::Renderer3D::Composite(commands);
 | `Samples` | 4 | Smooths the edges of meshes. 1 leaves them jagged and is faster |
 | `Shadows` | on | Shadows from the sun, and from lamps with `CastsShadows` |
 | `ShadowMapSize` | 4096 | Pixels on a side of the sun's map, from 256 to 8192. More makes sharper shadows |
-| `LampShadowMapSize` | 2048 | The same for lamps. Each of the four gets a quarter of the picture |
+| `LampShadowMapSize` | 4096 | Pixels on a side of the one image that all lamps share. 4096 takes 64 MB |
+| `LampShadowDetail` | 1 | How large each lamp's maps are, as long as all fit: 1 is about one pixel for each one in the picture |
+| `Bulbs` | `SixPictures` | How lamps that shine all around cast shadows, see below |
+| `SoftLampShadows` | on | Shadows get softer with `SceneLamp::Size` and with the distance to what casts them |
+| `LampShadowRays` | 4 | For `BulbShadows::Rays`: how many rays each pixel sends to a lamp that matters there. Edges of shadows get five times as many |
+| `KeepLampShadows` | on | Draws a map again only when something in it has changed |
+| `LampMapsPerPicture` | 0 | At most so many maps are drawn per picture. The others show for a moment how it was. 0 is all |
+
+A spot looks at the world through one shadow map. A lamp that shines all around needs another way, and there are three. `Renderer3D::Supports` says which ones work here; without support it is six pictures.
+
+| `BulbShadows` | How | Good | Bad |
+|---|---|---|---|
+| `SixPictures` | Six flat maps, like the inside of a box | The fastest where things move. Works everywhere | Six maps per lamp |
+| `TwoBowls` | Two maps, bent like the reflection in a ball | A third of the maps | Large triangles have to be cut into small ones, so drawing a map takes two to three times as long |
+| `Rays` | Every pixel asks whether something lies between it and the lamp. Spots do that too then | Exact, no maps | Only Vulkan on graphics cards with ray tracing. Slower with many lamps, and wide soft edges are a little grainy |
+
+Things closer to a lamp than its `ShadowStart` cast none. With six pictures that part is a box inside of the ball, so what lies between half of `ShadowStart` and `ShadowStart` can still cast one. Up to 16 cut-out textures have holes for rays; what uses more counts as solid.
 
 Add lamps that cast shadows before the meshes. A mesh out of sight is only kept if one of the lamps so far may need its shadow. The order of everything else doesn't matter.
 
@@ -576,6 +592,7 @@ swapchain and dynamic rendering support, a UNORM RGBA8 or BGRA8 surface, a depth
 depth-stencil format, drawing into `R11G11B10F`, and non-uniform indexing of at least 32 sampled textures per stage.
 An unsupported request fails during startup. Set
 `PILLAR_VULKAN_VALIDATION=1` to enable the Khronos validation layer when installed.
+Ray tracing is optional: `GraphicsDevice::SupportsRays()` says whether it is there, and `PILLAR_RAYS=0` turns it off.
 If the SDK was extracted locally, set `VK_LAYER_PATH` to its `Bin` directory first.
 
 ### Choosing the GPU
@@ -893,6 +910,12 @@ cmd->BindDescriptorSet(1, materialSet);
 - `DescriptorWrite::ShadowMap(binding, framebuffer, element)` reads a depth through a
   `sampler2DShadow`, which compares it with a depth you give: 1 where nothing is in front, 0 in full
   shadow. Outside the map, nothing is in front.
+- `DescriptorWrite::Rays(binding, scene)` lets a shader send rays into a `RayScene`, which holds all things that they can
+  hit. The shader declares it as `PIL_RAY_SCENE(0, 7) u_Things;`. Only where `GraphicsDevice::SupportsRays()` says so.
+- `Shader::Create(ShaderText{ vertex, control, evaluation, fragment })` makes a shader that cuts triangles into smaller
+  ones. Its pipeline draws `PrimitiveTopology::Patches`.
+- `CommandList::BeginWork(name)` and `EndWork()` put a name on work between two render passes, so that `FrameStats` shows
+  how long it takes.
 - Each pipeline bind resets the sets and push constants. Bind all nonempty sets and write
   the declared push range before drawing. The range starts at zero, must cover the block,
   and accepts exactly its declared size up to 128 bytes.
@@ -1114,15 +1137,15 @@ auto& lamp = torch.AddComponent<Pillar::LampComponent>();
 lamp.Shape = Pillar::LampShape::Spot;     // Point shines all around
 lamp.Intensity = 8.0f;                    // 1 is as bright at a distance of 1 as a sun of strength 1
 lamp.Range = 15.0f;                       // Nothing farther away is lit
-lamp.CastsShadows = true;                 // Only for spots
+lamp.CastsShadows = true;
 ```
 
 - New cameras are orthographic. A scene without a sun gets light from above, with shadows.
 - The strongest `DirectionalLightComponent` with `CastsShadows` is the sun. Others add light without shadows, which goes through walls. If none casts shadows, the strongest one is the sun.
 - `ShadowDistance` (60) is how far from the camera there are shadows. Shorter makes near ones sharper.
-- Spots cast shadows with `CastsShadows`. Four can do it at a time: the brightest close to the camera. When a fifth one comes near, the weakest shadows fade out before their place goes to it. Point lamps cast none.
-- Things closer to a spot than `ShadowStart` (0.1) cast none, such as the housing of a street lamp or the hand around a torch.
-- `Size` is how large the glowing part of a lamp is. The light falls off with 1 / (distance² + size²), so somebody who walks through an unseen lamp of size 2 isn't burnt white. 0 is a tiny lamp.
+- Any number of lamps can have `CastsShadows`. They share one image: near and bright ones get large shadow maps, and far ones small ones. A spot needs one map, a lamp that shines all around six (see `Renderer3D::GetOptions().Bulbs`).
+- Things closer to a lamp than `ShadowStart` (0.1) cast none, such as its glass or the hand around a torch. A lampshade that should cast one must be farther away than that.
+- `Size` is how large the glowing part of a lamp is. The light falls off with 1 / (distance² + size²), so somebody who walks through an unseen lamp of size 2 isn't burnt white. 0 is a tiny lamp. Shadows of larger ones are softer.
 - Switch a torch off with an `Intensity` of 0 and leave `CastsShadows` on. Scenes with such a lamp use longer shaders, and this way they are ready before somebody switches it on.
 - `MeshRendererComponent::CastsShadows = false` leaves an object out of all shadows. See-through materials cast none.
 - Each part of the picture only pays for the lamps that reach it. 128 can light one picture; if there are more, the farthest go out.

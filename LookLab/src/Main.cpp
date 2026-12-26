@@ -49,7 +49,15 @@ private:
 class LookLab : public Pillar::Application
 {
 public:
-	LookLab() : Application(Pillar::WindowProps("Look lab", 1600, 900)) { PushLayer(new LabRoom()); }
+	explicit LookLab(Pillar::RendererAPI api) : Application(MakeWindow(api)) { PushLayer(new LabRoom()); }
+
+private:
+	static Pillar::WindowProps MakeWindow(Pillar::RendererAPI api)
+	{
+		Pillar::WindowProps window("Look lab", 1600, 900);
+		window.API = api;
+		return window;
+	}
 };
 
 Pillar::Application* Pillar::CreateApplication()
@@ -59,5 +67,18 @@ Pillar::Application* Pillar::CreateApplication()
 		LiveWork::MakeRoomForBuild();
 		Pillar::LiveShaders::WatchEngine(PIL_SHADER_HEADER);
 	}
-	return new LookLab();
+	// Vulkan can show everything that the lab has a switch for, OpenGL all but rays. PILLAR_RENDERER can choose, too.
+	using Pillar::RendererAPI;
+	if (!std::getenv("PILLAR_RENDERER") && Pillar::GraphicsDevice::IsBackendBuilt(RendererAPI::Vulkan))
+	{
+		try
+		{
+			return new LookLab(RendererAPI::Vulkan);
+		}
+		catch (const std::exception& problem)
+		{
+			PIL_WARN("Vulkan doesn't work here, so the lab uses OpenGL: {}", problem.what());
+		}
+	}
+	return new LookLab(Pillar::GraphicsDevice::GetLaunchAPI());
 }

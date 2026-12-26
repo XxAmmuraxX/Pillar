@@ -15,14 +15,27 @@
 		{ "name": "Chandelier", "eye": [ 3.1, 4.6, 4.6 ], "target": [ -0.3, 5.9, 1.4 ], "fieldOfView": 60 }
 	],
 	"look": {
-		"sun": false, "exposure": 1.5, "ambient": 0.075, "ambientColor": [ 1.0, 0.86, 0.70 ],
+		"sun": false, "bulbShadows": true, "softShadows": true, "exposure": 1.5, "ambient": 0.075, "ambientColor": [ 1.0, 0.86, 0.70 ],
 		"groups": {
-			"chandelier": { "color": [ 1.0, 0.76, 0.46 ], "strength": 34, "range": 24, "size": 0.9, "angle": 80, "edge": 0.3, "shadows": true },
-			"chandelier glow": { "color": [ 1.0, 0.74, 0.44 ], "strength": 6, "range": 14, "size": 1.0 },
-			"wall lamp": { "color": [ 1.0, 0.78, 0.52 ], "strength": 1.5, "range": 6.5, "size": 0.2 },
-			"candle": { "color": [ 1.0, 0.74, 0.44 ], "strength": 1.2, "range": 7, "size": 0.2, "flicker": 0.25 },
-			"desk lamp": { "color": [ 1.0, 0.72, 0.42 ], "strength": 1.2, "range": 4, "size": 0.1, "angle": 70, "edge": 0.6, "shadows": true },
+			"chandelier": { "on": false, "color": [ 1.0, 0.76, 0.46 ], "strength": 34, "range": 24, "size": 0.9, "angle": 80, "edge": 0.3, "shadows": true },
+			"chandelier glow": { "color": [ 1.0, 0.74, 0.44 ], "strength": 26, "range": 24, "size": 0.9, "start": 2.2 },
+			"wall lamp": { "color": [ 1.0, 0.78, 0.52 ], "strength": 1.5, "range": 6.5, "size": 0.2, "start": 0.3 },
+			"candle": { "color": [ 1.0, 0.74, 0.44 ], "strength": 1.2, "range": 7, "size": 0.2, "start": 0.12, "flicker": 0.25 },
+			"desk lamp": { "color": [ 1.0, 0.72, 0.42 ], "strength": 1.2, "range": 4, "size": 0.06, "start": 0.07 },
 			"moon": { "color": [ 0.50, 0.66, 1.0 ], "strength": 110, "range": 30, "size": 0.4, "angle": 16, "edge": 0.3, "shadows": true }
+		}
+	},
+	"looks": {
+		"As before": {
+			"sun": false, "exposure": 1.5, "ambient": 0.075, "ambientColor": [ 1.0, 0.86, 0.70 ],
+			"groups": {
+				"chandelier": { "color": [ 1.0, 0.76, 0.46 ], "strength": 34, "range": 24, "size": 0.9, "angle": 80, "edge": 0.3, "shadows": true },
+				"chandelier glow": { "color": [ 1.0, 0.74, 0.44 ], "strength": 6, "range": 14, "size": 1.0 },
+				"wall lamp": { "color": [ 1.0, 0.78, 0.52 ], "strength": 1.5, "range": 6.5, "size": 0.2 },
+				"candle": { "color": [ 1.0, 0.74, 0.44 ], "strength": 1.2, "range": 7, "size": 0.2, "flicker": 0.25 },
+				"desk lamp": { "color": [ 1.0, 0.72, 0.42 ], "strength": 1.2, "range": 4, "size": 0.1, "angle": 70, "edge": 0.6, "shadows": true },
+				"moon": { "color": [ 0.50, 0.66, 1.0 ], "strength": 110, "range": 30, "size": 0.4, "angle": 16, "edge": 0.3, "shadows": true }
+			}
 		}
 	}
 }

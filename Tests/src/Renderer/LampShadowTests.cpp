@@ -1232,6 +1232,43 @@ namespace {
         });
     }
 
+    // Something that is only a little farther away than where shadows start, turned so that its sides are where a map has
+    // its corners. It has no holes there.
+    TEST_P(LampShadowTest, NoLightGetsThroughAHousingCloseToABulb)
+    {
+        ForEachWay([&] {
+            if (!IsAllAround)
+                return;
+            SceneLamp bulb;
+            bulb.Range = 40.0f;
+            bulb.Intensity = 300.0f;
+            bulb.CastsShadows = true;
+            bulb.ShadowStart = 0.2f;
+            const auto material = Rough([] { MaterialData data; data.TwoSided = true; return data; }());
+            const glm::mat4 turn = glm::rotate(glm::rotate(glm::mat4(1.0f), 0.6155f, glm::vec3(1, 0, 0)), 0.7854f, glm::vec3(0, 0, 1));
+            for (const float size : { 0.0f, 0.1f })
+                for (const glm::vec3& ahead : { glm::vec3(1, 0.1f, 0), glm::vec3(-1, 0.1f, 0), glm::vec3(0.1f, 1, 0), glm::vec3(0.1f, -1, 0) })
+                {
+                    bulb.Size = size;
+                    Lamps = { bulb };
+                    const glm::vec3 eye = -ahead * 6.0f;
+                    const auto draw = [&](bool hasHousing) {
+                        Draw({ glm::lookAt(eye, eye + ahead, glm::vec3(0, 1, 0)), PerspectiveProjection(glm::radians(100.0f), 1.0f, 0.1f) }, [&] {
+                            Renderer3D::DrawMesh(*Cube, 0, *material, glm::scale(glm::mat4(1.0f), glm::vec3(16.0f)));
+                            if (hasHousing)
+                                Renderer3D::DrawMesh(*Cube, 0, *material, glm::scale(turn, glm::vec3(0.44f)));
+                        });
+                        int brightest = 0;
+                        for (const Color& color : GetAll())
+                            brightest = std::max<int>(brightest, color[0]);
+                        return brightest;
+                    };
+                    EXPECT_GT(draw(false), 200);
+                    EXPECT_LE(draw(true), 2) << "looking to " << ahead.x << ", " << ahead.y << ", " << ahead.z << ", size " << size;
+                }
+        });
+    }
+
     // The same place with each of them: only edges may differ. A long wall right next to a bulb is what bent maps find hard,
     // and a cloth full of holes what rays do.
     TEST_P(LampShadowTest, AllWaysShowTheSame)
@@ -1326,6 +1363,7 @@ namespace {
     {
         ForEachWay([&] {
             Renderer3D::GetOptions().LampShadowDetail = 8.0f; // As in a picture that is 1000 pixels high
+            Renderer3D::GetOptions().LampShadowRays = 16;     // This is about how wide edges are, not how grainy.
             Lamps = { SpotAt({ 0, 0, 6 }, { 0, 0, 0 }, 40.0f, 25.0f) };
             // How wide the strip is in which the light of the lamp is partly hidden, on the ground behind an edge that is so high
             const auto measure = [&](float size, float height) {
@@ -1338,7 +1376,7 @@ namespace {
                     for (int x = 0; x < ToPixel(-0.01f); ++x)
                     {
                         const int now = Picture->At<Color>(x, y)[0];
-                        between += now < full * 0.97f && now > full * 0.03f;
+                        between += now < full * 0.985f && now > full * 0.03f;
                     }
                 return between / 64.0f * 2.0f / kPixels;
             };

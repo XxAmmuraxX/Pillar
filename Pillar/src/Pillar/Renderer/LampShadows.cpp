@@ -108,6 +108,10 @@ namespace Pillar {
         {
             item.Is = Box;
             item.Count = 6;
+            // Each map begins at a flat side of a box. This one fits into the ball in which nothing casts shadows, with
+            // the edges where the maps overlap. A larger one would also cut holes into what is a little farther away,
+            // such as a lampshade.
+            item.Start *= 0.5f;
             item.Owner = MakeOwner(Box, p.x, p.y, p.z, item.Start);
         }
         item.SetMapSize(SmallestMap);

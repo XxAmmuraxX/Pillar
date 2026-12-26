@@ -226,13 +226,13 @@ namespace PillarEditor {
                 if (ImGui::DragFloat("##InnerAngle", &inner, 0.5f, 0.0f, 179.0f, "%.0f degrees", ImGuiSliderFlags_AlwaysClamp))
                     lamp.InnerAngle = glm::radians(inner * 0.5f);
                 lamp.InnerAngle = std::min(lamp.InnerAngle, lamp.OuterAngle);
-                Label("Shadows", "Four spotlights can cast shadows at a time: the brightest close to the camera.");
-                ImGui::Checkbox("##CastsShadows", &lamp.CastsShadows);
-                if (lamp.CastsShadows)
-                {
-                    Label("Start", "Things closer to the lamp than this cast none, such as its housing or the hand that holds it.");
-                    ImGui::DragFloat("##ShadowStart", &lamp.ShadowStart, 0.01f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-                }
+            }
+            Label("Shadows", "Things keep its light from what is behind them. A spotlight costs less than a lamp that shines in every direction.");
+            ImGui::Checkbox("##CastsShadows", &lamp.CastsShadows);
+            if (lamp.CastsShadows)
+            {
+                Label("Start", "Things closer to the lamp than this cast none, such as its glass or the hand that holds it.");
+                ImGui::DragFloat("##ShadowStart", &lamp.ShadowStart, 0.01f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             }
             ImGui::TreePop();
         }

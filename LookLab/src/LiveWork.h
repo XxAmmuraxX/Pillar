@@ -28,6 +28,7 @@ public:
 
 	bool HasNewProgram() const { return m_HasNewProgram; } // It is finished, and can be started.
 	bool StartNewProgram() const;                          // Close this one then.
+	static void SetForNextProgram(const char* variable, const std::string& value); // In its environment
 	// In the new one, when its first picture is ready: shows the window where the one before was. Whoever has something
 	// else in front of it keeps that in front.
 	static void ShowWindowAgain();

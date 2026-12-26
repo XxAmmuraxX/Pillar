@@ -16,7 +16,7 @@
 ## Features
 
 - **Rendering System** - OpenGL and optional Vulkan 1.3 backends with batched sprites, lighting and post-processing
-- **3D** - Meshes, materials, cameras and sprites in one scene. A sun with shadows, lamps and smooth edges, with culling, instancing and detail levels
+- **3D** - Meshes, materials, cameras and sprites in one scene. A sun and lamps with soft shadows and smooth edges, with culling, instancing and detail levels
 - **Editor** - 2D and 3D scenes, undo, prefabs, and import of glTF models from Blender and other programs
 - **Audio System** - OpenAL-Soft backend with 2D/3D spatial audio, WAV loading, and volume/pitch controls
 - **Entity Component System** - EnTT-based ECS with scene management and component architecture
@@ -214,6 +214,7 @@ Remove-Item Env:PILLAR_RENDERER
 
 The launch override applies to default-constructed applications in that shell.
 Both backends use the fastest GPU. Set `$env:PILLAR_GPU = "integrated"` to use the power-saving one instead.
+With Vulkan, graphics cards that can trace rays can also use those for the shadows of lamps. `$env:PILLAR_RAYS = "0"` turns that off.
 See the [renderer API](docs/API_REFERENCE.md#vulkan-backend) for device requirements,
 validation, and per-window selection. The [rendering guide](Pillar/docs/Rendering_System_Guide.md#how-vulkan-frames-overlap)
 explains how Pillar uploads textures and keeps two Vulkan frames in flight.

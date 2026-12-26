@@ -438,6 +438,8 @@ void Lab::Update(float dt)
 	if (m_Leaves > 0.0f && (m_Leaves -= dt) <= 0.0f)
 	{
 		SaveSession();
+		if (!m_NextRenderer.empty())
+			LiveWork::SetForNextProgram("PILLAR_RENDERER", m_NextRenderer);
 		if (m_Live->StartNewProgram())
 			m_IsDone = true;
 		else
@@ -733,6 +735,14 @@ bool Lab::LoadSession(const json& session)
 	m_You.FieldOfView = session.value("fieldOfView", 60.0f);
 	m_You.SetFlying(session.value("flies", true));
 	return true;
+}
+
+void Lab::StartAgain(RendererAPI api)
+{
+	const bool isVulkan = api == RendererAPI::Vulkan;
+	m_NextRenderer = isVulkan ? "vulkan" : "opengl";
+	Say(isVulkan ? "The lab starts again with Vulkan, at the same spot." : "The lab starts again with OpenGL, at the same spot.");
+	m_Leaves = 0.5f;
 }
 
 // Draws with and without each switch in turn, and compares how long the graphics card needs. The first call starts it.

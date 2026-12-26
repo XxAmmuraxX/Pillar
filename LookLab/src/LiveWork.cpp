@@ -187,6 +187,13 @@ bool LiveWork::StartNewProgram() const
 #endif
 }
 
+void LiveWork::SetForNextProgram(const char* variable, const std::string& value)
+{
+#ifdef _WIN32
+	SetEnvironmentVariableA(variable, value.c_str());
+#endif
+}
+
 void LiveWork::ShowWindowAgain()
 {
 #ifdef _WIN32

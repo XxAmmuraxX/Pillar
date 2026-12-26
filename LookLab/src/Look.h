@@ -19,6 +19,7 @@ struct LampLook
 	float Angle = 0.0f;    // From the middle of the beam to its edge, in degrees. 0 shines all around.
 	float Edge = 0.5f;     // How soft that edge is, from 0 to 1
 	bool Shadows = true;   // As far as the look has any (see Look::BeamShadows)
+	float Start = 0.1f;    // What is closer to it casts none, such as its own glass. In metres
 	float Flicker = 0.0f;  // 0 is steady, 1 is a lamp that is about to die.
 
 	bool operator==(const LampLook& other) const;
@@ -50,6 +51,7 @@ struct Look
 	bool SoftShadows = false;
 	bool KeepShadowMaps = true;
 	float ShadowDetail = 1.0f;
+	float ShadowRays = 4.0f;   // For each lamp, if ShadowWay says that there are any
 
 	// The sky
 	bool Sky = false;

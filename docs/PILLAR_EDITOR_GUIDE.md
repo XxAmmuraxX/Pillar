@@ -423,8 +423,10 @@ Light for 3D meshes that shines from one place, like a light bulb or a torch.
 - **Colour**, **Strength** - 1 is as bright as the sun at a distance of 1. Twice as far away is a quarter of that
 - **Range** - Nothing farther away is lit. The viewport shows it while the lamp is selected. A small range is faster
 - **Beam angle**, **Bright middle** - Spotlight only: how wide the beam is, and the part of it with the full strength
+- **Size** - How large the glowing part is. The larger, the softer its shadows
+- **Shadows**, **Start** - Whether things keep its light from what is behind them, and how far from the lamp that begins. A spotlight costs less than a lamp that shines in every direction
 
-Up to 128 lamps can light one picture. If there are more, the nearest are used. Lamps cast no shadows.
+Up to 128 lamps can light one picture. If there are more, the nearest are used.
 
 ### Camera Component
 
