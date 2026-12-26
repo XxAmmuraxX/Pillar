@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Runner.mesh",
+    "hash": "fe26534a0fc4367d"
+  },
+  "formatVersion": 1,
+  "id": "2335bd85231f8145",
+  "type": "mesh"
+}

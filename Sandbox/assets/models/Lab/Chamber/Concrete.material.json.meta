@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Concrete.material.json",
+    "hash": "d46567c5c00541e7"
+  },
+  "formatVersion": 1,
+  "id": "cc43e0948582c699",
+  "type": "material"
+}

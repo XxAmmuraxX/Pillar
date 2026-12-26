@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "dark_wood_Normal.jpg (normal map)",
+    "hash": "addb1ac5f6c97dcf"
+  },
+  "formatVersion": 1,
+  "id": "ac941e2a99149c30",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "shading": "lit",
+  "surface": "seeThrough",
+  "twoSided": false,
+  "baseColor": [
+    0.36000001430511475,
+    0.3700000047683716,
+    0.20000000298023224,
+    0.550000011920929
+  ],
+  "baseColorTexture": "c0a6dc706de0fb14",
+  "baseColorTexturePath": "models/Lab/Plain/patches_Color.png",
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "metallicRoughnessTexture": "0000000000000000",
+  "metallicRoughnessTexturePath": "",
+  "occlusionStrength": 0.0,
+  "normalTexture": "0000000000000000",
+  "normalTexturePath": "",
+  "normalStrength": 1.0,
+  "detailNormalTexture": "0000000000000000",
+  "detailNormalTexturePath": "",
+  "detailScale": 16.0,
+  "detailStrength": 1.0,
+  "emissive": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "emissiveStrength": 1.0,
+  "emissiveTexture": "0000000000000000",
+  "emissiveTexturePath": "",
+  "translucency": 0.0,
+  "translucencyColor": [
+    1.0,
+    0.4000000059604645,
+    0.25
+  ],
+  "translucencyDepth": 0.019999999552965164,
+  "thinness": 0.0,
+  "alphaCutoff": 0.5,
+  "glassy": 0.0,
+  "solidDepth": false,
+  "texCoordScale": [
+    1.0,
+    1.0
+  ],
+  "texCoordOffset": [
+    0.0,
+    0.0
+  ]
+}

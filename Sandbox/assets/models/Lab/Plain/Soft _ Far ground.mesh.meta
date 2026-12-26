@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Soft | Far ground.mesh",
+    "hash": "5b7bc5d2c980d141"
+  },
+  "formatVersion": 1,
+  "id": "719dab0d3bfeaa31",
+  "type": "mesh"
+}

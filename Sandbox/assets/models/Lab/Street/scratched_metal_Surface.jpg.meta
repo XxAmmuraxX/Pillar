@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "scratched_metal_Surface.jpg (data)",
+    "hash": "c51467bb57edcbb8"
+  },
+  "formatVersion": 1,
+  "id": "300b5d895e4549ae",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

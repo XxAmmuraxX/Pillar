@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "carpet_Color.jpg",
+    "hash": "40f32606dd0cd74f"
+  },
+  "formatVersion": 1,
+  "id": "794cb3cf86d14a68",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

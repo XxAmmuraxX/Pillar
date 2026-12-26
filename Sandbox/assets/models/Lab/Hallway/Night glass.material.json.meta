@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Night glass.material.json",
+    "hash": "0a8caf77102c738a"
+  },
+  "formatVersion": 1,
+  "id": "ae9de4f4e4dc4532",
+  "type": "material"
+}

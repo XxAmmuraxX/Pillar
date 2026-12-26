@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "White panel.material.json",
+    "hash": "ea4e1c572e95fad5"
+  },
+  "formatVersion": 1,
+  "id": "32eefa2dd1ff8b2b",
+  "type": "material"
+}

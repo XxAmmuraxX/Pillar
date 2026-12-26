@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Pole wood.material.json",
+    "hash": "e3721ae5a8ea5610"
+  },
+  "formatVersion": 1,
+  "id": "35250d689b3c78cf",
+  "type": "material"
+}

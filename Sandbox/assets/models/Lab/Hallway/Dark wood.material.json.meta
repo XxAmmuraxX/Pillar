@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Dark wood.material.json",
+    "hash": "be23c34f6d3a227e"
+  },
+  "formatVersion": 1,
+  "id": "0d57dd16840a35d9",
+  "type": "material"
+}

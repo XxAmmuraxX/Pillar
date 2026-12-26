@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Brown bricks.material.json",
+    "hash": "c1cc09ac155b8fcd"
+  },
+  "formatVersion": 1,
+  "id": "8d98625f01678f77",
+  "type": "material"
+}

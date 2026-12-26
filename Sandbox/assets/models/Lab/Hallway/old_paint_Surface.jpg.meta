@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "old_paint_Surface.jpg (data)",
+    "hash": "5ee775405efd527c"
+  },
+  "formatVersion": 1,
+  "id": "0a6d77b6eb13613c",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

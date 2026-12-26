@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Black metal.material.json",
+    "hash": "2504ac2fcb0a4980"
+  },
+  "formatVersion": 1,
+  "id": "62b460be37ad68ab",
+  "type": "material"
+}

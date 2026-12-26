@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "tiles_Normal.jpg (normal map)",
+    "hash": "932905dcc5b9f4d0"
+  },
+  "formatVersion": 1,
+  "id": "afd1ecbcbe40938a",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

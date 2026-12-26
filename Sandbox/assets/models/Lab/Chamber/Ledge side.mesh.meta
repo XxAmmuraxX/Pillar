@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Ledge side.mesh",
+    "hash": "31ee626dd481f127"
+  },
+  "formatVersion": 1,
+  "id": "fe2493f96602537f",
+  "type": "mesh"
+}

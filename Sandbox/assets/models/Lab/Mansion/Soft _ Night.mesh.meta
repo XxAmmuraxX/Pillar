@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Soft | Night.mesh",
+    "hash": "0f6fd3c9f265ca41"
+  },
+  "formatVersion": 1,
+  "id": "7dd66e552cce99d9",
+  "type": "mesh"
+}

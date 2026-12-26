@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Far stone.material.json",
+    "hash": "183bd6f97a669018"
+  },
+  "formatVersion": 1,
+  "id": "49d8e28723879811",
+  "type": "material"
+}

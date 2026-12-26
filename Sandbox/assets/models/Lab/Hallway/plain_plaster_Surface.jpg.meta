@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "plain_plaster_Surface.jpg (data)",
+    "hash": "6e6a57b52afeab61"
+  },
+  "formatVersion": 1,
+  "id": "18bb873bfaa2f747",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

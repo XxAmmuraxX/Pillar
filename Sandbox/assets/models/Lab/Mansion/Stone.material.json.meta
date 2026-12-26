@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Stone.material.json",
+    "hash": "0ff8a2dbcc1ea94b"
+  },
+  "formatVersion": 1,
+  "id": "f75c0b20308ddf75",
+  "type": "material"
+}

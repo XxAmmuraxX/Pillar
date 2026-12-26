@@ -1,0 +1,45 @@
+{
+	"order": 3,
+	"title": "Foggy street",
+	"about": "An empty street that ends in fog. For the air, for flat daylight, and at night for a torch.",
+	"models": [ "Lab/Street", "Matriarch-Street" ],
+	"without": [ "East", "West", "Far bank", "Horizon", "Road | Puddles", "Sidewalk", "Utility |", "Vegetation" ],
+	"paint": {
+		"Dusk paint": { "color": [ 0.045, 0.075, 0.065 ], "roughness": 0.22 },
+		"Cobalt reflections": { "color": [ 0.055, 0.090, 0.080 ], "roughness": 0.20 },
+		"Sunlit trim": { "color": [ 0.62, 0.62, 0.60 ], "roughness": 0.22, "metallic": 1.0 },
+		"Brushed steel": { "color": [ 0.62, 0.62, 0.60 ], "roughness": 0.30, "metallic": 1.0 },
+		"Rubber & recesses": { "color": [ 0.03, 0.03, 0.03 ], "roughness": 0.8 },
+		"Amber markers": { "color": [ 0.55, 0.22, 0.03 ], "roughness": 0.25, "glow": 0.0 }
+	},
+	"swings": { "traffic light": { "angle": 2.5, "seconds": 2.6 } },
+	"glows": { "Lamp head": "street lamp", "Warning lamp": "warning" },
+	"views": [
+		{ "name": "Down the street", "eye": [ 0.6, 1.7, 14.0 ], "target": [ -0.2, 2.2, -10.0 ], "fieldOfView": 62 },
+		{ "name": "Shops", "eye": [ 2.6, 1.7, -2.0 ], "target": [ -6.5, 2.4, -10.5 ], "fieldOfView": 64 },
+		{ "name": "Crossing", "eye": [ -5.4, 1.75, -15.4 ], "target": [ 3.5, 3.0, -30.0 ], "fieldOfView": 66 },
+		{ "name": "The end", "eye": [ -1.6, 2.1, -50.2 ], "target": [ 0.4, -0.2, -59.0 ], "fieldOfView": 62 },
+		{ "name": "Road", "eye": [ 1.2, 0.55, 5.6 ], "target": [ 0.2, 0.0, 0.5 ], "fieldOfView": 58 },
+		{ "name": "Above", "eye": [ 13.0, 17.0, 27.0 ], "target": [ -2.0, 0.0, -10.0 ], "fieldOfView": 62 }
+	],
+	"look": {
+		"sun": true, "sunStrength": 0.35, "sunColor": [ 0.92, 0.95, 1.0 ], "sunHeight": 55, "sunTurn": 150, "ambient": 0.75, "ambientColor": [ 0.90, 0.94, 1.0 ],
+		"sky": true, "fog": true, "fogColor": [ 0.72, 0.725, 0.71 ], "fogDensity": 0.042, "fogStrength": 0.92,
+		"groups": {
+			"street lamp": { "on": false, "color": [ 1.0, 0.72, 0.40 ], "strength": 22, "range": 16, "size": 0.2, "angle": 66, "edge": 0.6, "shadows": true },
+			"warning": { "color": [ 1.0, 0.46, 0.08 ], "strength": 0.8, "range": 6, "size": 0.15, "flicker": 0.8 }
+		}
+	},
+	"looks": {
+		"Night": {
+			"exposure": 1.6,
+			"sun": true, "sunStrength": 0.05, "sunColor": [ 0.60, 0.72, 1.0 ], "sunHeight": 50, "sunTurn": 150, "ambient": 0.045, "ambientColor": [ 0.62, 0.74, 1.0 ],
+			"sky": true, "fog": true, "fogColor": [ 0.60, 0.68, 0.80 ], "fogDensity": 0.05, "fogStrength": 0.035,
+			"groups": {
+				"street lamp": { "on": true, "color": [ 1.0, 0.72, 0.40 ], "strength": 22, "range": 16, "size": 0.2, "angle": 66, "edge": 0.6, "shadows": true },
+				"warning": { "color": [ 1.0, 0.46, 0.08 ], "strength": 1.2, "range": 7, "size": 0.15, "flicker": 0.8 },
+				"torch": { "on": true }
+			}
+		}
+	}
+}

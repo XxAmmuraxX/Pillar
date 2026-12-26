@@ -1,0 +1,427 @@
+// The lab's panel: everything that can be clicked and pulled
+
+#include "Lab.h"
+
+#include "Pillar.h"
+
+#include <imgui.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+using namespace Pillar;
+
+namespace {
+
+	const ImVec4 Different(1.0f, 0.78f, 0.35f, 1.0f), Quiet(0.62f, 0.64f, 0.68f, 1.0f), Wrong(1.0f, 0.42f, 0.36f, 1.0f);
+
+	void Explain(const char* text)
+	{
+		if (text && *text && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+			ImGui::SetTooltip("%s", text);
+	}
+
+	bool Pick(const char* name, bool isOn)
+	{
+		if (isOn)
+			ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+		const bool isPressed = ImGui::Button(name);
+		if (isOn)
+			ImGui::PopStyleColor();
+		return isPressed;
+	}
+
+	// Goes on in the same line if the next button still fits.
+	void NextButton(const char* name)
+	{
+		const float needs = ImGui::CalcTextSize(name).x + ImGui::GetStyle().FramePadding.x * 2.0f + ImGui::GetStyle().ItemSpacing.x;
+		if (ImGui::GetItemRectMax().x + needs < ImGui::GetWindowPos().x + ImGui::GetContentRegionMax().x)
+			ImGui::SameLine();
+	}
+
+}
+
+void Lab::DrawPanel()
+{
+	DrawLabels();
+	DrawNews();
+	if (!m_ShowsPanel)
+		return;
+	const ImGuiViewport* window = ImGui::GetMainViewport();
+	ImGui::SetNextWindowPos({ window->Pos.x + 14.0f, window->Pos.y + 14.0f }, ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowSize({ 390.0f, window->Size.y - 28.0f }, ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowBgAlpha(0.86f);
+	if (ImGui::Begin("Look lab (H hides this)"))
+	{
+		DrawPlaces();
+		DrawComparison();
+		const char* section = "";
+		bool isOpen = false;
+		for (const LookEntry& entry : GetLookEntries())
+		{
+			if (std::string(section) != entry.Section)
+			{
+				section = entry.Section;
+				const bool isDifferent = std::any_of(GetLookEntries().begin(), GetLookEntries().end(), [&](const LookEntry& other) { return std::string(other.Section) == section && IsDifferent(other, m_Now, m_Before); }) ||
+				                         (std::string(section) == "Lamps" && m_Now.LampGroups != m_Before.LampGroups);
+				if (isDifferent)
+					ImGui::PushStyleColor(ImGuiCol_Text, Different);
+				const bool startsOpen = std::string(section) == "Eye" || std::string(section) == "Lamps" || std::string(section) == "Sun and sky light";
+				isOpen = ImGui::CollapsingHeader(section, startsOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0);
+				if (isDifferent)
+					ImGui::PopStyleColor();
+			}
+			if (!isOpen)
+				continue;
+			DrawEntry(entry);
+			if (std::string(entry.Key) == "lampStrength")
+				DrawLamps();
+		}
+		DrawThings();
+
+		ImGui::SeparatorText("What it costs");
+		ImGui::Text("%.0f pictures per second", 1000.0f / std::max(m_Picture, 0.1f));
+		ImGui::Text("Graphics card %.2f ms, processor %.2f ms", m_Graphics, m_Processor);
+		ImGui::Text("%u parts, %u draw calls", m_Drawn.Meshes, m_Drawn.DrawCalls + m_Drawn.ShadowDrawCalls);
+		ImGui::Text("%u lamps, %u of them with shadows", m_Drawn.Lamps, m_Drawn.LampShadows);
+		if (ImGui::Button("Measure every switch (M)"))
+			MeasureCosts();
+		Explain("Turns each switch off and on for a moment, and writes next to it how long the graphics card needs for it");
+		ImGui::SeparatorText("Keys");
+		ImGui::TextColored(Quiet, "W A S D Q E: move,  Shift: quickly,  Ctrl: slowly\nRight mouse button: look around.  Tab: the mouse looks around until Tab\nF: walk or fly.  T: torch.  1 to 9: views.  F5 to F9: places\n"
+		                          "B: before or now.  V: both.  N: before becomes like now\nEnter: put the last thing here again.  G: move it.  X: away with it\nZ: time stands still.  P: show me.  F12: take all pictures\nEsc: leave");
+	}
+	ImGui::End();
+}
+
+void Lab::DrawPlaces()
+{
+	for (size_t i = 0; i < m_Files.size(); ++i)
+	{
+		if (i > 0)
+			NextButton(m_Titles[i].c_str());
+		if (Pick(m_Titles[i].c_str(), i == m_Number) && i != m_Number)
+		{
+			Enter(i);
+			return;
+		}
+	}
+	if (!m_Place->About.empty())
+	{
+		ImGui::PushTextWrapPos();
+		ImGui::TextColored(Quiet, "%s", m_Place->About.c_str());
+		ImGui::PopTextWrapPos();
+	}
+	if (!m_Place->GetProblem().empty())
+	{
+		ImGui::PushTextWrapPos();
+		ImGui::TextColored(Wrong, "%s", m_Place->GetProblem().c_str());
+		ImGui::PopTextWrapPos();
+	}
+	for (size_t i = 0; i < m_Place->Views.size(); ++i)
+	{
+		const std::string name = std::to_string(i + 1) + " " + m_Place->Views[i].Name;
+		if (i > 0)
+			NextButton(name.c_str());
+		if (Pick(name.c_str(), i == m_View))
+			GoTo(i);
+	}
+	NextButton("+ this one");
+	if (ImGui::Button("+ this one"))
+	{
+		m_Place->Views.push_back({ "View " + std::to_string(m_Place->Views.size() + 1), m_You.GetEye(), m_You.GetEye() + m_You.GetAhead() * 3.0f, m_You.FieldOfView });
+		m_View = m_Place->Views.size() - 1;
+		m_Place->Save();
+		m_PlaceTime = std::filesystem::last_write_time(m_Files[m_Number]);
+		Say("This view is saved");
+	}
+	Explain("Keeps where you are as one more view of this place");
+	NextButton("Tour");
+	if (ImGui::Button("Tour"))
+		m_Tour = 0.0f, m_TourPace = 0.25f;
+	Explain("Flies through all views. Esc stops it.");
+	bool walks = !m_You.IsFlying();
+	if (ImGui::Checkbox("Walk (F)", &walks))
+		m_You.SetFlying(!walks);
+	ImGui::SameLine();
+	ImGui::Checkbox("Time stands still (Z)", &m_IsStill);
+	ImGui::SetNextItemWidth(150.0f);
+	ImGui::SliderFloat("Zoom", &m_You.FieldOfView, 100.0f, 15.0f, "%.0f degrees");
+	if (m_You.IsFlying())
+	{
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(80.0f);
+		ImGui::SliderFloat("Pace", &m_You.Pace, 0.2f, 20.0f, "%.1f", ImGuiSliderFlags_Logarithmic);
+	}
+}
+
+void Lab::DrawComparison()
+{
+	ImGui::SeparatorText("Compare");
+	const auto choice = [&](const char* name, Shows shows, const char* hint) {
+		if (Pick(name, m_Shows == shows))
+			m_Shows = shows;
+		Explain(hint);
+		ImGui::SameLine();
+	};
+	choice("Before (B)", Shows::Before, "How it was");
+	choice("Now", Shows::Now, "How it is");
+	choice("Both (V)", Shows::Both, "Before on the left, and now on the right. Pull the line, or turn the mouse wheel.");
+	if (ImGui::Button("Before = now (N)"))
+		m_Before = m_Now, m_Photo.reset();
+	Explain("What you see now is what you compare with from here on.");
+	if (ImGui::Button("Undo: now = before"))
+		m_Now = m_Before;
+	Explain("Takes back everything that is different. A click with the right mouse button takes back one setting.");
+	ImGui::SameLine();
+	if (ImGui::Button("Last picture"))
+		SetPhoto(m_Folder / "pictures" / "last" / GetPictureFile(m_Number, m_View).filename());
+	Explain("Compares with the picture of this view that F12 took the time before last. For changes that have no switch");
+	if (m_Photo)
+	{
+		ImGui::SameLine();
+		if (ImGui::Button("No picture"))
+			m_Photo.reset();
+	}
+	if (m_Shows == Shows::Both)
+	{
+		bool shows = m_Difference > 0.0f;
+		if (ImGui::Checkbox("Only the difference", &shows))
+			m_Difference = shows ? 4.0f : 0.0f;
+		Explain("Grey is the same. Brighter means that it is brighter now.");
+		if (shows)
+		{
+			ImGui::SameLine();
+			ImGui::SetNextItemWidth(110.0f);
+			ImGui::SliderFloat("##difference", &m_Difference, 1.0f, 30.0f, "%.0f times", ImGuiSliderFlags_Logarithmic);
+		}
+	}
+
+	if (ImGui::Button("Save this look"))
+	{
+		m_Place->Usual = m_Now;
+		if (m_Place->Save())
+			Say("Saved. This place looks like that from now on.");
+		m_PlaceTime = std::filesystem::last_write_time(m_Files[m_Number]);
+	}
+	Explain("Writes it into the file of this place");
+	ImGui::SameLine();
+	if (ImGui::Button("Back to the saved one"))
+		m_Now = m_Place->Usual;
+	for (size_t i = 0; i < m_Place->Looks.size(); ++i)
+	{
+		ImGui::PushID(static_cast<int>(i));
+		if (ImGui::Button(m_Place->Looks[i].first.c_str()))
+			m_Now = m_Place->Looks[i].second;
+		Explain("A look with a name. Right mouse button: before = this one");
+		if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
+			m_Before = m_Place->Looks[i].second, m_Photo.reset();
+		ImGui::SameLine();
+		ImGui::PopID();
+	}
+	ImGui::SetNextItemWidth(120.0f);
+	ImGui::InputTextWithHint("##name", "name", m_NewName, sizeof(m_NewName));
+	ImGui::SameLine();
+	if (ImGui::Button("Keep as") && m_NewName[0])
+	{
+		auto& looks = m_Place->Looks;
+		const auto same = std::find_if(looks.begin(), looks.end(), [&](const auto& one) { return one.first == m_NewName; });
+		if (same != looks.end())
+			same->second = m_Now;
+		else
+			looks.push_back({ m_NewName, m_Now });
+		m_Place->Save();
+		m_PlaceTime = std::filesystem::last_write_time(m_Files[m_Number]);
+		m_NewName[0] = 0;
+	}
+	Explain("Keeps this look under a name of its own");
+	if (ImGui::Button("Show me (P)"))
+		ShowMe();
+	Explain("Saves a picture with all settings in LookLab/shown, so that Claude can see what you mean");
+	ImGui::SameLine();
+	if (ImGui::Button("Take all pictures (F12)"))
+		TakeAll(false);
+	Explain("All views of this place, always the same ones, into LookLab/pictures");
+	ImGui::SameLine();
+	if (ImGui::Button("of all places"))
+		TakeAll(true);
+}
+
+void Lab::DrawEntry(const LookEntry& entry)
+{
+	if (entry.Switch && !(m_Now.*entry.Switch))
+		return;
+	const bool isDifferent = IsDifferent(entry, m_Now, m_Before);
+	ImGui::PushID(entry.Key);
+	if (isDifferent)
+		ImGui::PushStyleColor(ImGuiCol_Text, Different);
+	if (entry.Switch)
+		ImGui::Indent(12.0f);
+	ImGui::SetNextItemWidth(170.0f);
+	if (const auto* on = std::get_if<bool Look::*>(&entry.Value))
+	{
+		ImGui::Checkbox(entry.Label, &(m_Now.*(*on)));
+		if (const auto cost = m_Costs.find(entry.Key); cost != m_Costs.end())
+		{
+			ImGui::SameLine();
+			ImGui::TextColored(Quiet, "%.2f ms", std::max(cost->second, 0.0f));
+		}
+	}
+	else if (const auto* number = std::get_if<float Look::*>(&entry.Value))
+		ImGui::SliderFloat(entry.Label, &(m_Now.*(*number)), entry.Low, entry.High, entry.Format, entry.IsFine ? ImGuiSliderFlags_Logarithmic : 0);
+	else
+		ImGui::ColorEdit3(entry.Label, &(m_Now.*std::get<glm::vec3 Look::*>(entry.Value)).x, ImGuiColorEditFlags_NoInputs);
+	if (isDifferent)
+		ImGui::PopStyleColor();
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort) && (*entry.Hint || isDifferent))
+		ImGui::SetTooltip("%s%s%s", entry.Hint, *entry.Hint && isDifferent ? "\n" : "", isDifferent ? "Not as before. Right mouse button: take it back" : "");
+	if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
+		Copy(entry, m_Before, m_Now);
+	if (entry.Switch)
+		ImGui::Unindent(12.0f);
+	ImGui::PopID();
+}
+
+void Lab::DrawLamps()
+{
+	if (!m_Now.Lamps)
+		return;
+	for (auto& [name, lamp] : m_Now.LampGroups)
+	{
+		const size_t count = std::count_if(m_Place->GetLamps().begin(), m_Place->GetLamps().end(), [&, &group = name](const Place::Lamp& one) { return one.Group == group; });
+		if (count == 0)
+			continue;
+		const auto before = m_Before.LampGroups.find(name);
+		const bool isDifferent = before != m_Before.LampGroups.end() && lamp != before->second;
+		ImGui::PushID(name.c_str());
+		ImGui::Checkbox("##on", &lamp.On);
+		ImGui::SameLine();
+		ImGui::ColorEdit3("##color", &lamp.Color.x, ImGuiColorEditFlags_NoInputs);
+		ImGui::SameLine();
+		if (isDifferent)
+			ImGui::PushStyleColor(ImGuiCol_Text, Different);
+		const bool isOpen = ImGui::TreeNode("##lamps", count > 1 ? "%s (%d)" : "%s", name.c_str(), static_cast<int>(count));
+		if (isDifferent)
+			ImGui::PopStyleColor();
+		if (isDifferent && ImGui::IsItemClicked(ImGuiMouseButton_Right))
+			lamp = before->second;
+		Explain(isDifferent ? "Not as before. Right mouse button: take it back" : "");
+		if (isOpen)
+		{
+			const auto slide = [](const char* label, float& value, float low, float high, const char* format, const char* hint, bool isFine = true) {
+				ImGui::SetNextItemWidth(150.0f);
+				ImGui::SliderFloat(label, &value, low, high, format, isFine ? ImGuiSliderFlags_Logarithmic : 0);
+				Explain(hint);
+			};
+			slide("Strength", lamp.Strength, 0.0f, 500.0f, "%.2f", "1 is as bright at a distance of one metre as a sun of strength 1.");
+			slide("Reach", lamp.Range, 0.5f, 150.0f, "%.1f m", "Nothing further away gets any of it.");
+			slide("Size", lamp.Size, 0.0f, 3.0f, "%.2f m", "Of the glowing part. What comes closer than this hardly gets any brighter.");
+			slide("Beam", lamp.Angle, 0.0f, 85.0f, lamp.Angle > 0.0f ? "%.0f degrees" : "all around", "From its middle to its edge. 0 shines all around, but then it can't cast shadows yet.", false);
+			if (lamp.Angle > 0.0f)
+			{
+				slide("Soft edge", lamp.Edge, 0.0f, 1.0f, "%.2f", "", false);
+				ImGui::Checkbox("Casts shadows", &lamp.Shadows);
+			}
+			slide("Flickers", lamp.Flicker, 0.0f, 1.0f, "%.2f", "", false);
+			ImGui::TreePop();
+		}
+		ImGui::PopID();
+	}
+}
+
+void Lab::DrawThings()
+{
+	if (!ImGui::CollapsingHeader("Put something here", ImGuiTreeNodeFlags_DefaultOpen))
+		return;
+	bool isFirst = true;
+	for (const Things::Kind& kind : Things::GetKinds())
+	{
+		if (!isFirst)
+			NextButton(kind.Label);
+		isFirst = false;
+		if (ImGui::Button(kind.Label))
+		{
+			m_LastKind = kind.Name;
+			if (!m_Things->PutAhead(kind.Name, m_You))
+				Say(std::string("There is no model for it: ") + kind.Label);
+		}
+		Explain(kind.Hint);
+	}
+	ImGui::TextColored(Quiet, "It lands where you look. Enter puts down another one.");
+	if (m_Things->IsEmpty())
+		return;
+	if (ImGui::Button("Come here"))
+		if (const auto hit = m_Stage->Physics.Raycast(m_You.GetEye(), m_You.GetEye() + m_You.GetAhead() * 100.0f, Stage::GroundBit))
+			m_Things->ComeHere(hit.Point);
+	Explain("Creatures go to where you look.");
+	ImGui::SameLine();
+	if (ImGui::Button("Remove one (X)") && m_Things->Remove(m_You))
+	{
+		Reload();
+		return;
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Remove all"))
+	{
+		m_Things->Clear();
+		Reload();
+	}
+}
+
+void Lab::DrawLabels()
+{
+	const ImGuiViewport* window = ImGui::GetMainViewport();
+	ImDrawList* list = ImGui::GetBackgroundDrawList();
+	const auto label = [&](float x, const char* text, bool isLeft) {
+		const ImVec2 size = ImGui::CalcTextSize(text), at(isLeft ? x - size.x - 16.0f : x + 16.0f, window->Pos.y + 16.0f);
+		list->AddRectFilled({ at.x - 9.0f, at.y - 5.0f }, { at.x + size.x + 9.0f, at.y + size.y + 5.0f }, IM_COL32(16, 18, 22, 190), 5.0f);
+		list->AddText(at, IM_COL32(245, 243, 238, 255), text);
+	};
+	const std::string before = m_Photo ? "BEFORE: " + m_PhotoName : "BEFORE";
+	const float middle = window->Pos.x + window->Size.x * 0.5f;
+	if (m_Shows == Shows::Both)
+	{
+		const float x = window->Pos.x + window->Size.x * m_Line;
+		if (m_Difference == 0.0f)
+			label(x, before.c_str(), true), label(x, "NOW", false);
+		// The line can be pulled.
+		const ImVec2 mouse = ImGui::GetIO().MousePos;
+		const bool isNear = !ImGui::GetIO().WantCaptureMouse && !m_You.HasMouse() && std::abs(mouse.x - x) < 10.0f;
+		if (isNear || m_DragsLine)
+			ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+		if (isNear && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+			m_DragsLine = true;
+		if (!ImGui::IsMouseDown(ImGuiMouseButton_Left))
+			m_DragsLine = false;
+		if (m_DragsLine)
+			m_Line = std::clamp((mouse.x - window->Pos.x) / window->Size.x, 0.0f, 1.0f);
+		list->AddCircleFilled({ x, window->Pos.y + window->Size.y * 0.5f }, 9.0f, IM_COL32(255, 255, 255, 230));
+	}
+	else if (m_Shows == Shows::Before)
+		label(middle, before.c_str(), false);
+}
+
+void Lab::DrawNews()
+{
+	const ImGuiViewport* window = ImGui::GetMainViewport();
+	ImGui::SetNextWindowPos({ window->Pos.x + window->Size.x - 18.0f, window->Pos.y + window->Size.y - 18.0f }, ImGuiCond_Always, { 1.0f, 1.0f });
+	ImGui::SetNextWindowBgAlpha(0.82f);
+	if (m_News.empty() && m_Message.empty() && m_Live->Mistake.empty())
+		return;
+	ImGui::SetNextWindowSizeConstraints({ 0.0f, 0.0f }, { 620.0f, 500.0f });
+	ImGui::Begin("News", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
+	ImGui::PushTextWrapPos(600.0f);
+	if (!m_Live->Mistake.empty())
+		ImGui::TextColored(Wrong, "%s", m_Live->Mistake.substr(0, 1200).c_str());
+	if (!m_Message.empty())
+	{
+		ImGui::TextUnformatted(m_Message.c_str());
+		if (ImGui::SmallButton("OK"))
+			m_Message.clear();
+	}
+	for (const News& news : m_News)
+		ImGui::TextColored(Quiet, "%s", news.Text.c_str());
+	ImGui::PopTextWrapPos();
+	ImGui::End();
+}

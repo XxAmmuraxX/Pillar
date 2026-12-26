@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "cloth_Normal.jpg (normal map)",
+    "hash": "e263e060ac72dc6e"
+  },
+  "formatVersion": 1,
+  "id": "74f139a31c7e4b92",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

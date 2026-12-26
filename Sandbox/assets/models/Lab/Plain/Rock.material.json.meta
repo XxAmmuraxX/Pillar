@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Rock.material.json",
+    "hash": "5111028bd3a02ca4"
+  },
+  "formatVersion": 1,
+  "id": "4d425500e6fca84b",
+  "type": "material"
+}

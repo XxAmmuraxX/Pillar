@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Old stone.material.json",
+    "hash": "038c29caa383d2c6"
+  },
+  "formatVersion": 1,
+  "id": "5f01e0895923960b",
+  "type": "material"
+}

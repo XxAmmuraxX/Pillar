@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "damask_Color.jpg",
+    "hash": "95497b9155b3e2f6"
+  },
+  "formatVersion": 1,
+  "id": "e6f55743afe91aec",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

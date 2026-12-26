@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Dial.material.json",
+    "hash": "3c140e91403f8e39"
+  },
+  "formatVersion": 1,
+  "id": "24b2ff50adca0cdb",
+  "type": "material"
+}

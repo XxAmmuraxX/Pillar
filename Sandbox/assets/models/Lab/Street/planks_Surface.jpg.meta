@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "planks_Surface.jpg (data)",
+    "hash": "70b582073cf8298e"
+  },
+  "formatVersion": 1,
+  "id": "09efb084cc10a45d",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

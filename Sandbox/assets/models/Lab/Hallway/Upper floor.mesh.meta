@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Upper floor.mesh",
+    "hash": "2775be7acc4f34aa"
+  },
+  "formatVersion": 1,
+  "id": "f8114d216fd09ad9",
+  "type": "mesh"
+}

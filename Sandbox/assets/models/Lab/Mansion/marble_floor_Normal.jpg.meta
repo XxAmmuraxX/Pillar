@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "marble_floor_Normal.jpg (normal map)",
+    "hash": "1e0d525e89da073b"
+  },
+  "formatVersion": 1,
+  "id": "fe4a82a77b3132d5",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "enamel_Surface.jpg (data)",
+    "hash": "d1878cc3aae88f6b"
+  },
+  "formatVersion": 1,
+  "id": "3a1ee9a1334b7189",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

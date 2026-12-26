@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "red_carpet_Normal.jpg (normal map)",
+    "hash": "0d886c468b4b0dcb"
+  },
+  "formatVersion": 1,
+  "id": "afa4c652449be031",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

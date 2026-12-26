@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Chair.material.json",
+    "hash": "b0fa4596fb2505a5"
+  },
+  "formatVersion": 1,
+  "id": "ff925b5aebc0bce2",
+  "type": "material"
+}

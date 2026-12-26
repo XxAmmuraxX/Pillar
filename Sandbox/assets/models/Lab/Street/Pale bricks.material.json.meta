@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Pale bricks.material.json",
+    "hash": "ea55f4fec60e84a9"
+  },
+  "formatVersion": 1,
+  "id": "137772dff566665c",
+  "type": "material"
+}

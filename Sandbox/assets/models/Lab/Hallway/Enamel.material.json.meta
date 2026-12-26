@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Enamel.material.json",
+    "hash": "b9faecab0c87c06c"
+  },
+  "formatVersion": 1,
+  "id": "599f4b4834a90af0",
+  "type": "material"
+}

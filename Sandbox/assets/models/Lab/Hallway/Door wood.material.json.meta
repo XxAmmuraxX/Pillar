@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Door wood.material.json",
+    "hash": "5dcda16081df456d"
+  },
+  "formatVersion": 1,
+  "id": "fc22a0c53e5e2156",
+  "type": "material"
+}

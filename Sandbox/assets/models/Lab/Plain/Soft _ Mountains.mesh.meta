@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Soft | Mountains.mesh",
+    "hash": "45c614153c279950"
+  },
+  "formatVersion": 1,
+  "id": "60de8abbdcf28631",
+  "type": "mesh"
+}

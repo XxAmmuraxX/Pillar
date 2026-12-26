@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Standing stone 0.mesh",
+    "hash": "43f90f55adc95775"
+  },
+  "formatVersion": 1,
+  "id": "2a3f43dd039fbe5d",
+  "type": "mesh"
+}

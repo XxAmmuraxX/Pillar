@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Swing | lamp.mesh",
+    "hash": "7539ed72739e7338"
+  },
+  "formatVersion": 1,
+  "id": "d427b4e65581231b",
+  "type": "mesh"
+}

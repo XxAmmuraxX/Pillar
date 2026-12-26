@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "ripples_Normal.jpg (normal map)",
+    "hash": "cf65596a51c4411d"
+  },
+  "formatVersion": 1,
+  "id": "43676a3090f53b19",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

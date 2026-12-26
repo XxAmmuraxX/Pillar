@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Parquet.material.json",
+    "hash": "dad4cef7908d2534"
+  },
+  "formatVersion": 1,
+  "id": "ae6ccc810116857c",
+  "type": "material"
+}

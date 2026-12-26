@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "white_panel_Normal.jpg (normal map)",
+    "hash": "0fae0b02281e7c05"
+  },
+  "formatVersion": 1,
+  "id": "c0d0255c3c8fa26b",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "dead_grass_Surface.jpg (data)",
+    "hash": "dec665b58c25f476"
+  },
+  "formatVersion": 1,
+  "id": "024229aae0fd1e2c",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

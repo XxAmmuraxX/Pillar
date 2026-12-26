@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Leather top.material.json",
+    "hash": "4675566c643137cc"
+  },
+  "formatVersion": 1,
+  "id": "9f6ab8735323f017",
+  "type": "material"
+}

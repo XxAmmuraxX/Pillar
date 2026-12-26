@@ -1,0 +1,90 @@
+# The look lab
+
+Five places that always stay the same, for judging and adjusting how the engine looks. You walk around in one of them while
+somebody works on the engine. What they change appears in front of you, and one key shows how it was before.
+
+```
+cmake --build build/release --target LookLab ImportModel
+scripts\Play-LookLab.cmd
+```
+
+| Key | Place | What it is good for |
+|---|---|---|
+| F5 | Dark hallway | Few lamps, deep shadows, wood and wallpaper close up. In the style of P.T. |
+| F6 | Test chamber | White walls. Every wrong tint, stain and step in the light shows. In the style of Portal |
+| F7 | Foggy street | Air, flat daylight, and at night a torch. In the style of Silent Hill |
+| F8 | Mansion hall | Many small warm lamps, polished stone, a chandelier. In the style of Resident Evil |
+| F9 | Wide plain | Glaring sun, haze, great distances, and room for a giant. In the style of Shadow of the Colossus |
+
+They are our own versions, with our own plans, pictures and signs. Nothing comes from those games.
+[Art/Lab](../Art/Lab/README.md) says how they are made.
+
+## Before and now
+
+The lab always has two complete looks: **before** and **now**. The panel changes *now*.
+
+| Key | |
+|---|---|
+| B | Shows before or now |
+| V | Shows both, with a line between them that you can drag |
+| N | From now on, *before* is what you see now |
+| 1 to 9 | The views of this place, always from exactly the same spot |
+| F12 | Takes a picture of every view of this place, and keeps the last series. A button in the panel does it for all places |
+| P | Saves the picture, the spot and all settings in `shown/`, so that somebody can see what you mean |
+| M | Turns every switch off and on, and measures what it costs |
+
+## Moving and trying things
+
+| Key | |
+|---|---|
+| W A S D, right mouse or Tab | Walk and look around |
+| Shift, Ctrl | Faster, slower |
+| F, Q, E | Walk or fly, down, up |
+| T | Torch |
+| Z | Everything but you stands still |
+| Enter | Puts the last thing here again: a person, a child, the Matriarch, crates, balls of every surface, a colour card, lamps |
+| G, X | Moves or removes the thing in the middle of the picture |
+| H | Hides the panel |
+
+## What changes while it is open
+
+| What | How long it takes |
+|---|---|
+| A number of the look, or a file in `places/` | At once |
+| A shader in `EmbeddedShaders.h` | About a second. If there is a mistake in it, the old one stays, and the panel shows the mistake |
+| A model in `Sandbox/assets/models/Lab` | A few seconds after it was made |
+| The engine itself | As long as building `LookLab` takes. Then the lab starts again by itself, at the same spot with the same settings |
+
+## Orders from outside
+
+The lab reads `LookLab/do.json` as soon as somebody writes it. Everything in it is optional:
+
+```json
+{
+    "place": "Hallway", "view": 2,
+    "now": { "ambient": 0.02, "groups": { "lamp": { "strength": 6 } } },
+    "show": "both", "line": 0.5,
+    "things": [ { "kind": "Person", "at": [0, 0, -3], "yaw": 3.1 } ],
+    "say": "Left is before. Is the corner behind the lamp dark enough?"
+}
+```
+
+| Name | |
+|---|---|
+| `place`, `view`, `eye`, `target` | Where to look from |
+| `usual`, `look` | Back to how the place is saved, or to one of its other looks, such as `"Night"` |
+| `beforeIsNow` | What was *now* becomes *before*. Happens first |
+| `before`, `now` | What changes. The names are those in `src/Look.cpp` |
+| `show` | `"now"`, `"before"` or `"both"` |
+| `things`, `clear` | What to put here, and whether everything else goes first |
+| `still`, `fly`, `say` | Stops time, flies, shows a message |
+
+For pictures without anybody watching, set these before starting it: `LAB_PICTURES` (a folder), and if you like `LAB_PLACE`,
+`LAB_VIEW` (counted from 1) and `LAB_DO` (a file like the one above). With `PILLAR_WINDOW=hidden` nobody notices it.
+
+## A new feature of the engine
+
+1. Give it a switch in `Look` (`src/Look.h`) that is **off** at first, and a line in `src/Look.cpp`. It is then in the panel, in all
+   files, in *before* and *now*, and in the measurement.
+2. Hand it to the engine in `Place::Apply`.
+3. Turn it on in a place, compare, and only then save it there.

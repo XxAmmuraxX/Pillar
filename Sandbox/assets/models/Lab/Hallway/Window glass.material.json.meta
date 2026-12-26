@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Window glass.material.json",
+    "hash": "3bda461d6e88ab9c"
+  },
+  "formatVersion": 1,
+  "id": "a0f8a2b1e0c68568",
+  "type": "material"
+}

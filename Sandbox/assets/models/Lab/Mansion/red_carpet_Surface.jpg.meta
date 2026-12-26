@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "red_carpet_Surface.jpg (data)",
+    "hash": "1d14a70253f7ea10"
+  },
+  "formatVersion": 1,
+  "id": "031a0fb267e7db4c",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

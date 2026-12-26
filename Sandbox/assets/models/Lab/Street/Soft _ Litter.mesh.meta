@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Soft | Litter.mesh",
+    "hash": "65d11210b370fb1b"
+  },
+  "formatVersion": 1,
+  "id": "72e5d8ea6922c553",
+  "type": "mesh"
+}

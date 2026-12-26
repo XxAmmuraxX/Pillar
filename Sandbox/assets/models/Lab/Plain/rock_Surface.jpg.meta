@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "rock_Surface.jpg (data)",
+    "hash": "aaf20fda9543bfbc"
+  },
+  "formatVersion": 1,
+  "id": "09d070df44f4c7cf",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

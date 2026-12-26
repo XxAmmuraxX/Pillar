@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Radiator.material.json",
+    "hash": "72de2426ad9b7627"
+  },
+  "formatVersion": 1,
+  "id": "faf96bec7a5bea38",
+  "type": "material"
+}

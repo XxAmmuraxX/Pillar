@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "old_blocks_Surface.jpg (data)",
+    "hash": "cf3759dffa13eca2"
+  },
+  "formatVersion": 1,
+  "id": "8f52ed33f3bc5fad",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Brass.material.json",
+    "hash": "569d387f32ca4f5c"
+  },
+  "formatVersion": 1,
+  "id": "c90ee03a28d16be2",
+  "type": "material"
+}

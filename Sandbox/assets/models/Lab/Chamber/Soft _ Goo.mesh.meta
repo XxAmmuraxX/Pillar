@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Soft | Goo.mesh",
+    "hash": "4fa51728ae6b21f4"
+  },
+  "formatVersion": 1,
+  "id": "0d3326783c2bdd33",
+  "type": "mesh"
+}

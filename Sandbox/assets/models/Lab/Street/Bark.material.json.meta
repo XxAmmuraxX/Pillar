@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Bark.material.json",
+    "hash": "9dbff5012fdb4b8b"
+  },
+  "formatVersion": 1,
+  "id": "eda5221e660dc540",
+  "type": "material"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "cliff_Normal.jpg (normal map)",
+    "hash": "684cdc896b50f9ca"
+  },
+  "formatVersion": 1,
+  "id": "5b0ed9d0179001a2",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

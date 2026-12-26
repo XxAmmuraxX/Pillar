@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Left wall.mesh",
+    "hash": "7501d9860f2e1e8d"
+  },
+  "formatVersion": 1,
+  "id": "afc6196e33fb9eda",
+  "type": "mesh"
+}

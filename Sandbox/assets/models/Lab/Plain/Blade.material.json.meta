@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Blade.material.json",
+    "hash": "2a20f2f52b290110"
+  },
+  "formatVersion": 1,
+  "id": "2d155f39d56a68ce",
+  "type": "material"
+}

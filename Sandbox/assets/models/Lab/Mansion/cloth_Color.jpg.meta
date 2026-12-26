@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "cloth_Color.jpg",
+    "hash": "7f8b9d13d26c5728"
+  },
+  "formatVersion": 1,
+  "id": "812c96d16bacc2ff",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

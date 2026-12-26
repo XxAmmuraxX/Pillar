@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Dark panel.material.json",
+    "hash": "5a5391da4f846d0a"
+  },
+  "formatVersion": 1,
+  "id": "f1c3c95f0b689c89",
+  "type": "material"
+}

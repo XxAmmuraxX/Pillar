@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "paintings_Color.jpg",
+    "hash": "26de6ccaef5b8138"
+  },
+  "formatVersion": 1,
+  "id": "e2123267e64ed4fc",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "plain_plaster_Normal.jpg (normal map)",
+    "hash": "dc24cf0b6b9be28a"
+  },
+  "formatVersion": 1,
+  "id": "d7123186961de520",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

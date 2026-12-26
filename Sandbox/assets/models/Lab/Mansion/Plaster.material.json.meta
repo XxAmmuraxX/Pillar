@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Plaster.material.json",
+    "hash": "f5c0c5edf085dc56"
+  },
+  "formatVersion": 1,
+  "id": "c23a948a15af4a0f",
+  "type": "material"
+}

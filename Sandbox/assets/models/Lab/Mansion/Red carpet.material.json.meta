@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Red carpet.material.json",
+    "hash": "83dd97014e5c4f84"
+  },
+  "formatVersion": 1,
+  "id": "4ae75ff480001846",
+  "type": "material"
+}

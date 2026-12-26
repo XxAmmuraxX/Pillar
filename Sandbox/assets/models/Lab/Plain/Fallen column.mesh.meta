@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Fallen column.mesh",
+    "hash": "09174b7cf4f80384"
+  },
+  "formatVersion": 1,
+  "id": "5ddddc065d43cbeb",
+  "type": "mesh"
+}

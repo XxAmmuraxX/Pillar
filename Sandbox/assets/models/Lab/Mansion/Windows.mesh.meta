@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Windows.mesh",
+    "hash": "418971987d217abb"
+  },
+  "formatVersion": 1,
+  "id": "43368cd32da24983",
+  "type": "mesh"
+}

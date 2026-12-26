@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "tiles_Color.jpg",
+    "hash": "77819ab3128f449d"
+  },
+  "formatVersion": 1,
+  "id": "4202687660a41e3b",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Window.mesh",
+    "hash": "ea2bc8d2bc3e11bb"
+  },
+  "formatVersion": 1,
+  "id": "d61e5271c810b06a",
+  "type": "mesh"
+}

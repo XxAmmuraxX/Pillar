@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Picture family 0.3 True.mesh",
+    "hash": "9fc2d3da28cc766c"
+  },
+  "formatVersion": 1,
+  "id": "e2144e10d3052c9f",
+  "type": "mesh"
+}

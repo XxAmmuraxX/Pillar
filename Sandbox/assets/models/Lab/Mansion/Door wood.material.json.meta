@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Door wood.material.json",
+    "hash": "bae73d0868ba76f4"
+  },
+  "formatVersion": 1,
+  "id": "07b542124e231658",
+  "type": "material"
+}

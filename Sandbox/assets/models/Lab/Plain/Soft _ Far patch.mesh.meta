@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Soft | Far patch.mesh",
+    "hash": "85505fd31658bf08"
+  },
+  "formatVersion": 1,
+  "id": "214bc044c7f3f35a",
+  "type": "mesh"
+}

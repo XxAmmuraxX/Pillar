@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "damask_Color.jpg",
+    "hash": "95497b9155b3e2f6"
+  },
+  "formatVersion": 1,
+  "id": "1eff53ce55f40b31",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Chamber.prefab.json",
+    "hash": "8a7ff4f14e7e0fc4"
+  },
+  "formatVersion": 1,
+  "id": "b63c73635a518f2c",
+  "type": "prefab"
+}

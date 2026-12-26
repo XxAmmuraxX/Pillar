@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "brick_wall_Surface.jpg (data)",
+    "hash": "26ef5934eed345c2"
+  },
+  "formatVersion": 1,
+  "id": "bd597b24541cf98e",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

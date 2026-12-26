@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Curb.material.json",
+    "hash": "9c8bc1dbc6e1cde2"
+  },
+  "formatVersion": 1,
+  "id": "b9fb729b2c5a729d",
+  "type": "material"
+}

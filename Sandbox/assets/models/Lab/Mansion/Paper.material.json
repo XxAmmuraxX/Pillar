@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "shading": "lit",
+  "surface": "solid",
+  "twoSided": false,
+  "baseColor": [
+    0.7800000309944153,
+    0.5400000214576721,
+    0.4000000059604645,
+    1.0
+  ],
+  "baseColorTexture": "e6f55743afe91aec",
+  "baseColorTexturePath": "models/Lab/Mansion/damask_Color.jpg",
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "metallicRoughnessTexture": "c1307250e760217f",
+  "metallicRoughnessTexturePath": "models/Lab/Mansion/damask_Surface.jpg",
+  "occlusionStrength": 1.0,
+  "normalTexture": "2db8b674073ad857",
+  "normalTexturePath": "models/Lab/Mansion/damask_Normal.jpg",
+  "normalStrength": 1.0,
+  "detailNormalTexture": "0000000000000000",
+  "detailNormalTexturePath": "",
+  "detailScale": 16.0,
+  "detailStrength": 1.0,
+  "emissive": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "emissiveStrength": 1.0,
+  "emissiveTexture": "0000000000000000",
+  "emissiveTexturePath": "",
+  "translucency": 0.0,
+  "translucencyColor": [
+    1.0,
+    0.4000000059604645,
+    0.25
+  ],
+  "translucencyDepth": 0.019999999552965164,
+  "thinness": 0.0,
+  "alphaCutoff": 0.5,
+  "glassy": 0.0,
+  "solidDepth": false,
+  "texCoordScale": [
+    1.0,
+    1.0
+  ],
+  "texCoordOffset": [
+    0.0,
+    0.0
+  ]
+}

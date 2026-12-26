@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Corner table.mesh",
+    "hash": "699fbb86014f0dd0"
+  },
+  "formatVersion": 1,
+  "id": "b2f6561981549f83",
+  "type": "mesh"
+}

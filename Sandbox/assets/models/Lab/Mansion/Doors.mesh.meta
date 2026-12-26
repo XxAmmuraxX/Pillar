@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Doors.mesh",
+    "hash": "b6b56481d02818a0"
+  },
+  "formatVersion": 1,
+  "id": "e9b0e1ad2487939d",
+  "type": "mesh"
+}

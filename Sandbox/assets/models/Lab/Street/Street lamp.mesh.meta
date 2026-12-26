@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Street lamp.mesh",
+    "hash": "3cd0f814820900b0"
+  },
+  "formatVersion": 1,
+  "id": "a5007884223e5295",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Umbrellas.mesh",
+    "hash": "e510f9cd02866c9c"
+  },
+  "formatVersion": 1,
+  "id": "5f5c904766718a28",
+  "type": "mesh"
+}

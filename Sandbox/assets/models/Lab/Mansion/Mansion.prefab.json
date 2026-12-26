@@ -1,0 +1,4089 @@
+{
+  "entities": [
+    {
+      "tag": "Mansion",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12928249974421184856
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "f3ea8d8b2d7e9063",
+        "meshPath": "models/Lab/Mansion/Walls below.mesh",
+        "visible": true
+      },
+      "tag": "Walls below",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8332179201402983572
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "7dc5210a4131fc71",
+            "materialPath": "models/Lab/Mansion/Marble floor.material.json"
+          }
+        ],
+        "mesh": "a059a9f40a7dca3c",
+        "meshPath": "models/Lab/Mansion/Floor.mesh",
+        "visible": true
+      },
+      "tag": "Floor",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11653648665464411387
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "d1a1758008321b83",
+            "materialPath": "models/Lab/Mansion/Brass.material.json"
+          },
+          {
+            "material": "766e11797e263ee0",
+            "materialPath": "models/Lab/Mansion/Black.material.json"
+          },
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          },
+          {
+            "material": "07b542124e231658",
+            "materialPath": "models/Lab/Mansion/Door wood.material.json"
+          }
+        ],
+        "mesh": "e9b0e1ad2487939d",
+        "meshPath": "models/Lab/Mansion/Doors.mesh",
+        "visible": true
+      },
+      "tag": "Doors",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7959088715239983321
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "51bc335b044d9a9a",
+            "materialPath": "models/Lab/Mansion/Paper.material.json"
+          },
+          {
+            "material": "f75c0b20308ddf75",
+            "materialPath": "models/Lab/Mansion/Stone.material.json"
+          },
+          {
+            "material": "d1a1758008321b83",
+            "materialPath": "models/Lab/Mansion/Brass.material.json"
+          },
+          {
+            "material": "766e11797e263ee0",
+            "materialPath": "models/Lab/Mansion/Black.material.json"
+          },
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          },
+          {
+            "material": "07b542124e231658",
+            "materialPath": "models/Lab/Mansion/Door wood.material.json"
+          }
+        ],
+        "mesh": "ce4b07daf02a8590",
+        "meshPath": "models/Lab/Mansion/Walls above.mesh",
+        "visible": true
+      },
+      "tag": "Walls above",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17756119674302752526
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "12fdff6d87b60538",
+            "materialPath": "models/Lab/Mansion/Dark wood.material.json"
+          },
+          {
+            "material": "e91bf5c94d21215c",
+            "materialPath": "models/Lab/Mansion/Night glass.material.json"
+          }
+        ],
+        "mesh": "43368cd32da24983",
+        "meshPath": "models/Lab/Mansion/Windows.mesh",
+        "visible": true
+      },
+      "tag": "Windows",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9602937057880855266
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "9c6f1dec8e228bec",
+            "materialPath": "models/Lab/Mansion/Night.material.json"
+          }
+        ],
+        "mesh": "7dd66e552cce99d9",
+        "meshPath": "models/Lab/Mansion/Soft _ Night.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Night",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15132878654834896733
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c23a948a15af4a0f",
+            "materialPath": "models/Lab/Mansion/Plaster.material.json"
+          },
+          {
+            "material": "c549fe9211f23715",
+            "materialPath": "models/Lab/Mansion/Dull wood.material.json"
+          }
+        ],
+        "mesh": "10eb9986a8dc4ad9",
+        "meshPath": "models/Lab/Mansion/Ceiling.mesh",
+        "visible": true
+      },
+      "tag": "Ceiling",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17262440795912139695
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c23a948a15af4a0f",
+            "materialPath": "models/Lab/Mansion/Plaster.material.json"
+          },
+          {
+            "material": "dc20a11674550852",
+            "materialPath": "models/Lab/Mansion/Planks.material.json"
+          },
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "6f5e217e67da9e0b",
+        "meshPath": "models/Lab/Mansion/Gallery.mesh",
+        "visible": true
+      },
+      "tag": "Gallery",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8950787265428983077
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "31f588f12b615b8d",
+        "meshPath": "models/Lab/Mansion/Railings above.mesh",
+        "visible": true
+      },
+      "tag": "Railings above",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12603403239550602963
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "a9736d10e288d6b9",
+        "meshPath": "models/Lab/Mansion/Post.mesh",
+        "visible": true
+      },
+      "tag": "Post above -1",
+      "transform": {
+        "position": [
+          -6.400000095367432,
+          4.199999809265137,
+          -8.079999923706055
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13404828232380151679
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar -1 6.4",
+      "transform": {
+        "position": [
+          -6.400000095367432,
+          0.0,
+          6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14543679320005234915
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar above -1 6.4",
+      "transform": {
+        "position": [
+          -6.400000095367432,
+          4.199999809265137,
+          6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10056734957199988237
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar -1 3.2",
+      "transform": {
+        "position": [
+          -6.400000095367432,
+          0.0,
+          3.200000047683716
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3949958380835076138
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar above -1 3.2",
+      "transform": {
+        "position": [
+          -6.400000095367432,
+          4.199999809265137,
+          3.200000047683716
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13290198863292911908
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar -1 0.0",
+      "transform": {
+        "position": [
+          -6.400000095367432,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 482691253154406541
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar above -1 0.0",
+      "transform": {
+        "position": [
+          -6.400000095367432,
+          4.199999809265137,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14429834948723831894
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar -1 -3.2",
+      "transform": {
+        "position": [
+          -6.400000095367432,
+          0.0,
+          -3.200000047683716
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9326285465912457934
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar above -1 -3.2",
+      "transform": {
+        "position": [
+          -6.400000095367432,
+          4.199999809265137,
+          -3.200000047683716
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17335010592276616267
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar -1 -6.4",
+      "transform": {
+        "position": [
+          -6.400000095367432,
+          0.0,
+          -6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12879269876834554276
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar above -1 -6.4",
+      "transform": {
+        "position": [
+          -6.400000095367432,
+          4.199999809265137,
+          -6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13419614973227428019
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar front -1",
+      "transform": {
+        "position": [
+          -2.4000000953674316,
+          0.0,
+          6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10064542909214386926
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar front above -1",
+      "transform": {
+        "position": [
+          -2.4000000953674316,
+          4.199999809265137,
+          6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 546889814335452811
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "a9736d10e288d6b9",
+        "meshPath": "models/Lab/Mansion/Post.mesh",
+        "visible": true
+      },
+      "tag": "Post above 1",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          4.199999809265137,
+          -8.079999923706055
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9738938755834085157
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar 1 6.4",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          0.0,
+          6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7046966265243371644
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar above 1 6.4",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          4.199999809265137,
+          6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10510330756288903138
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar 1 3.2",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          0.0,
+          3.200000047683716
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14593621088610032784
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar above 1 3.2",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          4.199999809265137,
+          3.200000047683716
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1167729183123550018
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar 1 0.0",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15744115649135054683
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar above 1 0.0",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          4.199999809265137,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8937128618018395513
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar 1 -3.2",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          0.0,
+          -3.200000047683716
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17301974097815103419
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar above 1 -3.2",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          4.199999809265137,
+          -3.200000047683716
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2257884678498876532
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar 1 -6.4",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          0.0,
+          -6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 110195758993013520
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar above 1 -6.4",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          4.199999809265137,
+          -6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7163112475455575195
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "377075025ca906b8",
+        "meshPath": "models/Lab/Mansion/Pillar.mesh",
+        "visible": true
+      },
+      "tag": "Pillar front 1",
+      "transform": {
+        "position": [
+          2.4000000953674316,
+          0.0,
+          6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8744042494340788044
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "d0df5dddb00f07c9",
+        "meshPath": "models/Lab/Mansion/Pillar above.mesh",
+        "visible": true
+      },
+      "tag": "Pillar front above 1",
+      "transform": {
+        "position": [
+          2.4000000953674316,
+          4.199999809265137,
+          6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11914890884085014977
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "4ae75ff480001846",
+            "materialPath": "models/Lab/Mansion/Red carpet.material.json"
+          }
+        ],
+        "mesh": "2179dcabba9991c4",
+        "meshPath": "models/Lab/Mansion/Carpets above.mesh",
+        "visible": true
+      },
+      "tag": "Carpets above",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7196500035004817803
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          },
+          {
+            "material": "c549fe9211f23715",
+            "materialPath": "models/Lab/Mansion/Dull wood.material.json"
+          }
+        ],
+        "mesh": "5f666f69c592794f",
+        "meshPath": "models/Lab/Mansion/Stairs.mesh",
+        "visible": true
+      },
+      "tag": "Stairs",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3990489748139760220
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "d9f85520cf2d2b44",
+        "meshPath": "models/Lab/Mansion/Railings.mesh",
+        "visible": true
+      },
+      "tag": "Railings",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8677359362200394532
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "c507865b1d5bf14d",
+        "meshPath": "models/Lab/Mansion/Post with lamp.mesh",
+        "visible": true
+      },
+      "tag": "Post foot -1",
+      "transform": {
+        "position": [
+          -2.180000066757202,
+          0.1599999964237213,
+          -1.7799999713897705
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16173201299330972221
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          },
+          {
+            "material": "4d772a0f42dcc434",
+            "materialPath": "models/Lab/Mansion/Flame.material.json"
+          },
+          {
+            "material": "e4508b71c2ea66c7",
+            "materialPath": "models/Lab/Mansion/Candle.material.json"
+          }
+        ],
+        "mesh": "499702382bfb586a",
+        "meshPath": "models/Lab/Mansion/Candelabra.mesh",
+        "visible": true
+      },
+      "tag": "Candelabra -1",
+      "transform": {
+        "position": [
+          -2.180000066757202,
+          1.3200000524520874,
+          -1.7799999713897705
+        ],
+        "rotation": [
+          0.0,
+          -0.1736481934785843,
+          0.0,
+          0.9848078489303589
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6319278612077071257
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "a9736d10e288d6b9",
+        "meshPath": "models/Lab/Mansion/Post.mesh",
+        "visible": true
+      },
+      "tag": "Post head -1",
+      "transform": {
+        "position": [
+          -2.0,
+          2.4000000953674316,
+          -6.679999828338623
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11838184129407523142
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "a9736d10e288d6b9",
+        "meshPath": "models/Lab/Mansion/Post.mesh",
+        "visible": true
+      },
+      "tag": "Post turn -1",
+      "transform": {
+        "position": [
+          -2.0,
+          2.4000000953674316,
+          -8.010000228881836
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15853393774244136512
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "c507865b1d5bf14d",
+        "meshPath": "models/Lab/Mansion/Post with lamp.mesh",
+        "visible": true
+      },
+      "tag": "Post foot 1",
+      "transform": {
+        "position": [
+          2.180000066757202,
+          0.1599999964237213,
+          -1.7799999713897705
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10105423451655788359
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          },
+          {
+            "material": "4d772a0f42dcc434",
+            "materialPath": "models/Lab/Mansion/Flame.material.json"
+          },
+          {
+            "material": "e4508b71c2ea66c7",
+            "materialPath": "models/Lab/Mansion/Candle.material.json"
+          }
+        ],
+        "mesh": "499702382bfb586a",
+        "meshPath": "models/Lab/Mansion/Candelabra.mesh",
+        "visible": true
+      },
+      "tag": "Candelabra 1",
+      "transform": {
+        "position": [
+          2.180000066757202,
+          1.3200000524520874,
+          -1.7799999713897705
+        ],
+        "rotation": [
+          0.0,
+          0.1736481934785843,
+          0.0,
+          0.9848078489303589
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8300450504768981535
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "a9736d10e288d6b9",
+        "meshPath": "models/Lab/Mansion/Post.mesh",
+        "visible": true
+      },
+      "tag": "Post head 1",
+      "transform": {
+        "position": [
+          2.0,
+          2.4000000953674316,
+          -6.679999828338623
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15385277221844280313
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fdd6cc70a7116c4b",
+            "materialPath": "models/Lab/Mansion/Panel wood.material.json"
+          }
+        ],
+        "mesh": "a9736d10e288d6b9",
+        "meshPath": "models/Lab/Mansion/Post.mesh",
+        "visible": true
+      },
+      "tag": "Post turn 1",
+      "transform": {
+        "position": [
+          2.0,
+          2.4000000953674316,
+          -8.010000228881836
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2610356671124881854
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "4ae75ff480001846",
+            "materialPath": "models/Lab/Mansion/Red carpet.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "e00eb17872b4b4f9",
+        "meshPath": "models/Lab/Mansion/Carpet.mesh",
+        "visible": true
+      },
+      "tag": "Carpet",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8902433953610664243
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          },
+          {
+            "material": "e79aaa66125be2ce",
+            "materialPath": "models/Lab/Mansion/Paintings.material.json"
+          }
+        ],
+        "mesh": "c6ba0b4bd34f3576",
+        "meshPath": "models/Lab/Mansion/Large painting.mesh",
+        "visible": true
+      },
+      "tag": "Large painting",
+      "transform": {
+        "position": [
+          0.0,
+          6.349999904632568,
+          -10.399999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14039678978592513512
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          },
+          {
+            "material": "e79aaa66125be2ce",
+            "materialPath": "models/Lab/Mansion/Paintings.material.json"
+          }
+        ],
+        "mesh": "6358a5006b94ee24",
+        "meshPath": "models/Lab/Mansion/Painting 0.mesh",
+        "visible": true
+      },
+      "tag": "Painting 0",
+      "transform": {
+        "position": [
+          -9.0,
+          6.300000190734863,
+          -8.600000381469727
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14402871920327190233
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          },
+          {
+            "material": "e79aaa66125be2ce",
+            "materialPath": "models/Lab/Mansion/Paintings.material.json"
+          }
+        ],
+        "mesh": "c6962006a0b8630c",
+        "meshPath": "models/Lab/Mansion/Painting 1.mesh",
+        "visible": true
+      },
+      "tag": "Painting 1",
+      "transform": {
+        "position": [
+          9.0,
+          6.300000190734863,
+          -8.600000381469727
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8142081611622483053
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          },
+          {
+            "material": "e79aaa66125be2ce",
+            "materialPath": "models/Lab/Mansion/Paintings.material.json"
+          }
+        ],
+        "mesh": "12a530162f63339c",
+        "meshPath": "models/Lab/Mansion/Painting 2.mesh",
+        "visible": true
+      },
+      "tag": "Painting 2",
+      "transform": {
+        "position": [
+          -9.0,
+          6.300000190734863,
+          0.8999999761581421
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9980640840352656400
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          },
+          {
+            "material": "e79aaa66125be2ce",
+            "materialPath": "models/Lab/Mansion/Paintings.material.json"
+          }
+        ],
+        "mesh": "53d7039d90121201",
+        "meshPath": "models/Lab/Mansion/Painting 3.mesh",
+        "visible": true
+      },
+      "tag": "Painting 3",
+      "transform": {
+        "position": [
+          9.0,
+          6.300000190734863,
+          0.8999999761581421
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16475540849423826448
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          },
+          {
+            "material": "e79aaa66125be2ce",
+            "materialPath": "models/Lab/Mansion/Paintings.material.json"
+          }
+        ],
+        "mesh": "6b6197f6dc08bf20",
+        "meshPath": "models/Lab/Mansion/Painting 4.mesh",
+        "visible": true
+      },
+      "tag": "Painting 4",
+      "transform": {
+        "position": [
+          -6.0,
+          6.599999904632568,
+          -10.399999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14090911277580043774
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          },
+          {
+            "material": "e79aaa66125be2ce",
+            "materialPath": "models/Lab/Mansion/Paintings.material.json"
+          }
+        ],
+        "mesh": "6aa97ab0048de12d",
+        "meshPath": "models/Lab/Mansion/Painting 5.mesh",
+        "visible": true
+      },
+      "tag": "Painting 5",
+      "transform": {
+        "position": [
+          6.0,
+          6.599999904632568,
+          -10.399999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10098702095251685691
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 0",
+      "transform": {
+        "position": [
+          -8.977999687194824,
+          2.25,
+          4.900000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16272280517051223836
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 1",
+      "transform": {
+        "position": [
+          -8.977999687194824,
+          2.25,
+          -1.600000023841858
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8673890448280567524
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 2",
+      "transform": {
+        "position": [
+          8.977999687194824,
+          2.25,
+          4.900000095367432
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3301257481259407158
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 3",
+      "transform": {
+        "position": [
+          8.977999687194824,
+          2.25,
+          -1.600000023841858
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6668912181023938163
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 4",
+      "transform": {
+        "position": [
+          -9.0,
+          6.300000190734863,
+          5.599999904632568
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13171778959763867623
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 5",
+      "transform": {
+        "position": [
+          -9.0,
+          6.300000190734863,
+          -3.0
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10271188091845706958
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 6",
+      "transform": {
+        "position": [
+          -9.0,
+          6.300000190734863,
+          -6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14161381179543664361
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 7",
+      "transform": {
+        "position": [
+          9.0,
+          6.300000190734863,
+          5.599999904632568
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6265288305246085653
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 8",
+      "transform": {
+        "position": [
+          9.0,
+          6.300000190734863,
+          -3.0
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12521879196396143561
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 9",
+      "transform": {
+        "position": [
+          9.0,
+          6.300000190734863,
+          -6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2675869761507725307
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 10",
+      "transform": {
+        "position": [
+          -1.899999976158142,
+          2.299999952316284,
+          8.977999687194824
+        ],
+        "rotation": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13888358311216835989
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 11",
+      "transform": {
+        "position": [
+          1.899999976158142,
+          2.299999952316284,
+          8.977999687194824
+        ],
+        "rotation": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12415825296362187501
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 12",
+      "transform": {
+        "position": [
+          -2.5999999046325684,
+          6.400000095367432,
+          -10.399999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11255986237421943070
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          }
+        ],
+        "mesh": "97c8a6a32ea56acd",
+        "meshPath": "models/Lab/Mansion/Sconce.mesh",
+        "visible": true
+      },
+      "tag": "Sconce 13",
+      "transform": {
+        "position": [
+          2.5999999046325684,
+          6.400000095367432,
+          -10.399999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17619082423539490754
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          },
+          {
+            "material": "4d772a0f42dcc434",
+            "materialPath": "models/Lab/Mansion/Flame.material.json"
+          },
+          {
+            "material": "e4508b71c2ea66c7",
+            "materialPath": "models/Lab/Mansion/Candle.material.json"
+          }
+        ],
+        "mesh": "fdc202f1bd152eb0",
+        "meshPath": "models/Lab/Mansion/Swing _ chandelier.mesh",
+        "visible": true
+      },
+      "tag": "Swing | chandelier",
+      "transform": {
+        "position": [
+          0.0,
+          8.779999732971191,
+          1.899999976158142
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16950773588794209409
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "b040b90b98e97f35",
+            "materialPath": "models/Lab/Mansion/Crystal.material.json"
+          }
+        ],
+        "mesh": "68a146315b3e7fcf",
+        "meshPath": "models/Lab/Mansion/Swing _ crystal.mesh",
+        "visible": true
+      },
+      "tag": "Swing | crystal",
+      "transform": {
+        "position": [
+          0.0,
+          8.779999732971191,
+          1.899999976158142
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13936689430404396400
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          }
+        ],
+        "mesh": "eeaf35b415d8d15a",
+        "meshPath": "models/Lab/Mansion/Urn.mesh",
+        "visible": true
+      },
+      "tag": "Urn 0",
+      "transform": {
+        "position": [
+          -5.78000020980835,
+          0.0,
+          -7.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16534361188417473011
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          }
+        ],
+        "mesh": "eeaf35b415d8d15a",
+        "meshPath": "models/Lab/Mansion/Urn.mesh",
+        "visible": true
+      },
+      "tag": "Urn 1",
+      "transform": {
+        "position": [
+          5.78000020980835,
+          0.0,
+          -7.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16496169648958794988
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          }
+        ],
+        "mesh": "eeaf35b415d8d15a",
+        "meshPath": "models/Lab/Mansion/Urn.mesh",
+        "visible": true
+      },
+      "tag": "Urn landing -1",
+      "transform": {
+        "position": [
+          -1.5499999523162842,
+          2.4000000953674316,
+          -9.979999542236328
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6308386746747081878
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "02768d3d34dbc39c",
+            "materialPath": "models/Lab/Mansion/Marble.material.json"
+          },
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          }
+        ],
+        "mesh": "eeaf35b415d8d15a",
+        "meshPath": "models/Lab/Mansion/Urn.mesh",
+        "visible": true
+      },
+      "tag": "Urn landing 1",
+      "transform": {
+        "position": [
+          1.5499999523162842,
+          2.4000000953674316,
+          -9.979999542236328
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3705537835841546459
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "12fdff6d87b60538",
+            "materialPath": "models/Lab/Mansion/Dark wood.material.json"
+          },
+          {
+            "material": "d1a1758008321b83",
+            "materialPath": "models/Lab/Mansion/Brass.material.json"
+          },
+          {
+            "material": "766e11797e263ee0",
+            "materialPath": "models/Lab/Mansion/Black.material.json"
+          },
+          {
+            "material": "41ba68f197e27dfd",
+            "materialPath": "models/Lab/Mansion/Window glass.material.json"
+          },
+          {
+            "material": "c27a68d8430b688b",
+            "materialPath": "models/Lab/Mansion/Photographs.material.json"
+          }
+        ],
+        "mesh": "47139634e2052ed4",
+        "meshPath": "models/Lab/Mansion/Tall clock.mesh",
+        "visible": true
+      },
+      "tag": "Tall clock",
+      "transform": {
+        "position": [
+          -8.970000267028809,
+          0.0,
+          -2.950000047683716
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14625384926224775704
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "12fdff6d87b60538",
+            "materialPath": "models/Lab/Mansion/Dark wood.material.json"
+          },
+          {
+            "material": "d1a1758008321b83",
+            "materialPath": "models/Lab/Mansion/Brass.material.json"
+          }
+        ],
+        "mesh": "df4cc2f2b7736c6f",
+        "meshPath": "models/Lab/Mansion/Tables.mesh",
+        "visible": true
+      },
+      "tag": "Tables",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13434623582195167234
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ae4d52fc236aeba7",
+            "materialPath": "models/Lab/Mansion/Pale marble.material.json"
+          },
+          {
+            "material": "2c761c4f95e943fb",
+            "materialPath": "models/Lab/Mansion/Gold.material.json"
+          },
+          {
+            "material": "4d772a0f42dcc434",
+            "materialPath": "models/Lab/Mansion/Flame.material.json"
+          },
+          {
+            "material": "e4508b71c2ea66c7",
+            "materialPath": "models/Lab/Mansion/Candle.material.json"
+          }
+        ],
+        "mesh": "052b1d50aaeee646",
+        "meshPath": "models/Lab/Mansion/On the tables.mesh",
+        "visible": true
+      },
+      "tag": "On the tables",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6184954452043644339
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "12fdff6d87b60538",
+            "materialPath": "models/Lab/Mansion/Dark wood.material.json"
+          },
+          {
+            "material": "8b09a573fcf051b5",
+            "materialPath": "models/Lab/Mansion/Lamp shade.material.json"
+          },
+          {
+            "material": "d1a1758008321b83",
+            "materialPath": "models/Lab/Mansion/Brass.material.json"
+          },
+          {
+            "material": "12fa5813bf8bc85b",
+            "materialPath": "models/Lab/Mansion/Steel.material.json"
+          },
+          {
+            "material": "766e11797e263ee0",
+            "materialPath": "models/Lab/Mansion/Black.material.json"
+          },
+          {
+            "material": "c7966cebde63597a",
+            "materialPath": "models/Lab/Mansion/Lamp glass.material.json"
+          },
+          {
+            "material": "8bf9cb876c0be050",
+            "materialPath": "models/Lab/Mansion/Pages.material.json"
+          },
+          {
+            "material": "9f6ab8735323f017",
+            "materialPath": "models/Lab/Mansion/Leather top.material.json"
+          }
+        ],
+        "mesh": "0d7721a4472c8e1c",
+        "meshPath": "models/Lab/Mansion/Desk.mesh",
+        "visible": true
+      },
+      "tag": "Desk",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17420367623761650156
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "12fdff6d87b60538",
+            "materialPath": "models/Lab/Mansion/Dark wood.material.json"
+          }
+        ],
+        "mesh": "a43951c107c30c97",
+        "meshPath": "models/Lab/Mansion/Desk chair.mesh",
+        "visible": true
+      },
+      "tag": "Desk chair",
+      "transform": {
+        "position": [
+          -4.014780044555664,
+          0.0,
+          -5.076045989990234
+        ],
+        "rotation": [
+          0.0,
+          0.9781476259231567,
+          0.0,
+          -0.2079116851091385
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9219293394669362387
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "12fdff6d87b60538",
+            "materialPath": "models/Lab/Mansion/Dark wood.material.json"
+          },
+          {
+            "material": "d9a2153645d87078",
+            "materialPath": "models/Lab/Mansion/Linen.material.json"
+          },
+          {
+            "material": "a3534e19616b3c1d",
+            "materialPath": "models/Lab/Mansion/Brown cloth.material.json"
+          },
+          {
+            "material": "b5b6351813eb07e2",
+            "materialPath": "models/Lab/Mansion/Red cloth.material.json"
+          }
+        ],
+        "mesh": "b4322d689b1bef2a",
+        "meshPath": "models/Lab/Mansion/Sofa.mesh",
+        "visible": true
+      },
+      "tag": "Bench -1",
+      "transform": {
+        "position": [
+          -4.300000190734863,
+          0.0,
+          8.279999732971191
+        ],
+        "rotation": [
+          0.0,
+          1.0,
+          0.0,
+          6.123234262925839e-17
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13050953423477343118
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "12fdff6d87b60538",
+            "materialPath": "models/Lab/Mansion/Dark wood.material.json"
+          },
+          {
+            "material": "d9a2153645d87078",
+            "materialPath": "models/Lab/Mansion/Linen.material.json"
+          },
+          {
+            "material": "a3534e19616b3c1d",
+            "materialPath": "models/Lab/Mansion/Brown cloth.material.json"
+          },
+          {
+            "material": "b5b6351813eb07e2",
+            "materialPath": "models/Lab/Mansion/Red cloth.material.json"
+          }
+        ],
+        "mesh": "b4322d689b1bef2a",
+        "meshPath": "models/Lab/Mansion/Sofa.mesh",
+        "visible": true
+      },
+      "tag": "Bench 1",
+      "transform": {
+        "position": [
+          4.300000190734863,
+          0.0,
+          8.279999732971191
+        ],
+        "rotation": [
+          0.0,
+          1.0,
+          0.0,
+          6.123234262925839e-17
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16320305261239263619
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | candle 1",
+      "transform": {
+        "position": [
+          -2.180000066757202,
+          2.4600000381469727,
+          -1.7799999713897705
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8965751365683238842
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | candle 2",
+      "transform": {
+        "position": [
+          2.180000066757202,
+          2.4600000381469727,
+          -1.7799999713897705
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16403148547146962300
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 1",
+      "transform": {
+        "position": [
+          -8.758000373840332,
+          2.4100000858306885,
+          4.900000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 413566447961878396
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 2",
+      "transform": {
+        "position": [
+          -8.758000373840332,
+          2.4100000858306885,
+          -1.600000023841858
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16161947004495493804
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 3",
+      "transform": {
+        "position": [
+          8.758000373840332,
+          2.4100000858306885,
+          4.900000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7624332037411872229
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 4",
+      "transform": {
+        "position": [
+          8.758000373840332,
+          2.4100000858306885,
+          -1.600000023841858
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17137854936196662682
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 5",
+      "transform": {
+        "position": [
+          -8.779999732971191,
+          6.460000038146973,
+          5.599999904632568
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13045444615506440070
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 6",
+      "transform": {
+        "position": [
+          -8.779999732971191,
+          6.460000038146973,
+          -3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15563700224577885292
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 7",
+      "transform": {
+        "position": [
+          -8.779999732971191,
+          6.460000038146973,
+          -6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5701008740878710216
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 8",
+      "transform": {
+        "position": [
+          8.779999732971191,
+          6.460000038146973,
+          5.599999904632568
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10340378330622206140
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 9",
+      "transform": {
+        "position": [
+          8.779999732971191,
+          6.460000038146973,
+          -3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14230727998038925273
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 10",
+      "transform": {
+        "position": [
+          8.779999732971191,
+          6.460000038146973,
+          -6.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15282506502212320363
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 11",
+      "transform": {
+        "position": [
+          -1.899999976158142,
+          2.4600000381469727,
+          8.758000373840332
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17352786440161448466
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 12",
+      "transform": {
+        "position": [
+          1.899999976158142,
+          2.4600000381469727,
+          8.758000373840332
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12182818992124312822
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 13",
+      "transform": {
+        "position": [
+          -2.5999999046325684,
+          6.559999942779541,
+          -10.180000305175781
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3519375323129712987
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | wall lamp 14",
+      "transform": {
+        "position": [
+          2.5999999046325684,
+          6.559999942779541,
+          -10.180000305175781
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7211044331761272332
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | chandelier 1",
+      "transform": {
+        "position": [
+          0.0,
+          5.230000019073486,
+          1.899999976158142
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5249449723675096801
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | chandelier glow 1",
+      "transform": {
+        "position": [
+          0.0,
+          6.230000019073486,
+          1.899999976158142
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12954061870123987955
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | candle 3",
+      "transform": {
+        "position": [
+          8.760000228881836,
+          1.399999976158142,
+          5.320000171661377
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 836834075699096850
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | candle 4",
+      "transform": {
+        "position": [
+          -8.760000228881836,
+          1.399999976158142,
+          5.320000171661377
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 462659684835481866
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | desk lamp 1",
+      "transform": {
+        "position": [
+          -4.794273376464844,
+          1.1699999570846558,
+          -5.477032661437988
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9638251655889285654
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | moon 1",
+      "transform": {
+        "position": [
+          -2.4000000953674316,
+          10.199999809265137,
+          12.0
+        ],
+        "rotation": [
+          0.4624418318271637,
+          -0.06192932277917862,
+          -0.1174003928899765,
+          0.8766582608222961
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1658259417046065381
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | moon 2",
+      "transform": {
+        "position": [
+          1.0,
+          10.199999809265137,
+          12.0
+        ],
+        "rotation": [
+          0.4624418318271637,
+          -0.06192932277917862,
+          -0.1174003928899765,
+          0.8766582608222961
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1922491969634517338
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 12928249974421184856
+      },
+      "tag": "Light | moon 3",
+      "transform": {
+        "position": [
+          4.400000095367432,
+          10.199999809265137,
+          12.0
+        ],
+        "rotation": [
+          0.4624418318271637,
+          -0.06192932277917862,
+          -0.1174003928899765,
+          0.8766582608222961
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8519536666477828150
+    }
+  ],
+  "prefab": {
+    "name": "Mansion",
+    "root": 12928249974421184856,
+    "schema": "prefab",
+    "version": "2.0.0"
+  }
+}

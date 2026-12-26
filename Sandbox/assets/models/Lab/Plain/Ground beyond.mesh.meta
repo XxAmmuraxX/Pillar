@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Ground beyond.mesh",
+    "hash": "523cb2573817486c"
+  },
+  "formatVersion": 1,
+  "id": "fa2f19ca701a1e91",
+  "type": "mesh"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "concrete_Surface.jpg (data)",
+    "hash": "78edb7a7faa41df8"
+  },
+  "formatVersion": 1,
+  "id": "9ae292ac96d18339",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

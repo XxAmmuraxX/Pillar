@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Leaves.material.json",
+    "hash": "75bf0b3ed0672d94"
+  },
+  "formatVersion": 1,
+  "id": "84f0ba9f5bb0ffb8",
+  "type": "material"
+}

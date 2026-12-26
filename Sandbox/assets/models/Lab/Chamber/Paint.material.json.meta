@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Paint.material.json",
+    "hash": "f932c2f06508c46b"
+  },
+  "formatVersion": 1,
+  "id": "d8d95ca7e18a323c",
+  "type": "material"
+}

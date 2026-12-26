@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "plain_plaster_Normal.jpg (normal map)",
+    "hash": "dc24cf0b6b9be28a"
+  },
+  "formatVersion": 1,
+  "id": "94296453eeba62c9",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

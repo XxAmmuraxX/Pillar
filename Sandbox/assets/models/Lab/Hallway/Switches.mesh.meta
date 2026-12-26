@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Switches.mesh",
+    "hash": "c64eec600c14e539"
+  },
+  "formatVersion": 1,
+  "id": "006219e8892c8148",
+  "type": "mesh"
+}

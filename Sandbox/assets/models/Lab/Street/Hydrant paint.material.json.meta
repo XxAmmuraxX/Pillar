@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Hydrant paint.material.json",
+    "hash": "3a197a8202e91bc2"
+  },
+  "formatVersion": 1,
+  "id": "362b6861ddc6c2c4",
+  "type": "material"
+}

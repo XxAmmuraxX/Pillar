@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Marble floor.material.json",
+    "hash": "e6d2a5e50be91baa"
+  },
+  "formatVersion": 1,
+  "id": "7dc5210a4131fc71",
+  "type": "material"
+}

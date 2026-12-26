@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Mailbox paint.material.json",
+    "hash": "5c2e6b006eeb29ef"
+  },
+  "formatVersion": 1,
+  "id": "5a1744077e026b5c",
+  "type": "material"
+}

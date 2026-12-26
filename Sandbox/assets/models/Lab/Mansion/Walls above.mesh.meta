@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Walls above.mesh",
+    "hash": "9d574f4a6afc9327"
+  },
+  "formatVersion": 1,
+  "id": "ce4b07daf02a8590",
+  "type": "mesh"
+}

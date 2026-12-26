@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "dark_wood_Surface.jpg (data)",
+    "hash": "befc48c2f70facbb"
+  },
+  "formatVersion": 1,
+  "id": "5ed77744be34313e",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

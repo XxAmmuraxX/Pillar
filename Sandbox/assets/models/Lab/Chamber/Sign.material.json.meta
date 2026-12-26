@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Sign.material.json",
+    "hash": "49f96dda48774dd0"
+  },
+  "formatVersion": 1,
+  "id": "5895ef7a58f01712",
+  "type": "material"
+}

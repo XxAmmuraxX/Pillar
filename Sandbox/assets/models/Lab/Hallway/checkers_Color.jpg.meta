@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "checkers_Color.jpg",
+    "hash": "77f333fd616d484c"
+  },
+  "formatVersion": 1,
+  "id": "1f0b2eb3a985e238",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

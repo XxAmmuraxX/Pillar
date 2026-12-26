@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "checkers_Normal.jpg (normal map)",
+    "hash": "f82fedb59f2cdf37"
+  },
+  "formatVersion": 1,
+  "id": "be6bee7d018d9920",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

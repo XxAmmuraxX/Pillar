@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Soft | Wires.mesh",
+    "hash": "915498767dcd3314"
+  },
+  "formatVersion": 1,
+  "id": "851244113b4f7430",
+  "type": "mesh"
+}

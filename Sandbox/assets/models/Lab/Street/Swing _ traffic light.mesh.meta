@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Swing | traffic light.mesh",
+    "hash": "1db3e361c308663c"
+  },
+  "formatVersion": 1,
+  "id": "6121607c07d725b7",
+  "type": "mesh"
+}

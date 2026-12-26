@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Stucco.material.json",
+    "hash": "bb49f680eab95377"
+  },
+  "formatVersion": 1,
+  "id": "15e0c5e62e2750b8",
+  "type": "material"
+}

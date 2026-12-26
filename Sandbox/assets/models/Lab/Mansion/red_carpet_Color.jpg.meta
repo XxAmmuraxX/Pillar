@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "red_carpet_Color.jpg",
+    "hash": "ceb965583be5b3cc"
+  },
+  "formatVersion": 1,
+  "id": "4c730a28c9ee73bb",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

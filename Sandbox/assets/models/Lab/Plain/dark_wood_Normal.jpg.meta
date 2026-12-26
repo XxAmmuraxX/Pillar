@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "dark_wood_Normal.jpg (normal map)",
+    "hash": "addb1ac5f6c97dcf"
+  },
+  "formatVersion": 1,
+  "id": "c6f9446867c93125",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Orange stripes.material.json",
+    "hash": "2556821fae11aa22"
+  },
+  "formatVersion": 1,
+  "id": "84baf83400294c59",
+  "type": "material"
+}

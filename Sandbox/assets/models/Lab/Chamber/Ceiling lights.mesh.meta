@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Ceiling lights.mesh",
+    "hash": "1f40e96360528645"
+  },
+  "formatVersion": 1,
+  "id": "7156373b89e84d2c",
+  "type": "mesh"
+}

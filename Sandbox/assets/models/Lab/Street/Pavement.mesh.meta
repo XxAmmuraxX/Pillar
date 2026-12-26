@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Pavement.mesh",
+    "hash": "9dbb6a381728b38a"
+  },
+  "formatVersion": 1,
+  "id": "40f7678664098360",
+  "type": "mesh"
+}

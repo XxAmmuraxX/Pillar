@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Mailbox.mesh",
+    "hash": "0b93e6c90b3b815c"
+  },
+  "formatVersion": 1,
+  "id": "efafcbd9cc8b2d55",
+  "type": "mesh"
+}

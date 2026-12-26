@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Lines on the road.mesh",
+    "hash": "05e1fb9a49eb3517"
+  },
+  "formatVersion": 1,
+  "id": "32a8daca0fc2d243",
+  "type": "mesh"
+}

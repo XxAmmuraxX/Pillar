@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Rubber.material.json",
+    "hash": "5eaeb901a038c306"
+  },
+  "formatVersion": 1,
+  "id": "b2198461016ead17",
+  "type": "material"
+}

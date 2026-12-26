@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Soft | Tree 4.mesh",
+    "hash": "8259cc8198a87686"
+  },
+  "formatVersion": 1,
+  "id": "90d39258d1f2c498",
+  "type": "mesh"
+}

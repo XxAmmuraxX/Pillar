@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "dark_wood_Surface.jpg (data)",
+    "hash": "befc48c2f70facbb"
+  },
+  "formatVersion": 1,
+  "id": "5a477abcd5b50ded",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

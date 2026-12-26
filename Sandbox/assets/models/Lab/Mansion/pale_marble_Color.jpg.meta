@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "pale_marble_Color.jpg",
+    "hash": "7ea3458e49642085"
+  },
+  "formatVersion": 1,
+  "id": "a3d07a75bbb3a9f5",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

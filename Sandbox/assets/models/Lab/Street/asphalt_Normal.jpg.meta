@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "asphalt_Normal.jpg (normal map)",
+    "hash": "1b08d24bcf68f8c7"
+  },
+  "formatVersion": 1,
+  "id": "e908b2c3d220b900",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

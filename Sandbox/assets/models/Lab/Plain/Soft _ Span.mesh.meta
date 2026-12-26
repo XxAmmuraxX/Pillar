@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Soft | Span.mesh",
+    "hash": "7caf114aa9ec7e22"
+  },
+  "formatVersion": 1,
+  "id": "10d51f1136e622fb",
+  "type": "mesh"
+}

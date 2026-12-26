@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "House | 3.mesh",
+    "hash": "2fb4573dcb15fd53"
+  },
+  "formatVersion": 1,
+  "id": "aa27f1500a148c12",
+  "type": "mesh"
+}

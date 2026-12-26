@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Candelabra.mesh",
+    "hash": "2f8e91f39471c187"
+  },
+  "formatVersion": 1,
+  "id": "499702382bfb586a",
+  "type": "mesh"
+}

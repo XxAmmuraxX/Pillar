@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "paper_Color.jpg",
+    "hash": "e8a6c7dc7f4e1037"
+  },
+  "formatVersion": 1,
+  "id": "08efd4cafd540fcf",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

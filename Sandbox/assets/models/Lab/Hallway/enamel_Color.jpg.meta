@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "enamel_Color.jpg",
+    "hash": "61af2644168c2bd6"
+  },
+  "formatVersion": 1,
+  "id": "b4d7a7d6bdd7cf71",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

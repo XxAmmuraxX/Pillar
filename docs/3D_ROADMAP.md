@@ -29,6 +29,8 @@ The team chose the best end result over the quickest route for each design quest
 | 14 | Bones, so that people and animals can bend | Done |
 | 15 | Muscles, so that people stumble when hit | Done |
 | 16 | Creatures with necks, arms, eyes and ears, and a demo of them: [The Brood](../TheBrood/README.md) | Done |
+| 17 | The look, part 1: [five places](../LookLab/README.md) for judging the light, with before and after. Sky and fog | Done |
+| 18 | The look, part 2: better light, one feature at a time, judged in those places | Next |
 
 The [optimisation report](research/reports/Pillar%203D%20rendering%20optimisation.md) explains the numbers and data layouts used below, with the evidence for each.
 
@@ -573,6 +575,39 @@ hanging between two houses, is the same walk with other numbers. No part of it i
 
 Try it with `scripts/Play-TheBrood.cmd`. Begin with *Move her yourself* and press **X**.
 
+### Phase 17: A lab for the look
+
+- [x] [The look lab](../LookLab/README.md): a program for walking around while somebody works on the engine. It keeps two looks, *before* and
+  *now*, and shows either one or both with a line between them. Every feature has a switch, and the lab measures what each one costs.
+- [x] Five places that always stay the same: a dark hallway, a white test chamber, a street in fog, a mansion hall, and a wide plain.
+  All are made by programs ([Art/Lab](../Art/Lab/README.md)).
+- [x] Things to put anywhere: a person, a child, the Matriarch, crates, a colour card, balls of every surface, lamps, a torch.
+- [x] Shaders, models and the engine itself change while it is open (`LiveShaders`).
+- [x] A sky with sun and clouds (`SkyComponent`), air that isn't clear (`FogComponent`), and how much light the eye takes in (`CameraComponent::Exposure`).
+
+- [x] Windows can start behind all others or hidden (`WindowProps::Start`), so nothing pops up while somebody does something else.
+
+The lab found two mistakes in the engine before it was finished:
+
+- Surfaces that lay exactly square to a lamp or to the sun got a weave of dark dots, because the distance that keeps a surface from shading itself became 0 there.
+- Grass went bald two metres away. The simpler shapes for far away counted how much *area* was lost, and a blade of grass has hardly any. Now every separate piece counts as much as it is wide.
+
+| Measured at 1920 x 1080 (RTX 4050, OpenGL, Release) | |
+|---|---|
+| Any view of the mansion hall: 24 lamps, 4 of them with shadows | 2.1 to 3.4 ms of the graphics card |
+| Any view of the plain: 2.6 million triangles, most of them grass | 0.9 to 3.1 ms |
+
+### Phase 18: Better light
+
+Seen in the places, in the order in which they show most. Each one gets a switch in the lab first, and is only kept if it looks better there.
+
+- [ ] Shadows of lamps that shine all around, and more than four lamps with shadows. The hallway has six.
+- [ ] Light that bounces off walls. Now every corner gets the same flat light, so shadows are too dark in the chamber and too even in the hall.
+- [ ] Darker corners and creases, where little light gets in.
+- [ ] Reflections. Mirrors are black, and polished wood and wet asphalt mirror a flat grey.
+- [ ] Beams of light in dusty or foggy air.
+- [ ] Eyes that get used to the dark, and a glow around bright lamps.
+
 ## Later: better 2D
 
 Ideas for flat games, collected while Box2D was replaced. None is needed for the phases above.
@@ -675,3 +710,8 @@ Skip for now: everything marked Skip in Group C of the report.
 | 2026-12-25 | The Matriarch stays worked out. Only her twin has muscles | Muscles have only learned to walk. The other one also climbs, hangs and hunts, and never trips |
 | 2026-12-25 | Muscles, their brain and its school get slower with the size of a body | A giant falls slowly. With the hurry of a small animal, its own corrections threw it over |
 | 2026-12-25 | A child learns from a diary of what the player does, and only what it could see or hear | Nothing is staged. What it copies, and when, comes from what really happened |
+| 2026-12-26 | The look is judged in five places that never change, not in whatever is open at the moment | Two pictures only say something if everything else in them is the same |
+| 2026-12-26 | The places are made by our own programs, in the style of well-known games | Nothing may be copied from those games, and free models rarely fit. Ours can also be changed with one number |
+| 2026-12-26 | Light is adjusted without the drawing style. That comes on top afterwards | Dots and ink lines hide mistakes in the light |
+| 2026-12-26 | A new feature of the light is off until it has a switch in the lab | Everything that was saved before still looks as it did |
+| 2026-12-26 | A simpler shape is as wrong as the widest piece that it leaves out, and more if much of the surface is gone | Measured by area, thin things such as grass vanished close to the camera |

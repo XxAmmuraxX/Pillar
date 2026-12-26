@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Rusty iron.material.json",
+    "hash": "7087efe372852f58"
+  },
+  "formatVersion": 1,
+  "id": "58d84ff5974ce81d",
+  "type": "material"
+}

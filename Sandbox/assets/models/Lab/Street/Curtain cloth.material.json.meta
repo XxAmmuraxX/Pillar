@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Curtain cloth.material.json",
+    "hash": "1ea49f87f21cef33"
+  },
+  "formatVersion": 1,
+  "id": "a144a975a58319eb",
+  "type": "material"
+}

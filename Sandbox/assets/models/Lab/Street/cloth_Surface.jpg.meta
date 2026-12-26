@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "cloth_Surface.jpg (data)",
+    "hash": "0465da899482a976"
+  },
+  "formatVersion": 1,
+  "id": "f8d223bfd7d93fc7",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "scratched_metal_Surface.jpg (data)",
+    "hash": "c51467bb57edcbb8"
+  },
+  "formatVersion": 1,
+  "id": "cf8ceb1420a10e33",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "China.material.json",
+    "hash": "8e64c1529b50f2f7"
+  },
+  "formatVersion": 1,
+  "id": "980e8af5dfb4c37a",
+  "type": "material"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "asphalt_Surface.jpg (data)",
+    "hash": "8e7c858f5a39a728"
+  },
+  "formatVersion": 1,
+  "id": "e59dcc51f69ed51c",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

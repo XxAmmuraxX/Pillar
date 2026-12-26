@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Floor tiles.material.json",
+    "hash": "b3d3c38d821a555f"
+  },
+  "formatVersion": 1,
+  "id": "81f152f7bcb77c60",
+  "type": "material"
+}

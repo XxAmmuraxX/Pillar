@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Round door.mesh",
+    "hash": "e77d8eba9c2670dd"
+  },
+  "formatVersion": 1,
+  "id": "68afa8e86ffbecf4",
+  "type": "mesh"
+}

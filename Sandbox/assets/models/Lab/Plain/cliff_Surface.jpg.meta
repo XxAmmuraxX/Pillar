@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "cliff_Surface.jpg (data)",
+    "hash": "878aa4cf8f0a6411"
+  },
+  "formatVersion": 1,
+  "id": "7e70e67010ab4744",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

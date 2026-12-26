@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Soft | Water.mesh",
+    "hash": "3e134ba0b05a39ff"
+  },
+  "formatVersion": 1,
+  "id": "6b09771066d8e442",
+  "type": "mesh"
+}

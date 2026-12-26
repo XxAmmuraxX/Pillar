@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Night glass.material.json",
+    "hash": "1028e86037a70b86"
+  },
+  "formatVersion": 1,
+  "id": "e91bf5c94d21215c",
+  "type": "material"
+}

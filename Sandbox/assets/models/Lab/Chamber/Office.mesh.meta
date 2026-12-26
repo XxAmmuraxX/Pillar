@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Office.mesh",
+    "hash": "1b1ebc0adb0b40cf"
+  },
+  "formatVersion": 1,
+  "id": "3ecd1def5f8d0a96",
+  "type": "mesh"
+}

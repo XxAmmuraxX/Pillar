@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Red cloth.material.json",
+    "hash": "339be0a4679a0aee"
+  },
+  "formatVersion": 1,
+  "id": "f01b226a68af7c5e",
+  "type": "material"
+}

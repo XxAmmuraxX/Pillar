@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "plain_plaster_Color.jpg",
+    "hash": "9eb260d0d9c5cab5"
+  },
+  "formatVersion": 1,
+  "id": "c130e2569428f4ba",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

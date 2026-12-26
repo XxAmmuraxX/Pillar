@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "dead_grass_Color.jpg",
+    "hash": "f5060b5d7acf9cb4"
+  },
+  "formatVersion": 1,
+  "id": "85470680aad45d53",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

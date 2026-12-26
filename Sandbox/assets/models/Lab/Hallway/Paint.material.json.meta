@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Paint.material.json",
+    "hash": "39bfe1cd3f91a8d6"
+  },
+  "formatVersion": 1,
+  "id": "6981650f03dc0d4f",
+  "type": "material"
+}

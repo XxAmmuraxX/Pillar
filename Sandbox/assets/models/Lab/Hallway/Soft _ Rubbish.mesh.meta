@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Soft | Rubbish.mesh",
+    "hash": "bad1605adf4a4a64"
+  },
+  "formatVersion": 1,
+  "id": "1082795a2bbee475",
+  "type": "mesh"
+}

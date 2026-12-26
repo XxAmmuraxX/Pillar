@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "concrete_Surface.jpg (data)",
+    "hash": "78edb7a7faa41df8"
+  },
+  "formatVersion": 1,
+  "id": "254d9e404cab6347",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

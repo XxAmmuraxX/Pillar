@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Gold frame.material.json",
+    "hash": "522ce7d8267b96d7"
+  },
+  "formatVersion": 1,
+  "id": "bd2aa902c96fbf74",
+  "type": "material"
+}

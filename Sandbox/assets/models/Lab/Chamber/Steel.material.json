@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "shading": "lit",
+  "surface": "solid",
+  "twoSided": false,
+  "baseColor": [
+    0.7400000095367432,
+    0.75,
+    0.7800000309944153,
+    1.0
+  ],
+  "baseColorTexture": "75f758bf23c0370a",
+  "baseColorTexturePath": "models/Lab/Chamber/scratched_metal_Color.jpg",
+  "metallic": 0.949999988079071,
+  "roughness": 1.0,
+  "metallicRoughnessTexture": "cf8ceb1420a10e33",
+  "metallicRoughnessTexturePath": "models/Lab/Chamber/scratched_metal_Surface.jpg",
+  "occlusionStrength": 1.0,
+  "normalTexture": "3090b7a10417c208",
+  "normalTexturePath": "models/Lab/Chamber/scratched_metal_Normal.jpg",
+  "normalStrength": 1.0,
+  "detailNormalTexture": "0000000000000000",
+  "detailNormalTexturePath": "",
+  "detailScale": 16.0,
+  "detailStrength": 1.0,
+  "emissive": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "emissiveStrength": 1.0,
+  "emissiveTexture": "0000000000000000",
+  "emissiveTexturePath": "",
+  "translucency": 0.0,
+  "translucencyColor": [
+    1.0,
+    0.4000000059604645,
+    0.25
+  ],
+  "translucencyDepth": 0.019999999552965164,
+  "thinness": 0.0,
+  "alphaCutoff": 0.5,
+  "glassy": 0.0,
+  "solidDepth": false,
+  "texCoordScale": [
+    1.0,
+    1.0
+  ],
+  "texCoordOffset": [
+    0.0,
+    0.0
+  ]
+}

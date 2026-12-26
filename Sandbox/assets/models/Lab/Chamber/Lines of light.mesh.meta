@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Lines of light.mesh",
+    "hash": "74acfa249ce237bc"
+  },
+  "formatVersion": 1,
+  "id": "206a77335159d180",
+  "type": "mesh"
+}

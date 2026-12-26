@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Street.prefab.json",
+    "hash": "b06d36483b099b50"
+  },
+  "formatVersion": 1,
+  "id": "c14620b4442cdb39",
+  "type": "prefab"
+}

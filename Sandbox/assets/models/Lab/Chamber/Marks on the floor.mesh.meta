@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Marks on the floor.mesh",
+    "hash": "3de8cb79baf86418"
+  },
+  "formatVersion": 1,
+  "id": "01a19ac9c6e08b12",
+  "type": "mesh"
+}

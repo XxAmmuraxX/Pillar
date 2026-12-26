@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Brass.material.json",
+    "hash": "f1757a2bcc8bcf7c"
+  },
+  "formatVersion": 1,
+  "id": "d1a1758008321b83",
+  "type": "material"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Yellow road paint.material.json",
+    "hash": "3dd0b88d35b60c25"
+  },
+  "formatVersion": 1,
+  "id": "5c7e43801f2070b4",
+  "type": "material"
+}

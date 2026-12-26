@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Awning.material.json",
+    "hash": "8d7955c4507b0b14"
+  },
+  "formatVersion": 1,
+  "id": "e285616589351248",
+  "type": "material"
+}

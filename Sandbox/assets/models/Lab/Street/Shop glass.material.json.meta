@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Shop glass.material.json",
+    "hash": "ed281beb77ac0be4"
+  },
+  "formatVersion": 1,
+  "id": "4b145110fdf8cdfa",
+  "type": "material"
+}

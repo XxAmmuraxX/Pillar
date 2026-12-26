@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Grey stucco.material.json",
+    "hash": "33618309de95ac7e"
+  },
+  "formatVersion": 1,
+  "id": "8a4b609af4d8dc7c",
+  "type": "material"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Photographs_Color.jpg",
+    "hash": "3d7ab6b1e8524a5d"
+  },
+  "formatVersion": 1,
+  "id": "099e8ebd2648fb0d",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

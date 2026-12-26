@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Green awning.material.json",
+    "hash": "02a25a69772c57d5"
+  },
+  "formatVersion": 1,
+  "id": "3bf31ab9aa80c2fc",
+  "type": "material"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "carpet_Surface.jpg (data)",
+    "hash": "2d58e3d8b7ee5a4c"
+  },
+  "formatVersion": 1,
+  "id": "9ebf8789679e524e",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

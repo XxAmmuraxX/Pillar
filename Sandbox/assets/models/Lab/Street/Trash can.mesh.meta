@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Trash can.mesh",
+    "hash": "ed5322d6daf10a2f"
+  },
+  "formatVersion": 1,
+  "id": "34b17ef24c4232e7",
+  "type": "mesh"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "old_paint_Surface.jpg (data)",
+    "hash": "5ee775405efd527c"
+  },
+  "formatVersion": 1,
+  "id": "e9a219f1e2909762",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

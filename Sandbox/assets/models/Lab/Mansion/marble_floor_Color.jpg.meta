@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "marble_floor_Color.jpg",
+    "hash": "c02bf5a6571b48f0"
+  },
+  "formatVersion": 1,
+  "id": "23ee82b4f079c27a",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

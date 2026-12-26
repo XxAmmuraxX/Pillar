@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Lamp head.material.json",
+    "hash": "0d091fe8380b0953"
+  },
+  "formatVersion": 1,
+  "id": "bec1e31d41a12698",
+  "type": "material"
+}

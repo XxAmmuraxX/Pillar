@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Ceiling.mesh",
+    "hash": "76ea90839fb8f19b"
+  },
+  "formatVersion": 1,
+  "id": "83d00f3998dcf674",
+  "type": "mesh"
+}

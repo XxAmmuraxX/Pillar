@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Bottle glass.material.json",
+    "hash": "43233311b27ccb29"
+  },
+  "formatVersion": 1,
+  "id": "9bd4c2407fa68187",
+  "type": "material"
+}

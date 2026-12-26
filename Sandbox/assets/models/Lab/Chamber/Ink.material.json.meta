@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Ink.material.json",
+    "hash": "ba43b9c00a0ad426"
+  },
+  "formatVersion": 1,
+  "id": "46ce456f10d8f9bb",
+  "type": "material"
+}

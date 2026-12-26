@@ -1,0 +1,28 @@
+{
+	"order": 4,
+	"title": "Mansion hall",
+	"about": "A high hall with a chandelier and many small lamps. For polished stone, soft shadows, and bright and dark in one picture.",
+	"models": [ "Lab/Mansion" ],
+	"swings": { "chandelier": { "angle": 0.7, "seconds": 5.2, "carries": [ "chandelier 1", "chandelier glow 1" ] }, "crystal": { "angle": 0.7, "seconds": 5.2 } },
+	"glows": { "Flame": "candle", "Lamp glass": "wall lamp", "Night": "moon" },
+	"views": [
+		{ "name": "Front door", "eye": [ 0.0, 1.7, 7.6 ], "target": [ 0.0, 2.7, -8.0 ], "fieldOfView": 72 },
+		{ "name": "Side", "eye": [ 4.7, 1.7, 5.0 ], "target": [ -2.6, 2.5, -6.6 ], "fieldOfView": 70 },
+		{ "name": "Landing", "eye": [ 0.0, 4.15, -9.3 ], "target": [ 0.0, 3.5, 6.0 ], "fieldOfView": 74 },
+		{ "name": "Gallery", "eye": [ -7.9, 5.9, 5.4 ], "target": [ 3.5, 2.6, -6.5 ], "fieldOfView": 70 },
+		{ "name": "Desk", "eye": [ -2.6, 1.55, -3.5 ], "target": [ -4.8, 0.75, -6.2 ], "fieldOfView": 58 },
+		{ "name": "Floor", "eye": [ -3.6, 0.9, 3.8 ], "target": [ 2.6, 0.2, -3.2 ], "fieldOfView": 62 },
+		{ "name": "Chandelier", "eye": [ 3.1, 4.6, 4.6 ], "target": [ -0.3, 5.9, 1.4 ], "fieldOfView": 60 }
+	],
+	"look": {
+		"sun": false, "exposure": 1.5, "ambient": 0.075, "ambientColor": [ 1.0, 0.86, 0.70 ],
+		"groups": {
+			"chandelier": { "color": [ 1.0, 0.76, 0.46 ], "strength": 34, "range": 24, "size": 0.9, "angle": 80, "edge": 0.3, "shadows": true },
+			"chandelier glow": { "color": [ 1.0, 0.74, 0.44 ], "strength": 6, "range": 14, "size": 1.0 },
+			"wall lamp": { "color": [ 1.0, 0.78, 0.52 ], "strength": 1.5, "range": 6.5, "size": 0.2 },
+			"candle": { "color": [ 1.0, 0.74, 0.44 ], "strength": 1.2, "range": 7, "size": 0.2, "flicker": 0.25 },
+			"desk lamp": { "color": [ 1.0, 0.72, 0.42 ], "strength": 1.2, "range": 4, "size": 0.1, "angle": 70, "edge": 0.6, "shadows": true },
+			"moon": { "color": [ 0.50, 0.66, 1.0 ], "strength": 110, "range": 30, "size": 0.4, "angle": 16, "edge": 0.3, "shadows": true }
+		}
+	}
+}

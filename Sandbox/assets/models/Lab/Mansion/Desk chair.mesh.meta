@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Desk chair.mesh",
+    "hash": "2e2ba98bde0f1990"
+  },
+  "formatVersion": 1,
+  "id": "a43951c107c30c97",
+  "type": "mesh"
+}

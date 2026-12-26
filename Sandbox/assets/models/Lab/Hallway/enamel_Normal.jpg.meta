@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "enamel_Normal.jpg (normal map)",
+    "hash": "8295f1d419180cd2"
+  },
+  "formatVersion": 1,
+  "id": "48254934bdf6b1c8",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

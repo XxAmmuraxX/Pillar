@@ -1,0 +1,2715 @@
+{
+  "entities": [
+    {
+      "tag": "Hallway",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11687310317575781118
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "43a5e4810d3f5c35",
+            "materialPath": "models/Lab/Hallway/Plaster.material.json"
+          },
+          {
+            "material": "fb4d2f59a20790e0",
+            "materialPath": "models/Lab/Hallway/Paper.material.json"
+          },
+          {
+            "material": "6981650f03dc0d4f",
+            "materialPath": "models/Lab/Hallway/Paint.material.json"
+          }
+        ],
+        "mesh": "9041f8699264bf17",
+        "meshPath": "models/Lab/Hallway/Hallway.mesh",
+        "visible": true
+      },
+      "tag": "Hallway",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17480010931717025871
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ae6ccc810116857c",
+            "materialPath": "models/Lab/Hallway/Parquet.material.json"
+          }
+        ],
+        "mesh": "b176b2bec0d7ff27",
+        "meshPath": "models/Lab/Hallway/Floor.mesh",
+        "visible": true
+      },
+      "tag": "Floor",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9318093304564929946
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "43a5e4810d3f5c35",
+            "materialPath": "models/Lab/Hallway/Plaster.material.json"
+          },
+          {
+            "material": "fb4d2f59a20790e0",
+            "materialPath": "models/Lab/Hallway/Paper.material.json"
+          },
+          {
+            "material": "6981650f03dc0d4f",
+            "materialPath": "models/Lab/Hallway/Paint.material.json"
+          },
+          {
+            "material": "ae9de4f4e4dc4532",
+            "materialPath": "models/Lab/Hallway/Night glass.material.json"
+          }
+        ],
+        "mesh": "1e28e661fa47140d",
+        "meshPath": "models/Lab/Hallway/Entrance hall.mesh",
+        "visible": true
+      },
+      "tag": "Entrance hall",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6418279747854451875
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "a383806b5816de9f",
+            "materialPath": "models/Lab/Hallway/Night.material.json"
+          }
+        ],
+        "mesh": "79c6f3922238a747",
+        "meshPath": "models/Lab/Hallway/Soft _ Outside.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Outside",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14529051255773138754
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ae6ccc810116857c",
+            "materialPath": "models/Lab/Hallway/Parquet.material.json"
+          },
+          {
+            "material": "6981650f03dc0d4f",
+            "materialPath": "models/Lab/Hallway/Paint.material.json"
+          }
+        ],
+        "mesh": "4904cbd927ce5d84",
+        "meshPath": "models/Lab/Hallway/Gallery.mesh",
+        "visible": true
+      },
+      "tag": "Gallery",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17267496934970145378
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "43a5e4810d3f5c35",
+            "materialPath": "models/Lab/Hallway/Plaster.material.json"
+          },
+          {
+            "material": "fb4d2f59a20790e0",
+            "materialPath": "models/Lab/Hallway/Paper.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          },
+          {
+            "material": "6981650f03dc0d4f",
+            "materialPath": "models/Lab/Hallway/Paint.material.json"
+          }
+        ],
+        "mesh": "f8114d216fd09ad9",
+        "meshPath": "models/Lab/Hallway/Upper floor.mesh",
+        "visible": true
+      },
+      "tag": "Upper floor",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3643101850849094404
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          }
+        ],
+        "mesh": "9f8ef54feaad5a44",
+        "meshPath": "models/Lab/Hallway/Balustrade.mesh",
+        "visible": true
+      },
+      "tag": "Balustrade",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1033212361800590677
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "81f152f7bcb77c60",
+            "materialPath": "models/Lab/Hallway/Floor tiles.material.json"
+          },
+          {
+            "material": "9f6fa7d935a19280",
+            "materialPath": "models/Lab/Hallway/Wall tiles.material.json"
+          },
+          {
+            "material": "3f4a2766e10fcde4",
+            "materialPath": "models/Lab/Hallway/Bath plaster.material.json"
+          }
+        ],
+        "mesh": "1472ba94986d6d92",
+        "meshPath": "models/Lab/Hallway/Bathroom.mesh",
+        "visible": true
+      },
+      "tag": "Bathroom",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3385267790021835676
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "6981650f03dc0d4f",
+            "materialPath": "models/Lab/Hallway/Paint.material.json"
+          }
+        ],
+        "mesh": "832281d7fb8e190c",
+        "meshPath": "models/Lab/Hallway/Doors.mesh",
+        "visible": true
+      },
+      "tag": "Doors",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2006385410340760038
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          },
+          {
+            "material": "fc22a0c53e5e2156",
+            "materialPath": "models/Lab/Hallway/Door wood.material.json"
+          }
+        ],
+        "mesh": "dd1fb24c981daa99",
+        "meshPath": "models/Lab/Hallway/Door _ Start.mesh",
+        "visible": true
+      },
+      "tag": "Door | Start",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8793839750320796257
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          },
+          {
+            "material": "fc22a0c53e5e2156",
+            "materialPath": "models/Lab/Hallway/Door wood.material.json"
+          }
+        ],
+        "mesh": "1bc85fea9e7d59db",
+        "meshPath": "models/Lab/Hallway/Door _ End.mesh",
+        "visible": true
+      },
+      "tag": "Door | End",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7007173506587282505
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          },
+          {
+            "material": "fc22a0c53e5e2156",
+            "materialPath": "models/Lab/Hallway/Door wood.material.json"
+          }
+        ],
+        "mesh": "14599330cc557964",
+        "meshPath": "models/Lab/Hallway/Door _ Bathroom.mesh",
+        "visible": true
+      },
+      "tag": "Door | Bathroom",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10470203053213083869
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "fc22a0c53e5e2156",
+            "materialPath": "models/Lab/Hallway/Door wood.material.json"
+          },
+          {
+            "material": "ae9de4f4e4dc4532",
+            "materialPath": "models/Lab/Hallway/Night glass.material.json"
+          }
+        ],
+        "mesh": "75f0c236dc13fdb5",
+        "meshPath": "models/Lab/Hallway/Door _ Front.mesh",
+        "visible": true
+      },
+      "tag": "Door | Front",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14864317575524708193
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "4e2ec970f08f58d9",
+        "meshPath": "models/Lab/Hallway/Picture house 0.34 False.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture house 0.34 False 13",
+      "transform": {
+        "position": [
+          -0.875,
+          1.6200000047683716,
+          -1.350000023841858
+        ],
+        "rotation": [
+          0.0037023855838924646,
+          0.7070971131324768,
+          0.0037023855838924646,
+          0.7070971131324768
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2855828962154166943
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "bd2aa902c96fbf74",
+            "materialPath": "models/Lab/Hallway/Gold frame.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "e2144e10d3052c9f",
+        "meshPath": "models/Lab/Hallway/Picture family 0.3 True.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture family 0.3 True 14",
+      "transform": {
+        "position": [
+          -0.875,
+          1.659999966621399,
+          -2.450000047683716
+        ],
+        "rotation": [
+          -0.00493649672716856,
+          0.7070895433425903,
+          -0.00493649672716856,
+          0.7070895433425903
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16048481372263427690
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "124f2a41343a7cdf",
+        "meshPath": "models/Lab/Hallway/Picture child 0.17 False.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture child 0.17 False 15",
+      "transform": {
+        "position": [
+          -0.875,
+          1.5199999809265137,
+          -3.049999952316284
+        ],
+        "rotation": [
+          0.009872752241790295,
+          0.7070378661155701,
+          0.009872752241790295,
+          0.7070378661155701
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8951336900125126065
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "bd2aa902c96fbf74",
+            "materialPath": "models/Lab/Hallway/Gold frame.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "8b174628a79634a2",
+        "meshPath": "models/Lab/Hallway/Picture couple 0.32 True.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture couple 0.32 True 16",
+      "transform": {
+        "position": [
+          -0.875,
+          1.6399999856948853,
+          -5.050000190734863
+        ],
+        "rotation": [
+          0.002468263264745474,
+          0.7071024775505066,
+          0.002468263264745474,
+          0.7071024775505066
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10675548371323341750
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "ca91d7c9da839392",
+        "meshPath": "models/Lab/Hallway/Picture sea 0.26 False.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture sea 0.26 False 17",
+      "transform": {
+        "position": [
+          -0.875,
+          1.5800000429153442,
+          -5.75
+        ],
+        "rotation": [
+          -0.008638723753392696,
+          0.7070540189743042,
+          -0.008638723753392696,
+          0.7070540189743042
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8076543539554599312
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "bd2aa902c96fbf74",
+            "materialPath": "models/Lab/Hallway/Gold frame.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "05979a0bdc06a576",
+        "meshPath": "models/Lab/Hallway/Picture mother 0.4 True.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture mother 0.4 True 18",
+      "transform": {
+        "position": [
+          -0.875,
+          1.6299999952316284,
+          -7.300000190734863
+        ],
+        "rotation": [
+          0.004319442436099052,
+          0.7070935964584351,
+          0.004319442436099052,
+          0.7070935964584351
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16966259292531741238
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "72960c70c5ce5112",
+        "meshPath": "models/Lab/Hallway/Picture couple 0.24 False.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture couple 0.24 False 19",
+      "transform": {
+        "position": [
+          0.875,
+          1.6399999856948853,
+          -1.899999976158142
+        ],
+        "rotation": [
+          0.003085325937718153,
+          -0.7071000933647156,
+          -0.003085325937718153,
+          0.7071000933647156
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3265702898981621616
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "bd2aa902c96fbf74",
+            "materialPath": "models/Lab/Hallway/Gold frame.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "fd9a29e8b2ebafae",
+        "meshPath": "models/Lab/Hallway/Picture sea 0.36 True.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture sea 0.36 True 20",
+      "transform": {
+        "position": [
+          0.875,
+          1.600000023841858,
+          -4.199999809265137
+        ],
+        "rotation": [
+          -0.005553546827286482,
+          -0.7070850133895874,
+          0.005553546827286482,
+          0.7070850133895874
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15302807137085668669
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "17a5426a1c91cade",
+        "meshPath": "models/Lab/Hallway/Picture family 0.27 False.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture family 0.27 False 21",
+      "transform": {
+        "position": [
+          0.875,
+          1.649999976158142,
+          -6.599999904632568
+        ],
+        "rotation": [
+          0.03392566367983818,
+          -0.7062925100326538,
+          -0.03392566367983818,
+          0.7062925100326538
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15009965008777391137
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "bd2aa902c96fbf74",
+            "materialPath": "models/Lab/Hallway/Gold frame.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "e8989a1bb4a912a9",
+        "meshPath": "models/Lab/Hallway/Picture house 0.42 True.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture house 0.42 True 22",
+      "transform": {
+        "position": [
+          1.350000023841858,
+          1.6299999952316284,
+          -9.75
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          -0.0052359639666974545,
+          0.9999862909317017
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17462778307513614944
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "abc498a72a424125",
+        "meshPath": "models/Lab/Hallway/Picture child 0.2 False.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture child 0.2 False 23",
+      "transform": {
+        "position": [
+          2.299999952316284,
+          1.600000023841858,
+          -9.75
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.007853901013731956,
+          0.9999691843986511
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17978396875068019697
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "bd2aa902c96fbf74",
+            "materialPath": "models/Lab/Hallway/Gold frame.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "435d14bc177123a3",
+        "meshPath": "models/Lab/Hallway/Picture couple 0.23 True.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture couple 0.23 True 24",
+      "transform": {
+        "position": [
+          2.8499999046325684,
+          1.659999966621399,
+          -9.75
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          -0.0034906514920294285,
+          0.9999939203262329
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4652411509934657613
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "bd2aa902c96fbf74",
+            "materialPath": "models/Lab/Hallway/Gold frame.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "e030f21eb8b03f62",
+        "meshPath": "models/Lab/Hallway/Picture mother 0.46 True.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture mother 0.46 True 25",
+      "transform": {
+        "position": [
+          9.0,
+          1.6200000047683716,
+          -9.75
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.008726535364985466,
+          0.9999619126319885
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1131471705878567311
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "acc9fb60bc57da9a",
+        "meshPath": "models/Lab/Hallway/Picture sea 0.3 False.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture sea 0.3 False 26",
+      "transform": {
+        "position": [
+          10.600000381469727,
+          1.600000023841858,
+          -9.75
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.002617990830913186,
+          0.9999966025352478
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15295302278414753460
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "bd2aa902c96fbf74",
+            "materialPath": "models/Lab/Hallway/Gold frame.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "691de2fbdd1c545f",
+        "meshPath": "models/Lab/Hallway/Picture family 0.33 True.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture family 0.33 True 27",
+      "transform": {
+        "position": [
+          4.400000095367432,
+          1.6200000047683716,
+          -8.0
+        ],
+        "rotation": [
+          0.004363309592008591,
+          0.9999905824661255,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2735668157647038552
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "535ab70d150e7213",
+        "meshPath": "models/Lab/Hallway/Picture house 0.3 False.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture house 0.3 False 28",
+      "transform": {
+        "position": [
+          8.300000190734863,
+          1.6399999856948853,
+          -8.0
+        ],
+        "rotation": [
+          -0.007853901013731956,
+          0.9999691843986511,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7884835510258573497
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "bd2aa902c96fbf74",
+            "materialPath": "models/Lab/Hallway/Gold frame.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "23b7b341930982e0",
+            "materialPath": "models/Lab/Hallway/Clear glass.material.json"
+          }
+        ],
+        "mesh": "53f091713846e151",
+        "meshPath": "models/Lab/Hallway/Picture child 0.19 True.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Picture child 0.19 True 29",
+      "transform": {
+        "position": [
+          9.699999809265137,
+          1.5800000429153442,
+          -8.0
+        ],
+        "rotation": [
+          0.01919744163751602,
+          0.9998157024383545,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10195841026417945385
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "bd2aa902c96fbf74",
+            "materialPath": "models/Lab/Hallway/Gold frame.material.json"
+          },
+          {
+            "material": "097be5921e6f8409",
+            "materialPath": "models/Lab/Hallway/Iron.material.json"
+          },
+          {
+            "material": "980e8af5dfb4c37a",
+            "materialPath": "models/Lab/Hallway/China.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          },
+          {
+            "material": "595e09e83aa23f87",
+            "materialPath": "models/Lab/Hallway/Photographs.material.json"
+          },
+          {
+            "material": "a6b152442e8086b1",
+            "materialPath": "models/Lab/Hallway/Digits.material.json"
+          },
+          {
+            "material": "24b2ff50adca0cdb",
+            "materialPath": "models/Lab/Hallway/Dial.material.json"
+          },
+          {
+            "material": "e041df80ddcc6a48",
+            "materialPath": "models/Lab/Hallway/Pages.material.json"
+          },
+          {
+            "material": "0c0f89f57bdd4a5d",
+            "materialPath": "models/Lab/Hallway/Label.material.json"
+          },
+          {
+            "material": "e694325f4da6db2b",
+            "materialPath": "models/Lab/Hallway/Brown glass.material.json"
+          }
+        ],
+        "mesh": "b2f6561981549f83",
+        "meshPath": "models/Lab/Hallway/Corner table.mesh",
+        "visible": true
+      },
+      "tag": "Corner table",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10496186256417060982
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "895670e29a3c0709",
+            "materialPath": "models/Lab/Hallway/Steel.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          },
+          {
+            "material": "28d9d29121a06d7e",
+            "materialPath": "models/Lab/Hallway/Cardboard.material.json"
+          },
+          {
+            "material": "9bd4c2407fa68187",
+            "materialPath": "models/Lab/Hallway/Bottle glass.material.json"
+          },
+          {
+            "material": "e041df80ddcc6a48",
+            "materialPath": "models/Lab/Hallway/Pages.material.json"
+          },
+          {
+            "material": "0c0f89f57bdd4a5d",
+            "materialPath": "models/Lab/Hallway/Label.material.json"
+          },
+          {
+            "material": "e694325f4da6db2b",
+            "materialPath": "models/Lab/Hallway/Brown glass.material.json"
+          }
+        ],
+        "mesh": "1082795a2bbee475",
+        "meshPath": "models/Lab/Hallway/Soft _ Rubbish.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Rubbish",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16914953052834503710
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "faf96bec7a5bea38",
+            "materialPath": "models/Lab/Hallway/Radiator.material.json"
+          }
+        ],
+        "mesh": "c4fe17e02e755ae5",
+        "meshPath": "models/Lab/Hallway/Radiator.mesh",
+        "visible": true
+      },
+      "tag": "Radiator",
+      "transform": {
+        "position": [
+          -0.8399999737739563,
+          0.0,
+          -3.950000047683716
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4595903635804722033
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "faf96bec7a5bea38",
+            "materialPath": "models/Lab/Hallway/Radiator.material.json"
+          }
+        ],
+        "mesh": "c4fe17e02e755ae5",
+        "meshPath": "models/Lab/Hallway/Radiator.mesh",
+        "visible": true
+      },
+      "tag": "Radiator in the hall",
+      "transform": {
+        "position": [
+          4.034999847412109,
+          0.0,
+          -11.600000381469727
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17534210596841912074
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          }
+        ],
+        "mesh": "bf4872b69b4e5262",
+        "meshPath": "models/Lab/Hallway/Sideboard.mesh",
+        "visible": true
+      },
+      "tag": "Sideboard",
+      "transform": {
+        "position": [
+          10.300000190734863,
+          0.0,
+          -8.029999732971191
+        ],
+        "rotation": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9762506924785977444
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fb4d2f59a20790e0",
+            "materialPath": "models/Lab/Hallway/Paper.material.json"
+          },
+          {
+            "material": "e268f09a293dde77",
+            "materialPath": "models/Lab/Hallway/Dark cloth.material.json"
+          },
+          {
+            "material": "eb575ca1ba16e024",
+            "materialPath": "models/Lab/Hallway/Brown cloth.material.json"
+          },
+          {
+            "material": "f01b226a68af7c5e",
+            "materialPath": "models/Lab/Hallway/Red cloth.material.json"
+          },
+          {
+            "material": "980e8af5dfb4c37a",
+            "materialPath": "models/Lab/Hallway/China.material.json"
+          }
+        ],
+        "mesh": "2f1c5fa7fe05d87d",
+        "meshPath": "models/Lab/Hallway/On the sideboard.mesh",
+        "visible": true
+      },
+      "tag": "On the sideboard",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14625961141193374776
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "e71a5fb5b626090a",
+            "materialPath": "models/Lab/Hallway/Runner.material.json"
+          }
+        ],
+        "mesh": "2335bd85231f8145",
+        "meshPath": "models/Lab/Hallway/Runner.mesh",
+        "visible": true
+      },
+      "tag": "Runner",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9962295908684362169
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "e268f09a293dde77",
+            "materialPath": "models/Lab/Hallway/Dark cloth.material.json"
+          },
+          {
+            "material": "eb575ca1ba16e024",
+            "materialPath": "models/Lab/Hallway/Brown cloth.material.json"
+          },
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          }
+        ],
+        "mesh": "42d1d2fb57b2d4d7",
+        "meshPath": "models/Lab/Hallway/Soft _ Coats.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Coats",
+      "transform": {
+        "position": [
+          7.570000171661377,
+          1.7200000286102295,
+          -11.199999809265137
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9494031826078537466
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "e268f09a293dde77",
+            "materialPath": "models/Lab/Hallway/Dark cloth.material.json"
+          },
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          }
+        ],
+        "mesh": "5f5c904766718a28",
+        "meshPath": "models/Lab/Hallway/Umbrellas.mesh",
+        "visible": true
+      },
+      "tag": "Umbrellas",
+      "transform": {
+        "position": [
+          7.380000114440918,
+          0.0,
+          -12.600000381469727
+        ],
+        "rotation": [
+          0.0,
+          0.1736481934785843,
+          0.0,
+          0.9848078489303589
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14190148236711233578
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          }
+        ],
+        "mesh": "e5671ede728e3376",
+        "meshPath": "models/Lab/Hallway/Bench.mesh",
+        "visible": true
+      },
+      "tag": "Bench",
+      "transform": {
+        "position": [
+          7.570000171661377,
+          0.0,
+          -11.199999809265137
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9932123875751005670
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "eb575ca1ba16e024",
+            "materialPath": "models/Lab/Hallway/Brown cloth.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          },
+          {
+            "material": "b06e5418967f2ef6",
+            "materialPath": "models/Lab/Hallway/Leather.material.json"
+          }
+        ],
+        "mesh": "4b08a284c1c70922",
+        "meshPath": "models/Lab/Hallway/Soft _ Shoes.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Shoes",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17957473387644659213
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "bd2aa902c96fbf74",
+            "materialPath": "models/Lab/Hallway/Gold frame.material.json"
+          },
+          {
+            "material": "1f0f9ff5a72127c3",
+            "materialPath": "models/Lab/Hallway/Mirror.material.json"
+          }
+        ],
+        "mesh": "9deb6a51592c2da7",
+        "meshPath": "models/Lab/Hallway/Tall mirror.mesh",
+        "visible": true
+      },
+      "tag": "Tall mirror",
+      "transform": {
+        "position": [
+          4.0,
+          1.5,
+          -10.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16478901192843509960
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "eb575ca1ba16e024",
+            "materialPath": "models/Lab/Hallway/Brown cloth.material.json"
+          }
+        ],
+        "mesh": "5e86428667a302b3",
+        "meshPath": "models/Lab/Hallway/Doormat.mesh",
+        "visible": true
+      },
+      "tag": "Doormat",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12528694219624239792
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "895670e29a3c0709",
+            "materialPath": "models/Lab/Hallway/Steel.material.json"
+          },
+          {
+            "material": "599f4b4834a90af0",
+            "materialPath": "models/Lab/Hallway/Enamel.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          }
+        ],
+        "mesh": "90518a7e53448005",
+        "meshPath": "models/Lab/Hallway/Basin.mesh",
+        "visible": true
+      },
+      "tag": "Basin",
+      "transform": {
+        "position": [
+          3.73799991607666,
+          0.0,
+          -6.75
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17454659077056359151
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "895670e29a3c0709",
+            "materialPath": "models/Lab/Hallway/Steel.material.json"
+          },
+          {
+            "material": "1f0f9ff5a72127c3",
+            "materialPath": "models/Lab/Hallway/Mirror.material.json"
+          }
+        ],
+        "mesh": "2d0d970e4b44d66f",
+        "meshPath": "models/Lab/Hallway/Bathroom mirror.mesh",
+        "visible": true
+      },
+      "tag": "Bathroom mirror",
+      "transform": {
+        "position": [
+          3.75,
+          1.6200000047683716,
+          -6.75
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10154941648402976991
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0d57dd16840a35d9",
+            "materialPath": "models/Lab/Hallway/Dark wood.material.json"
+          },
+          {
+            "material": "097be5921e6f8409",
+            "materialPath": "models/Lab/Hallway/Iron.material.json"
+          },
+          {
+            "material": "895670e29a3c0709",
+            "materialPath": "models/Lab/Hallway/Steel.material.json"
+          },
+          {
+            "material": "599f4b4834a90af0",
+            "materialPath": "models/Lab/Hallway/Enamel.material.json"
+          }
+        ],
+        "mesh": "5b08f293e5ca6234",
+        "meshPath": "models/Lab/Hallway/Toilet.mesh",
+        "visible": true
+      },
+      "tag": "Toilet",
+      "transform": {
+        "position": [
+          2.950000047683716,
+          0.0,
+          -5.361999988555908
+        ],
+        "rotation": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1031948245191451209
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "097be5921e6f8409",
+            "materialPath": "models/Lab/Hallway/Iron.material.json"
+          },
+          {
+            "material": "599f4b4834a90af0",
+            "materialPath": "models/Lab/Hallway/Enamel.material.json"
+          }
+        ],
+        "mesh": "2963cb797495a3cc",
+        "meshPath": "models/Lab/Hallway/Bathtub.mesh",
+        "visible": true
+      },
+      "tag": "Bathtub",
+      "transform": {
+        "position": [
+          1.5950000286102295,
+          0.0,
+          -6.349999904632568
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11808285218073463717
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "a0f8a2b1e0c68568",
+            "materialPath": "models/Lab/Hallway/Window glass.material.json"
+          }
+        ],
+        "mesh": "6b09771066d8e442",
+        "meshPath": "models/Lab/Hallway/Soft _ Water.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Water",
+      "transform": {
+        "position": [
+          1.5950000286102295,
+          0.0,
+          -6.349999904632568
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8700410304072944860
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "980e8af5dfb4c37a",
+            "materialPath": "models/Lab/Hallway/China.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          }
+        ],
+        "mesh": "006219e8892c8148",
+        "meshPath": "models/Lab/Hallway/Switches.mesh",
+        "visible": true
+      },
+      "tag": "Switches",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5189549191324402243
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "190381e86ef81044",
+            "materialPath": "models/Lab/Hallway/Black.material.json"
+          },
+          {
+            "material": "8d0b346e7d056f32",
+            "materialPath": "models/Lab/Hallway/Dark paint.material.json"
+          },
+          {
+            "material": "faf96bec7a5bea38",
+            "materialPath": "models/Lab/Hallway/Radiator.material.json"
+          },
+          {
+            "material": "f822db9c2650de76",
+            "materialPath": "models/Lab/Hallway/Bulb.material.json"
+          }
+        ],
+        "mesh": "d427b4e65581231b",
+        "meshPath": "models/Lab/Hallway/Swing _ lamp.mesh",
+        "visible": true
+      },
+      "tag": "Swing | lamp",
+      "transform": {
+        "position": [
+          5.800000190734863,
+          5.099999904632568,
+          -10.369999885559082
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4067852381261034649
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "c67bb3cf83b17f38",
+            "materialPath": "models/Lab/Hallway/Dome.material.json"
+          }
+        ],
+        "mesh": "48ec9ab270b8b232",
+        "meshPath": "models/Lab/Hallway/Dome.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Dome 0.0 -3.9",
+      "transform": {
+        "position": [
+          0.0,
+          2.619999885559082,
+          -3.9000000953674316
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17806808614667972604
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "c67bb3cf83b17f38",
+            "materialPath": "models/Lab/Hallway/Dome.material.json"
+          }
+        ],
+        "mesh": "48ec9ab270b8b232",
+        "meshPath": "models/Lab/Hallway/Dome.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Dome 0.0 -8.875",
+      "transform": {
+        "position": [
+          0.0,
+          2.619999885559082,
+          -8.875
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15027936386239877505
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "c67bb3cf83b17f38",
+            "materialPath": "models/Lab/Hallway/Dome.material.json"
+          }
+        ],
+        "mesh": "48ec9ab270b8b232",
+        "meshPath": "models/Lab/Hallway/Dome.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Dome 9.6 -8.875",
+      "transform": {
+        "position": [
+          9.600000381469727,
+          2.619999885559082,
+          -8.875
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7933560741200684487
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c90ee03a28d16be2",
+            "materialPath": "models/Lab/Hallway/Brass.material.json"
+          },
+          {
+            "material": "e68e4a670f47caea",
+            "materialPath": "models/Lab/Hallway/Cold dome.material.json"
+          }
+        ],
+        "mesh": "6006f4619aee332b",
+        "meshPath": "models/Lab/Hallway/Cold dome.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Cold dome",
+      "transform": {
+        "position": [
+          2.549999952316284,
+          2.450000047683716,
+          -6.599999904632568
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3527597789293690273
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "tag": "Light | lamp 1",
+      "transform": {
+        "position": [
+          5.800000190734863,
+          2.3550000190734863,
+          -10.369999885559082
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14198042988907893059
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "tag": "Light | ceiling 1",
+      "transform": {
+        "position": [
+          0.0,
+          2.4700000286102295,
+          -3.9000000953674316
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15389726469352994597
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "tag": "Light | ceiling glow 1",
+      "transform": {
+        "position": [
+          0.0,
+          2.4000000953674316,
+          -3.9000000953674316
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15630330995769534872
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "tag": "Light | ceiling 3",
+      "transform": {
+        "position": [
+          0.0,
+          2.4700000286102295,
+          -8.875
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1891301534557303198
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "tag": "Light | ceiling glow 2",
+      "transform": {
+        "position": [
+          0.0,
+          2.4000000953674316,
+          -8.875
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6102609420354606896
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "tag": "Light | ceiling 5",
+      "transform": {
+        "position": [
+          9.600000381469727,
+          2.4700000286102295,
+          -8.875
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10969829254990209623
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "tag": "Light | ceiling glow 3",
+      "transform": {
+        "position": [
+          9.600000381469727,
+          2.4000000953674316,
+          -8.875
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17221482310101278347
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "tag": "Light | bathroom 1",
+      "transform": {
+        "position": [
+          2.549999952316284,
+          2.299999952316284,
+          -6.599999904632568
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10571398595631237449
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 11687310317575781118
+      },
+      "tag": "Light | moon 1",
+      "transform": {
+        "position": [
+          7.599999904632568,
+          4.199999809265137,
+          -14.25
+        ],
+        "rotation": [
+          -0.4172275960445404,
+          0.1280151605606079,
+          -0.26391810178756714,
+          0.8601630330085754
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11692777397852011251
+    }
+  ],
+  "prefab": {
+    "name": "Hallway",
+    "root": 11687310317575781118,
+    "schema": "prefab",
+    "version": "2.0.0"
+  }
+}

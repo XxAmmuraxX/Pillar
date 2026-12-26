@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "paper_Surface.jpg (data)",
+    "hash": "60d36d1efe78bd34"
+  },
+  "formatVersion": 1,
+  "id": "ba43a893b96e2b81",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

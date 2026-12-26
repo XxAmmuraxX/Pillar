@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Swing | chandelier.mesh",
+    "hash": "cb5041244ca8cdac"
+  },
+  "formatVersion": 1,
+  "id": "fdc202f1bd152eb0",
+  "type": "mesh"
+}

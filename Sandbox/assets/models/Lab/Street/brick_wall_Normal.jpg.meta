@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "brick_wall_Normal.jpg (normal map)",
+    "hash": "470ee0e5bec8a56d"
+  },
+  "formatVersion": 1,
+  "id": "b8db556c9c184d04",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

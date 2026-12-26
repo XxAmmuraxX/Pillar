@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Concrete.material.json",
+    "hash": "4b890e52ee0e8b83"
+  },
+  "formatVersion": 1,
+  "id": "832a166f3cf32bab",
+  "type": "material"
+}

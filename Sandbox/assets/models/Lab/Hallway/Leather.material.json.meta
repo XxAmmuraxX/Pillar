@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Leather.material.json",
+    "hash": "c95fd2bef7b86ede"
+  },
+  "formatVersion": 1,
+  "id": "b06e5418967f2ef6",
+  "type": "material"
+}

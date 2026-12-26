@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Tube.mesh",
+    "hash": "12daf7cf4a275924"
+  },
+  "formatVersion": 1,
+  "id": "9ca1524ebc746aba",
+  "type": "mesh"
+}

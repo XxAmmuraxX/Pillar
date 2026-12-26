@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "cliff_Color.jpg",
+    "hash": "beb4c543d23fcf11"
+  },
+  "formatVersion": 1,
+  "id": "12ed994a9cb747af",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

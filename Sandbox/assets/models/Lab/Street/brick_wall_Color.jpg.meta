@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "brick_wall_Color.jpg",
+    "hash": "8f95ba0c3d8bad8b"
+  },
+  "formatVersion": 1,
+  "id": "eabc68a435150c1e",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "asphalt_Color.jpg",
+    "hash": "3f989cf3e5f015d4"
+  },
+  "formatVersion": 1,
+  "id": "b4b8fe719254f2f9",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

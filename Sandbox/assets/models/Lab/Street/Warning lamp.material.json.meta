@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Warning lamp.material.json",
+    "hash": "a9b47867d5dc3963"
+  },
+  "formatVersion": 1,
+  "id": "c7a139dc02063c4c",
+  "type": "material"
+}

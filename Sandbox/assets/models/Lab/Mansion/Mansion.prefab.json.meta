@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Mansion.prefab.json",
+    "hash": "9de3d0c15a92e7c7"
+  },
+  "formatVersion": 1,
+  "id": "59745efec57b748f",
+  "type": "prefab"
+}

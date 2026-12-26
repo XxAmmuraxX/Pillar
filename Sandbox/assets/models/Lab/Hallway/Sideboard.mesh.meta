@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Sideboard.mesh",
+    "hash": "adf84a23f3777330"
+  },
+  "formatVersion": 1,
+  "id": "bf4872b69b4e5262",
+  "type": "mesh"
+}

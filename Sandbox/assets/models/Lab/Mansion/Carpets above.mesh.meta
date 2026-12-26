@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Carpets above.mesh",
+    "hash": "4c9b334b98ef9167"
+  },
+  "formatVersion": 1,
+  "id": "2179dcabba9991c4",
+  "type": "mesh"
+}

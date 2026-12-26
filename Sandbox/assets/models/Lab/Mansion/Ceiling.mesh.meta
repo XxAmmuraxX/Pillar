@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Ceiling.mesh",
+    "hash": "ba94b851a8166daa"
+  },
+  "formatVersion": 1,
+  "id": "10eb9986a8dc4ad9",
+  "type": "mesh"
+}

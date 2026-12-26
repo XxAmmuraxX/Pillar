@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "concrete_Color.jpg",
+    "hash": "822631b01fb68e3c"
+  },
+  "formatVersion": 1,
+  "id": "d6b79b9fc1c1d91b",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

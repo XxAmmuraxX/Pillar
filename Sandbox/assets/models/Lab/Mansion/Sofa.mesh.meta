@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Sofa.mesh",
+    "hash": "93ed3186be7f5240"
+  },
+  "formatVersion": 1,
+  "id": "b4322d689b1bef2a",
+  "type": "mesh"
+}

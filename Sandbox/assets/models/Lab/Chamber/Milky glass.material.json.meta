@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Milky glass.material.json",
+    "hash": "2b7039f9a722390e"
+  },
+  "formatVersion": 1,
+  "id": "9274c766a3fa5693",
+  "type": "material"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "damask_Surface.jpg (data)",
+    "hash": "7780bd8419e96b9b"
+  },
+  "formatVersion": 1,
+  "id": "9481bae29475f6d9",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

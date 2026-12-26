@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Bath plaster.material.json",
+    "hash": "d62fe53cd0423c56"
+  },
+  "formatVersion": 1,
+  "id": "3f4a2766e10fcde4",
+  "type": "material"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "planks_Color.jpg",
+    "hash": "a08eea5990b805e4"
+  },
+  "formatVersion": 1,
+  "id": "6668d1296238b84e",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

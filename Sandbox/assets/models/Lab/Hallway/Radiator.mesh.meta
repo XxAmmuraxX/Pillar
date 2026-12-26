@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Radiator.mesh",
+    "hash": "77b1c247ac777880"
+  },
+  "formatVersion": 1,
+  "id": "c4fe17e02e755ae5",
+  "type": "mesh"
+}

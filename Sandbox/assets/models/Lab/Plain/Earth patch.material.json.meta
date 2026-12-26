@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Earth patch.material.json",
+    "hash": "fa86be047c390bc3"
+  },
+  "formatVersion": 1,
+  "id": "99d2dff1d819d4ce",
+  "type": "material"
+}

@@ -104,6 +104,14 @@ Pick **Move her yourself** first. **F2** to **F8** say how she moves, a click on
 and **B** pushes her. **X** draws what the systems do over the picture. Everything else is in
 [its own readme](TheBrood/README.md).
 
+### The look lab
+
+Five places for judging and adjusting how the engine looks: a dark hallway, a white test chamber, a street in fog, the
+hall of a mansion, and a wide plain. Every part of the light has a slider, and every feature a switch. **B** shows how it
+was before, and **V** shows both at once. Shaders, models and the engine itself can change while it is open. Build the
+targets `LookLab` and `ImportModel` in Release, then double-click [`scripts/Play-LookLab.cmd`](scripts/Play-LookLab.cmd).
+Everything else is in [its own readme](LookLab/README.md).
+
 ### The 3D physics demo
 
 A wall to shoot at, a pyramid, 420 dominoes, a box full of shapes, and a few machines. Five more scenes
@@ -232,7 +240,8 @@ Pillar/
 ├── PillarEditor/    # Visual scene editor application
 ├── Sandbox/         # Example application
 ├── TheBrood/        # Demo of creatures that decide for themselves
-├── Art/             # Scripts for Blender and Python that make its models and sounds
+├── LookLab/         # Places for judging and adjusting the light
+├── Art/             # Scripts for Blender and Python that make models and sounds
 ├── Tests/           # Unit tests (Google Test)
 ├── docs/            # Documentation
 ├── scripts/         # Build and utility scripts

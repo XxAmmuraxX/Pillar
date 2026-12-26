@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "scratched_metal_Normal.jpg (normal map)",
+    "hash": "6127ecfcde5a4685"
+  },
+  "formatVersion": 1,
+  "id": "0bd817feceedc47d",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

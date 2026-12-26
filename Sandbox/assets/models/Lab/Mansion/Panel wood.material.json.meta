@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Panel wood.material.json",
+    "hash": "da56423e575ca195"
+  },
+  "formatVersion": 1,
+  "id": "fdd6cc70a7116c4b",
+  "type": "material"
+}

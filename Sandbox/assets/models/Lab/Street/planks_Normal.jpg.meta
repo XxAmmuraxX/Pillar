@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "planks_Normal.jpg (normal map)",
+    "hash": "109447ea04d8b7bc"
+  },
+  "formatVersion": 1,
+  "id": "c3a1684d0e7e32c0",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

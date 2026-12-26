@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Signs.material.json",
+    "hash": "3669011ebd62f062"
+  },
+  "formatVersion": 1,
+  "id": "d1161676b1f68b5f",
+  "type": "material"
+}

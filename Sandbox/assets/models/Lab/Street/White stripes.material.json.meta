@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "White stripes.material.json",
+    "hash": "e73051669ed5ce4f"
+  },
+  "formatVersion": 1,
+  "id": "8c51ad8193a4c877",
+  "type": "material"
+}

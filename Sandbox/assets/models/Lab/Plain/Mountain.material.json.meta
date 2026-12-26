@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Mountain.material.json",
+    "hash": "c12fd53948e16968"
+  },
+  "formatVersion": 1,
+  "id": "baa01050fc87e29d",
+  "type": "material"
+}

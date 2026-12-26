@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "planks_Color.jpg",
+    "hash": "a08eea5990b805e4"
+  },
+  "formatVersion": 1,
+  "id": "8787c50f8d1a90a1",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

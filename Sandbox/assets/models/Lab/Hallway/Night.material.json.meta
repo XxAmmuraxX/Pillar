@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Night.material.json",
+    "hash": "13ac9d0f09f4415f"
+  },
+  "formatVersion": 1,
+  "id": "a383806b5816de9f",
+  "type": "material"
+}

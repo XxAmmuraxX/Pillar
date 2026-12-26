@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Dark blade.material.json",
+    "hash": "809e0d0d7ce60cd5"
+  },
+  "formatVersion": 1,
+  "id": "9ba2b39024ea15a5",
+  "type": "material"
+}

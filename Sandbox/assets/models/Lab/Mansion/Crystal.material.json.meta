@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Crystal.material.json",
+    "hash": "26da5dfdaef5f39e"
+  },
+  "formatVersion": 1,
+  "id": "b040b90b98e97f35",
+  "type": "material"
+}

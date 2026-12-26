@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "paper_Surface.jpg (data)",
+    "hash": "60d36d1efe78bd34"
+  },
+  "formatVersion": 1,
+  "id": "e23654fa61bc86a9",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

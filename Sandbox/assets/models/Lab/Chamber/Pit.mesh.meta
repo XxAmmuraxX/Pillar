@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Pit.mesh",
+    "hash": "0bdc1c2a94b1ac1b"
+  },
+  "formatVersion": 1,
+  "id": "bbc53f988fb58f12",
+  "type": "mesh"
+}

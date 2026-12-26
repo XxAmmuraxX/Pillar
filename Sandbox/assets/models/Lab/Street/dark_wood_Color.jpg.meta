@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "dark_wood_Color.jpg",
+    "hash": "2fa01caa406780f7"
+  },
+  "formatVersion": 1,
+  "id": "516ba3e4dcf419bd",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

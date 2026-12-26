@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "dead_grass_Normal.jpg (normal map)",
+    "hash": "6e080c98141177ee"
+  },
+  "formatVersion": 1,
+  "id": "056a600d9489d100",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

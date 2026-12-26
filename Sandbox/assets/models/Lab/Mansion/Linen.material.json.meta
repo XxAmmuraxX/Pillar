@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Linen.material.json",
+    "hash": "a0302fee551f98ec"
+  },
+  "formatVersion": 1,
+  "id": "d9a2153645d87078",
+  "type": "material"
+}

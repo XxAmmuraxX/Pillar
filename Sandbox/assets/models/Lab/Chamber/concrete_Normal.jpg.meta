@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "concrete_Normal.jpg (normal map)",
+    "hash": "9206e837fee683fb"
+  },
+  "formatVersion": 1,
+  "id": "82064b45b1d68b87",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

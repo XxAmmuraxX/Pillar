@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Soft | Earth patch.mesh",
+    "hash": "c001bbbc1b1ec62b"
+  },
+  "formatVersion": 1,
+  "id": "803df04d4ec33360",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Ledge.mesh",
+    "hash": "6404347f7d3d03d6"
+  },
+  "formatVersion": 1,
+  "id": "9682ec297be44558",
+  "type": "mesh"
+}

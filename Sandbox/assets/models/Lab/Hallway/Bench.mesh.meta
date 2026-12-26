@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Bench.mesh",
+    "hash": "93e6127022c1b8a2"
+  },
+  "formatVersion": 1,
+  "id": "e5671ede728e3376",
+  "type": "mesh"
+}

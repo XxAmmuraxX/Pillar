@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Rock kind 1.mesh",
+    "hash": "eac01bb2f135848d"
+  },
+  "formatVersion": 1,
+  "id": "c5c3ae483eddc458",
+  "type": "mesh"
+}

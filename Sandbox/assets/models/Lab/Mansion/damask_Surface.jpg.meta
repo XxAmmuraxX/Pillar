@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "damask_Surface.jpg (data)",
+    "hash": "7780bd8419e96b9b"
+  },
+  "formatVersion": 1,
+  "id": "c1307250e760217f",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

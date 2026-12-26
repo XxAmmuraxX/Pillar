@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Loose panels.mesh",
+    "hash": "219d571e11d27fc6"
+  },
+  "formatVersion": 1,
+  "id": "fe5592572c400963",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Painting 3.mesh",
+    "hash": "72193d3e7f8e070c"
+  },
+  "formatVersion": 1,
+  "id": "53d7039d90121201",
+  "type": "mesh"
+}

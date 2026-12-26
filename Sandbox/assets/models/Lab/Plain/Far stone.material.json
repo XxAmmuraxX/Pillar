@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "shading": "lit",
+  "surface": "solid",
+  "twoSided": false,
+  "baseColor": [
+    0.9399999976158142,
+    0.9200000166893005,
+    0.8799999952316284,
+    1.0
+  ],
+  "baseColorTexture": "5d00d7f347391782",
+  "baseColorTexturePath": "models/Lab/Plain/old_blocks_Color.jpg",
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "metallicRoughnessTexture": "8f52ed33f3bc5fad",
+  "metallicRoughnessTexturePath": "models/Lab/Plain/old_blocks_Surface.jpg",
+  "occlusionStrength": 1.0,
+  "normalTexture": "8d84dc64241a22d8",
+  "normalTexturePath": "models/Lab/Plain/old_blocks_Normal.jpg",
+  "normalStrength": 1.0,
+  "detailNormalTexture": "0000000000000000",
+  "detailNormalTexturePath": "",
+  "detailScale": 16.0,
+  "detailStrength": 1.0,
+  "emissive": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "emissiveStrength": 1.0,
+  "emissiveTexture": "0000000000000000",
+  "emissiveTexturePath": "",
+  "translucency": 0.0,
+  "translucencyColor": [
+    1.0,
+    0.4000000059604645,
+    0.25
+  ],
+  "translucencyDepth": 0.019999999552965164,
+  "thinness": 0.0,
+  "alphaCutoff": 0.5,
+  "glassy": 0.0,
+  "solidDepth": false,
+  "texCoordScale": [
+    1.0,
+    1.0
+  ],
+  "texCoordOffset": [
+    0.0,
+    0.0
+  ]
+}

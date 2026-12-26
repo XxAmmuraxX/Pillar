@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Glass rails.mesh",
+    "hash": "111aa2bd94964310"
+  },
+  "formatVersion": 1,
+  "id": "79e8bab334927c23",
+  "type": "mesh"
+}

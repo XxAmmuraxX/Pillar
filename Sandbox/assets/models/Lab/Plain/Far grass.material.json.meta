@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Far grass.material.json",
+    "hash": "87fb1d0dd807c3c4"
+  },
+  "formatVersion": 1,
+  "id": "b33b472a8b4f0bac",
+  "type": "material"
+}

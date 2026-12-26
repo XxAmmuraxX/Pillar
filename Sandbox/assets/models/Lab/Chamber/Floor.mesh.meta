@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Floor.mesh",
+    "hash": "909c740fc6c05886"
+  },
+  "formatVersion": 1,
+  "id": "ee5513197de76d47",
+  "type": "mesh"
+}

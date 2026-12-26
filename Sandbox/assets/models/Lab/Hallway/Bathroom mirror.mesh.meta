@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Bathroom mirror.mesh",
+    "hash": "0db8c7f90f461f3a"
+  },
+  "formatVersion": 1,
+  "id": "2d0d970e4b44d66f",
+  "type": "mesh"
+}

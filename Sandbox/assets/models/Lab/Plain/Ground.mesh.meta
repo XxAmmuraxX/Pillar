@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Ground.mesh",
+    "hash": "e6119de75e9b6050"
+  },
+  "formatVersion": 1,
+  "id": "a805f89c07442df0",
+  "type": "mesh"
+}

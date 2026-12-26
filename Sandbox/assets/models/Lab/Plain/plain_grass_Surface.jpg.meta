@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "plain_grass_Surface.jpg (data)",
+    "hash": "738cecbc8aa1436b"
+  },
+  "formatVersion": 1,
+  "id": "4a10d86d485ccdbf",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

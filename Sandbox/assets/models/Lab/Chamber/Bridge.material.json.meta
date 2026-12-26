@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Bridge.material.json",
+    "hash": "91b7fb14742bbcbf"
+  },
+  "formatVersion": 1,
+  "id": "a3a6f109c02c5671",
+  "type": "material"
+}

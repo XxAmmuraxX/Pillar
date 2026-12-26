@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "parquet_Normal.jpg (normal map)",
+    "hash": "ed6aa87443f7e9e5"
+  },
+  "formatVersion": 1,
+  "id": "577d84ecc363d554",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

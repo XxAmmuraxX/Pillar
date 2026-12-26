@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "marble_Surface.jpg (data)",
+    "hash": "44d5ebe27d10d74f"
+  },
+  "formatVersion": 1,
+  "id": "caf2172a8bca3372",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

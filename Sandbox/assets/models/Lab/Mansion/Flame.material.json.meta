@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Flame.material.json",
+    "hash": "f376911d3a1e1e3c"
+  },
+  "formatVersion": 1,
+  "id": "4d772a0f42dcc434",
+  "type": "material"
+}

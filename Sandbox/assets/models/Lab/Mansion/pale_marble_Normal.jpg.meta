@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "pale_marble_Normal.jpg (normal map)",
+    "hash": "017b7099c4417e3f"
+  },
+  "formatVersion": 1,
+  "id": "a69eea653081d6f9",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

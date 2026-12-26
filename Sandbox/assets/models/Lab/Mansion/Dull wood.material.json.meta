@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Dull wood.material.json",
+    "hash": "aa5b6be901d8b0f1"
+  },
+  "formatVersion": 1,
+  "id": "c549fe9211f23715",
+  "type": "material"
+}

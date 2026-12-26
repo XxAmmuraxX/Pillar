@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "old_paint_Normal.jpg (normal map)",
+    "hash": "baa5a8edc000bbc9"
+  },
+  "formatVersion": 1,
+  "id": "2ca12981839c2175",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

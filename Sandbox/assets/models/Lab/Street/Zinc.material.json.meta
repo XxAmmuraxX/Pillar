@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Zinc.material.json",
+    "hash": "b9e1c96949a29420"
+  },
+  "formatVersion": 1,
+  "id": "0f31b7f6c0558a12",
+  "type": "material"
+}

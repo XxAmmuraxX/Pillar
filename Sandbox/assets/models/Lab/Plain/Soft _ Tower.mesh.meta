@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Soft | Tower.mesh",
+    "hash": "f00b98923fd58883"
+  },
+  "formatVersion": 1,
+  "id": "9d25b42280e8c997",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Hydrant.mesh",
+    "hash": "2f60d043e700efd4"
+  },
+  "formatVersion": 1,
+  "id": "2f91f3838464d262",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Large painting.mesh",
+    "hash": "eed428426b4dd0b7"
+  },
+  "formatVersion": 1,
+  "id": "c6ba0b4bd34f3576",
+  "type": "mesh"
+}

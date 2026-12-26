@@ -1,0 +1,28 @@
+{
+	"order": 2,
+	"title": "Test chamber",
+	"about": "White panels, glass, and colours that glow. For light that comes from other walls, and for mirrors.",
+	"models": [ "Lab/Chamber" ],
+	"glows": { "White light": "ceiling", "Office light": "office", "Blue light": "blue", "Warm light": "behind" },
+	"views": [
+		{ "name": "Entrance", "eye": [ 0.6, 1.65, 9.2 ], "target": [ -0.6, 2.3, -4.0 ], "fieldOfView": 68 },
+		{ "name": "Pit", "eye": [ 2.4, 1.65, 3.4 ], "target": [ -3.8, -0.8, -2.2 ], "fieldOfView": 66 },
+		{ "name": "Bridge", "eye": [ -4.0, 1.65, 3.6 ], "target": [ -4.0, 1.4, -8.0 ], "fieldOfView": 62 },
+		{ "name": "Door", "eye": [ -2.1, 3.65, -6.6 ], "target": [ -4.3, 2.9, -10.0 ], "fieldOfView": 62 },
+		{ "name": "Plate", "eye": [ 6.4, 1.5, 1.9 ], "target": [ 4.4, 0.55, -2.2 ], "fieldOfView": 58 },
+		{ "name": "From the ledge", "eye": [ -6.2, 3.65, -8.6 ], "target": [ 3.5, 2.6, 4.0 ], "fieldOfView": 70 }
+	],
+	"look": {
+		"sun": false, "exposure": 1.15, "ambient": 0.22, "ambientColor": [ 0.92, 0.97, 1.0 ],
+		"groups": {
+			"ceiling": { "color": [ 0.94, 0.97, 1.0 ], "strength": 26, "range": 26, "size": 0.8, "angle": 78, "edge": 0.6, "shadows": true },
+			"blue": { "color": [ 0.42, 0.80, 1.0 ], "strength": 0.30, "range": 5, "size": 0.55 },
+			"bridge": { "color": [ 0.42, 0.80, 1.0 ], "strength": 1.0, "range": 6, "size": 0.4 },
+			"exit": { "color": [ 0.42, 0.80, 1.0 ], "strength": 0.5, "range": 4, "size": 0.4 },
+			"behind": { "color": [ 1.0, 0.56, 0.18 ], "strength": 1.0, "range": 4, "size": 0.2 },
+			"office": { "color": [ 0.80, 0.92, 1.0 ], "strength": 0.9, "range": 8, "size": 0.6 },
+			"passage": { "color": [ 0.95, 0.98, 1.0 ], "strength": 1.6, "range": 5, "size": 0.4 },
+			"plate": { "color": [ 1.0, 0.56, 0.18 ], "strength": 0.4, "range": 3, "size": 0.3 }
+		}
+	}
+}

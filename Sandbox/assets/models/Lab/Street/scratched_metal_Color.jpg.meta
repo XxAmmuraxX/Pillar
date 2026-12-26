@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "scratched_metal_Color.jpg",
+    "hash": "aedeef6cc949cda9"
+  },
+  "formatVersion": 1,
+  "id": "976bbdf8af3f53c1",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

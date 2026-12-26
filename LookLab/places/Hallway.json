@@ -1,0 +1,27 @@
+{
+	"order": 1,
+	"title": "Hallway",
+	"about": "A narrow hallway with one lamp that swings. For bulbs, moving shadows, dark corners, and a floor that shines.",
+	"models": [ "Lab/Hallway" ],
+	"swings": { "lamp": { "angle": 9, "seconds": 3.4, "carries": [ "lamp 1" ] } },
+	"glows": { "Bulb": "lamp", "Dome": "ceiling", "Cold dome": "bathroom", "Night": "moon" },
+	"views": [
+		{ "name": "Start", "eye": [ 0.05, 1.62, -0.45 ], "target": [ -0.02, 1.40, -6.0 ], "fieldOfView": 62 },
+		{ "name": "Corner", "eye": [ 0.35, 1.60, -6.6 ], "target": [ 0.05, 1.05, -9.6 ], "fieldOfView": 60 },
+		{ "name": "Second part", "eye": [ -0.45, 1.62, -8.95 ], "target": [ 6.0, 1.35, -8.85 ], "fieldOfView": 62 },
+		{ "name": "Entrance hall", "eye": [ 7.1, 1.60, -8.3 ], "target": [ 5.4, 1.75, -12.6 ], "fieldOfView": 66 },
+		{ "name": "Lamp", "eye": [ 4.35, 1.62, -12.4 ], "target": [ 6.3, 2.55, -9.4 ], "fieldOfView": 66 },
+		{ "name": "Bathroom", "eye": [ 1.95, 1.60, -9.35 ], "target": [ 3.0, 1.15, -6.4 ], "fieldOfView": 62 },
+		{ "name": "Back", "eye": [ 11.9, 1.62, -8.8 ], "target": [ 4.0, 1.30, -8.9 ], "fieldOfView": 60 }
+	],
+	"look": {
+		"sun": false, "ambient": 0.035, "ambientColor": [ 0.75, 0.80, 1.0 ],
+		"groups": {
+			"lamp": { "color": [ 1.0, 0.74, 0.44 ], "strength": 14.0, "range": 16, "size": 0.12, "angle": 80, "edge": 0.35, "shadows": true },
+			"ceiling": { "color": [ 1.0, 0.78, 0.52 ], "strength": 2.6, "range": 8, "size": 0.2, "angle": 82, "edge": 0.5, "shadows": true },
+			"ceiling glow": { "color": [ 1.0, 0.74, 0.46 ], "strength": 0.14, "range": 2.6, "size": 0.15 },
+			"bathroom": { "color": [ 0.80, 1.0, 0.92 ], "strength": 4.0, "range": 6, "size": 0.2, "angle": 76, "edge": 0.5, "shadows": true, "flicker": 0.6 },
+			"moon": { "color": [ 0.55, 0.70, 1.0 ], "strength": 14.0, "range": 12, "size": 0.3, "angle": 34, "edge": 0.3, "shadows": true }
+		}
+	}
+}

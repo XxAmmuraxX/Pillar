@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Post with lamp.mesh",
+    "hash": "91c5ea957446184b"
+  },
+  "formatVersion": 1,
+  "id": "c507865b1d5bf14d",
+  "type": "mesh"
+}

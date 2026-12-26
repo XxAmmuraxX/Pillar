@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Candle.material.json",
+    "hash": "c66770f09fb91135"
+  },
+  "formatVersion": 1,
+  "id": "e4508b71c2ea66c7",
+  "type": "material"
+}

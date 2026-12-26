@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Goo.material.json",
+    "hash": "c1e3caa3a03c7574"
+  },
+  "formatVersion": 1,
+  "id": "3a9da434c1b54b0c",
+  "type": "material"
+}

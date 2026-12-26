@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Camera.mesh",
+    "hash": "53e3bd7d095a55ba"
+  },
+  "formatVersion": 1,
+  "id": "e3d092dedc43858d",
+  "type": "mesh"
+}

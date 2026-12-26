@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Cream paint.material.json",
+    "hash": "ceb287c1bb4be82d"
+  },
+  "formatVersion": 1,
+  "id": "0e7bb40217aac65c",
+  "type": "material"
+}

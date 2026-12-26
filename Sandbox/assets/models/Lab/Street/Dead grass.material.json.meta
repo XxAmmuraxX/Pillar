@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Dead grass.material.json",
+    "hash": "3c8cd2bd743cd270"
+  },
+  "formatVersion": 1,
+  "id": "92bf5889722f6fd7",
+  "type": "material"
+}

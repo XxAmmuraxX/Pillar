@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Glass.material.json",
+    "hash": "c9100900ff7b5d40"
+  },
+  "formatVersion": 1,
+  "id": "ca13821ccfd71116",
+  "type": "material"
+}

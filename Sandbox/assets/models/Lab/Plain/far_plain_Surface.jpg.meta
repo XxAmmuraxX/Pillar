@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "far_plain_Surface.jpg (data)",
+    "hash": "3716bc0a581c00a6"
+  },
+  "formatVersion": 1,
+  "id": "fd498c54a222cb63",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Pole.mesh",
+    "hash": "f5ea585088d1c9d0"
+  },
+  "formatVersion": 1,
+  "id": "d32631d977a75156",
+  "type": "mesh"
+}

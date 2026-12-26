@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "paving_Color.jpg",
+    "hash": "2a98577e00f8d432"
+  },
+  "formatVersion": 1,
+  "id": "f29eca51054b87de",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "ripples_Surface.jpg (data)",
+    "hash": "0a0fe8c404fdeb90"
+  },
+  "formatVersion": 1,
+  "id": "04ddaf14ea74bb84",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

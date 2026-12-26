@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Asphalt.material.json",
+    "hash": "be301acbaa873c26"
+  },
+  "formatVersion": 1,
+  "id": "a8981f5fffa5b3b1",
+  "type": "material"
+}

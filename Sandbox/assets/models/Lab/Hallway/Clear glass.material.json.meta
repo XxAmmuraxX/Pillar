@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Clear glass.material.json",
+    "hash": "b24d500998ff5d8b"
+  },
+  "formatVersion": 1,
+  "id": "23b7b341930982e0",
+  "type": "material"
+}

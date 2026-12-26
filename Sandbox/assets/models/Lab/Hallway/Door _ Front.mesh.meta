@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Door | Front.mesh",
+    "hash": "3b1960edbe548dba"
+  },
+  "formatVersion": 1,
+  "id": "75f0c236dc13fdb5",
+  "type": "mesh"
+}

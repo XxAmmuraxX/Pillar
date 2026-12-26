@@ -402,3 +402,9 @@ CTestTestfile.cmake
 
 .claude
 /training/
+
+# What somebody does in the look lab
+/LookLab/do.json
+/LookLab/session.json
+/LookLab/pictures/
+/LookLab/shown/

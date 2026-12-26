@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Picture house 0.42 True.mesh",
+    "hash": "4377d15507c6209e"
+  },
+  "formatVersion": 1,
+  "id": "e8989a1bb4a912a9",
+  "type": "mesh"
+}

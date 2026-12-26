@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "plain_plaster_Surface.jpg (data)",
+    "hash": "6e6a57b52afeab61"
+  },
+  "formatVersion": 1,
+  "id": "22137296f404a72a",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

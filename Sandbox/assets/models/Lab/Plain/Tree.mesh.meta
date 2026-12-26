@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Tree.mesh",
+    "hash": "468f0107edc56c44"
+  },
+  "formatVersion": 1,
+  "id": "8129b6aece16b6b8",
+  "type": "mesh"
+}

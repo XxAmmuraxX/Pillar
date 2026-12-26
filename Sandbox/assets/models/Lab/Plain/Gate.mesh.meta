@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Gate.mesh",
+    "hash": "437174189534f201"
+  },
+  "formatVersion": 1,
+  "id": "9754ee375e4c12f3",
+  "type": "mesh"
+}

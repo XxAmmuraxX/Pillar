@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "white_panel_Color.jpg",
+    "hash": "1fbe185d75b91318"
+  },
+  "formatVersion": 1,
+  "id": "908325c1387be46e",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Soft | Shoes.mesh",
+    "hash": "5dc73b2c42764157"
+  },
+  "formatVersion": 1,
+  "id": "4b08a284c1c70922",
+  "type": "mesh"
+}

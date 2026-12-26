@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Cold dome.mesh",
+    "hash": "1992df6b44c853dc"
+  },
+  "formatVersion": 1,
+  "id": "6006f4619aee332b",
+  "type": "mesh"
+}

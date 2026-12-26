@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "far_plain_Normal.jpg (normal map)",
+    "hash": "4533299e5f438976"
+  },
+  "formatVersion": 1,
+  "id": "7b10c8c888670813",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Blue light.material.json",
+    "hash": "c3b8e661a5b9b9eb"
+  },
+  "formatVersion": 1,
+  "id": "375bb50a2c29f6d7",
+  "type": "material"
+}

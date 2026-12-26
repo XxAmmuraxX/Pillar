@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Behind the panels.mesh",
+    "hash": "7b948d5f06d3bfce"
+  },
+  "formatVersion": 1,
+  "id": "d597e505f67455d9",
+  "type": "mesh"
+}

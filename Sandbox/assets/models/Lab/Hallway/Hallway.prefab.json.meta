@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Hallway.prefab.json",
+    "hash": "a5808534cd2f13d8"
+  },
+  "formatVersion": 1,
+  "id": "d7bb3af26b8da373",
+  "type": "prefab"
+}

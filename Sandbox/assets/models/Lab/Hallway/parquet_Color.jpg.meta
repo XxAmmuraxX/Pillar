@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "parquet_Color.jpg",
+    "hash": "50aec3447ebb6bc3"
+  },
+  "formatVersion": 1,
+  "id": "5860e94f1aa9b493",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

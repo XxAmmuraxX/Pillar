@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Office light.material.json",
+    "hash": "ab7a75119281e0c3"
+  },
+  "formatVersion": 1,
+  "id": "685076e7a68d35e5",
+  "type": "material"
+}

@@ -1,0 +1,3638 @@
+{
+  "entities": [
+    {
+      "tag": "Street",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3041761059809611782
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "a8981f5fffa5b3b1",
+            "materialPath": "models/Lab/Street/Asphalt.material.json"
+          },
+          {
+            "material": "832a166f3cf32bab",
+            "materialPath": "models/Lab/Street/Concrete.material.json"
+          },
+          {
+            "material": "69fe56f701d8dbb9",
+            "materialPath": "models/Lab/Street/Earth.material.json"
+          }
+        ],
+        "mesh": "c7306c7e267ede4f",
+        "meshPath": "models/Lab/Street/Road.mesh",
+        "visible": true
+      },
+      "tag": "Road",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10064239726640889417
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "832a166f3cf32bab",
+            "materialPath": "models/Lab/Street/Concrete.material.json"
+          },
+          {
+            "material": "92bf5889722f6fd7",
+            "materialPath": "models/Lab/Street/Dead grass.material.json"
+          },
+          {
+            "material": "69fe56f701d8dbb9",
+            "materialPath": "models/Lab/Street/Earth.material.json"
+          }
+        ],
+        "mesh": "40f7678664098360",
+        "meshPath": "models/Lab/Street/Pavement.mesh",
+        "visible": true
+      },
+      "tag": "Pavement",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6485276369797477442
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "b9fb729b2c5a729d",
+            "materialPath": "models/Lab/Street/Curb.material.json"
+          }
+        ],
+        "mesh": "21036829b1db047b",
+        "meshPath": "models/Lab/Street/Curb.mesh",
+        "visible": true
+      },
+      "tag": "Curb",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4169979858603686560
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "c0011cc509308eb5",
+            "materialPath": "models/Lab/Street/Road paint.material.json"
+          },
+          {
+            "material": "5c7e43801f2070b4",
+            "materialPath": "models/Lab/Street/Yellow road paint.material.json"
+          }
+        ],
+        "mesh": "32a8daca0fc2d243",
+        "meshPath": "models/Lab/Street/Lines on the road.mesh",
+        "visible": true
+      },
+      "tag": "Lines on the road",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1865891114352777672
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "58d84ff5974ce81d",
+            "materialPath": "models/Lab/Street/Rusty iron.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          }
+        ],
+        "mesh": "2fbecf4e60f49965",
+        "meshPath": "models/Lab/Street/Manholes.mesh",
+        "visible": true
+      },
+      "tag": "Manholes",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17708643793778748597
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "adf16a7c6b75dec4",
+            "materialPath": "models/Lab/Street/Black.material.json"
+          },
+          {
+            "material": "a7eaab36e54d58da",
+            "materialPath": "models/Lab/Street/Cardboard.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "8d98625f01678f77",
+            "materialPath": "models/Lab/Street/Brown bricks.material.json"
+          },
+          {
+            "material": "c2e0cde27bb74a28",
+            "materialPath": "models/Lab/Street/Green paint.material.json"
+          },
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          }
+        ],
+        "mesh": "9bf059a6582680c3",
+        "meshPath": "models/Lab/Street/House _ 1.mesh",
+        "visible": true
+      },
+      "tag": "House | 1",
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          0.15000000596046448,
+          19.399999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18070108572249899326
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "adf16a7c6b75dec4",
+            "materialPath": "models/Lab/Street/Black.material.json"
+          },
+          {
+            "material": "a7eaab36e54d58da",
+            "materialPath": "models/Lab/Street/Cardboard.material.json"
+          },
+          {
+            "material": "8ef004614f31d571",
+            "materialPath": "models/Lab/Street/Red paint.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "15e0c5e62e2750b8",
+            "materialPath": "models/Lab/Street/Stucco.material.json"
+          },
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "e285616589351248",
+            "materialPath": "models/Lab/Street/Awning.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          }
+        ],
+        "mesh": "eb414da3b9209cf9",
+        "meshPath": "models/Lab/Street/House _ 2.mesh",
+        "visible": true
+      },
+      "tag": "House | 2",
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          0.15000000596046448,
+          11.0
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13432670768912520005
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "adf16a7c6b75dec4",
+            "materialPath": "models/Lab/Street/Black.material.json"
+          },
+          {
+            "material": "a7eaab36e54d58da",
+            "materialPath": "models/Lab/Street/Cardboard.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "42fbf0a997748655",
+            "materialPath": "models/Lab/Street/Red bricks.material.json"
+          },
+          {
+            "material": "0e7bb40217aac65c",
+            "materialPath": "models/Lab/Street/Cream paint.material.json"
+          },
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "3a77f00e1af7e8da",
+            "materialPath": "models/Lab/Street/Black paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          }
+        ],
+        "mesh": "aa27f1500a148c12",
+        "meshPath": "models/Lab/Street/House _ 3.mesh",
+        "visible": true
+      },
+      "tag": "House | 3",
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          0.15000000596046448,
+          -1.7999999523162842
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2161710249840568225
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "137772dff566665c",
+            "materialPath": "models/Lab/Street/Pale bricks.material.json"
+          },
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          },
+          {
+            "material": "f13cb3f096ce00d4",
+            "materialPath": "models/Lab/Street/Pages.material.json"
+          }
+        ],
+        "mesh": "9fb09667471ce416",
+        "meshPath": "models/Lab/Street/House _ 4.mesh",
+        "visible": true
+      },
+      "tag": "House | 4",
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          0.15000000596046448,
+          -8.800000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14642954690764982036
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "adf16a7c6b75dec4",
+            "materialPath": "models/Lab/Street/Black.material.json"
+          },
+          {
+            "material": "a7eaab36e54d58da",
+            "materialPath": "models/Lab/Street/Cardboard.material.json"
+          },
+          {
+            "material": "0e5a8cf70af7e23a",
+            "materialPath": "models/Lab/Street/Blue paint.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "42fbf0a997748655",
+            "materialPath": "models/Lab/Street/Red bricks.material.json"
+          },
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          }
+        ],
+        "mesh": "d201ba30f5744613",
+        "meshPath": "models/Lab/Street/House _ 5.mesh",
+        "visible": true
+      },
+      "tag": "House | 5",
+      "transform": {
+        "position": [
+          6.800000190734863,
+          0.15000000596046448,
+          11.600000381469727
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16975921832158906701
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "adf16a7c6b75dec4",
+            "materialPath": "models/Lab/Street/Black.material.json"
+          },
+          {
+            "material": "a7eaab36e54d58da",
+            "materialPath": "models/Lab/Street/Cardboard.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "8a4b609af4d8dc7c",
+            "materialPath": "models/Lab/Street/Grey stucco.material.json"
+          },
+          {
+            "material": "0e7bb40217aac65c",
+            "materialPath": "models/Lab/Street/Cream paint.material.json"
+          },
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "3bf31ab9aa80c2fc",
+            "materialPath": "models/Lab/Street/Green awning.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          }
+        ],
+        "mesh": "8c0b0d06724f3f47",
+        "meshPath": "models/Lab/Street/House _ 6.mesh",
+        "visible": true
+      },
+      "tag": "House | 6",
+      "transform": {
+        "position": [
+          6.800000190734863,
+          0.15000000596046448,
+          3.0
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3901319112960328359
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "8ef004614f31d571",
+            "materialPath": "models/Lab/Street/Red paint.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "8d98625f01678f77",
+            "materialPath": "models/Lab/Street/Brown bricks.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          },
+          {
+            "material": "f13cb3f096ce00d4",
+            "materialPath": "models/Lab/Street/Pages.material.json"
+          }
+        ],
+        "mesh": "01290ba6886b6d2b",
+        "meshPath": "models/Lab/Street/House _ 7.mesh",
+        "visible": true
+      },
+      "tag": "House | 7",
+      "transform": {
+        "position": [
+          6.800000190734863,
+          0.15000000596046448,
+          -6.199999809265137
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8683471778337339213
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "adf16a7c6b75dec4",
+            "materialPath": "models/Lab/Street/Black.material.json"
+          },
+          {
+            "material": "a7eaab36e54d58da",
+            "materialPath": "models/Lab/Street/Cardboard.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "42fbf0a997748655",
+            "materialPath": "models/Lab/Street/Red bricks.material.json"
+          },
+          {
+            "material": "c2e0cde27bb74a28",
+            "materialPath": "models/Lab/Street/Green paint.material.json"
+          },
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          }
+        ],
+        "mesh": "d890b1c5af6fcd3b",
+        "meshPath": "models/Lab/Street/House _ 8.mesh",
+        "visible": true
+      },
+      "tag": "House | 8",
+      "transform": {
+        "position": [
+          6.800000190734863,
+          0.15000000596046448,
+          -17.799999237060547
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18286908113106911912
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "42fbf0a997748655",
+            "materialPath": "models/Lab/Street/Red bricks.material.json"
+          },
+          {
+            "material": "0e7bb40217aac65c",
+            "materialPath": "models/Lab/Street/Cream paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          },
+          {
+            "material": "f13cb3f096ce00d4",
+            "materialPath": "models/Lab/Street/Pages.material.json"
+          }
+        ],
+        "mesh": "deab3a96eba98515",
+        "meshPath": "models/Lab/Street/House _ 9.mesh",
+        "visible": true
+      },
+      "tag": "House | 9",
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          0.15000000596046448,
+          -30.200000762939453
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5724619969194213875
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "adf16a7c6b75dec4",
+            "materialPath": "models/Lab/Street/Black.material.json"
+          },
+          {
+            "material": "a7eaab36e54d58da",
+            "materialPath": "models/Lab/Street/Cardboard.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "8a4b609af4d8dc7c",
+            "materialPath": "models/Lab/Street/Grey stucco.material.json"
+          },
+          {
+            "material": "0e7bb40217aac65c",
+            "materialPath": "models/Lab/Street/Cream paint.material.json"
+          },
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "3a77f00e1af7e8da",
+            "materialPath": "models/Lab/Street/Black paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          }
+        ],
+        "mesh": "9a7ac0acf881e28b",
+        "meshPath": "models/Lab/Street/House _ 10.mesh",
+        "visible": true
+      },
+      "tag": "House | 10",
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          0.15000000596046448,
+          -38.20000076293945
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7995109252744598721
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "adf16a7c6b75dec4",
+            "materialPath": "models/Lab/Street/Black.material.json"
+          },
+          {
+            "material": "a7eaab36e54d58da",
+            "materialPath": "models/Lab/Street/Cardboard.material.json"
+          },
+          {
+            "material": "0e5a8cf70af7e23a",
+            "materialPath": "models/Lab/Street/Blue paint.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "8d98625f01678f77",
+            "materialPath": "models/Lab/Street/Brown bricks.material.json"
+          },
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          }
+        ],
+        "mesh": "0c3c301d558a8935",
+        "meshPath": "models/Lab/Street/House _ 11.mesh",
+        "visible": true
+      },
+      "tag": "House | 11",
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          0.15000000596046448,
+          -45.400001525878906
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15852137924198953094
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "adf16a7c6b75dec4",
+            "materialPath": "models/Lab/Street/Black.material.json"
+          },
+          {
+            "material": "a7eaab36e54d58da",
+            "materialPath": "models/Lab/Street/Cardboard.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "137772dff566665c",
+            "materialPath": "models/Lab/Street/Pale bricks.material.json"
+          },
+          {
+            "material": "c2e0cde27bb74a28",
+            "materialPath": "models/Lab/Street/Green paint.material.json"
+          },
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          }
+        ],
+        "mesh": "61cbad4564936318",
+        "meshPath": "models/Lab/Street/House _ 12.mesh",
+        "visible": true
+      },
+      "tag": "House | 12",
+      "transform": {
+        "position": [
+          6.800000190734863,
+          0.15000000596046448,
+          -36.0
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7259671920047742585
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "79f11783f5ba9e09",
+            "materialPath": "models/Lab/Street/Paving.material.json"
+          },
+          {
+            "material": "8d98625f01678f77",
+            "materialPath": "models/Lab/Street/Brown bricks.material.json"
+          },
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "d1161676b1f68b5f",
+            "materialPath": "models/Lab/Street/Signs.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "4b145110fdf8cdfa",
+            "materialPath": "models/Lab/Street/Shop glass.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          },
+          {
+            "material": "c61ae16f731c155d",
+            "materialPath": "models/Lab/Street/Inside.material.json"
+          },
+          {
+            "material": "a144a975a58319eb",
+            "materialPath": "models/Lab/Street/Curtain cloth.material.json"
+          },
+          {
+            "material": "f13cb3f096ce00d4",
+            "materialPath": "models/Lab/Street/Pages.material.json"
+          }
+        ],
+        "mesh": "846d20f0f2dce970",
+        "meshPath": "models/Lab/Street/House _ 13.mesh",
+        "visible": true
+      },
+      "tag": "House | 13",
+      "transform": {
+        "position": [
+          6.800000190734863,
+          0.15000000596046448,
+          -52.0
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5555283237494072012
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ea3e91c3dcc6d60c",
+            "materialPath": "models/Lab/Street/Stone.material.json"
+          },
+          {
+            "material": "42fbf0a997748655",
+            "materialPath": "models/Lab/Street/Red bricks.material.json"
+          },
+          {
+            "material": "8d98625f01678f77",
+            "materialPath": "models/Lab/Street/Brown bricks.material.json"
+          },
+          {
+            "material": "137772dff566665c",
+            "materialPath": "models/Lab/Street/Pale bricks.material.json"
+          },
+          {
+            "material": "15e0c5e62e2750b8",
+            "materialPath": "models/Lab/Street/Stucco.material.json"
+          },
+          {
+            "material": "8a4b609af4d8dc7c",
+            "materialPath": "models/Lab/Street/Grey stucco.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "87c670014473f087",
+        "meshPath": "models/Lab/Street/Houses _ behind.mesh",
+        "visible": true
+      },
+      "tag": "Houses | behind",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17724192561161097652
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          }
+        ],
+        "mesh": "f6ea20cccc5c0636",
+        "meshPath": "models/Lab/Street/Fences.mesh",
+        "visible": true
+      },
+      "tag": "Fences",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12497268173979388688
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "eda5221e660dc540",
+            "materialPath": "models/Lab/Street/Bark.material.json"
+          }
+        ],
+        "mesh": "786944836107c238",
+        "meshPath": "models/Lab/Street/Soft _ Tree 0.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Tree 0",
+      "transform": {
+        "position": [
+          -10.199999809265137,
+          0.15000000596046448,
+          0.20000000298023224
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1240923378759606447
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "eda5221e660dc540",
+            "materialPath": "models/Lab/Street/Bark.material.json"
+          }
+        ],
+        "mesh": "e50683422b07a526",
+        "meshPath": "models/Lab/Street/Soft _ Tree 1.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Tree 1",
+      "transform": {
+        "position": [
+          10.600000381469727,
+          0.15000000596046448,
+          -39.400001525878906
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7641239757629446229
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "eda5221e660dc540",
+            "materialPath": "models/Lab/Street/Bark.material.json"
+          }
+        ],
+        "mesh": "6f0b73fb49cae31d",
+        "meshPath": "models/Lab/Street/Soft _ Tree 2.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Tree 2",
+      "transform": {
+        "position": [
+          -9.399999618530273,
+          0.15000000596046448,
+          -54.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3353682087055147541
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "eda5221e660dc540",
+            "materialPath": "models/Lab/Street/Bark.material.json"
+          }
+        ],
+        "mesh": "878b99c1b4fb7982",
+        "meshPath": "models/Lab/Street/Soft _ Tree 3.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Tree 3",
+      "transform": {
+        "position": [
+          12.800000190734863,
+          0.15000000596046448,
+          -54.599998474121094
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6469954640103419864
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "eda5221e660dc540",
+            "materialPath": "models/Lab/Street/Bark.material.json"
+          }
+        ],
+        "mesh": "90d39258d1f2c498",
+        "meshPath": "models/Lab/Street/Soft _ Tree 4.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Tree 4",
+      "transform": {
+        "position": [
+          -5.150000095367432,
+          0.15000000596046448,
+          -44.5
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17391396344982647988
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "eda5221e660dc540",
+            "materialPath": "models/Lab/Street/Bark.material.json"
+          }
+        ],
+        "mesh": "14ab5afeb2254a90",
+        "meshPath": "models/Lab/Street/Soft _ Tree 5.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Tree 5",
+      "transform": {
+        "position": [
+          5.150000095367432,
+          0.15000000596046448,
+          12.600000381469727
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10942741437567717431
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "eda5221e660dc540",
+            "materialPath": "models/Lab/Street/Bark.material.json"
+          }
+        ],
+        "mesh": "d845b2a1c6b13bb1",
+        "meshPath": "models/Lab/Street/Soft _ Tree 6.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Tree 6",
+      "transform": {
+        "position": [
+          -15.0,
+          0.15000000596046448,
+          -18.899999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1953907152261101361
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "eda5221e660dc540",
+            "materialPath": "models/Lab/Street/Bark.material.json"
+          }
+        ],
+        "mesh": "a08462322ca3f4b0",
+        "meshPath": "models/Lab/Street/Soft _ Tree 7.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Tree 7",
+      "transform": {
+        "position": [
+          17.0,
+          0.15000000596046448,
+          -29.200000762939453
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11849677477566205153
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "bec1e31d41a12698",
+            "materialPath": "models/Lab/Street/Lamp head.material.json"
+          }
+        ],
+        "mesh": "a5007884223e5295",
+        "meshPath": "models/Lab/Street/Street lamp.mesh",
+        "visible": true
+      },
+      "tag": "Street lamp 0",
+      "transform": {
+        "position": [
+          -4.619999885559082,
+          0.15000000596046448,
+          13.0
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5212202368581428147
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "bec1e31d41a12698",
+            "materialPath": "models/Lab/Street/Lamp head.material.json"
+          }
+        ],
+        "mesh": "a5007884223e5295",
+        "meshPath": "models/Lab/Street/Street lamp.mesh",
+        "visible": true
+      },
+      "tag": "Street lamp 1",
+      "transform": {
+        "position": [
+          4.619999885559082,
+          0.15000000596046448,
+          1.0
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15603147457636026941
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "bec1e31d41a12698",
+            "materialPath": "models/Lab/Street/Lamp head.material.json"
+          }
+        ],
+        "mesh": "a5007884223e5295",
+        "meshPath": "models/Lab/Street/Street lamp.mesh",
+        "visible": true
+      },
+      "tag": "Street lamp 2",
+      "transform": {
+        "position": [
+          -4.619999885559082,
+          0.15000000596046448,
+          -11.0
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3588119651994458003
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "bec1e31d41a12698",
+            "materialPath": "models/Lab/Street/Lamp head.material.json"
+          }
+        ],
+        "mesh": "a5007884223e5295",
+        "meshPath": "models/Lab/Street/Street lamp.mesh",
+        "visible": true
+      },
+      "tag": "Street lamp 3",
+      "transform": {
+        "position": [
+          4.619999885559082,
+          0.15000000596046448,
+          -17.399999618530273
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1393132373051389421
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "bec1e31d41a12698",
+            "materialPath": "models/Lab/Street/Lamp head.material.json"
+          }
+        ],
+        "mesh": "a5007884223e5295",
+        "meshPath": "models/Lab/Street/Street lamp.mesh",
+        "visible": true
+      },
+      "tag": "Street lamp 4",
+      "transform": {
+        "position": [
+          -4.619999885559082,
+          0.15000000596046448,
+          -30.799999237060547
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 707375060830782550
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "bec1e31d41a12698",
+            "materialPath": "models/Lab/Street/Lamp head.material.json"
+          }
+        ],
+        "mesh": "a5007884223e5295",
+        "meshPath": "models/Lab/Street/Street lamp.mesh",
+        "visible": true
+      },
+      "tag": "Street lamp 5",
+      "transform": {
+        "position": [
+          4.619999885559082,
+          0.15000000596046448,
+          -45.0
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10704083322294681726
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "35250d689b3c78cf",
+            "materialPath": "models/Lab/Street/Pole wood.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          }
+        ],
+        "mesh": "d32631d977a75156",
+        "meshPath": "models/Lab/Street/Pole.mesh",
+        "visible": true
+      },
+      "tag": "Pole 0",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          0.15000000596046448,
+          24.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.006981260143220425,
+          0.9999756217002869
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7495308211013466404
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "35250d689b3c78cf",
+            "materialPath": "models/Lab/Street/Pole wood.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          }
+        ],
+        "mesh": "d32631d977a75156",
+        "meshPath": "models/Lab/Street/Pole.mesh",
+        "visible": true
+      },
+      "tag": "Pole 1",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          0.15000000596046448,
+          6.0
+        ],
+        "rotation": [
+          0.004519736394286156,
+          4.065523171448149e-06,
+          -0.00089949497487396,
+          0.99998939037323
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15116498541577853352
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "35250d689b3c78cf",
+            "materialPath": "models/Lab/Street/Pole wood.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          }
+        ],
+        "mesh": "d32631d977a75156",
+        "meshPath": "models/Lab/Street/Pole.mesh",
+        "visible": true
+      },
+      "tag": "Pole 2",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          0.15000000596046448,
+          -14.5
+        ],
+        "rotation": [
+          -0.004563440568745136,
+          -3.080152237089351e-05,
+          -0.00674940412864089,
+          0.9999669194221497
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4917706763835049423
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "35250d689b3c78cf",
+            "materialPath": "models/Lab/Street/Pole wood.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          }
+        ],
+        "mesh": "d32631d977a75156",
+        "meshPath": "models/Lab/Street/Pole.mesh",
+        "visible": true
+      },
+      "tag": "Pole 3",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          0.15000000596046448,
+          -33.0
+        ],
+        "rotation": [
+          8.803707169136032e-05,
+          -2.3231120849231957e-07,
+          0.0026387793477624655,
+          0.999996542930603
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2974823901521793437
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "6c79966c02aac693",
+            "materialPath": "models/Lab/Street/Brown paint.material.json"
+          },
+          {
+            "material": "35250d689b3c78cf",
+            "materialPath": "models/Lab/Street/Pole wood.material.json"
+          },
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          }
+        ],
+        "mesh": "d32631d977a75156",
+        "meshPath": "models/Lab/Street/Pole.mesh",
+        "visible": true
+      },
+      "tag": "Pole 4",
+      "transform": {
+        "position": [
+          6.400000095367432,
+          0.15000000596046448,
+          -50.0
+        ],
+        "rotation": [
+          0.004474571906030178,
+          -2.7158925149706192e-05,
+          0.0060694413259625435,
+          0.9999715685844421
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16646600507523482593
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          }
+        ],
+        "mesh": "851244113b4f7430",
+        "meshPath": "models/Lab/Street/Soft _ Wires.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Wires",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18204248823981509700
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          }
+        ],
+        "mesh": "0b161bcdacc09c7b",
+        "meshPath": "models/Lab/Street/Posts.mesh",
+        "visible": true
+      },
+      "tag": "Posts",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16686544617265160777
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "5c7e43801f2070b4",
+            "materialPath": "models/Lab/Street/Yellow road paint.material.json"
+          },
+          {
+            "material": "cdcd2b4e93edc0bb",
+            "materialPath": "models/Lab/Street/Traffic red.material.json"
+          },
+          {
+            "material": "aab1c12667adcf0c",
+            "materialPath": "models/Lab/Street/Traffic yellow.material.json"
+          },
+          {
+            "material": "67aa74c63d6a0b09",
+            "materialPath": "models/Lab/Street/Traffic green.material.json"
+          }
+        ],
+        "mesh": "6121607c07d725b7",
+        "meshPath": "models/Lab/Street/Swing _ traffic light.mesh",
+        "visible": true
+      },
+      "tag": "Swing | traffic light",
+      "transform": {
+        "position": [
+          0.0,
+          6.0,
+          -24.0
+        ],
+        "rotation": [
+          0.0,
+          0.06975647062063217,
+          0.0,
+          0.9975640773773193
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10076162427451559955
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "362b6861ddc6c2c4",
+            "materialPath": "models/Lab/Street/Hydrant paint.material.json"
+          }
+        ],
+        "mesh": "2f91f3838464d262",
+        "meshPath": "models/Lab/Street/Hydrant.mesh",
+        "visible": true
+      },
+      "tag": "Hydrant",
+      "transform": {
+        "position": [
+          4.699999809265137,
+          0.15000000596046448,
+          -4.599999904632568
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12806103973909699036
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "5a1744077e026b5c",
+            "materialPath": "models/Lab/Street/Mailbox paint.material.json"
+          },
+          {
+            "material": "f13cb3f096ce00d4",
+            "materialPath": "models/Lab/Street/Pages.material.json"
+          }
+        ],
+        "mesh": "efafcbd9cc8b2d55",
+        "meshPath": "models/Lab/Street/Mailbox.mesh",
+        "visible": true
+      },
+      "tag": "Mailbox",
+      "transform": {
+        "position": [
+          -4.75,
+          0.15000000596046448,
+          -15.600000381469727
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11908677126107968639
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 0 -1",
+      "transform": {
+        "position": [
+          -4.599999904632568,
+          0.15000000596046448,
+          19.899999618530273
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14663735002110623300
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 0 1",
+      "transform": {
+        "position": [
+          4.599999904632568,
+          0.15000000596046448,
+          19.899999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14182966086787946918
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 1 -1",
+      "transform": {
+        "position": [
+          -4.599999904632568,
+          0.15000000596046448,
+          13.699999809265137
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10069173105486190215
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 1 1",
+      "transform": {
+        "position": [
+          4.599999904632568,
+          0.15000000596046448,
+          13.699999809265137
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6172078684126061070
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 2 -1",
+      "transform": {
+        "position": [
+          -4.599999904632568,
+          0.15000000596046448,
+          7.5
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3929432381625878689
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 2 1",
+      "transform": {
+        "position": [
+          4.599999904632568,
+          0.15000000596046448,
+          7.5
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 290209465325430922
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 3 -1",
+      "transform": {
+        "position": [
+          -4.599999904632568,
+          0.15000000596046448,
+          1.2999999523162842
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8655138266155827173
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 3 1",
+      "transform": {
+        "position": [
+          4.599999904632568,
+          0.15000000596046448,
+          1.2999999523162842
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 730936932319227833
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 4 -1",
+      "transform": {
+        "position": [
+          -4.599999904632568,
+          0.15000000596046448,
+          -4.900000095367432
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16754098191386862476
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 4 1",
+      "transform": {
+        "position": [
+          4.599999904632568,
+          0.15000000596046448,
+          -4.900000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18173861332288598057
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 5 -1",
+      "transform": {
+        "position": [
+          -4.599999904632568,
+          0.15000000596046448,
+          -11.100000381469727
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18388468219209132714
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "ce95c6797f550e97",
+            "materialPath": "models/Lab/Street/Dark glass.material.json"
+          }
+        ],
+        "mesh": "ff8b071928f95079",
+        "meshPath": "models/Lab/Street/Meter.mesh",
+        "visible": true
+      },
+      "tag": "Meter 5 1",
+      "transform": {
+        "position": [
+          4.599999904632568,
+          0.15000000596046448,
+          -11.100000381469727
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3310911235975104058
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          }
+        ],
+        "mesh": "34b17ef24c4232e7",
+        "meshPath": "models/Lab/Street/Trash can.mesh",
+        "visible": true
+      },
+      "tag": "Trash can 0",
+      "transform": {
+        "position": [
+          4.820000171661377,
+          0.15000000596046448,
+          -15.899999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12700302140073732358
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          }
+        ],
+        "mesh": "34b17ef24c4232e7",
+        "meshPath": "models/Lab/Street/Trash can.mesh",
+        "visible": true
+      },
+      "tag": "Trash can 1",
+      "transform": {
+        "position": [
+          -4.800000190734863,
+          0.15000000596046448,
+          5.199999809265137
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5881317886674435424
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "0f31b7f6c0558a12",
+            "materialPath": "models/Lab/Street/Zinc.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          }
+        ],
+        "mesh": "34b17ef24c4232e7",
+        "meshPath": "models/Lab/Street/Trash can.mesh",
+        "visible": true
+      },
+      "tag": "Trash can 2",
+      "transform": {
+        "position": [
+          -4.820000171661377,
+          0.15000000596046448,
+          -33.20000076293945
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14057055072705301458
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          }
+        ],
+        "mesh": "64720c460c4bc114",
+        "meshPath": "models/Lab/Street/Bench.mesh",
+        "visible": true
+      },
+      "tag": "Bench 0",
+      "transform": {
+        "position": [
+          6.25,
+          0.15000000596046448,
+          9.0
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10599701311434979957
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          }
+        ],
+        "mesh": "64720c460c4bc114",
+        "meshPath": "models/Lab/Street/Bench.mesh",
+        "visible": true
+      },
+      "tag": "Bench 1",
+      "transform": {
+        "position": [
+          -6.25,
+          0.15000000596046448,
+          -47.0
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5666288284695180227
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "84baf83400294c59",
+            "materialPath": "models/Lab/Street/Orange stripes.material.json"
+          },
+          {
+            "material": "8c51ad8193a4c877",
+            "materialPath": "models/Lab/Street/White stripes.material.json"
+          },
+          {
+            "material": "c7a139dc02063c4c",
+            "materialPath": "models/Lab/Street/Warning lamp.material.json"
+          }
+        ],
+        "mesh": "84f61efb00802e91",
+        "meshPath": "models/Lab/Street/Barrier.mesh",
+        "visible": true
+      },
+      "tag": "Barrier 0",
+      "transform": {
+        "position": [
+          -2.700000047683716,
+          0.021071428433060646,
+          -53.599998474121094
+        ],
+        "rotation": [
+          0.0,
+          0.0523359552025795,
+          0.0,
+          0.9986295104026794
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9263625268573229855
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "84baf83400294c59",
+            "materialPath": "models/Lab/Street/Orange stripes.material.json"
+          },
+          {
+            "material": "8c51ad8193a4c877",
+            "materialPath": "models/Lab/Street/White stripes.material.json"
+          },
+          {
+            "material": "c7a139dc02063c4c",
+            "materialPath": "models/Lab/Street/Warning lamp.material.json"
+          }
+        ],
+        "mesh": "84f61efb00802e91",
+        "meshPath": "models/Lab/Street/Barrier.mesh",
+        "visible": true
+      },
+      "tag": "Barrier 1",
+      "transform": {
+        "position": [
+          0.10000000149011612,
+          0.04996031895279884,
+          -54.0
+        ],
+        "rotation": [
+          0.0,
+          -0.026176948100328445,
+          0.0,
+          0.9996573328971863
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 713419734516019329
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "d0700cbfa24ed792",
+            "materialPath": "models/Lab/Street/Boards.material.json"
+          },
+          {
+            "material": "ff34cfead0ac433d",
+            "materialPath": "models/Lab/Street/Black iron.material.json"
+          },
+          {
+            "material": "84baf83400294c59",
+            "materialPath": "models/Lab/Street/Orange stripes.material.json"
+          },
+          {
+            "material": "8c51ad8193a4c877",
+            "materialPath": "models/Lab/Street/White stripes.material.json"
+          },
+          {
+            "material": "c7a139dc02063c4c",
+            "materialPath": "models/Lab/Street/Warning lamp.material.json"
+          }
+        ],
+        "mesh": "84f61efb00802e91",
+        "meshPath": "models/Lab/Street/Barrier.mesh",
+        "visible": true
+      },
+      "tag": "Barrier 2",
+      "transform": {
+        "position": [
+          2.799999952316284,
+          0.018888888880610466,
+          -53.099998474121094
+        ],
+        "rotation": [
+          0.0,
+          0.09584575146436691,
+          0.0,
+          0.9953961968421936
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16691574813755221446
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "f13cb3f096ce00d4",
+            "materialPath": "models/Lab/Street/Pages.material.json"
+          },
+          {
+            "material": "84f0ba9f5bb0ffb8",
+            "materialPath": "models/Lab/Street/Leaves.material.json"
+          }
+        ],
+        "mesh": "72e5d8ea6922c553",
+        "meshPath": "models/Lab/Street/Soft _ Litter.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Litter",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3805493158897100250
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "tag": "Light | street lamp 1",
+      "transform": {
+        "position": [
+          -3.0199999809265137,
+          5.300000190734863,
+          13.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1973020167496595884
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "tag": "Light | street lamp 2",
+      "transform": {
+        "position": [
+          3.0199999809265137,
+          5.300000190734863,
+          1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7664872426846122380
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "tag": "Light | street lamp 3",
+      "transform": {
+        "position": [
+          -3.0199999809265137,
+          5.300000190734863,
+          -11.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8285760338511665156
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "tag": "Light | street lamp 4",
+      "transform": {
+        "position": [
+          3.0199999809265137,
+          5.300000190734863,
+          -17.399999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8658399168292691626
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "tag": "Light | street lamp 5",
+      "transform": {
+        "position": [
+          -3.0199999809265137,
+          5.300000190734863,
+          -30.799999237060547
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4046810515044612372
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "tag": "Light | street lamp 6",
+      "transform": {
+        "position": [
+          3.0199999809265137,
+          5.300000190734863,
+          -45.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13938653521485302881
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "tag": "Light | warning 1",
+      "transform": {
+        "position": [
+          -1.673044204711914,
+          1.2100000381469727,
+          -53.587276458740234
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16654146904482844490
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "tag": "Light | warning 2",
+      "transform": {
+        "position": [
+          1.1123218536376953,
+          1.2100000381469727,
+          -53.8267822265625
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2227453108507166179
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 3041761059809611782
+      },
+      "tag": "Light | warning 3",
+      "transform": {
+        "position": [
+          3.8241567611694336,
+          1.2100000381469727,
+          -53.17683029174805
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14181651646284900012
+    }
+  ],
+  "prefab": {
+    "name": "Street",
+    "root": 3041761059809611782,
+    "schema": "prefab",
+    "version": "2.0.0"
+  }
+}

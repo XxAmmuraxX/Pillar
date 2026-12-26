@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Ledge front.mesh",
+    "hash": "0344679f072b1377"
+  },
+  "formatVersion": 1,
+  "id": "7bb00975b3a76865",
+  "type": "mesh"
+}

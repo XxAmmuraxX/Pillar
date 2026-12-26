@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "checkers_Surface.jpg (data)",
+    "hash": "f9710127af820ee0"
+  },
+  "formatVersion": 1,
+  "id": "997bd7d036bf9456",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

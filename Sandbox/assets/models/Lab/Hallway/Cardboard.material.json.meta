@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Cardboard.material.json",
+    "hash": "72f72eb1a8fd6fd1"
+  },
+  "formatVersion": 1,
+  "id": "28d9d29121a06d7e",
+  "type": "material"
+}

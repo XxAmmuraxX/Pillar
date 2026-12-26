@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Soft | Coats.mesh",
+    "hash": "f793dba5656c600a"
+  },
+  "formatVersion": 1,
+  "id": "42d1d2fb57b2d4d7",
+  "type": "mesh"
+}

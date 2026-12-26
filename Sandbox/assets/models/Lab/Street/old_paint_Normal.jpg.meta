@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "old_paint_Normal.jpg (normal map)",
+    "hash": "baa5a8edc000bbc9"
+  },
+  "formatVersion": 1,
+  "id": "9f9c3898448207f3",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

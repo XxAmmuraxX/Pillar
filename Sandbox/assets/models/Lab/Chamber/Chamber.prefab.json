@@ -1,0 +1,2213 @@
+{
+  "entities": [
+    {
+      "tag": "Chamber",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15039808506909424534
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          }
+        ],
+        "mesh": "afc6196e33fb9eda",
+        "meshPath": "models/Lab/Chamber/Left wall.mesh",
+        "visible": true
+      },
+      "tag": "Left wall",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15996819849475836633
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          }
+        ],
+        "mesh": "c66ccaa894d87db9",
+        "meshPath": "models/Lab/Chamber/Right wall.mesh",
+        "visible": true
+      },
+      "tag": "Right wall",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14858724724555804389
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          }
+        ],
+        "mesh": "d7e4db4105622f0e",
+        "meshPath": "models/Lab/Chamber/Far wall.mesh",
+        "visible": true
+      },
+      "tag": "Far wall",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16703164179673783268
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          }
+        ],
+        "mesh": "a50f50338246bd42",
+        "meshPath": "models/Lab/Chamber/Near wall.mesh",
+        "visible": true
+      },
+      "tag": "Near wall",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13026504588410843849
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          }
+        ],
+        "mesh": "83d00f3998dcf674",
+        "meshPath": "models/Lab/Chamber/Ceiling.mesh",
+        "visible": true
+      },
+      "tag": "Ceiling",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12079235074631617110
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "87d1a083979bfc18",
+            "materialPath": "models/Lab/Chamber/Floor panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          }
+        ],
+        "mesh": "ee5513197de76d47",
+        "meshPath": "models/Lab/Chamber/Floor.mesh",
+        "visible": true
+      },
+      "tag": "Floor",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10836685810991119746
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "87d1a083979bfc18",
+            "materialPath": "models/Lab/Chamber/Floor panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          }
+        ],
+        "mesh": "9682ec297be44558",
+        "meshPath": "models/Lab/Chamber/Ledge.mesh",
+        "visible": true
+      },
+      "tag": "Ledge",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8793289501211610848
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          }
+        ],
+        "mesh": "7bb00975b3a76865",
+        "meshPath": "models/Lab/Chamber/Ledge front.mesh",
+        "visible": true
+      },
+      "tag": "Ledge front",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 1149428929288254966
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          }
+        ],
+        "mesh": "fe2493f96602537f",
+        "meshPath": "models/Lab/Chamber/Ledge side.mesh",
+        "visible": true
+      },
+      "tag": "Ledge side",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7534382504809687490
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "36408116f50c0f94",
+            "materialPath": "models/Lab/Chamber/White light.material.json"
+          }
+        ],
+        "mesh": "7156373b89e84d2c",
+        "meshPath": "models/Lab/Chamber/Ceiling lights.mesh",
+        "visible": true
+      },
+      "tag": "Ceiling lights",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5642672504371063443
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "375bb50a2c29f6d7",
+            "materialPath": "models/Lab/Chamber/Blue light.material.json"
+          }
+        ],
+        "mesh": "206a77335159d180",
+        "meshPath": "models/Lab/Chamber/Lines of light.mesh",
+        "visible": true
+      },
+      "tag": "Lines of light",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 779676409291548399
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          },
+          {
+            "material": "cc43e0948582c699",
+            "materialPath": "models/Lab/Chamber/Concrete.material.json"
+          }
+        ],
+        "mesh": "bbc53f988fb58f12",
+        "meshPath": "models/Lab/Chamber/Pit.mesh",
+        "visible": true
+      },
+      "tag": "Pit",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 78357027936809785
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "3a9da434c1b54b0c",
+            "materialPath": "models/Lab/Chamber/Goo.material.json"
+          }
+        ],
+        "mesh": "0d3326783c2bdd33",
+        "meshPath": "models/Lab/Chamber/Soft _ Goo.mesh",
+        "visible": true
+      },
+      "tag": "Soft | Goo",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3178586834019260994
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "36408116f50c0f94",
+            "materialPath": "models/Lab/Chamber/White light.material.json"
+          },
+          {
+            "material": "375bb50a2c29f6d7",
+            "materialPath": "models/Lab/Chamber/Blue light.material.json"
+          },
+          {
+            "material": "a3a6f109c02c5671",
+            "materialPath": "models/Lab/Chamber/Bridge.material.json"
+          }
+        ],
+        "mesh": "a691fb9d01388f3e",
+        "meshPath": "models/Lab/Chamber/Bridge.mesh",
+        "visible": true
+      },
+      "tag": "Bridge",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11828490342598825547
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          },
+          {
+            "material": "375bb50a2c29f6d7",
+            "materialPath": "models/Lab/Chamber/Blue light.material.json"
+          }
+        ],
+        "mesh": "68afa8e86ffbecf4",
+        "meshPath": "models/Lab/Chamber/Round door.mesh",
+        "visible": true
+      },
+      "tag": "Round door",
+      "transform": {
+        "position": [
+          -4.0,
+          3.0,
+          -10.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7232865494057361804
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "87d1a083979bfc18",
+            "materialPath": "models/Lab/Chamber/Floor panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          },
+          {
+            "material": "fa9480af352bccbf",
+            "materialPath": "models/Lab/Chamber/Warm light.material.json"
+          }
+        ],
+        "mesh": "7f292fc4442f0f74",
+        "meshPath": "models/Lab/Chamber/Steps.mesh",
+        "visible": true
+      },
+      "tag": "Steps",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9471997787006069700
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          }
+        ],
+        "mesh": "fe5592572c400963",
+        "meshPath": "models/Lab/Chamber/Loose panels.mesh",
+        "visible": true
+      },
+      "tag": "Loose panels",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8912383853942980922
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          },
+          {
+            "material": "fa9480af352bccbf",
+            "materialPath": "models/Lab/Chamber/Warm light.material.json"
+          }
+        ],
+        "mesh": "d597e505f67455d9",
+        "meshPath": "models/Lab/Chamber/Behind the panels.mesh",
+        "visible": true
+      },
+      "tag": "Behind the panels",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11753251838514680566
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          },
+          {
+            "material": "685076e7a68d35e5",
+            "materialPath": "models/Lab/Chamber/Office light.material.json"
+          },
+          {
+            "material": "375bb50a2c29f6d7",
+            "materialPath": "models/Lab/Chamber/Blue light.material.json"
+          },
+          {
+            "material": "ff925b5aebc0bce2",
+            "materialPath": "models/Lab/Chamber/Chair.material.json"
+          }
+        ],
+        "mesh": "3ecd1def5f8d0a96",
+        "meshPath": "models/Lab/Chamber/Office.mesh",
+        "visible": true
+      },
+      "tag": "Office",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18230184046064334649
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "9274c766a3fa5693",
+            "materialPath": "models/Lab/Chamber/Milky glass.material.json"
+          }
+        ],
+        "mesh": "d61e5271c810b06a",
+        "meshPath": "models/Lab/Chamber/Window.mesh",
+        "visible": true
+      },
+      "tag": "Window",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4031270106178711420
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "36408116f50c0f94",
+            "materialPath": "models/Lab/Chamber/White light.material.json"
+          }
+        ],
+        "mesh": "ebe98d3b72d9003d",
+        "meshPath": "models/Lab/Chamber/Passage.mesh",
+        "visible": true
+      },
+      "tag": "Passage",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 4745014102272142033
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "ca13821ccfd71116",
+            "materialPath": "models/Lab/Chamber/Glass.material.json"
+          }
+        ],
+        "mesh": "79e8bab334927c23",
+        "meshPath": "models/Lab/Chamber/Glass rails.mesh",
+        "visible": true
+      },
+      "tag": "Glass rails",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 383220150234093648
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "fa9480af352bccbf",
+            "materialPath": "models/Lab/Chamber/Warm light.material.json"
+          },
+          {
+            "material": "b2198461016ead17",
+            "materialPath": "models/Lab/Chamber/Rubber.material.json"
+          }
+        ],
+        "mesh": "30324fd04c955d72",
+        "meshPath": "models/Lab/Chamber/Plate.mesh",
+        "visible": true
+      },
+      "tag": "Plate",
+      "transform": {
+        "position": [
+          5.0,
+          0.0,
+          -1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14634622206404253709
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "375bb50a2c29f6d7",
+            "materialPath": "models/Lab/Chamber/Blue light.material.json"
+          }
+        ],
+        "mesh": "952bee0fa1ad07d1",
+        "meshPath": "models/Lab/Chamber/Crate.mesh",
+        "visible": true
+      },
+      "tag": "Crate",
+      "transform": {
+        "position": [
+          3.9000000953674316,
+          0.3499999940395355,
+          5.199999809265137
+        ],
+        "rotation": [
+          0.0,
+          0.2079116851091385,
+          0.0,
+          0.9781476259231567
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6076714533429518317
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "375bb50a2c29f6d7",
+            "materialPath": "models/Lab/Chamber/Blue light.material.json"
+          }
+        ],
+        "mesh": "952bee0fa1ad07d1",
+        "meshPath": "models/Lab/Chamber/Crate.mesh",
+        "visible": true
+      },
+      "tag": "Crate on the plate",
+      "transform": {
+        "position": [
+          5.019999980926514,
+          0.49000000953674316,
+          -0.9800000190734863
+        ],
+        "rotation": [
+          0.0,
+          -0.10452846437692642,
+          0.0,
+          0.9945219159126282
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16279659903443978726
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          },
+          {
+            "material": "ca13821ccfd71116",
+            "materialPath": "models/Lab/Chamber/Glass.material.json"
+          }
+        ],
+        "mesh": "9ca1524ebc746aba",
+        "meshPath": "models/Lab/Chamber/Tube.mesh",
+        "visible": true
+      },
+      "tag": "Tube",
+      "transform": {
+        "position": [
+          4.400000095367432,
+          5.0,
+          -7.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18359189344480201070
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "375bb50a2c29f6d7",
+            "materialPath": "models/Lab/Chamber/Blue light.material.json"
+          }
+        ],
+        "mesh": "952bee0fa1ad07d1",
+        "meshPath": "models/Lab/Chamber/Crate.mesh",
+        "visible": true
+      },
+      "tag": "Crate in the tube",
+      "transform": {
+        "position": [
+          4.400000095367432,
+          5.449999809265137,
+          -7.400000095367432
+        ],
+        "rotation": [
+          0.0,
+          0.32556816935539246,
+          0.0,
+          0.9455185532569885
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15868563560910165447
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "fa9480af352bccbf",
+            "materialPath": "models/Lab/Chamber/Warm light.material.json"
+          },
+          {
+            "material": "46ce456f10d8f9bb",
+            "materialPath": "models/Lab/Chamber/Ink.material.json"
+          }
+        ],
+        "mesh": "e3d092dedc43858d",
+        "meshPath": "models/Lab/Chamber/Camera.mesh",
+        "visible": true
+      },
+      "tag": "Camera",
+      "transform": {
+        "position": [
+          -7.0,
+          6.599999904632568,
+          4.0
+        ],
+        "rotation": [
+          0.0,
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6242350325738054216
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "daab8e93a8f2bdbd",
+            "materialPath": "models/Lab/Chamber/Steel.material.json"
+          },
+          {
+            "material": "32eefa2dd1ff8b2b",
+            "materialPath": "models/Lab/Chamber/White panel.material.json"
+          },
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "fa9480af352bccbf",
+            "materialPath": "models/Lab/Chamber/Warm light.material.json"
+          },
+          {
+            "material": "46ce456f10d8f9bb",
+            "materialPath": "models/Lab/Chamber/Ink.material.json"
+          }
+        ],
+        "mesh": "e3d092dedc43858d",
+        "meshPath": "models/Lab/Chamber/Camera.mesh",
+        "visible": true
+      },
+      "tag": "Camera on the far wall",
+      "transform": {
+        "position": [
+          2.0,
+          6.400000095367432,
+          -10.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 2534981666752914827
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "f1c3c95f0b689c89",
+            "materialPath": "models/Lab/Chamber/Dark panel.material.json"
+          },
+          {
+            "material": "62b460be37ad68ab",
+            "materialPath": "models/Lab/Chamber/Black metal.material.json"
+          },
+          {
+            "material": "5895ef7a58f01712",
+            "materialPath": "models/Lab/Chamber/Sign.material.json"
+          },
+          {
+            "material": "46ce456f10d8f9bb",
+            "materialPath": "models/Lab/Chamber/Ink.material.json"
+          }
+        ],
+        "mesh": "14448d66221aff8d",
+        "meshPath": "models/Lab/Chamber/Sign.mesh",
+        "visible": true
+      },
+      "tag": "Sign",
+      "transform": {
+        "position": [
+          -3.9000000953674316,
+          1.75,
+          9.994999885559082
+        ],
+        "rotation": [
+          0.0,
+          1.0,
+          0.0,
+          6.123234262925839e-17
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 15044519388485693804
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "meshRenderer": {
+        "castsShadows": true,
+        "materials": [
+          {
+            "material": "fa9480af352bccbf",
+            "materialPath": "models/Lab/Chamber/Warm light.material.json"
+          },
+          {
+            "material": "d8d95ca7e18a323c",
+            "materialPath": "models/Lab/Chamber/Paint.material.json"
+          }
+        ],
+        "mesh": "01a19ac9c6e08b12",
+        "meshPath": "models/Lab/Chamber/Marks on the floor.mesh",
+        "visible": true
+      },
+      "tag": "Marks on the floor",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9969562929186838937
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | ceiling 1",
+      "transform": {
+        "position": [
+          -4.0,
+          7.880000114440918,
+          -6.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13840554826256486143
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | ceiling 2",
+      "transform": {
+        "position": [
+          -4.0,
+          7.880000114440918,
+          4.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14467560756715606782
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | ceiling 3",
+      "transform": {
+        "position": [
+          0.0,
+          7.880000114440918,
+          -6.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3249865697033158237
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | ceiling 4",
+      "transform": {
+        "position": [
+          0.0,
+          7.880000114440918,
+          4.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12494037520756608455
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | ceiling 5",
+      "transform": {
+        "position": [
+          4.0,
+          7.880000114440918,
+          -6.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7718755421972924415
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | ceiling 6",
+      "transform": {
+        "position": [
+          4.0,
+          7.880000114440918,
+          4.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18278018634785120983
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | blue 1",
+      "transform": {
+        "position": [
+          -6.550000190734863,
+          2.700000047683716,
+          -9.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14871563328840183178
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | blue 2",
+      "transform": {
+        "position": [
+          -6.550000190734863,
+          4.0,
+          -9.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 7444851508687715314
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | blue 3",
+      "transform": {
+        "position": [
+          -6.550000190734863,
+          5.300000190734863,
+          -9.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 3284265142982534304
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | blue 4",
+      "transform": {
+        "position": [
+          -6.550000190734863,
+          6.599999904632568,
+          -9.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9514353901296048994
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | blue 5",
+      "transform": {
+        "position": [
+          -6.550000190734863,
+          7.900000095367432,
+          -9.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11600237648682173785
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | blue 6",
+      "transform": {
+        "position": [
+          6.550000190734863,
+          0.699999988079071,
+          -9.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16465536693992625065
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | blue 7",
+      "transform": {
+        "position": [
+          6.550000190734863,
+          2.0,
+          -9.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13187424547149795596
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | blue 8",
+      "transform": {
+        "position": [
+          6.550000190734863,
+          3.299999952316284,
+          -9.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 18188043492377558645
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | blue 9",
+      "transform": {
+        "position": [
+          6.550000190734863,
+          4.599999904632568,
+          -9.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 17264437588251446683
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | blue 10",
+      "transform": {
+        "position": [
+          6.550000190734863,
+          5.900000095367432,
+          -9.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12128055898859466946
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | blue 11",
+      "transform": {
+        "position": [
+          6.550000190734863,
+          7.199999809265137,
+          -9.550000190734863
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14656242886764926913
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | bridge 1",
+      "transform": {
+        "position": [
+          -4.0,
+          -0.30000001192092896,
+          -2.799999952316284
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 11354835844792280026
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | bridge 2",
+      "transform": {
+        "position": [
+          -4.0,
+          -0.30000001192092896,
+          -1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 12177146466103837384
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | bridge 3",
+      "transform": {
+        "position": [
+          -4.0,
+          -0.30000001192092896,
+          0.800000011920929
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 9571834861930510620
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | exit 1",
+      "transform": {
+        "position": [
+          -4.0,
+          3.0999999046325684,
+          -9.649999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 49516129957049385
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | behind 1",
+      "transform": {
+        "position": [
+          -7.550000190734863,
+          3.0,
+          7.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14432535696426436231
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | behind 2",
+      "transform": {
+        "position": [
+          -7.550000190734863,
+          5.0,
+          -3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 13116091740811643606
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | behind 3",
+      "transform": {
+        "position": [
+          -7.550000190734863,
+          5.0,
+          1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 14344603505172636419
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | office 1",
+      "transform": {
+        "position": [
+          6.650000095367432,
+          5.0,
+          -3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 10102083015142072481
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | office 2",
+      "transform": {
+        "position": [
+          6.650000095367432,
+          5.0,
+          -1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 5975174540154156314
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | office 3",
+      "transform": {
+        "position": [
+          6.650000095367432,
+          5.0,
+          1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 8782062080951214115
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | office 4",
+      "transform": {
+        "position": [
+          6.650000095367432,
+          5.0,
+          3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 50705205619911148
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | passage 1",
+      "transform": {
+        "position": [
+          0.0,
+          1.7000000476837158,
+          11.399999618530273
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 6165030190395152883
+    },
+    {
+      "hierarchy": {
+        "parentUUID": 15039808506909424534
+      },
+      "tag": "Light | plate 1",
+      "transform": {
+        "position": [
+          5.0,
+          0.3499999940395355,
+          -1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "uuid": 16647931657153248575
+    }
+  ],
+  "prefab": {
+    "name": "Chamber",
+    "root": 15039808506909424534,
+    "schema": "prefab",
+    "version": "2.0.0"
+  }
+}

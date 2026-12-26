@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "scratched_metal_Surface.jpg (data)",
+    "hash": "c51467bb57edcbb8"
+  },
+  "formatVersion": 1,
+  "id": "bf3c8eea0f448809",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

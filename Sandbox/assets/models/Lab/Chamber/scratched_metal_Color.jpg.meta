@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "scratched_metal_Color.jpg",
+    "hash": "aedeef6cc949cda9"
+  },
+  "formatVersion": 1,
+  "id": "75f758bf23c0370a",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

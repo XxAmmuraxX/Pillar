@@ -187,6 +187,7 @@ add_executable(PillarTests
     src/Integration/ECSIntegrationTests.cpp
     src/Integration/PerformanceTests.cpp
     src/Integration/AudioIntegrationTests.cpp
+    src/LookLab/LookTests.cpp
     src/Integration/GameplayScenarioTests.cpp
     src/Integration/EndToEndSceneTests.cpp
     src/Integration/RenderingIntegrationTests.cpp
@@ -212,6 +213,7 @@ add_custom_command(TARGET PillarTests POST_BUILD
 # Link libraries
 target_link_libraries(PillarTests
     PRIVATE
+        LabParts
         BroodParts
         Pillar
         GTest::gtest_main

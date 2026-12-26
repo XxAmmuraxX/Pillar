@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "plain_plaster_Surface.jpg (data)",
+    "hash": "6e6a57b52afeab61"
+  },
+  "formatVersion": 1,
+  "id": "9878c41c0a2f0e14",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

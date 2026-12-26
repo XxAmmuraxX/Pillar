@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Tall clock.mesh",
+    "hash": "48e3be90cc924e8e"
+  },
+  "formatVersion": 1,
+  "id": "47139634e2052ed4",
+  "type": "mesh"
+}

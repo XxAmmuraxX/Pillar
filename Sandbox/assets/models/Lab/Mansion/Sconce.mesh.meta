@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Sconce.mesh",
+    "hash": "14d052223a3215a6"
+  },
+  "formatVersion": 1,
+  "id": "97c8a6a32ea56acd",
+  "type": "mesh"
+}

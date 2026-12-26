@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Manholes.mesh",
+    "hash": "2a256804fd29a93c"
+  },
+  "formatVersion": 1,
+  "id": "2fbecf4e60f49965",
+  "type": "mesh"
+}

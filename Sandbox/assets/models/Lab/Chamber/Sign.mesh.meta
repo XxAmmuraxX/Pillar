@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Sign.mesh",
+    "hash": "01f8a79337b52600"
+  },
+  "formatVersion": 1,
+  "id": "14448d66221aff8d",
+  "type": "mesh"
+}

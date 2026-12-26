@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "parquet_Surface.jpg (data)",
+    "hash": "65b324fc37d22148"
+  },
+  "formatVersion": 1,
+  "id": "fd586b551e021ecf",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

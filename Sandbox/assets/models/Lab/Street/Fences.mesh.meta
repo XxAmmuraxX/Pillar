@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Fences.mesh",
+    "hash": "e5c6e69dc526777d"
+  },
+  "formatVersion": 1,
+  "id": "f6ea20cccc5c0636",
+  "type": "mesh"
+}

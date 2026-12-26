@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "scratched_metal_Normal.jpg (normal map)",
+    "hash": "6127ecfcde5a4685"
+  },
+  "formatVersion": 1,
+  "id": "3090b7a10417c208",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

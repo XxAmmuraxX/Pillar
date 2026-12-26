@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "dark_wood_Color.jpg",
+    "hash": "2fa01caa406780f7"
+  },
+  "formatVersion": 1,
+  "id": "b38f292754ffe590",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

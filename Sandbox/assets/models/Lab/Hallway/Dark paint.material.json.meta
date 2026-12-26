@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Dark paint.material.json",
+    "hash": "cf6a39cedf5742ca"
+  },
+  "formatVersion": 1,
+  "id": "8d0b346e7d056f32",
+  "type": "material"
+}

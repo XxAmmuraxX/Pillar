@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Steel.material.json",
+    "hash": "48a7b3ff7547a58f"
+  },
+  "formatVersion": 1,
+  "id": "895670e29a3c0709",
+  "type": "material"
+}

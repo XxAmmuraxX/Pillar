@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Cliff.material.json",
+    "hash": "73f4acb0176d7405"
+  },
+  "formatVersion": 1,
+  "id": "b56218277e08ae5c",
+  "type": "material"
+}

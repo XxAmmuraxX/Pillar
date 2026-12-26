@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Cardboard.material.json",
+    "hash": "d05a1b1d810e340b"
+  },
+  "formatVersion": 1,
+  "id": "a7eaab36e54d58da",
+  "type": "material"
+}

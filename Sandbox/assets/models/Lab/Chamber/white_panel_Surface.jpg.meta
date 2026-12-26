@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "white_panel_Surface.jpg (data)",
+    "hash": "102d1a119542c55f"
+  },
+  "formatVersion": 1,
+  "id": "bdf1615adcd1e0cf",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

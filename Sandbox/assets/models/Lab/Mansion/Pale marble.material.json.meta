@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Pale marble.material.json",
+    "hash": "2b33dd532579721e"
+  },
+  "formatVersion": 1,
+  "id": "ae4d52fc236aeba7",
+  "type": "material"
+}

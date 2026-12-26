@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "old_blocks_Normal.jpg (normal map)",
+    "hash": "eadaae6e7d8010dd"
+  },
+  "formatVersion": 1,
+  "id": "8d84dc64241a22d8",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

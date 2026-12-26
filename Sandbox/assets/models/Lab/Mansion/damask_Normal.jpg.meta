@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "damask_Normal.jpg (normal map)",
+    "hash": "d23e4ad81b4616a0"
+  },
+  "formatVersion": 1,
+  "id": "2db8b674073ad857",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

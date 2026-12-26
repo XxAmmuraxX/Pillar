@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Bathroom.mesh",
+    "hash": "2078729e66045b46"
+  },
+  "formatVersion": 1,
+  "id": "1472ba94986d6d92",
+  "type": "mesh"
+}

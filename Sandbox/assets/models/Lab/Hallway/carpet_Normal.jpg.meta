@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "carpet_Normal.jpg (normal map)",
+    "hash": "96e6af937a891c5d"
+  },
+  "formatVersion": 1,
+  "id": "77f3e07f93891f79",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

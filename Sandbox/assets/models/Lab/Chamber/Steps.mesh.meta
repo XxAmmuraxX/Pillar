@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Steps.mesh",
+    "hash": "22ce4c21a268c83a"
+  },
+  "formatVersion": 1,
+  "id": "7f292fc4442f0f74",
+  "type": "mesh"
+}

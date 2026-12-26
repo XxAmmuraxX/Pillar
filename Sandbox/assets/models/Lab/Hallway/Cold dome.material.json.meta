@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Cold dome.material.json",
+    "hash": "13f05ccc6a4c3159"
+  },
+  "formatVersion": 1,
+  "id": "e68e4a670f47caea",
+  "type": "material"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Pillar above.mesh",
+    "hash": "4aeb584061f41cd2"
+  },
+  "formatVersion": 1,
+  "id": "d0df5dddb00f07c9",
+  "type": "mesh"
+}

@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "pale_marble_Surface.jpg (data)",
+    "hash": "2855b4368d5e1367"
+  },
+  "formatVersion": 1,
+  "id": "9a7e05e4ff35b7f4",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

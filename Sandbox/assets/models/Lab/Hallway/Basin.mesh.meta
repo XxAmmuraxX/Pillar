@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "Basin.mesh",
+    "hash": "30a17b1a9c8376ab"
+  },
+  "formatVersion": 1,
+  "id": "90518a7e53448005",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Near wall.mesh",
+    "hash": "dc128191108bad41"
+  },
+  "formatVersion": 1,
+  "id": "a50f50338246bd42",
+  "type": "mesh"
+}

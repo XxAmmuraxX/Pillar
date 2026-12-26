@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Bridge.mesh",
+    "hash": "ed0912831d3fe23a"
+  },
+  "formatVersion": 1,
+  "id": "a691fb9d01388f3e",
+  "type": "mesh"
+}

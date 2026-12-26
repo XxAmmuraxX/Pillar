@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Swing | crystal.mesh",
+    "hash": "b09834e82215a8ed"
+  },
+  "formatVersion": 1,
+  "id": "68a146315b3e7fcf",
+  "type": "mesh"
+}

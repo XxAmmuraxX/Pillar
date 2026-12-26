@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "dark_wood_Surface.jpg (data)",
+    "hash": "befc48c2f70facbb"
+  },
+  "formatVersion": 1,
+  "id": "20256bf8d0c5ee77",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

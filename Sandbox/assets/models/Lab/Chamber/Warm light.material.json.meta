@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Chamber.glb",
+    "part": "Warm light.material.json",
+    "hash": "b37b960bd4c707c1"
+  },
+  "formatVersion": 1,
+  "id": "fa9480af352bccbf",
+  "type": "material"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Grass.material.json",
+    "hash": "d397c54e62a7aae2"
+  },
+  "formatVersion": 1,
+  "id": "ac61ec179f14459d",
+  "type": "material"
+}

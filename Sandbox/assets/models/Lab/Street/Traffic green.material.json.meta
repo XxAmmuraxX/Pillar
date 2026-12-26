@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Traffic green.material.json",
+    "hash": "ef7c69094c02221f"
+  },
+  "formatVersion": 1,
+  "id": "67aa74c63d6a0b09",
+  "type": "material"
+}

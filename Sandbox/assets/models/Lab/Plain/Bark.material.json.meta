@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Bark.material.json",
+    "hash": "26bbfd2426445798"
+  },
+  "formatVersion": 1,
+  "id": "3376cb2a847351a6",
+  "type": "material"
+}

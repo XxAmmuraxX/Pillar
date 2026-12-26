@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Mansion.glb",
+    "part": "Railings.mesh",
+    "hash": "2fcbea2011688e0e"
+  },
+  "formatVersion": 1,
+  "id": "d9f85520cf2d2b44",
+  "type": "mesh"
+}

@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Street.glb",
+    "part": "Dark glass.material.json",
+    "hash": "4d5f05bb3633caed"
+  },
+  "formatVersion": 1,
+  "id": "ce95c6797f550e97",
+  "type": "material"
+}

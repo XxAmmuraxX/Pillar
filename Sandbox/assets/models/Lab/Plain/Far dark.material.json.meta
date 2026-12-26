@@ -1,0 +1,10 @@
+{
+  "importedFrom": {
+    "model": "Plain.glb",
+    "part": "Far dark.material.json",
+    "hash": "b408725f89665efa"
+  },
+  "formatVersion": 1,
+  "id": "9085b1193642fc73",
+  "type": "material"
+}
