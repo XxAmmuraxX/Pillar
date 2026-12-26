@@ -19,6 +19,10 @@ namespace Pillar {
 
         bool ValidateWrite(DescriptorWrite& write, DescriptorType type)
         {
+            if ((type == DescriptorType::RayScene) != (write.RaySource != nullptr))
+                return false;
+            if (type == DescriptorType::RayScene)
+                return !write.Buffer && !write.Storage && !write.Texture && !write.FramebufferSource;
             if (type == DescriptorType::SampledTexture)
             {
                 if (write.Buffer || write.Storage || write.Offset || write.Size)
@@ -68,7 +72,7 @@ namespace Pillar {
             const auto& b = m_Bindings[i];
             if (!ValidStages(b.Stages) || !b.Count || (i && b.Binding == m_Bindings[i - 1].Binding))
                 return false;
-            if (b.Type != DescriptorType::SampledTexture && (b.Type > DescriptorType::StorageBuffer || b.Count != 1))
+            if (b.Type != DescriptorType::SampledTexture && (b.Type > DescriptorType::RayScene || b.Count != 1))
                 return false;
         }
         return true;
@@ -142,6 +146,14 @@ namespace Pillar {
     {
         DescriptorWrite write = DepthAttachment(binding, std::move(target), element);
         write.Compare = true;
+        return write;
+    }
+
+    DescriptorWrite DescriptorWrite::Rays(uint32_t binding, std::shared_ptr<const RayScene> scene)
+    {
+        DescriptorWrite write;
+        write.Binding = binding;
+        write.RaySource = std::move(scene);
         return write;
     }
 

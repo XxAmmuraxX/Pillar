@@ -748,12 +748,36 @@ PIL_TEXTURE(0, 3) sampler2D u_ShadowDepths; // The same picture, for measuring i
 PIL_TEXTURE(0, 4) sampler2DShadow u_LampShadowMap;
 PIL_TEXTURE(0, 5) sampler2D u_LampShadowDepths;
 
+#ifdef RAYS
+// What a ray has to know where a material may have holes: Hole in VulkanRays.h. One for each part of an object
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer Words { uint Data[]; };
+struct Hole
+{
+    Words Indices, Corners;
+    uint FirstIndex, IndexSize, Texture;
+    float Alpha;
+    vec4 TexCoord, Cutoff;
+};
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Holes { Hole Data[]; };
+#endif
+
 // This is LampShadows::Constants. The first lamps of the list have shadows.
 PIL_UNIFORM_BUFFER(0, 6) LampShadows
 {
-    vec4 u_LampShadowInfo; // How many lamps those are, the size of a pixel, as a part of the image, and 1 for soft edges
+#ifdef RAYS
+    Holes u_Holes;
+    uvec2 u_Unused;
+#else
+    uvec4 u_Unused;
+#endif
+    vec4 u_LampShadowInfo; // How many lamps those are, the size of a pixel, as a part of the image, and 1 for soft edges.
+                           // With RAYS, the last one is how many rays each lamp gets.
     vec4 u_LampShadows[6 * 128];
 };
+#ifdef RAYS
+PIL_RAY_SCENE(0, 7) u_Things;
+PIL_TEXTURE(0, 8) sampler2D u_HoleTextures[16];
+#endif
 #endif
 
 layout(location = 0) out vec4 o_Color;
@@ -819,6 +843,96 @@ float SunShadow(vec3 normal, float lift)
 }
 
 #ifdef LAMP_SHADOWS
+// Another number for every pixel, so that neighbours look at other points (Jimenez, "Next Generation Post Processing")
+float GetNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
+
+// Each next point is 137.5 degrees farther round. That fills a circle evenly (Vogel's spiral).
+const mat2 NextPoint = mat2(-0.73736888, 0.67549029, -0.67549029, -0.73736888);
+#endif
+
+#ifdef RAYS
+vec2 GetCorner(Hole hole, int triangle, int corner)
+{
+    uint i = hole.FirstIndex + 3 * triangle + corner;
+    uint index = hole.IndexSize == 2 ? hole.Indices.Data[i / 2] >> (16 * (i & 1u)) & 0xffffu : hole.Indices.Data[i];
+    return unpackUnorm2x16(hole.Corners.Data[index * 2 + 1]);
+}
+
+// Whether something is where a ray goes through a triangle of a material that may have a hole there
+bool IsSolid(int part, int triangle, vec2 place)
+{
+    Hole hole = u_Holes.Data[part];
+    vec2 spot = GetCorner(hole, triangle, 0) * (1.0 - place.x - place.y) + GetCorner(hole, triangle, 1) * place.x + GetCorner(hole, triangle, 2) * place.y;
+    return textureLod(u_HoleTextures[PIL_NONUNIFORM(hole.Texture)], spot * hole.TexCoord.xy + hole.TexCoord.zw, 0.0).a * hole.Alpha >= hole.Cutoff.x;
+}
+
+// How far along this way the first thing is, or far if there is none. The direction has the length 1. With isAny, it may
+// be some other thing than the first.
+float FindThing(vec3 from, float near, vec3 direction, float far, bool isAny)
+{
+    rayQueryEXT ray;
+    rayQueryInitializeEXT(ray, u_Things, isAny ? gl_RayFlagsTerminateOnFirstHitEXT : gl_RayFlagsNoneEXT, 0xff, from, near, direction, max(far, near));
+    while (rayQueryProceedEXT(ray))
+        if (IsSolid(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, false) + rayQueryGetIntersectionGeometryIndexEXT(ray, false),
+                    rayQueryGetIntersectionPrimitiveIndexEXT(ray, false), rayQueryGetIntersectionBarycentricsEXT(ray, false)))
+            rayQueryConfirmIntersectionEXT(ray);
+    return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT ? far : rayQueryGetIntersectionTEXT(ray, true);
+}
+
+// From this pixel to the next ones, how far above a surface a ray starts, so that it doesn't hit that itself, and what is
+// too close to its start to count. In a corner of a room, the middle of a pixel can lie a little behind the other wall.
+vec3 g_AcrossX, g_AcrossY;
+float g_Above, g_TooClose;
+
+// Whether nothing is on this way
+bool IsFree(vec3 from, vec3 direction, float far) { return FindThing(from, g_TooClose, direction, far, true) >= far; }
+
+// Call this once, before rays are sent. It compares neighbours, so all four must get there.
+void PrepareRays()
+{
+    g_AcrossX = dFdx(v_Position);
+    g_AcrossY = dFdy(v_Position);
+    float sizeX = length(g_AcrossX), sizeY = length(g_AcrossY), size = min(sizeX, sizeY);
+    g_Above = 0.002 + 0.5 * size;
+    g_TooClose = 2.5 * size;
+    // Where the surface turns away from the camera, the next pixel can be on another side of it.
+    g_AcrossX *= min(2.0 * size / max(sizeX, 1e-6), 1.0);
+    g_AcrossY *= min(2.0 * size / max(sizeY, 1e-6), 1.0);
+}
+
+// How much of a lamp one can see from here, as one would find out in reality: look at a few points of it.
+// The arguments are those of the other LampShadow below, which asks shadow maps.
+float LampShadow(int lamp, vec3 from, vec3 normal, float lift, float share, inout float noisy)
+{
+    vec4 info = u_LampShadows[lamp * 6 + 5];
+    float start = u_LampShadows[lamp * 6].w, radius = 0.5 * info.w;
+    float above = g_Above + lift;
+    vec3 way = -from - normal * above, place = v_Position + normal * above;
+    float far = max(length(way), 1e-4), light = 0.0;
+    if (share <= 0.05)
+        light = IsFree(place, way / far, far - start) ? 1.0 : 0.0;
+    else
+    {
+        vec3 forward = way / far, right = normalize(cross(forward, abs(forward.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), up = cross(forward, right);
+        float noise = GetNoise(), angle = noise * 6.2831853, step = fract(noise * 7.236068);
+        vec2 turn = vec2(cos(angle), sin(angle));
+        // Each ray starts at another place in the pixel. So even the shadow of a tiny lamp has no steps at its edge.
+        int rays = max(int(u_LampShadowInfo.w) / (share > 0.25 ? 1 : 4), 1); // Four neighbours share what they find.
+        for (int i = 0; i < rays; ++i)
+        {
+            vec2 aside = turn * sqrt((float(i) + step) / float(rays));
+            turn = NextPoint * turn;
+            vec3 across = 0.7 * (g_AcrossX * aside.y - g_AcrossY * aside.x);
+            vec3 beside = way + (right * aside.x + up * aside.y) * radius - across;
+            float length = length(beside);
+            light += IsFree(place + across, beside / length, length - start) ? 1.0 : 0.0;
+        }
+        light /= float(rays);
+        noisy += share;
+    }
+    return mix(1.0, light, info.z);
+}
+#elif defined(LAMP_SHADOWS)
 // Where one of the maps of a lamp shows a place
 struct Spot
 {
@@ -888,9 +1002,6 @@ vec2 GetPlace(vec2 tile, vec2 inside, float halfSize, float margin)
     return tile + clamp(inside, -edge, edge) * halfSize;
 }
 
-// Another number for every pixel, so that neighbours look at other points (Jimenez, "Next Generation Post Processing")
-float GetNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
-
 // How much of a lamp that isn't tiny one can see from a place. From is the way there, and normal that of the
 // surface. What is in the way close to the place hides all of the lamp or nothing. What is close to the lamp
 // often hides only a part of it, and so its shadow gets soft (Fernando, "Percentage-Closer Soft Shadows").
@@ -919,8 +1030,7 @@ float SoftLampShadow(int lamp, vec3 from, vec3 normal, float share, inout float 
     vec3 ahead = way * map, aheadX = right * map, aheadY = up * map;
 
     float angle = GetNoise() * 6.2831853;
-    vec2 turn = vec2(cos(angle), sin(angle)); // Each next point is 137.5 degrees farther round. That fills a circle evenly (Vogel's spiral).
-    const mat2 Next = mat2(-0.73736888, 0.67549029, -0.67549029, -0.73736888);
+    vec2 turn = vec2(cos(angle), sin(angle));
 
     // First: how far away is what hides the lamp, on average?
     int looks = share > 0.25 ? 12 : 6;
@@ -930,7 +1040,7 @@ float SoftLampShadow(int lamp, vec3 from, vec3 normal, float share, inout float 
         // Mostly near the middle: only what is close to the lamp can be far aside.
         float share = (float(i) + 0.5) / float(looks), far = share * share * reach;
         vec2 aside = turn * far;
-        turn = Next * turn;
+        turn = NextPoint * turn;
         vec3 place = isInside ? ahead + aheadX * aside.x + aheadY * aside.y : vec3(0.0);
         vec2 read;
         if (isInside)
@@ -968,7 +1078,7 @@ float SoftLampShadow(int lamp, vec3 from, vec3 normal, float share, inout float 
     for (int i = 0; i < reads; ++i)
     {
         vec2 aside = turn * (sqrt((float(i) + 0.5) / float(reads)) * soft);
-        turn = Next * turn;
+        turn = NextPoint * turn;
         vec3 place = isInside ? ahead + aheadX * aside.x + aheadY * aside.y : vec3(0.0);
         vec2 read;
         if (isInside)
@@ -1063,7 +1173,16 @@ vec3 SunThrough(vec3 normal, float thin)
     return mix(u_Through.rgb * (thin * u_Skin.w), ColorThrough(left), known);
 }
 
-#ifdef LAMP_SHADOWS
+#ifdef RAYS
+// The same for a lamp. Its light came into the body where a ray from it hits something first.
+vec3 LampThrough(int lamp, vec3 from, vec3 normal, float thin)
+{
+    float start = u_LampShadows[lamp * 6].w, far = max(length(from), 1e-4);
+    float reached = FindThing(v_Position - from, start, from / far, far, false);
+    float left = exp(-max(far - reached, 0.0) / (u_Through.w * (1.0 + 7.0 * thin)));
+    return mix(u_Through.rgb * (thin * u_Skin.w), ColorThrough(left), u_LampShadows[lamp * 6 + 5].z);
+}
+#elif defined(LAMP_SHADOWS)
 // The same for a lamp that has maps.
 vec3 LampThrough(int lamp, vec3 from, vec3 normal, float thin)
 {
@@ -1200,6 +1319,9 @@ vec3 LampLight(Surface s)
 
     vec3 sum = vec3(0.0);
 #ifdef LAMP_SHADOWS
+#ifdef RAYS
+    PrepareRays();
+#endif
     vec3 full = vec3(0.0), arrived = vec3(0.0);
     float all = 0.0, noisy = 0.0;
     bool isSoft = u_LampShadowInfo.z > 0.0, countsAll = isSoft || u_LampShadowInfo.x > 8.0; // With few lamps, all of them matter.
@@ -1241,8 +1363,8 @@ vec3 LampLight(Surface s)
 #ifdef LAMP_SHADOWS
     if (isSoft)
     {
-        vec3 part = arrived / max(full, vec3(1e-7));
-        arrived = full * mix(part, AverageOfFour(part), min(noisy * 4.0, 1.0));
+        vec3 around = AverageOfFour(arrived) / max(AverageOfFour(full), vec3(1e-7));
+        arrived = mix(arrived, full * clamp(around, 0.0, 1.0), min(noisy * 4.0, 1.0));
     }
     sum += arrived;
 #endif
@@ -1414,6 +1536,53 @@ void main()
     constexpr const char* LampShadowSkinSolidFragment = "#version 450 core\n#define LAMP_SHADOWS\n#define SKIN\n" PIL_MESH_FRAGMENT;
     constexpr const char* LampShadowSkinCutoutFragment = "#version 450 core\n#define LAMP_SHADOWS\n#define SKIN\n#define CUTOUT\n" PIL_MESH_FRAGMENT;
     constexpr const char* LampShadowSkinSeeThroughFragment = "#version 450 core\n#define LAMP_SHADOWS\n#define SKIN\n#define SEE_THROUGH\n" PIL_MESH_FRAGMENT;
+
+    // With RAYS, lamps send rays instead of using shadow maps. Only Vulkan knows these.
+#define PIL_RAYS "#version 460 core\n#extension GL_EXT_ray_query : require\n#extension GL_EXT_buffer_reference : require\n#define LAMP_SHADOWS\n#define RAYS\n"
+    constexpr const char* LampRaySolidFragment = PIL_RAYS PIL_MESH_FRAGMENT;
+    constexpr const char* LampRayCutoutFragment = PIL_RAYS "#define CUTOUT\n" PIL_MESH_FRAGMENT;
+    constexpr const char* LampRaySeeThroughFragment = PIL_RAYS "#define SEE_THROUGH\n" PIL_MESH_FRAGMENT;
+    constexpr const char* LampRaySkinSolidFragment = PIL_RAYS "#define SKIN\n" PIL_MESH_FRAGMENT;
+    constexpr const char* LampRaySkinCutoutFragment = PIL_RAYS "#define SKIN\n#define CUTOUT\n" PIL_MESH_FRAGMENT;
+    constexpr const char* LampRaySkinSeeThroughFragment = PIL_RAYS "#define SKIN\n#define SEE_THROUGH\n" PIL_MESH_FRAGMENT;
+#undef PIL_RAYS
+
+    // Bends all corners of a mesh, as PIL_MESH_ROWS does for drawing, and writes down where they are. Rays need that.
+    constexpr const char* BendMeshCompute = R"(#version 460 core
+#extension GL_EXT_buffer_reference : require
+layout(local_size_x = 64) in;
+
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer Words { uint Data[]; };
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Matrices { mat3x4 Data[]; };
+layout(buffer_reference, std430, buffer_reference_align = 4) writeonly buffer Numbers { float Data[]; };
+
+PIL_PUSH_CONSTANTS Mesh
+{
+    Words u_Positions; // Two words each: four signed 16-bit numbers
+    Words u_Weights;   // The numbers of four bones, and then how much each of them pulls
+    Matrices u_Bones;
+    Numbers u_Result;  // Three numbers each
+    uint u_Count;
+    uint u_FirstBone;
+};
+
+void main()
+{
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= u_Count)
+        return;
+    vec4 position = vec4(unpackSnorm2x16(u_Positions.Data[i * 2]), unpackSnorm2x16(u_Positions.Data[i * 2 + 1]).x, 1.0);
+    uint bones = u_Weights.Data[i * 2];
+    vec4 weights = unpackUnorm4x8(u_Weights.Data[i * 2 + 1]);
+    vec3 result = vec3(0.0);
+    for (int bone = 0; bone < 4; ++bone)
+        if (weights[bone] > 0.0)
+            result += position * u_Bones.Data[u_FirstBone + (bones >> (8 * bone) & 0xffu)] * weights[bone];
+    u_Result.Data[i * 3] = result.x;
+    u_Result.Data[i * 3 + 1] = result.y;
+    u_Result.Data[i * 3 + 2] = result.z;
+}
+)";
 
     constexpr const char* MeshNumberFragment = "#version 450 core\n" PIL_MESH_BLOCKS R"(
 layout(location = 0) in vec2 v_TexCoord;

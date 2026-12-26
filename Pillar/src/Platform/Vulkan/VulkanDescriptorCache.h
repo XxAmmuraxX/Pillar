@@ -23,6 +23,7 @@ namespace Pillar::VK {
         VkDescriptorImageInfo Image{};
         bool Compare = false; // Read the image through the sampler that compares depths.
         bool Storage = false; // The buffer is a StorageBuffer.
+        VkAccelerationStructureKHR Rays{}; // Neither a buffer nor an image, but what rays can hit
     };
 
     // Hands out filled descriptor sets, the same one again when the same contents come back.

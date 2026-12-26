@@ -60,6 +60,7 @@ add_library(Pillar STATIC
     src/Pillar/Renderer/SunShadows.cpp
     src/Pillar/Renderer/LampShadows.cpp
     src/Pillar/Renderer/ShadowSheet.cpp
+    src/Pillar/Renderer/RayScene.cpp
     src/Pillar/Renderer/Renderer3D.h
     src/Pillar/Renderer/Shader.cpp
     src/Pillar/Renderer/ShaderSource.cpp
@@ -300,6 +301,7 @@ if(PILLAR_ENABLE_VULKAN)
         src/Platform/Vulkan/VulkanDevice.cpp
         src/Platform/Vulkan/VulkanSwapchain.cpp
         src/Platform/Vulkan/VulkanResources.cpp
+        src/Platform/Vulkan/VulkanRays.cpp
         src/Platform/Vulkan/VulkanPipeline.cpp
         src/Platform/Vulkan/VulkanPipelineCache.cpp
         src/Platform/Vulkan/VulkanShaderCompiler.cpp

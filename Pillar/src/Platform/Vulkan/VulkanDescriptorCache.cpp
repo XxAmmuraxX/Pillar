@@ -79,14 +79,16 @@ namespace Pillar::VK {
         {
             if (fresh)
             {
+                // The last one is only allowed if the device can do it.
                 VkDescriptorPoolSize capacities[] = {
                     { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4096 },
                     { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1024 },
-                    { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 256 }
+                    { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 256 },
+                    { VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 64 }
                 };
                 VkDescriptorPoolCreateInfo info{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
                 info.maxSets = 1024;
-                info.poolSizeCount = 3;
+                info.poolSizeCount = GPU.RayTracing ? 4 : 3;
                 info.pPoolSizes = capacities;
                 VkDescriptorPool pool{};
                 Check(vkCreateDescriptorPool(GPU.Handle, &info, nullptr, &pool), "vkCreateDescriptorPool");
@@ -112,6 +114,8 @@ namespace Pillar::VK {
     {
         std::vector<VkWriteDescriptorSet> writes;
         writes.reserve(contents.size());
+        std::vector<VkWriteDescriptorSetAccelerationStructureKHR> rays;
+        rays.reserve(contents.size());
         for (const auto& d : contents)
         {
             const bool image = d.Image.imageView != VK_NULL_HANDLE;
@@ -124,6 +128,13 @@ namespace Pillar::VK {
                                    d.Storage ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
             write.pImageInfo = image ? &d.Image : nullptr;
             write.pBufferInfo = image ? nullptr : &d.Buffer;
+            if (d.Rays)
+            {
+                rays.push_back({ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR, nullptr, 1, &d.Rays });
+                write.pNext = &rays.back();
+                write.descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
+                write.pBufferInfo = nullptr;
+            }
             writes.push_back(write);
         }
         vkUpdateDescriptorSets(GPU.Handle, static_cast<uint32_t>(writes.size()), writes.data(), 0, nullptr);

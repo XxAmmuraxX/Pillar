@@ -595,9 +595,13 @@ namespace {
                 { "a beam", false, BulbShadows::SixPictures },
                 { "six pictures", true, BulbShadows::SixPictures },
                 { "two bowls", true, BulbShadows::TwoBowls },
+                { "rays", true, BulbShadows::Rays },
+                { "rays of a beam", false, BulbShadows::Rays },
             };
             for (const auto& way : ways)
             {
+                if (!Renderer3D::Supports(way.Bulbs))
+                    continue;
                 SCOPED_TRACE(way.Name);
                 Renderer3D::GetOptions() = {};
                 Renderer3D::GetOptions().Bulbs = way.Bulbs;
@@ -688,7 +692,10 @@ namespace {
             EXPECT_GT(ReadAt(-0.5f)[0], 150); // The thing itself
             ExpectColor(ReadAt(0.0f), { 0, 0, 0, 255 });
             EXPECT_EQ(Renderer3D::GetStats().LampShadows, 1u);
-            EXPECT_GE(Renderer3D::GetStats().ShadowDrawCalls, 2u);
+            if (Renderer3D::GetOptions().Bulbs == BulbShadows::Rays)
+                EXPECT_EQ(Renderer3D::GetStats().RayThings, 2u);
+            else
+                EXPECT_GE(Renderer3D::GetStats().ShadowDrawCalls, 2u);
             EXPECT_EQ(Renderer3D::GetStats().DrawCalls, 2u);
 
             draw(false);
@@ -842,7 +849,7 @@ namespace {
                 between += now > 15 && now < full - 15;
                 last = now;
             }
-            EXPECT_GE(between, 3);
+            EXPECT_GE(between, Renderer3D::GetOptions().Bulbs == BulbShadows::Rays ? 1 : 3); // No wider than a pixel
             EXPECT_LE(between, 12);
         });
     }
@@ -1215,12 +1222,73 @@ namespace {
                         dark += isDeep && pictures[2][i][0] < 12;
                         wrong += !isNear && std::abs(pictures[2][i][0] - pictures[0][i][0]) > 3;
                     }
-                EXPECT_EQ(striped, 0) << "looking to " << ahead.x << ", " << ahead.y << ", " << ahead.z;
-                EXPECT_EQ(wrong, 0) << "looking to " << ahead.x << ", " << ahead.y << ", " << ahead.z;
+                // Maps are finer than this picture. The edges of rays are as wide as one of its pixels.
+                const bool isFine = Renderer3D::GetOptions().Bulbs != BulbShadows::Rays;
+                EXPECT_LE(striped, isFine ? 0 : 2) << "looking to " << ahead.x << ", " << ahead.y << ", " << ahead.z;
+                EXPECT_LE(wrong, isFine ? 0 : 12) << "looking to " << ahead.x << ", " << ahead.y << ", " << ahead.z;
                 EXPECT_GT(inShadow, 10);
-                EXPECT_EQ(dark, inShadow) << "looking to " << ahead.x << ", " << ahead.y << ", " << ahead.z;
+                EXPECT_GE(dark, isFine ? inShadow : inShadow * 4 / 5) << "looking to " << ahead.x << ", " << ahead.y << ", " << ahead.z;
             }
         });
+    }
+
+    // The same place with each of them: only edges may differ. A long wall right next to a bulb is what bent maps find hard,
+    // and a cloth full of holes what rays do.
+    TEST_P(LampShadowTest, AllWaysShowTheSame)
+    {
+        const auto checks = Texture2D::Create(8, 8);
+        std::vector<Color> pixels;
+        for (int i = 0; i < 64; ++i)
+            pixels.push_back({ 255, 255, 255, static_cast<unsigned char>((i % 8 / 2 + i / 8 / 2) % 2 ? 255 : 0) });
+        checks->SetData(pixels.data(), static_cast<uint32_t>(pixels.size() * sizeof(Color)));
+        MaterialData look;
+        look.Surface = MaterialSurface::Cutout;
+        look.TwoSided = true;
+        look.BaseColorTexture = AssetRegistry::Get().Add(checks);
+        const auto cloth = Rough(look);
+        const auto bar = Mesh::Create(PackBar(MakeBar()));
+        for (const float size : { 0.0f, 0.3f })
+        {
+            std::vector<Color> first;
+            for (const BulbShadows way : { BulbShadows::SixPictures, BulbShadows::TwoBowls, BulbShadows::Rays })
+            {
+                if (!Renderer3D::Supports(way))
+                    continue;
+                Renderer3D::GetOptions() = {};
+                Renderer3D::GetOptions().Bulbs = way;
+                Renderer3D::GetOptions().LampShadowDetail = 8.0f;
+                Renderer3D::GetOptions().LampShadowRays = 32;
+                SceneLamp bulb = SpotAt({ 0, 1.2f, 0 }, { 0, 0, -1 }, 75.0f, 12.0f);
+                bulb.OuterAngle = 0.0f;
+                bulb.Size = size;
+                Lamps = { bulb };
+                Draw({ glm::lookAt(glm::vec3(0, 6, 3), glm::vec3(0, 0, 0), glm::vec3(0, 1, 0)), PerspectiveProjection(glm::radians(60.0f), 1.0f, 0.1f) }, [&] {
+                    const auto put = [&](const Material& material, const glm::vec3& place, const glm::vec3& extent) {
+                        Renderer3D::DrawMesh(*Cube, 0, const_cast<Material&>(material), glm::scale(glm::translate(glm::mat4(1.0f), place), extent));
+                    };
+                    put(*White, { 0, -0.5f, 0 }, { 20, 1, 20 });
+                    put(*White, { 0, 0.5f, -0.35f }, { 20, 1, 0.1f });
+                    put(*White, { 0.7f, 0.3f, 0.6f }, glm::vec3(0.4f));
+                    put(*cloth, { -0.8f, 0.6f, 0.6f }, { 1.0f, 0.02f, 1.0f });
+                    const glm::mat4 lower = glm::scale(glm::translate(glm::mat4(1.0f), { 1.6f, 0.0f, 0.2f }), glm::vec3(0.4f));
+                    const glm::mat4 upper = lower * glm::rotate(glm::translate(glm::mat4(1.0f), { 0, 1, 0 }), 0.6f, glm::vec3(0, 0, 1));
+                    Renderer3D::DrawMesh(*bar, 0, *White, std::vector<Renderer3D::Transform>{ Renderer3D::Transform(glm::transpose(lower)), Renderer3D::Transform(glm::transpose(upper)) });
+                });
+                const auto picture = GetAll();
+                if (first.empty())
+                {
+                    first = picture;
+                    const auto isDark = [](const Color& color) { return color[0] < 40; };
+                    EXPECT_GT(std::count_if(first.begin(), first.end(), isDark), kPixels * kPixels / 30);
+                    continue;
+                }
+                int different = 0;
+                for (size_t i = 0; i < picture.size(); ++i)
+                    different += std::abs(picture[i][0] - first[i][0]) > 60;
+                // Here, a pixel is 5 cm wide, and rays start half of that above the ground.
+                EXPECT_LT(different, kPixels * kPixels / (way == BulbShadows::Rays ? 20 : 50)) << "way " << int(way) << ", size " << size;
+            }
+        }
     }
 
     // A bulb in a closed box lights nothing outside, not even along the edges between two maps.
@@ -1337,10 +1405,11 @@ namespace {
                 change();
                 draw(true);
                 const auto kept = draw(true);
+                const bool hasMaps = Renderer3D::GetOptions().Bulbs != BulbShadows::Rays;
                 EXPECT_EQ(Renderer3D::GetStats().LampMapsDrawn, 0u) << name << ": the second picture is the same.";
-                EXPECT_GT(Renderer3D::GetStats().LampMaps, 0u);
+                EXPECT_EQ(Renderer3D::GetStats().LampMaps > 0, hasMaps);
                 EXPECT_EQ(kept, draw(false)) << name;
-                EXPECT_GT(Renderer3D::GetStats().LampMapsDrawn, 0u);
+                EXPECT_EQ(Renderer3D::GetStats().LampMapsDrawn > 0, hasMaps);
             }
             data.TexCoordOffset.x = 0.0f;
             holes->SetData(data);

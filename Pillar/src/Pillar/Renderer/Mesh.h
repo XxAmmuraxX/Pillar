@@ -171,6 +171,9 @@ namespace Pillar {
         const glm::vec2& GetTexCoordOffset() const { return m_TexCoordOffset; }
         const glm::vec2& GetTexCoordScale() const { return m_TexCoordScale; }
         const IndexBuffer& GetIndexBuffer() const { return *m_Indices; }
+        const VertexBuffer& GetPositions() const { return *m_Positions; }
+        const VertexBuffer& GetAttributes() const { return *m_Attributes; }
+        const VertexBuffer* GetWeights() const { return m_Weights.get(); } // Of the bones. Null if it is stiff
         // The bones that bend it, without the list for each vertex. Null if it is stiff.
         const MeshSkin* GetSkin() const { return m_Weights ? &m_Skin : nullptr; }
         // From the numbers in the vertex buffer to the space of a bone, as the top three rows.

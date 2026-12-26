@@ -73,7 +73,8 @@ namespace Pillar {
     {
         SixPictures, // It looks in six directions, like out of the six sides of a box.
         TwoBowls,    // It looks up and down, and each picture shows half of everything, bent like in a mirror ball.
-        Rays         // No pictures. Every pixel looks along the way to the lamp. Beams do that too then.
+        Rays         // No pictures. Every pixel looks along the way to the lamp. Beams do that too then. Needs Vulkan
+                     // and a graphics card that can do it. Cut-out materials cast the shadow of all their triangles.
     };
 
     // What is seen wherever there is no mesh. The sun in it is that of SceneLight. It gives no light by itself: that is
@@ -150,6 +151,8 @@ namespace Pillar {
             // The shadow of a large lamp is sharp only right behind what casts it, and gets softer from there
             // on. It depends on SceneLamp::Size. Otherwise all edges are equally sharp.
             bool SoftLampShadows = true;
+            // How many rays each large lamp gets per pixel, for BulbShadows::Rays. More makes soft edges smoother.
+            uint32_t LampShadowRays = 4;
             // Draw the shadow maps of lamps again only when something in them has changed.
             bool KeepLampShadows = true;
             // At most so many of them per picture. The others show for a moment how it was. 0 draws all at once.
@@ -170,6 +173,8 @@ namespace Pillar {
             uint32_t LampMaps = 0;        // How many shadow maps those have,
             uint32_t LampMapsDrawn = 0;   // and how many of them were drawn for this picture.
             uint32_t ShadowDrawCalls = 0; // For all shadow maps. Not part of DrawCalls.
+            uint32_t RayThings = 0;       // How many parts of objects rays can hit,
+            uint32_t RayTriangles = 0;    // and how many triangles had to be sorted for that (see RayScene).
         };
         // Of the last finished scene.
         static const Stats& GetStats();

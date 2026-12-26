@@ -83,6 +83,10 @@ namespace Pillar {
         void BeginRenderPass(const RenderPassInfo& info);
         void EndRenderPass();
 
+        // Name work that is not a render pass, so that FrameStats shows how long it takes. It must be between passes.
+        void BeginWork(const char* name);
+        void EndWork();
+
         void BindPipeline(const Pipeline& pipeline);
 
         // Scissor rect in framebuffer pixels with a bottom-left origin.

@@ -33,6 +33,7 @@ namespace Pillar::VK {
     inline constexpr uint32_t FramesInFlight = 2;
 
     class Device;
+    class RayMeshes;
     struct Buffer;
     struct Image;
 
@@ -129,6 +130,8 @@ namespace Pillar::VK {
         std::shared_ptr<Texture2D> CreateTexture2D(uint32_t width, uint32_t height, const TextureSettings& settings) override;
         std::shared_ptr<Shader> CreateShader(const ShaderText& text) override;
         bool SupportsTessellation() const override { return Tessellation; }
+        bool SupportsRays() const override { return RayTracing; }
+        std::shared_ptr<RayScene> CreateRayScene() override;
         std::unique_ptr<CommandList> CreateCommandList() override;
 
         uint32_t FrameIndex() const { return Current; }
@@ -164,6 +167,10 @@ namespace Pillar::VK {
         bool PackedNormals = false; // Signed 10-10-10-2 vertex data is optional in Vulkan.
         bool MemoryBudget = false; // The driver knows how much memory programs use.
         bool Tessellation = false; // As are shaders that cut triangles into smaller ones.
+        bool RayTracing = false; // And shaders that ask what lies between two places.
+        VkDeviceSize RayScratchAlignment = 256;
+        std::unique_ptr<RayMeshes> RayParts; // Null without RayTracing
+        PFN_vkDestroyAccelerationStructureKHR RayDelete{};
         bool CompressedTextures = false; // So are BC4, BC5 and BC7, all three together.
         PipelineCache Pipelines;
         DescriptorCache Descriptors{ *this };

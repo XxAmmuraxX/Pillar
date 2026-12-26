@@ -14,12 +14,14 @@ namespace Pillar {
     class StorageBuffer;
     class Texture2D;
     class Framebuffer;
+    class RayScene;
 
     // Control and Evaluation cut each triangle into smaller ones, for shaders that bend straight things: the first says
     // into how many, and the second where the new corners are. Few pipelines need them, so AllGraphics leaves them out.
-    enum class ShaderStage : uint8_t { None = 0, Vertex = 1, Fragment = 2, AllGraphics = 3, Control = 4, Evaluation = 8 };
+    // Compute is for the engine's own shaders that draw nothing.
+    enum class ShaderStage : uint8_t { None = 0, Vertex = 1, Fragment = 2, AllGraphics = 3, Control = 4, Evaluation = 8, Compute = 16 };
     constexpr ShaderStage operator|(ShaderStage a, ShaderStage b) { return static_cast<ShaderStage>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b)); }
-    enum class DescriptorType : uint8_t { UniformBuffer, SampledTexture, StorageBuffer };
+    enum class DescriptorType : uint8_t { UniformBuffer, SampledTexture, StorageBuffer, RayScene };
 
     struct DescriptorBinding
     {
@@ -79,6 +81,7 @@ namespace Pillar {
         uint32_t Size = 0;
         std::shared_ptr<const Texture2D> Texture;
         std::shared_ptr<const Framebuffer> FramebufferSource;
+        std::shared_ptr<const RayScene> RaySource;
         bool Depth = false; // Selects the framebuffer's depth instead of its colour.
         bool Compare = false;
 
@@ -95,6 +98,8 @@ namespace Pillar {
         // For a sampler2DShadow. Reading it gives the part of the four nearest pixels whose depth
         // is not nearer than the given one: 1 where nothing is in front, 0 in full shadow.
         static DescriptorWrite ShadowMap(uint32_t binding, std::shared_ptr<const Framebuffer> target, uint32_t element = 0);
+        // It must have been built before a pass uses it.
+        static DescriptorWrite Rays(uint32_t binding, std::shared_ptr<const RayScene> scene);
     };
 
     // Immutable snapshot. A set owns its resources, including the framebuffer

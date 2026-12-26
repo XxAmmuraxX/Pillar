@@ -12,6 +12,7 @@ namespace Pillar::ShaderSource {
     //   PIL_UNIFORM_BUFFER(set, binding) Name { ... };  // UniformBuffer bound at (set, binding)
     //   PIL_STORAGE_BUFFER(set, binding) Name { vec4 u_List[]; }; // StorageBuffer, read only (std430)
     //   PIL_TEXTURE(set, binding) sampler2D u_Name;     // combined image sampler at (set, binding)
+    //   PIL_RAY_SCENE(set, binding) u_Name;             // RayScene, only with Vulkan
     //   PIL_NONUNIFORM(index)                           // index into a sampler array that varies per draw/fragment
     //                                                // (OpenGL: per draw only; use constant indices to vary per fragment)
     //   PIL_VERTEX_INDEX                                // number of the vertex, or what the index buffer holds for it

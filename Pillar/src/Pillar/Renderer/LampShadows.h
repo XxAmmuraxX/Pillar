@@ -36,6 +36,7 @@ namespace Pillar {
             float Detail = 1.0f;         // Pixels of a map for each pixel of the picture
             BulbShadows Bulbs{};
             bool SoftEdges = false;      // Shadows get softer with the size of the lamp and the distance to what casts them.
+            uint32_t Rays = 4;           // For each lamp with soft edges, if Bulbs says that there are any
             bool Keep = true;            // Draw only those maps again in which something has changed.
             uint32_t MostDrawn = 0;      // Per picture. The others wait for the next one, unless the lamp itself has moved. 0: all
         };
@@ -54,6 +55,7 @@ namespace Pillar {
                 glm::vec4 Tiles[3]; // The middle of each map in the image, two at a time
                 glm::vec4 Info;     // Kind; half the size of a map in the image; how strong the shadow is; how large the lamp is
             };
+            uint64_t Holes = 0, Unused = 0; // Only for rays: RayScene::GetHoles
             glm::vec4 Info; // How many lamps have shadows, the size of a pixel of the image, and 1 if any has soft edges
             Lamp Lamps[MaxLamps];
         };

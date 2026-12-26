@@ -15,6 +15,7 @@ namespace Pillar::VK {
 #define PIL_STORAGE_BUFFER(s,b) layout(std430, set=s, binding=b) readonly buffer
 #define PIL_TEXTURE(s,b) layout(set=s, binding=b) uniform
 #define PIL_NONUNIFORM(i) nonuniformEXT(i)
+#define PIL_RAY_SCENE(s,b) layout(set=s, binding=b) uniform accelerationStructureEXT
 #define PIL_VERTEX_INDEX gl_VertexIndex
 )";
         return ShaderSource::InjectPreamble(source, macros);
@@ -25,6 +26,7 @@ namespace Pillar::VK {
         const struct { shaderc_shader_kind Kind; const char* Name; } kind =
             stage == ShaderStage::Vertex     ? decltype(kind){ shaderc_vertex_shader, "Pillar.vert" } :
             stage == ShaderStage::Control    ? decltype(kind){ shaderc_tess_control_shader, "Pillar.tesc" } :
+            stage == ShaderStage::Compute    ? decltype(kind){ shaderc_compute_shader, "Pillar.comp" } :
             stage == ShaderStage::Evaluation ? decltype(kind){ shaderc_tess_evaluation_shader, "Pillar.tese" } :
                                                decltype(kind){ shaderc_fragment_shader, "Pillar.frag" };
         static const shaderc::Compiler compiler; // Its first use takes 100 ms, every later one about 1 ms.

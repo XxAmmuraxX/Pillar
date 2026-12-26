@@ -52,9 +52,14 @@ namespace Pillar::VK {
         uint32_t Written = 0;
 
         Buffer(Device& device, VkBufferUsageFlags usage, uint32_t size, const void* data = nullptr);
+        // Nothing comes from the processor or goes to it.
+        struct OnlyForGpu {};
+        Buffer(Device& device, VkBufferUsageFlags usage, uint32_t size, OnlyForGpu);
         ~Buffer();
         void Write(const void* data, uint32_t size, uint32_t offset);
         void Read(void* data, uint32_t size) const;
+        // Where shaders and rays find it. Only if the device supports rays.
+        VkDeviceAddress GetAddress() const;
         Buffer(const Buffer&) = delete;
         Buffer& operator=(const Buffer&) = delete;
     };

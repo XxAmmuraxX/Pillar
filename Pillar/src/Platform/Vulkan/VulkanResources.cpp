@@ -188,7 +188,9 @@ namespace Pillar::VK {
         info.device = Handle;
         info.vulkanApiVersion = VK_API_VERSION_1_3;
         if (MemoryBudget)
-            info.flags = VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT;
+            info.flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT;
+        if (RayTracing)
+            info.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
         Check(vmaCreateAllocator(&info, &Allocator), "vmaCreateAllocator");
     }
 
@@ -247,6 +249,34 @@ namespace Pillar::VK {
         return slice;
     }
 
+    // Rays read meshes and bones straight from memory.
+    static VkBufferUsageFlags WithRays(const Device& gpu, VkBufferUsageFlags usage)
+    {
+        constexpr VkBufferUsageFlags kinds = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+        if (gpu.RayTracing && (usage & kinds))
+            usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
+        if (usage & VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR)
+            usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+        return usage;
+    }
+
+    Buffer::Buffer(Device& gpu, VkBufferUsageFlags usage, uint32_t size, OnlyForGpu) : GPU(gpu), Size(size)
+    {
+        VkBufferCreateInfo info{ VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
+        info.size = size;
+        info.usage = WithRays(GPU, usage);
+        VmaAllocationCreateInfo alloc{};
+        alloc.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+        Check(vmaCreateBuffer(GPU.Allocator, &info, &alloc, &Handle, &Allocation, nullptr), "vmaCreateBuffer");
+    }
+
+    VkDeviceAddress Buffer::GetAddress() const
+    {
+        VkBufferDeviceAddressInfo info{ VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO };
+        info.buffer = Handle;
+        return vkGetBufferDeviceAddress(GPU.Handle, &info);
+    }
+
     Buffer::Buffer(Device& gpu, VkBufferUsageFlags usage, uint32_t size, const void* data)
         : GPU(gpu), Size(size)
     {
@@ -260,7 +290,7 @@ namespace Pillar::VK {
 
         VkBufferCreateInfo info{ VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
         info.size = dynamic ? FrameStride * FramesInFlight : size;
-        info.usage = usage;
+        info.usage = WithRays(GPU, usage);
         VmaAllocationCreateInfo alloc{};
         if (data)
         {

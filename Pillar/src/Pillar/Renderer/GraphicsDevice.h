@@ -19,6 +19,7 @@ namespace Pillar {
     class Framebuffer;
     class IndexBuffer;
     class Pipeline;
+    class RayScene;
     class Texture2D;
     class UniformBuffer;
     class StorageBuffer;
@@ -102,6 +103,9 @@ namespace Pillar {
         std::shared_ptr<Shader> CreateShader(const std::string& vertexSrc, const std::string& fragmentSrc) { return CreateShader(ShaderText{ vertexSrc, {}, {}, fragmentSrc }); }
         // Whether shaders can cut triangles into smaller ones (ShaderStage::Control)
         virtual bool SupportsTessellation() const { return true; }
+        // Null if shaders can't ask what lies between two places (see RayScene).
+        virtual bool SupportsRays() const { return false; }
+        virtual std::shared_ptr<RayScene> CreateRayScene() { return nullptr; }
         virtual std::unique_ptr<CommandList> CreateCommandList() = 0;
 
         // Applies common validation. See Texture2D::Create.

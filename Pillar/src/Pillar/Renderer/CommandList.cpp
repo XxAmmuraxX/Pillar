@@ -53,13 +53,24 @@ namespace Pillar {
         if (m_Target)
             m_Target->m_DepthReadable = !pass.DiscardDepth;
 
-        auto& passes = Renderer::s_Profiler.Current.Passes;
-        m_PassTimestamp = static_cast<uint32_t>(passes.size()) * 2;
-        passes.push_back({ pass.Name ? pass.Name : "" });
-        if (m_PassTimestamp + 1 < GraphicsDevice::MaxTimestamps)
-            WriteTimestamp(m_PassTimestamp);
+        BeginWork(pass.Name);
         BeginPass(pass);
         m_InPass = true;
+    }
+
+    void CommandList::BeginWork(const char* name)
+    {
+        auto& passes = Renderer::s_Profiler.Current.Passes;
+        m_PassTimestamp = static_cast<uint32_t>(passes.size()) * 2;
+        passes.push_back({ name ? name : "" });
+        if (m_PassTimestamp + 1 < GraphicsDevice::MaxTimestamps)
+            WriteTimestamp(m_PassTimestamp);
+    }
+
+    void CommandList::EndWork()
+    {
+        if (m_PassTimestamp + 1 < GraphicsDevice::MaxTimestamps)
+            WriteTimestamp(m_PassTimestamp + 1);
     }
 
     void CommandList::EndRenderPass()
@@ -67,8 +78,7 @@ namespace Pillar {
         if (!m_InPass)
             return;
         EndPass();
-        if (m_PassTimestamp + 1 < GraphicsDevice::MaxTimestamps)
-            WriteTimestamp(m_PassTimestamp + 1);
+        EndWork();
         m_InPass = false;
         m_Layout = nullptr;
         m_Target = nullptr;

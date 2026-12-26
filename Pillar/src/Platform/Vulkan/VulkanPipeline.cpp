@@ -19,6 +19,7 @@ namespace Pillar::VK {
     {
         return type == DescriptorType::UniformBuffer ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER :
                type == DescriptorType::StorageBuffer ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER :
+               type == DescriptorType::RayScene      ? VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR :
                                                        VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     }
 
@@ -120,6 +121,8 @@ namespace Pillar::VK {
                     Buffers += b.Count;
                 else if (b.Type == DescriptorType::StorageBuffer)
                     Lists += b.Count;
+                else if (b.Type == DescriptorType::RayScene) // Every graphics card that has them allows at least 16.
+                    return;
                 else
                     Textures += b.Count;
             }

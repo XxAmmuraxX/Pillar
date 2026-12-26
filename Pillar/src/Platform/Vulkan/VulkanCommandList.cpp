@@ -1,4 +1,5 @@
 #include "VulkanCommandList.h"
+#include "VulkanRays.h"
 #include "Pillar/Logger.h"
 #include <algorithm>
 
@@ -203,6 +204,17 @@ namespace Pillar::VK {
                 descriptor.Resource = list->Data.Id;
                 descriptor.Buffer = { list->Data.Handle, list->Data.Offset() + write.Offset, write.Size };
                 descriptor.Storage = true;
+            }
+            else if (write.RaySource)
+            {
+                auto* rays = dynamic_cast<const Rays*>(write.RaySource.get());
+                if (!rays || &rays->GPU != &GPU || !rays->GetTree())
+                {
+                    PIL_CORE_ERROR("The ray scene at set {}, binding {} was not built", index, write.Binding);
+                    return false;
+                }
+                descriptor.Resource = rays->GetTree()->Id;
+                descriptor.Rays = rays->GetTree()->Handle;
             }
             else
             {

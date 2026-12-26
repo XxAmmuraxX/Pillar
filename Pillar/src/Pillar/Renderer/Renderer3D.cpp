@@ -1,6 +1,7 @@
 #include "Pillar/Renderer/Renderer3D.h"
 #include "Pillar/Renderer/LampGrid.h"
 #include "Pillar/Renderer/LampShadows.h"
+#include "Pillar/Renderer/RayScene.h"
 #include "Pillar/Renderer/SortKeys.h"
 #include "Pillar/Renderer/SunShadows.h"
 #include "Pillar/Renderer/ViewVolume.h"
@@ -152,8 +153,8 @@ namespace Pillar {
             Renderer3D::Stats Stats, Finished;
 
             // Made when the first mesh is drawn, so 2D games don't pay for them.
-            // One set per kind of image, and four more for scenes with lamps that cast shadows
-            std::array<std::array<std::shared_ptr<Pipeline>, 64>, 8> Pipelines;
+            // One set per kind of image, four more for scenes with lamps that cast shadows, and four if those send rays
+            std::array<std::array<std::shared_ptr<Pipeline>, 64>, 12> Pipelines;
             std::array<std::shared_ptr<Pipeline>, 8> NumberPipelines;
             std::array<std::shared_ptr<Pipeline>, 8> ShadowPipelines; // Solid and cut-out, then both with bones, then all of them for bent maps
             std::array<std::shared_ptr<Pipeline>, 4> SkyPipelines;    // One per kind of image
@@ -174,6 +175,9 @@ namespace Pillar {
             {
                 std::shared_ptr<UniformBuffer> Constants, Lamps, LampShadows;
                 std::shared_ptr<const DescriptorSet> Set, NumberSet;
+                std::shared_ptr<RayScene> Rays; // Null until a lamp sends some
+                std::shared_ptr<const DescriptorSet> RaySet; // Like Set, with that
+                std::vector<std::shared_ptr<const Texture2D>> HoleTextures; // Those in RaySet
                 const Framebuffer *ShadowMap = nullptr, *LampShadowMap = nullptr; // Those in Set
             };
             std::vector<SceneBuffers> Scenes;
@@ -201,6 +205,9 @@ namespace Pillar {
             SunShadows Shadows;
             LampShadows LampMaps;
             bool HasLampShadows = false; // Whether any lamp casts shadows, even if it is switched off or out of sight
+            bool UsesRays = false;       // Whether it does so without maps
+            std::vector<RayScene::Thing> RayThings;
+            std::vector<std::shared_ptr<const Texture2D>> HoleTextures; // Of these things
             ViewVolume Volume;
             float PixelsPerUnit = 0.0f; // Of a view that is 1 pixel high, at distance 1
             std::vector<MeshList> Lists; // The first is that of DrawMesh. They are kept for the next picture.
@@ -251,6 +258,12 @@ namespace Pillar {
                                                { 4, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                { 5, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                { 6, DescriptorType::UniformBuffer, ShaderStage::Fragment } };
+        const DescriptorSetLayout RayLayout = [] {
+            auto bindings = SceneLayout.GetBindings();
+            bindings.push_back({ 7, DescriptorType::RayScene, ShaderStage::Fragment });
+            bindings.push_back({ 8, DescriptorType::SampledTexture, ShaderStage::Fragment, RayScene::MaxHoleTextures });
+            return DescriptorSetLayout(std::move(bindings));
+        }();
         const DescriptorSetLayout NumberLayout{ { 0, DescriptorType::UniformBuffer, ShaderStage::AllGraphics } };
         const DescriptorSetLayout MaterialLayout{ { 0, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                   { 1, DescriptorType::SampledTexture, ShaderStage::Fragment },
@@ -307,14 +320,15 @@ namespace Pillar {
             if (!pipeline)
             {
                 namespace S = EmbeddedShaders;
-                constexpr const char* fragments[][4] = { { S::MeshSolidFragment, S::SkinSolidFragment, S::LampShadowSolidFragment, S::LampShadowSkinSolidFragment },
-                                                         { S::MeshCutoutFragment, S::SkinCutoutFragment, S::LampShadowCutoutFragment, S::LampShadowSkinCutoutFragment },
-                                                         { S::MeshSeeThroughFragment, S::SkinSeeThroughFragment, S::LampShadowSeeThroughFragment, S::LampShadowSkinSeeThroughFragment },
-                                                         { S::MeshShadowFragment, S::MeshShadowFragment, S::MeshShadowFragment, S::MeshShadowFragment } };
+                constexpr const char* fragments[][6] = {
+                    { S::MeshSolidFragment, S::SkinSolidFragment, S::LampShadowSolidFragment, S::LampShadowSkinSolidFragment, S::LampRaySolidFragment, S::LampRaySkinSolidFragment },
+                    { S::MeshCutoutFragment, S::SkinCutoutFragment, S::LampShadowCutoutFragment, S::LampShadowSkinCutoutFragment, S::LampRayCutoutFragment, S::LampRaySkinCutoutFragment },
+                    { S::MeshSeeThroughFragment, S::SkinSeeThroughFragment, S::LampShadowSeeThroughFragment, S::LampShadowSkinSeeThroughFragment, S::LampRaySeeThroughFragment, S::LampRaySkinSeeThroughFragment },
+                    { S::MeshShadowFragment, S::MeshShadowFragment, S::MeshShadowFragment, S::MeshShadowFragment, S::MeshShadowFragment, S::MeshShadowFragment } };
                 constexpr const char* names[] = { "Solid mesh", "Cut-out mesh", "See-through mesh", "See-through mesh depth" };
                 const uint32_t pass = index >> 4;
                 const bool skin = (index & 8) != 0, bends = (index & 4) != 0;
-                pipeline = CreateMeshPipeline(bends ? S::BentMeshVertex : S::MeshVertex, fragments[pass][skin + set / 4 * 2], SceneLayout,
+                pipeline = CreateMeshPipeline(bends ? S::BentMeshVertex : S::MeshVertex, fragments[pass][skin + set / 4 * 2], set >= 8 ? RayLayout : SceneLayout,
                                               static_cast<CullMode>(index & 3), pass, bends, ImageFormats[set & 3], names[pass]);
             }
             return pipeline.get();
@@ -474,7 +488,7 @@ namespace Pillar {
         }
 
         // The size is that of the image the meshes are drawn into.
-        const Data::SceneBuffers& UploadScene(Data& data, Extent2D size, uint32_t samples)
+        Data::SceneBuffers& UploadScene(Data& data, Extent2D size, uint32_t samples)
         {
             if (data.Frame != Renderer::GetFrameIndex())
             {
@@ -501,6 +515,7 @@ namespace Pillar {
                                                                    DescriptorWrite::ShadowMap(2, shadowMap), DescriptorWrite::DepthAttachment(3, shadowMap),
                                                                    DescriptorWrite::ShadowMap(4, lampMap), DescriptorWrite::DepthAttachment(5, lampMap),
                                                                    DescriptorWrite::Uniform(6, buffers.LampShadows) });
+                buffers.RaySet = nullptr;
             }
 
             // Lamps with shadows come first, in the order of LampShadows. So the shader knows which lamp is which.
@@ -509,7 +524,8 @@ namespace Pillar {
             if (data.HasLampShadows)
             {
                 data.LampMaps.GetConstants(data.LampShadowConstants);
-                buffers.LampShadows->SetData(&data.LampShadowConstants, static_cast<uint32_t>(sizeof(glm::vec4) + shadows * sizeof(LampShadows::Constants::Lamp)));
+                if (!data.UsesRays) // They have something to add, and a buffer can't be written twice in one frame.
+                    buffers.LampShadows->SetData(&data.LampShadowConstants, static_cast<uint32_t>(offsetof(LampShadows::Constants, Lamps) + shadows * sizeof(LampShadows::Constants::Lamp)));
             }
             if (shadows)
             {
@@ -934,6 +950,78 @@ namespace Pillar {
             }
         }
 
+        // Collects everything that is in the way of any lamp's light, for lamps that send rays.
+        void FindRayThings(Data& data, uint32_t height, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
+        {
+            data.RayThings.clear();
+            data.HoleTextures.clear();
+            if (data.LampMaps.GetCount() == 0)
+                return;
+            for (size_t listIndex = 0; listIndex < data.ListCount; ++listIndex)
+            {
+                const MeshList& list = data.Lists[listIndex];
+                for (uint32_t i = 0; i < list.Draws.size(); ++i)
+                {
+                    const Draw& draw = list.Draws[i];
+                    const glm::vec4& sphere = list.Spheres[i];
+                    if (!draw.CastsShadow || !data.LampMaps.TouchesAny(glm::vec3(sphere), sphere.w))
+                        continue;
+                    RayScene::Thing& thing = data.RayThings.emplace_back();
+                    thing.MeshData = draw.MeshData;
+                    thing.SubMesh = draw.SubMesh;
+                    // The same as in the picture, or it would shade the surface that it sticks out of.
+                    thing.Level = ChooseLevel(data, *draw.MeshData, sphere, glm::dot(glm::vec3(sphere) - data.Eye, data.Forward), height);
+                    thing.Rows = list.Records[i].Rows;
+                    thing.Bends = draw.Bends();
+                    if (thing.Bends)
+                    {
+                        const size_t first = static_cast<size_t>(thing.Rows[0].x) - list.FirstBone;
+                        thing.Pose = AddToContent(1, &list.Bones[first], draw.MeshData->GetSkin()->Bones.size() * sizeof(Renderer3D::Transform));
+                    }
+                    if (draw.GetPass() == CutoutPass)
+                    {
+                        const auto& texture = getTextures(*draw.Look)->GetWrites()[0].Texture;
+                        const auto known = std::find(data.HoleTextures.begin(), data.HoleTextures.end(), texture);
+                        thing.Texture = static_cast<uint32_t>(known - data.HoleTextures.begin());
+                        if (known == data.HoleTextures.end() && thing.Texture < RayScene::MaxHoleTextures)
+                            data.HoleTextures.push_back(texture);
+                        const MaterialConstants look = GetConstants(*draw.Look, *draw.MeshData);
+                        thing.HasHoles = thing.Texture < RayScene::MaxHoleTextures;
+                        thing.TexCoord = look.TexCoord;
+                        thing.Alpha = look.BaseColor.a;
+                        thing.Cutoff = look.Emissive.w;
+                    }
+                }
+            }
+            data.Stats.RayThings = static_cast<uint32_t>(data.RayThings.size());
+        }
+
+        // Gives lamps that send rays something to hit, and uploads their constants. Null if that didn't work.
+        std::shared_ptr<const DescriptorSet> BuildRays(Data& data, Data::SceneBuffers& scene, CommandList& commands)
+        {
+            if (!scene.Rays)
+                scene.Rays = RayScene::Create();
+            if (!scene.Rays || !scene.Set)
+                return nullptr;
+            commands.BeginWork("Lamp shadows");
+            scene.Rays->Build(commands, data.RayThings, data.Bones.Buffer.get());
+            commands.EndWork();
+            data.Stats.RayTriangles = scene.Rays->GetSortedTriangles();
+            data.LampShadowConstants.Holes = scene.Rays->GetHoles();
+            scene.LampShadows->SetData(&data.LampShadowConstants, static_cast<uint32_t>(offsetof(LampShadows::Constants, Lamps) + data.LampMaps.GetCount() * sizeof(LampShadows::Constants::Lamp)));
+
+            if (!scene.RaySet || scene.HoleTextures != data.HoleTextures)
+            {
+                auto writes = scene.Set->GetWrites();
+                writes.push_back(DescriptorWrite::Rays(7, scene.Rays));
+                for (uint32_t i = 0; i < RayScene::MaxHoleTextures; ++i)
+                    writes.push_back(DescriptorWrite::Sampled(8, i < data.HoleTextures.size() ? data.HoleTextures[i] : data.White, i));
+                scene.RaySet = DescriptorSet::Create(RayLayout, std::move(writes));
+                scene.HoleTextures = data.HoleTextures;
+            }
+            return scene.RaySet;
+        }
+
         void AddLists(Data& data, size_t count)
         {
             const size_t first = data.ListCount;
@@ -1070,7 +1158,9 @@ namespace Pillar {
         lamps.SheetSize = data.Options.Shadows ? std::clamp(data.Options.LampShadowMapSize, 256u, Framebuffer::MaxSize) : 0;
         lamps.Detail = std::max(data.Options.LampShadowDetail, 0.0f);
         lamps.Bulbs = Supports(data.Options.Bulbs) ? data.Options.Bulbs : BulbShadows::SixPictures;
+        data.UsesRays = lamps.Bulbs == BulbShadows::Rays;
         lamps.SoftEdges = data.Options.SoftLampShadows;
+        lamps.Rays = std::clamp(data.Options.LampShadowRays, 1u, 64u);
         lamps.Keep = data.Options.KeepLampShadows;
         lamps.MostDrawn = data.Options.LampMapsPerPicture;
         data.LampMaps.Begin(view, lamps);
@@ -1080,7 +1170,7 @@ namespace Pillar {
     {
         const GraphicsDevice* device = Renderer::GetDevice();
         if (way == BulbShadows::Rays)
-            return false;
+            return RayScene::IsSupported();
         return way != BulbShadows::TwoBowls || (device && device->SupportsTessellation());
     }
 
@@ -1357,7 +1447,13 @@ namespace Pillar {
         data.ImageAlpha = data.HasSky ? 2.0f : smallTarget ? 0.0f : 1.0f;
         if (!data.Image)
             return;
-        const auto& scene = UploadScene(data, { data.Image->GetWidth(), data.Image->GetHeight() }, samples);
+        auto& scene = UploadScene(data, { data.Image->GetWidth(), data.Image->GetHeight() }, samples);
+        std::shared_ptr<const DescriptorSet> rays;
+        if (data.UsesRays && data.HasLampShadows)
+        {
+            FindRayThings(data, size.Height, GetTextures);
+            rays = BuildRays(data, scene, commands);
+        }
 
         RenderPassInfo pass;
         pass.Name = "3D meshes";
@@ -1366,7 +1462,7 @@ namespace Pillar {
         pass.ClearColorValue = glm::vec4(0.0f);
         pass.ClearDepth = true;
         commands.BeginRenderPass(pass);
-        DrawSorted(data, commands, image + data.HasLampShadows * 4, GetPipeline, scene.Set, GetTextures, [&] {
+        DrawSorted(data, commands, image + (rays ? 8 : data.HasLampShadows * 4), GetPipeline, rays ? rays : scene.Set, GetTextures, [&] {
             if (data.HasSky)
                 DrawSky(data, commands, image, scene.Set);
         });

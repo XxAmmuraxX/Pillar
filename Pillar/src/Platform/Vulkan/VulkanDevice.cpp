@@ -1,4 +1,5 @@
 #include "VulkanDevice.h"
+#include "VulkanRays.h"
 #include "VulkanCommandList.h"
 #include "VulkanResources.h"
 #include "Pillar/Renderer/PixelReadback.h"
@@ -139,6 +140,8 @@ namespace Pillar::VK {
                     Depths = depths;
                     TimestampBits = families[i].timestampValidBits;
                     MemoryBudget = offers(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+                    RayTracing = offers(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) && offers(VK_KHR_RAY_QUERY_EXTENSION_NAME) &&
+                                 offers(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
                     best = score;
                 }
             }
@@ -175,6 +178,29 @@ namespace Pillar::VK {
         Tessellation = available.tessellationShader;
         base.textureCompressionBC = available.textureCompressionBC;
         CompressedTextures = available.textureCompressionBC;
+        VkPhysicalDeviceRayQueryFeaturesKHR rayQueries{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR };
+        VkPhysicalDeviceAccelerationStructureFeaturesKHR boxes{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR, &rayQueries };
+        if (RayTracing)
+        {
+            VkPhysicalDeviceVulkan12Features offered{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, &boxes };
+            VkPhysicalDeviceFeatures2 features{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &offered };
+            vkGetPhysicalDeviceFeatures2(Physical, &features);
+            // Turning them off is for finding out what a game looks like on other graphics cards.
+            RayTracing = boxes.accelerationStructure && rayQueries.rayQuery && offered.bufferDeviceAddress && ReadEnvironmentVariable("PILLAR_RAYS") != "0";
+            VkPhysicalDeviceAccelerationStructurePropertiesKHR limits{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR };
+            VkPhysicalDeviceProperties2 properties{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &limits };
+            vkGetPhysicalDeviceProperties2(Physical, &properties);
+            RayScratchAlignment = std::max<VkDeviceSize>(limits.minAccelerationStructureScratchOffsetAlignment, 16);
+        }
+        if (RayTracing)
+        {
+            f12.bufferDeviceAddress = true;
+            boxes = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR, &rayQueries };
+            boxes.accelerationStructure = true;
+            f13.pNext = &boxes;
+            for (const char* name : { VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME, VK_KHR_RAY_QUERY_EXTENSION_NAME, VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME })
+                deviceExtensions.push_back(name);
+        }
         VkDeviceCreateInfo device{ VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &f12 };
         device.pEnabledFeatures = &base;
         device.queueCreateInfoCount = 1;
@@ -190,6 +216,8 @@ namespace Pillar::VK {
         VkCommandPoolCreateInfo pool{ VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
         pool.queueFamilyIndex = Family;
         CreateAllocator();
+        if (RayTracing)
+            RayParts = std::make_unique<RayMeshes>(*this);
         VkFenceCreateInfo fence{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
         VkQueryPoolCreateInfo queries{ VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
         queries.queryType = VK_QUERY_TYPE_TIMESTAMP;
@@ -216,6 +244,8 @@ namespace Pillar::VK {
             Recording = false;
             Page.reset();
             Upload = VK_NULL_HANDLE;
+            vkDeviceWaitIdle(Handle);
+            RayParts.reset();
             WaitIdle();
             Chain.reset();
             for (auto& frame : Frames)

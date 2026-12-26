@@ -305,8 +305,8 @@ namespace Pillar {
     void LampShadows::GetConstants(Constants& result) const
     {
         const float pixel = 1.0f / std::max(m_Sheet.GetSize(), 1u);
-        const bool isSoft = m_Settings.SoftEdges && std::any_of(m_Items.begin(), m_Items.end(), [](const Item& item) { return item.Size > 0.0f; });
-        result.Info = { static_cast<float>(GetCount()), pixel, isSoft ? 1.0f : 0.0f, 0.0f };
+        const bool isSoft = m_Settings.Bulbs == BulbShadows::Rays || m_Settings.SoftEdges && std::any_of(m_Items.begin(), m_Items.end(), [](const Item& item) { return item.Size > 0.0f; });
+        result.Info = { static_cast<float>(GetCount()), pixel, isSoft ? 1.0f : 0.0f, static_cast<float>(m_Settings.Rays) };
         for (uint32_t i = 0; i < GetCount(); ++i)
         {
             const Item& item = m_Items[i];
