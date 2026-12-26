@@ -15,7 +15,10 @@ namespace Pillar {
     class Texture2D;
     class Framebuffer;
 
-    enum class ShaderStage : uint8_t { None = 0, Vertex = 1, Fragment = 2, AllGraphics = 3 };
+    // Control and Evaluation cut each triangle into smaller ones, for shaders that bend straight things: the first says
+    // into how many, and the second where the new corners are. Few pipelines need them, so AllGraphics leaves them out.
+    enum class ShaderStage : uint8_t { None = 0, Vertex = 1, Fragment = 2, AllGraphics = 3, Control = 4, Evaluation = 8 };
+    constexpr ShaderStage operator|(ShaderStage a, ShaderStage b) { return static_cast<ShaderStage>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b)); }
     enum class DescriptorType : uint8_t { UniformBuffer, SampledTexture, StorageBuffer };
 
     struct DescriptorBinding

@@ -111,6 +111,10 @@ namespace Pillar {
         // How large a pixel is in the world where the ball is closest to the lamp.
         float GetPixelSize(uint32_t map, const glm::vec3& center, float radius) const;
 
+        // Into how many pieces to cut an edge of a triangle for each radian that it covers in a bowl of so many pixels.
+        // Then none is more than half a pixel beside where it belongs.
+        static float GetPieces(uint32_t mapSize) { return std::sqrt(mapSize * 0.5f) * 0.5f; }
+
         // Give a number for everything that each map would show. If it is the same as when the map was drawn,
         // the map is still right. Returns those that have to be drawn.
         void Choose(const std::vector<uint64_t>& contents, std::vector<uint32_t>& drawn);

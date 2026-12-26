@@ -19,7 +19,8 @@ namespace Pillar::VK {
         uint32_t BlockSize(uint32_t set, uint32_t binding) const;
 
         Device& GPU;
-        VkShaderModule Vertex{}, Fragment{};
+        struct Stage { VkShaderStageFlagBits Kind; VkShaderModule Module; };
+        std::vector<Stage> Stages;
 
     private:
         struct Resource

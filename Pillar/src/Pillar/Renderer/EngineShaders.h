@@ -60,6 +60,12 @@ namespace Pillar {
         { "BentMeshShadowVertex", ShaderStage::Vertex, EmbeddedShaders::BentMeshShadowVertex },
         { "BentMeshShadowCutoutVertex", ShaderStage::Vertex, EmbeddedShaders::BentMeshShadowCutoutVertex },
         { "MeshShadowCutoutFragment", ShaderStage::Fragment, EmbeddedShaders::MeshShadowCutoutFragment },
+        { "MeshBowlVertex", ShaderStage::Vertex, EmbeddedShaders::MeshBowlVertex },
+        { "MeshBowlCutoutVertex", ShaderStage::Vertex, EmbeddedShaders::MeshBowlCutoutVertex },
+        { "BentMeshBowlVertex", ShaderStage::Vertex, EmbeddedShaders::BentMeshBowlVertex },
+        { "BentMeshBowlCutoutVertex", ShaderStage::Vertex, EmbeddedShaders::BentMeshBowlCutoutVertex },
+        { "MeshBowlControl", ShaderStage::Control, EmbeddedShaders::MeshBowlControl },
+        { "MeshBowlEvaluation", ShaderStage::Evaluation, EmbeddedShaders::MeshBowlEvaluation },
     };
 
 }

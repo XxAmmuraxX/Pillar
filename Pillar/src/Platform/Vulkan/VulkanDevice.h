@@ -127,7 +127,8 @@ namespace Pillar::VK {
         std::shared_ptr<UniformBuffer> CreateUniformBuffer(uint32_t size) override;
         std::shared_ptr<StorageBuffer> CreateStorageBuffer(uint32_t size) override;
         std::shared_ptr<Texture2D> CreateTexture2D(uint32_t width, uint32_t height, const TextureSettings& settings) override;
-        std::shared_ptr<Shader> CreateShader(const std::string& vertex, const std::string& fragment) override;
+        std::shared_ptr<Shader> CreateShader(const ShaderText& text) override;
+        bool SupportsTessellation() const override { return Tessellation; }
         std::unique_ptr<CommandList> CreateCommandList() override;
 
         uint32_t FrameIndex() const { return Current; }
@@ -162,6 +163,7 @@ namespace Pillar::VK {
         VkQueue Queue{};
         bool PackedNormals = false; // Signed 10-10-10-2 vertex data is optional in Vulkan.
         bool MemoryBudget = false; // The driver knows how much memory programs use.
+        bool Tessellation = false; // As are shaders that cut triangles into smaller ones.
         bool CompressedTextures = false; // So are BC4, BC5 and BC7, all three together.
         PipelineCache Pipelines;
         DescriptorCache Descriptors{ *this };

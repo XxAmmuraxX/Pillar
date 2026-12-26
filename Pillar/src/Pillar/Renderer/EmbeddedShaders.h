@@ -1437,7 +1437,7 @@ PIL_PUSH_CONSTANTS Shadow
 {
     mat4 u_ToMap;
     vec4 u_TexCoord;
-    vec4 u_Cutout; // Alpha of the base colour, then the alpha below which pixels are missing.
+    vec4 u_Cutout; // Alpha of the base colour, the alpha below which pixels are missing, and for bowls into how many pieces to cut each radian.
 };
 )"
 
@@ -1494,6 +1494,122 @@ void main()
 }
 )";
 
+    // Bent maps: everything around a lamp in two pictures, each like what one sees in a mirror ball (Heidrich and Seidel,
+    // "View-independent Environment Maps"). Straight lines are curves there, but a graphics card only draws straight ones.
+    // So triangles that look large from the lamp are cut into smaller ones. That takes longer than all the rest, even
+    // if only those get the shaders for it that need them. Here, u_ToMap holds the three ways of the bowl, and then
+    // the middle of its tile, half the size of that, and where shadows start.
+#define PIL_MESH_BOWL_VERTEX PIL_MESH_SHADOW_CONSTANTS R"(
+layout(location = 0) in vec3 a_Position;
+#ifdef CUTOUT
+layout(location = 1) in vec3 a_Normal;
+layout(location = 2) in vec2 a_TexCoord;
+layout(location = 3) in vec4 a_Row0;
+layout(location = 4) in vec4 a_Row1;
+layout(location = 5) in vec4 a_Row2;
+layout(location = 6) in int a_Object;
+#else
+layout(location = 1) in vec4 a_Row0;
+layout(location = 2) in vec4 a_Row1;
+layout(location = 3) in vec4 a_Row2;
+layout(location = 4) in int a_Object;
+#endif
+)" PIL_MESH_ROWS R"(
+layout(location = 0) out vec3 v_FromLamp;
+layout(location = 1) out vec2 v_TexCoord;
+
+void main()
+{
+#ifdef CUTOUT
+    v_TexCoord = a_TexCoord * u_TexCoord.xy + u_TexCoord.zw;
+#else
+    v_TexCoord = vec2(0.0);
+#endif
+    v_FromLamp = (vec4(vec4(a_Position, 1.0) * GetRows(), 1.0) * u_ToMap).xyz;
+}
+)"
+
+    constexpr const char* MeshBowlVertex = "#version 450 core\n" PIL_MESH_BOWL_VERTEX;
+    constexpr const char* MeshBowlCutoutVertex = "#version 450 core\n#define CUTOUT\n" PIL_MESH_BOWL_VERTEX;
+    constexpr const char* BentMeshBowlVertex = "#version 450 core\n#define BENDS 5\n#define BONES_SET 0\n" PIL_MESH_BOWL_VERTEX;
+    constexpr const char* BentMeshBowlCutoutVertex = "#version 450 core\n#define CUTOUT\n#define BENDS 7\n#define BONES_SET 1\n" PIL_MESH_BOWL_VERTEX;
+
+#define PIL_MESH_BOWL_CONTROL PIL_MESH_SHADOW_CONSTANTS R"(
+layout(vertices = 3) out;
+layout(location = 0) in vec3 v_FromLamp[];
+layout(location = 0) out vec3 c_FromLamp[];
+layout(location = 1) in vec2 v_TexCoord[];
+layout(location = 1) out vec2 c_TexCoord[];
+
+// Both triangles at an edge must get the same number, or there would be holes between them.
+float Pieces(vec3 a, vec3 b) { return clamp(ceil(acos(clamp(dot(a, b), -1.0, 1.0)) * u_Cutout.z), 1.0, 64.0); }
+
+void main()
+{
+    c_FromLamp[gl_InvocationID] = v_FromLamp[gl_InvocationID];
+    c_TexCoord[gl_InvocationID] = v_TexCoord[gl_InvocationID];
+    if (gl_InvocationID == 0)
+    {
+        vec3 a = normalize(v_FromLamp[0]), b = normalize(v_FromLamp[1]), c = normalize(v_FromLamp[2]);
+        // The corners of the tile show what is 110 degrees from the middle. Beyond, it is the other bowl's.
+        bool isBehind = max(a.z, max(b.z, c.z)) < -0.34;
+        gl_TessLevelOuter[0] = isBehind ? 0.0 : Pieces(b, c);
+        gl_TessLevelOuter[1] = isBehind ? 0.0 : Pieces(c, a);
+        gl_TessLevelOuter[2] = isBehind ? 0.0 : Pieces(a, b);
+        gl_TessLevelInner[0] = max(gl_TessLevelOuter[0], max(gl_TessLevelOuter[1], gl_TessLevelOuter[2]));
+    }
+}
+)"
+
+    constexpr const char* MeshBowlControl = "#version 450 core\n" PIL_MESH_BOWL_CONTROL;
+
+#define PIL_MESH_BOWL_EVALUATION PIL_MESH_SHADOW_CONSTANTS R"(
+layout(triangles, equal_spacing, ccw) in;
+layout(location = 0) in vec3 c_FromLamp[];
+layout(location = 1) in vec2 c_TexCoord[];
+layout(location = 0) out vec2 v_TexCoord;
+
+// Along the edge from a to b, in equal steps as the lamp sees them. A wall right next to a lamp needs almost all of its
+// corners in a small part of it. Swapping both sides gives exactly the same.
+vec3 Between(vec3 a, vec3 b, float partA, float partB)
+{
+    precise float angle = acos(clamp(dot(a, b), -1.0, 1.0));
+    precise vec3 result = angle < 0.01 ? a * partA + b * partB : (a * sin(partA * angle) + b * sin(partB * angle)) / max(sin(angle), 1e-4);
+    return result;
+}
+
+void main()
+{
+    vec3 a = c_FromLamp[0], b = c_FromLamp[1], c = c_FromLamp[2], part = gl_TessCoord;
+    precise vec3 way = normalize(a), wayB = normalize(b), wayC = normalize(c);
+    float rest = part.x + part.y;
+    if (part.z == 1.0)
+        way = wayC;
+    else
+    {
+        way = part.y == 0.0 ? way : part.x == 0.0 ? wayB : Between(way, wayB, part.x / rest, part.y / rest);
+        if (part.z > 0.0)
+            way = Between(way, wayC, rest, part.z);
+    }
+
+    // How much of each corner is where the triangle lies on this way from the lamp. If it lies along the way, one can't
+    // say, but then the lamp sees only its edge.
+    vec3 real = vec3(dot(way, cross(b, c)), dot(way, cross(c, a)), dot(way, cross(a, b)));
+    float sum = real.x + real.y + real.z;
+    real = max(part.x, max(part.y, part.z)) == 1.0 || abs(sum) < 1e-4 * length(cross(b - a, c - a)) ? part : clamp(real / sum, 0.0, 1.0);
+    v_TexCoord = c_TexCoord[0] * real.x + c_TexCoord[1] * real.y + c_TexCoord[2] * real.z;
+    float far = max(length(a * real.x + b * real.y + c * real.z), 1e-5);
+    vec4 tile = u_ToMap[3];
+    // Straight behind, this would be endlessly far aside. Whatever is there goes in front of the picture, where it is cut off.
+    gl_Position = way.z < -0.7 ? vec4(tile.xy, -2.0, 1.0) : vec4(tile.xy + way.xy / (1.0 + way.z) * tile.z, tile.w / far, 1.0);
+}
+)"
+
+    constexpr const char* MeshBowlEvaluation = "#version 450 core\n" PIL_MESH_BOWL_EVALUATION;
+
+#undef PIL_MESH_BOWL_EVALUATION
+#undef PIL_MESH_BOWL_CONTROL
+#undef PIL_MESH_BOWL_VERTEX
 #undef PIL_MESH_SHADOW_CUTOUT_VERTEX
 #undef PIL_MESH_SHADOW_VERTEX
 #undef PIL_MESH_SHADOW_CONSTANTS

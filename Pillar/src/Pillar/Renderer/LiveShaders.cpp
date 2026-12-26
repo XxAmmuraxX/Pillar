@@ -32,7 +32,7 @@ namespace Pillar {
         struct Made
         {
             std::weak_ptr<Shader> Program;
-            std::string Vertex, Fragment; // As they were built in
+            ShaderText Text; // As it was built in
         };
 
         struct State
@@ -345,10 +345,10 @@ namespace Pillar {
         return found == newest.end() ? text : found->second;
     }
 
-    void LiveShaders::Remember(const std::shared_ptr<Shader>& shader, const std::string& vertex, const std::string& fragment)
+    void LiveShaders::Remember(const std::shared_ptr<Shader>& shader, const ShaderText& text)
     {
         if (IsWatching() && shader)
-            Get().Shaders[shader.get()] = { shader, vertex, fragment };
+            Get().Shaders[shader.get()] = { shader, text };
     }
 
     void LiveShaders::Remember(const std::shared_ptr<Pipeline>& pipeline)
@@ -416,12 +416,14 @@ namespace Pillar {
                 const auto pipeline = weak.lock();
                 const Shader* program = pipeline->GetSpecification().ShaderProgram.get();
                 const auto made = state.Shaders.find(program);
-                if (made == state.Shaders.end() || (!changed.count(made->second.Vertex) && !changed.count(made->second.Fragment)))
+                if (made == state.Shaders.end())
                     continue;
-                const Made texts = made->second; // Making a shader changes the list.
+                const ShaderText text = made->second.Text; // Making a shader changes the list.
+                if (!changed.count(text.Vertex) && !changed.count(text.Control) && !changed.count(text.Evaluation) && !changed.count(text.Fragment))
+                    continue;
                 auto& shader = shaders[program];
                 if (!shader)
-                    shader = Shader::Create(texts.Vertex, texts.Fragment);
+                    shader = Shader::Create(text);
                 PipelineSpecification spec = pipeline->GetSpecification();
                 spec.ShaderProgram = shader;
                 auto next = shader ? Pipeline::Create(spec) : nullptr;

@@ -46,7 +46,7 @@ namespace Pillar {
         std::shared_ptr<UniformBuffer> CreateUniformBuffer(uint32_t size) override;
         std::shared_ptr<StorageBuffer> CreateStorageBuffer(uint32_t size) override;
         std::shared_ptr<Texture2D> CreateTexture2D(uint32_t width, uint32_t height, const TextureSettings& settings) override;
-        std::shared_ptr<Shader> CreateShader(const std::string& vertexSrc, const std::string& fragmentSrc) override;
+        std::shared_ptr<Shader> CreateShader(const ShaderText& text) override;
         std::unique_ptr<CommandList> CreateCommandList() override;
 
     private:

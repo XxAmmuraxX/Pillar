@@ -185,7 +185,7 @@ namespace Pillar {
     {
         auto& stats = Renderer::s_Profiler.Current;
         ++stats.DrawCalls;
-        if (m_Topology == PrimitiveTopology::Triangles)
+        if (m_Topology == PrimitiveTopology::Triangles || m_Topology == PrimitiveTopology::Patches)
             stats.Triangles += uint64_t(vertexCount / 3) * instanceCount;
         else if (m_Topology == PrimitiveTopology::TriangleStrip && vertexCount > 2)
             stats.Triangles += uint64_t(vertexCount - 2) * instanceCount;

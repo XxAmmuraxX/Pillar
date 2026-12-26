@@ -17,7 +17,8 @@ namespace Pillar {
     {
         Triangles,
         TriangleStrip,
-        Lines
+        Lines,
+        Patches // Triangles that the shader cuts into smaller ones
     };
 
     enum class BlendMode

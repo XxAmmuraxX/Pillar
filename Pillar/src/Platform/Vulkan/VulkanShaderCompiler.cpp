@@ -22,12 +22,15 @@ namespace Pillar::VK {
 
     std::vector<uint32_t> CompileShader(const std::string& prepared, ShaderStage stage, std::string& error)
     {
-        const bool vertex = stage == ShaderStage::Vertex;
+        const struct { shaderc_shader_kind Kind; const char* Name; } kind =
+            stage == ShaderStage::Vertex     ? decltype(kind){ shaderc_vertex_shader, "Pillar.vert" } :
+            stage == ShaderStage::Control    ? decltype(kind){ shaderc_tess_control_shader, "Pillar.tesc" } :
+            stage == ShaderStage::Evaluation ? decltype(kind){ shaderc_tess_evaluation_shader, "Pillar.tese" } :
+                                               decltype(kind){ shaderc_fragment_shader, "Pillar.frag" };
         static const shaderc::Compiler compiler; // Its first use takes 100 ms, every later one about 1 ms.
         shaderc::CompileOptions options;
         options.SetTargetEnvironment(shaderc_target_env_vulkan, shaderc_env_version_vulkan_1_3);
-        const auto result = compiler.CompileGlslToSpv(prepared, vertex ? shaderc_vertex_shader : shaderc_fragment_shader,
-            vertex ? "Pillar.vert" : "Pillar.frag", options);
+        const auto result = compiler.CompileGlslToSpv(prepared, kind.Kind, kind.Name, options);
         if (result.GetCompilationStatus() != shaderc_compilation_status_success)
         {
             error = result.GetErrorMessage();

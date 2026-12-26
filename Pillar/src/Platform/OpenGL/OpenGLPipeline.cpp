@@ -146,6 +146,7 @@ namespace Pillar {
             case PrimitiveTopology::Triangles:     return GL_TRIANGLES;
             case PrimitiveTopology::TriangleStrip: return GL_TRIANGLE_STRIP;
             case PrimitiveTopology::Lines:         return GL_LINES;
+            case PrimitiveTopology::Patches:       return GL_PATCHES; // Of three corners, unless somebody asks for another number
         }
         return GL_TRIANGLES;
     }

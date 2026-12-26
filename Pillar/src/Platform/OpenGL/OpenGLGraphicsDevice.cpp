@@ -186,9 +186,9 @@ namespace Pillar {
         return std::make_shared<OpenGLFramebuffer>(spec);
     }
 
-    std::shared_ptr<Shader> OpenGLGraphicsDevice::CreateShader(const std::string& vertexSrc, const std::string& fragmentSrc)
+    std::shared_ptr<Shader> OpenGLGraphicsDevice::CreateShader(const ShaderText& text)
     {
-        auto shader = std::make_shared<OpenGLShader>(vertexSrc, fragmentSrc);
+        auto shader = std::make_shared<OpenGLShader>(text);
         return shader->GetProgramID() ? shader : nullptr;
     }
 

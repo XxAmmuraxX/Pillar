@@ -155,7 +155,7 @@ namespace Pillar {
             // One set per kind of image, and four more for scenes with lamps that cast shadows
             std::array<std::array<std::shared_ptr<Pipeline>, 64>, 8> Pipelines;
             std::array<std::shared_ptr<Pipeline>, 8> NumberPipelines;
-            std::array<std::shared_ptr<Pipeline>, 4> ShadowPipelines; // Solid and cut-out, then both with bones
+            std::array<std::shared_ptr<Pipeline>, 8> ShadowPipelines; // Solid and cut-out, then both with bones, then all of them for bent maps
             std::array<std::shared_ptr<Pipeline>, 4> SkyPipelines;    // One per kind of image
             std::shared_ptr<Framebuffer> ShadowMap, LampShadowMap, NoShadowMap;
             std::shared_ptr<Texture2D> White;
@@ -331,17 +331,27 @@ namespace Pillar {
             return pipeline.get();
         }
 
-        const Pipeline* GetShadowPipeline(bool cutout, bool bends)
+        const Pipeline* GetShadowPipeline(bool cutout, bool bends, bool isBowl)
         {
-            auto& pipeline = Get().ShadowPipelines[cutout + 2 * bends];
+            auto& pipeline = Get().ShadowPipelines[cutout + 2 * bends + 4 * isBowl];
             if (!pipeline)
             {
+                namespace S = EmbeddedShaders;
+                constexpr const char* vertices[][4] = {
+                    { S::MeshShadowVertex, S::MeshShadowCutoutVertex, S::BentMeshShadowVertex, S::BentMeshShadowCutoutVertex },
+                    { S::MeshBowlVertex, S::MeshBowlCutoutVertex, S::BentMeshBowlVertex, S::BentMeshBowlCutoutVertex } };
+                ShaderText text{ vertices[isBowl][cutout + 2 * bends], {}, {}, cutout ? S::MeshShadowCutoutFragment : S::MeshShadowFragment };
                 PipelineSpecification spec;
                 spec.DebugName = cutout ? "Cut-out mesh shadow" : "Mesh shadow";
-                spec.ShaderProgram = cutout ? Shader::Create(bends ? EmbeddedShaders::BentMeshShadowCutoutVertex : EmbeddedShaders::MeshShadowCutoutVertex,
-                                                             EmbeddedShaders::MeshShadowCutoutFragment)
-                                            : Shader::Create(bends ? EmbeddedShaders::BentMeshShadowVertex : EmbeddedShaders::MeshShadowVertex,
-                                                             EmbeddedShaders::MeshShadowFragment);
+                ShaderStage stages = cutout ? ShaderStage::AllGraphics : ShaderStage::Vertex;
+                if (isBowl)
+                {
+                    text.Control = S::MeshBowlControl;
+                    text.Evaluation = S::MeshBowlEvaluation;
+                    spec.Topology = PrimitiveTopology::Patches;
+                    stages = stages | ShaderStage::Control | ShaderStage::Evaluation;
+                }
+                spec.ShaderProgram = Shader::Create(text);
                 spec.VertexLayout = Mesh::GetPositionLayout();
                 spec.ExtraVertexLayouts = { cutout ? Mesh::GetAttributeLayout() : BufferLayout(), GetObjectLayout() };
                 if (cutout)
@@ -351,7 +361,7 @@ namespace Pillar {
                     spec.ExtraVertexLayouts.push_back(Mesh::GetBoneLayout());
                     spec.Layout.Sets.push_back(BoneLayout);
                 }
-                spec.Layout.PushConstants = { sizeof(ShadowConstants), cutout ? ShaderStage::AllGraphics : ShaderStage::Vertex };
+                spec.Layout.PushConstants = { sizeof(ShadowConstants), stages };
                 spec.DepthTest = spec.DepthWrite = true;
                 spec.DepthBiasSlope = -1.5f;
                 spec.Attachments = ShadowFormats;
@@ -811,12 +821,14 @@ namespace Pillar {
             data.CopyRecords(data.ShadowRecords, data.ShadowOrder);
         }
 
-        // Draws everything that PrepareShadows has found for one map into its part of the current target.
-        void DrawShadowMap(Data& data, CommandList& commands, uint32_t map, const glm::mat4& toMap, const SunShadows::Rect& tile, uint32_t firstRecord,
+        // Draws everything that PrepareShadows has found for one map into its part of the current target. If the map is
+        // bent, toMap is that of LampShadows::GetBowl.
+        void DrawShadowMap(Data& data, CommandList& commands, uint32_t map, const glm::mat4& toMap, bool isBowl, const SunShadows::Rect& tile, uint32_t firstRecord,
                            const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
         {
             commands.SetScissor(tile.X, tile.Y, tile.Size, tile.Size);
-            ShadowConstants constants{ toMap, glm::vec4(0.0f), glm::vec4(0.0f) };
+            const float pieces = isBowl ? LampShadows::GetPieces(tile.Size) : 0.0f;
+            ShadowConstants constants{ toMap, glm::vec4(0.0f), glm::vec4(0.0f, 0.0f, pieces, 0.0f) };
 
             const Draw* last = nullptr;
             bool lastCutout = false, lastBends = false;
@@ -836,7 +848,7 @@ namespace Pillar {
 
                 if (!last || lastCutout != cutout || lastBends != bends)
                 {
-                    const Pipeline* pipeline = GetShadowPipeline(cutout, bends);
+                    const Pipeline* pipeline = GetShadowPipeline(cutout, bends, isBowl);
                     if (!pipeline)
                         break;
                     commands.BindPipeline(*pipeline);
@@ -850,7 +862,7 @@ namespace Pillar {
                 {
                     const MaterialConstants look = GetConstants(*draw.Look, *draw.MeshData);
                     constants.TexCoord = look.TexCoord;
-                    constants.Cutout = { look.BaseColor.a, look.Emissive.w, 0.0f, 0.0f };
+                    constants.Cutout = { look.BaseColor.a, look.Emissive.w, pieces, 0.0f };
                     commands.BindDescriptorSet(0, getTextures(*draw.Look));
                     commands.SetPushConstants(constants);
                 }
@@ -897,7 +909,7 @@ namespace Pillar {
                 commands.BeginRenderPass(pass);
                 commands.BindVertexBuffer(data.Instances->GetBuffer(), 2);
                 for (uint32_t cascade = 0; cascade < data.Shadows.GetCount(); ++cascade)
-                    DrawShadowMap(data, commands, cascade, data.Shadows.GetMatrix(cascade), data.Shadows.GetTile(cascade), firstRecord, getTextures);
+                    DrawShadowMap(data, commands, cascade, data.Shadows.GetMatrix(cascade), false, data.Shadows.GetTile(cascade), firstRecord, getTextures);
                 commands.EndRenderPass();
             }
             if (data.LampMaps.GetMapCount() && !data.DrawnMaps.empty())
@@ -913,7 +925,9 @@ namespace Pillar {
                     const SunShadows::Rect tile = data.LampMaps.GetTile(map);
                     commands.SetScissor(tile.X, tile.Y, tile.Size, tile.Size);
                     commands.ClearDepth();
-                    DrawShadowMap(data, commands, SunShadows::MaxCascades + map, data.LampMaps.GetMatrix(map), tile, firstRecord, getTextures);
+                    const bool isBowl = data.LampMaps.IsBowl(map);
+                    DrawShadowMap(data, commands, SunShadows::MaxCascades + map, isBowl ? data.LampMaps.GetBowl(map) : data.LampMaps.GetMatrix(map), isBowl,
+                                  tile, firstRecord, getTextures);
                 }
                 commands.EndRenderPass();
                 data.Stats.LampMapsDrawn = static_cast<uint32_t>(data.DrawnMaps.size());
@@ -1055,11 +1069,19 @@ namespace Pillar {
         LampShadows::Settings lamps;
         lamps.SheetSize = data.Options.Shadows ? std::clamp(data.Options.LampShadowMapSize, 256u, Framebuffer::MaxSize) : 0;
         lamps.Detail = std::max(data.Options.LampShadowDetail, 0.0f);
-        lamps.Bulbs = data.Options.Bulbs;
+        lamps.Bulbs = Supports(data.Options.Bulbs) ? data.Options.Bulbs : BulbShadows::SixPictures;
         lamps.SoftEdges = data.Options.SoftLampShadows;
         lamps.Keep = data.Options.KeepLampShadows;
         lamps.MostDrawn = data.Options.LampMapsPerPicture;
         data.LampMaps.Begin(view, lamps);
+    }
+
+    bool Renderer3D::Supports(BulbShadows way)
+    {
+        const GraphicsDevice* device = Renderer::GetDevice();
+        if (way == BulbShadows::Rays)
+            return false;
+        return way != BulbShadows::TwoBowls || (device && device->SupportsTessellation());
     }
 
     void Renderer3D::AddLamp(const SceneLamp& lamp)

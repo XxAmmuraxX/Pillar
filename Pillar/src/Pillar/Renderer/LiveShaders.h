@@ -14,6 +14,7 @@ namespace Pillar {
 
     class Pipeline;
     class Shader;
+    struct ShaderText;
 
     // For working on the light and the look of things: change a shader in its header, save, and the running program
     // draws with it a moment later. If it has a mistake, everything stays as it was, and the mistake is reported.
@@ -59,7 +60,7 @@ namespace Pillar {
 
         // Shader::Create and Pipeline::Create use these.
         static const std::string& GetNewest(const std::string& text);
-        static void Remember(const std::shared_ptr<Shader>& shader, const std::string& vertex, const std::string& fragment);
+        static void Remember(const std::shared_ptr<Shader>& shader, const ShaderText& text);
         static void Remember(const std::shared_ptr<Pipeline>& pipeline);
     };
 

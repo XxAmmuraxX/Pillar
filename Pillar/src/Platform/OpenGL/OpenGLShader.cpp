@@ -26,9 +26,14 @@ namespace Pillar {
             return preamble;
         }
 
-        ShaderStage Stages(GLint vertex, GLint fragment)
+        constexpr GLenum StageProps[] = { GL_REFERENCED_BY_VERTEX_SHADER, GL_REFERENCED_BY_FRAGMENT_SHADER, GL_REFERENCED_BY_TESS_CONTROL_SHADER,
+                                          GL_REFERENCED_BY_TESS_EVALUATION_SHADER };
+        // Which of them use it, in the order of the bits of ShaderStage
+        ShaderStage FindStages(GLuint program, GLenum kind, GLuint index)
         {
-            return static_cast<ShaderStage>((vertex ? 1 : 0) | (fragment ? 2 : 0));
+            GLint values[4]{};
+            glGetProgramResourceiv(program, kind, index, 4, StageProps, 4, nullptr, values);
+            return static_cast<ShaderStage>((values[0] ? 1 : 0) | (values[1] ? 2 : 0) | (values[2] ? 4 : 0) | (values[3] ? 8 : 0));
         }
 
         bool Covers(ShaderStage declared, ShaderStage used)
@@ -48,11 +53,10 @@ namespace Pillar {
         GLuint bufferSlot = PushConstantBinding + 1;
         for (GLint i = 0; i < blocks; ++i)
         {
-            constexpr GLenum props[] = { GL_BUFFER_BINDING, GL_BUFFER_DATA_SIZE,
-                GL_REFERENCED_BY_VERTEX_SHADER, GL_REFERENCED_BY_FRAGMENT_SHADER };
-            GLint values[4]{};
-            glGetProgramResourceiv(m_RendererID, GL_UNIFORM_BLOCK, i, 4, props, 4, nullptr, values);
-            const auto stages = Stages(values[2], values[3]);
+            constexpr GLenum props[] = { GL_BUFFER_BINDING, GL_BUFFER_DATA_SIZE };
+            GLint values[2]{};
+            glGetProgramResourceiv(m_RendererID, GL_UNIFORM_BLOCK, i, 2, props, 2, nullptr, values);
+            const auto stages = FindStages(m_RendererID, GL_UNIFORM_BLOCK, i);
             const auto size = static_cast<uint32_t>(values[1]);
             if (values[0] == PushConstantBinding)
             {
@@ -73,12 +77,11 @@ namespace Pillar {
         glGetProgramInterfaceiv(m_RendererID, GL_SHADER_STORAGE_BLOCK, GL_ACTIVE_RESOURCES, &lists);
         for (GLint i = 0; i < lists; ++i)
         {
-            constexpr GLenum props[] = { GL_BUFFER_BINDING, GL_BUFFER_DATA_SIZE,
-                GL_REFERENCED_BY_VERTEX_SHADER, GL_REFERENCED_BY_FRAGMENT_SHADER };
-            GLint values[4]{};
-            glGetProgramResourceiv(m_RendererID, GL_SHADER_STORAGE_BLOCK, i, 4, props, 4, nullptr, values);
+            constexpr GLenum props[] = { GL_BUFFER_BINDING, GL_BUFFER_DATA_SIZE };
+            GLint values[2]{};
+            glGetProgramResourceiv(m_RendererID, GL_SHADER_STORAGE_BLOCK, i, 2, props, 2, nullptr, values);
             const auto tag = static_cast<uint32_t>(values[0]);
-            m_Resources.push_back({ tag % sets, tag / sets, DescriptorType::StorageBuffer, Stages(values[2], values[3]),
+            m_Resources.push_back({ tag % sets, tag / sets, DescriptorType::StorageBuffer, FindStages(m_RendererID, GL_SHADER_STORAGE_BLOCK, i),
                                     static_cast<uint32_t>(i), 1, static_cast<uint32_t>(values[1]) });
             glShaderStorageBlockBinding(m_RendererID, i, i);
         }
@@ -88,10 +91,9 @@ namespace Pillar {
         GLint nextUnit = 0;
         for (GLint i = 0; i < uniforms; ++i)
         {
-            constexpr GLenum props[] = { GL_BLOCK_INDEX, GL_TYPE, GL_LOCATION, GL_ARRAY_SIZE,
-                GL_REFERENCED_BY_VERTEX_SHADER, GL_REFERENCED_BY_FRAGMENT_SHADER };
-            GLint values[6]{};
-            glGetProgramResourceiv(m_RendererID, GL_UNIFORM, i, 6, props, 6, nullptr, values);
+            constexpr GLenum props[] = { GL_BLOCK_INDEX, GL_TYPE, GL_LOCATION, GL_ARRAY_SIZE };
+            GLint values[4]{};
+            glGetProgramResourceiv(m_RendererID, GL_UNIFORM, i, 4, props, 4, nullptr, values);
             if (values[0] != -1)
                 continue; // Block members were reflected above.
             if ((values[1] != GL_SAMPLER_2D && values[1] != GL_SAMPLER_2D_SHADOW && values[1] != GL_SAMPLER_2D_MULTISAMPLE) || values[2] < 0)
@@ -101,7 +103,7 @@ namespace Pillar {
             glGetUniformiv(m_RendererID, values[2], &initialUnit);
             const auto tag = static_cast<uint32_t>(initialUnit);
             const auto count = static_cast<uint32_t>(values[3]);
-            m_Resources.push_back({ tag % sets, tag / sets, DescriptorType::SampledTexture, Stages(values[4], values[5]),
+            m_Resources.push_back({ tag % sets, tag / sets, DescriptorType::SampledTexture, FindStages(m_RendererID, GL_UNIFORM, i),
                                     static_cast<uint32_t>(nextUnit), count, 0 });
             std::vector<GLint> units(count);
             for (auto& unit : units)
@@ -136,97 +138,79 @@ namespace Pillar {
         return true;
     }
 
-    OpenGLShader::OpenGLShader(const std::string& rawVertexSrc, const std::string& rawFragmentSrc)
+    // Returns 0 if it isn't valid.
+    static GLuint Compile(GLenum stage, const char* name, const std::string& text)
     {
-        const std::string vertexSrc = ShaderSource::InjectPreamble(rawVertexSrc, OpenGLPreamble());
-        const std::string fragmentSrc = ShaderSource::InjectPreamble(rawFragmentSrc, OpenGLPreamble());
-
-        // Create an empty vertex shader handle
-        GLuint vertexShader = glCreateShader(GL_VERTEX_SHADER);
-
-        // Send the vertex shader source code to GL
-        const GLchar* source = vertexSrc.c_str();
-        glShaderSource(vertexShader, 1, &source, 0);
-
-        // Compile the vertex shader
-        glCompileShader(vertexShader);
+        const std::string prepared = ShaderSource::InjectPreamble(text, OpenGLPreamble());
+        const GLuint shader = glCreateShader(stage);
+        const GLchar* source = prepared.c_str();
+        glShaderSource(shader, 1, &source, nullptr);
+        glCompileShader(shader);
 
         GLint isCompiled = 0;
-        glGetShaderiv(vertexShader, GL_COMPILE_STATUS, &isCompiled);
-        if (isCompiled == GL_FALSE)
+        glGetShaderiv(shader, GL_COMPILE_STATUS, &isCompiled);
+        if (isCompiled == GL_TRUE)
+            return shader;
+        GLint maxLength = 0;
+        glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &maxLength);
+        std::vector<GLchar> infoLog(maxLength + 1);
+        glGetShaderInfoLog(shader, maxLength, &maxLength, infoLog.data());
+        glDeleteShader(shader);
+        PIL_CORE_ERROR("{} shader compilation failed!", name);
+        PIL_CORE_ERROR("{0}", infoLog.data());
+        return 0;
+    }
+
+    OpenGLShader::OpenGLShader(const ShaderText& text)
+    {
+        const struct { GLenum Stage; const char* Name; const std::string& Text; } stages[] = {
+            { GL_VERTEX_SHADER, "Vertex", text.Vertex },
+            { GL_TESS_CONTROL_SHADER, "Control", text.Control },
+            { GL_TESS_EVALUATION_SHADER, "Evaluation", text.Evaluation },
+            { GL_FRAGMENT_SHADER, "Fragment", text.Fragment },
+        };
+        const GLuint program = glCreateProgram();
+        bool isValid = true;
+        for (const auto& stage : stages)
         {
-            GLint maxLength = 0;
-            glGetShaderiv(vertexShader, GL_INFO_LOG_LENGTH, &maxLength);
-
-            std::vector<GLchar> infoLog(maxLength + 1);
-            glGetShaderInfoLog(vertexShader, maxLength, &maxLength, infoLog.data());
-
-            glDeleteShader(vertexShader);
-
-            PIL_CORE_ERROR("Vertex shader compilation failed!");
-            PIL_CORE_ERROR("{0}", infoLog.data());
+            if (stage.Text.empty() && stage.Stage != GL_VERTEX_SHADER && stage.Stage != GL_FRAGMENT_SHADER)
+                continue;
+            const GLuint shader = Compile(stage.Stage, stage.Name, stage.Text);
+            if (!shader)
+            {
+                isValid = false;
+                break;
+            }
+            glAttachShader(program, shader);
+            glDeleteShader(shader); // As soon as the program no longer needs it
+        }
+        if (!isValid)
+        {
+            glDeleteProgram(program);
             return;
         }
-
-        // Create an empty fragment shader handle
-        GLuint fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
-
-        // Send the fragment shader source code to GL
-        source = fragmentSrc.c_str();
-        glShaderSource(fragmentShader, 1, &source, 0);
-
-        // Compile the fragment shader
-        glCompileShader(fragmentShader);
-
-        glGetShaderiv(fragmentShader, GL_COMPILE_STATUS, &isCompiled);
-        if (isCompiled == GL_FALSE)
-        {
-            GLint maxLength = 0;
-            glGetShaderiv(fragmentShader, GL_INFO_LOG_LENGTH, &maxLength);
-
-            std::vector<GLchar> infoLog(maxLength + 1);
-            glGetShaderInfoLog(fragmentShader, maxLength, &maxLength, infoLog.data());
-
-            glDeleteShader(fragmentShader);
-            glDeleteShader(vertexShader);
-
-            PIL_CORE_ERROR("Fragment shader compilation failed!");
-            PIL_CORE_ERROR("{0}", infoLog.data());
-            return;
-        }
-
-        // Link shaders
-        GLuint program = glCreateProgram();
-
-        glAttachShader(program, vertexShader);
-        glAttachShader(program, fragmentShader);
         glLinkProgram(program);
 
         GLint isLinked = 0;
-        glGetProgramiv(program, GL_LINK_STATUS, (int*)&isLinked);
+        glGetProgramiv(program, GL_LINK_STATUS, &isLinked);
+        GLuint attached[4];
+        GLsizei count = 0;
+        glGetAttachedShaders(program, 4, &count, attached);
+        for (GLsizei i = 0; i < count; ++i)
+            glDetachShader(program, attached[i]);
         if (isLinked == GL_FALSE)
         {
             GLint maxLength = 0;
             glGetProgramiv(program, GL_INFO_LOG_LENGTH, &maxLength);
-
             std::vector<GLchar> infoLog(maxLength + 1);
             glGetProgramInfoLog(program, maxLength, &maxLength, infoLog.data());
-
             glDeleteProgram(program);
-            glDeleteShader(vertexShader);
-            glDeleteShader(fragmentShader);
-
             PIL_CORE_ERROR("Shader link failed!");
             PIL_CORE_ERROR("{0}", infoLog.data());
             return;
         }
 
         m_RendererID = program;
-        glDetachShader(program, vertexShader);
-        glDetachShader(program, fragmentShader);
-        glDeleteShader(vertexShader);
-        glDeleteShader(fragmentShader);
-
         if (!ReflectResources())
         {
             PIL_CORE_ERROR("Shader has conflicting bindings or unsupported resources");

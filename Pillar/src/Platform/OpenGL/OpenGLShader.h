@@ -26,7 +26,7 @@ namespace Pillar {
         const std::vector<Resource>& GetResources() const { return m_Resources; }
         bool Matches(const PipelineLayout& layout) const;
 
-        OpenGLShader(const std::string& vertexSrc, const std::string& fragmentSrc);
+        explicit OpenGLShader(const ShaderText& text);
         ~OpenGLShader() override;
 
         OpenGLShader(const OpenGLShader&) = delete;

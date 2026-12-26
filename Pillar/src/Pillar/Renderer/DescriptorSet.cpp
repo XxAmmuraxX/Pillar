@@ -14,7 +14,7 @@ namespace Pillar {
 
         bool ValidStages(ShaderStage stages)
         {
-            return stages != ShaderStage::None && stages <= ShaderStage::AllGraphics;
+            return stages != ShaderStage::None && static_cast<uint8_t>(stages) < 16;
         }
 
         bool ValidateWrite(DescriptorWrite& write, DescriptorType type)

@@ -10,12 +10,9 @@ namespace Pillar::VK {
 
     VkShaderStageFlags StageFlags(ShaderStage stages)
     {
-        VkShaderStageFlags flags = 0;
-        if (stages == ShaderStage::Vertex || stages == ShaderStage::AllGraphics)
-            flags |= VK_SHADER_STAGE_VERTEX_BIT;
-        if (stages == ShaderStage::Fragment || stages == ShaderStage::AllGraphics)
-            flags |= VK_SHADER_STAGE_FRAGMENT_BIT;
-        return flags;
+        const auto bits = static_cast<uint8_t>(stages);
+        return (bits & 1 ? VK_SHADER_STAGE_VERTEX_BIT : 0) | (bits & 2 ? VK_SHADER_STAGE_FRAGMENT_BIT : 0) |
+               (bits & 4 ? VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT : 0) | (bits & 8 ? VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT : 0);
     }
 
     VkDescriptorType DescriptorKind(DescriptorType type)
@@ -60,17 +57,19 @@ namespace Pillar::VK {
         if (module.push_constant_block_count)
         {
             Push.Size = std::max(Push.Size, module.push_constant_blocks[0].size);
-            Push.Stages = Push.Stages == ShaderStage::None ? stage : ShaderStage::AllGraphics;
+            Push.Stages = Push.Stages | stage;
         }
         spvReflectDestroyShaderModule(&module);
-        Check(vkCreateShaderModule(GPU.Handle, &info, nullptr, stage == ShaderStage::Vertex ? &Vertex : &Fragment), "vkCreateShaderModule");
+        VkShaderModule handle{};
+        Check(vkCreateShaderModule(GPU.Handle, &info, nullptr, &handle), "vkCreateShaderModule");
+        Stages.push_back({ static_cast<VkShaderStageFlagBits>(StageFlags(stage)), handle });
         return true;
     }
 
     Program::~Program()
     {
-        vkDestroyShaderModule(GPU.Handle, Vertex, nullptr);
-        vkDestroyShaderModule(GPU.Handle, Fragment, nullptr);
+        for (const Stage& stage : Stages)
+            vkDestroyShaderModule(GPU.Handle, stage.Module, nullptr);
     }
 
     bool Program::Matches(const PipelineLayout& layout) const
@@ -98,10 +97,11 @@ namespace Pillar::VK {
         return size;
     }
 
-    std::shared_ptr<Shader> Device::CreateShader(const std::string& vertex, const std::string& fragment)
+    std::shared_ptr<Shader> Device::CreateShader(const ShaderText& text)
     {
         auto program = std::make_shared<Program>(*this);
-        if (!program->Compile(vertex, ShaderStage::Vertex) || !program->Compile(fragment, ShaderStage::Fragment))
+        if (!program->Compile(text.Vertex, ShaderStage::Vertex) || (!text.Control.empty() && !program->Compile(text.Control, ShaderStage::Control)) ||
+            (!text.Evaluation.empty() && !program->Compile(text.Evaluation, ShaderStage::Evaluation)) || !program->Compile(text.Fragment, ShaderStage::Fragment))
             return nullptr;
         return program;
     }
@@ -124,16 +124,17 @@ namespace Pillar::VK {
                     Textures += b.Count;
             }
         };
-        Counts total, vertex, fragment;
+        constexpr VkShaderStageFlagBits kinds[] = { VK_SHADER_STAGE_VERTEX_BIT, VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT,
+                                                    VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT, VK_SHADER_STAGE_FRAGMENT_BIT };
+        Counts total, stages[std::size(kinds)];
         for (const auto& set : layout.Sets)
         {
             for (const auto& b : set.GetBindings())
             {
                 total.Add(b);
-                if (StageFlags(b.Stages) & VK_SHADER_STAGE_VERTEX_BIT)
-                    vertex.Add(b);
-                if (StageFlags(b.Stages) & VK_SHADER_STAGE_FRAGMENT_BIT)
-                    fragment.Add(b);
+                for (size_t i = 0; i < std::size(kinds); ++i)
+                    if (StageFlags(b.Stages) & kinds[i])
+                        stages[i].Add(b);
             }
         }
         auto fitsStage = [&](const Counts& stage) {
@@ -147,7 +148,7 @@ namespace Pillar::VK {
                total.Textures <= limits.maxDescriptorSetSampledImages &&
                total.Buffers <= limits.maxDescriptorSetUniformBuffers &&
                total.Lists <= limits.maxDescriptorSetStorageBuffers &&
-               fitsStage(vertex) && fitsStage(fragment);
+               std::all_of(std::begin(stages), std::end(stages), fitsStage);
     }
 
     std::shared_ptr<Pipeline> Device::CreatePipelineImpl(const PipelineSpecification& spec)
@@ -265,13 +266,14 @@ namespace Pillar::VK {
 
     VkPipeline GraphicsPipeline::Build(VkFormat color, bool window)
     {
-        VkPipelineShaderStageCreateInfo stages[2]{};
-        for (int i = 0; i < 2; ++i)
+        std::vector<VkPipelineShaderStageCreateInfo> stages;
+        for (const Program::Stage& stage : Shaders().Stages)
         {
-            stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-            stages[i].stage = i ? VK_SHADER_STAGE_FRAGMENT_BIT : VK_SHADER_STAGE_VERTEX_BIT;
-            stages[i].module = i ? Shaders().Fragment : Shaders().Vertex;
-            stages[i].pName = "main";
+            VkPipelineShaderStageCreateInfo& one = stages.emplace_back();
+            one.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+            one.stage = stage.Kind;
+            one.module = stage.Module;
+            one.pName = "main";
         }
 
         std::vector<VkVertexInputBindingDescription> bindings;
@@ -300,7 +302,10 @@ namespace Pillar::VK {
 
         VkPipelineInputAssemblyStateCreateInfo assembly{ VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO };
         assembly.topology = Spec.Topology == PrimitiveTopology::Lines ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST :
-            Spec.Topology == PrimitiveTopology::TriangleStrip ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+            Spec.Topology == PrimitiveTopology::TriangleStrip ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP :
+            Spec.Topology == PrimitiveTopology::Patches ? VK_PRIMITIVE_TOPOLOGY_PATCH_LIST : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+        VkPipelineTessellationStateCreateInfo patches{ VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO };
+        patches.patchControlPoints = 3;
         VkPipelineViewportStateCreateInfo viewport{ VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO };
         viewport.viewportCount = viewport.scissorCount = 1;
         VkPipelineRasterizationStateCreateInfo raster{ VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
@@ -344,8 +349,9 @@ namespace Pillar::VK {
         if (Spec.Attachments.DepthStencil == RenderFormat::DepthStencil)
             rendering.stencilAttachmentFormat = rendering.depthAttachmentFormat;
         VkGraphicsPipelineCreateInfo info{ VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &rendering };
-        info.stageCount = 2;
-        info.pStages = stages;
+        info.stageCount = static_cast<uint32_t>(stages.size());
+        info.pStages = stages.data();
+        info.pTessellationState = Spec.Topology == PrimitiveTopology::Patches ? &patches : nullptr;
         info.pVertexInputState = &vertex;
         info.pInputAssemblyState = &assembly;
         info.pViewportState = &viewport;

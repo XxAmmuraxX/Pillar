@@ -594,6 +594,7 @@ namespace {
             const struct { const char* Name; bool IsAllAround; BulbShadows Bulbs; } ways[] = {
                 { "a beam", false, BulbShadows::SixPictures },
                 { "six pictures", true, BulbShadows::SixPictures },
+                { "two bowls", true, BulbShadows::TwoBowls },
             };
             for (const auto& way : ways)
             {

@@ -35,9 +35,22 @@ namespace Pillar {
 
     std::shared_ptr<Shader> Shader::Create(const std::string& vertexSrc, const std::string& fragmentSrc)
     {
+        return Create({ vertexSrc, {}, {}, fragmentSrc });
+    }
+
+    std::shared_ptr<Shader> Shader::Create(const ShaderText& text)
+    {
         auto* device = Renderer::GetDevice();
-        auto shader = device ? device->CreateShader(LiveShaders::GetNewest(vertexSrc), LiveShaders::GetNewest(fragmentSrc)) : nullptr;
-        LiveShaders::Remember(shader, vertexSrc, fragmentSrc);
+        if (!device)
+            return nullptr;
+        if (text.Control.empty() != text.Evaluation.empty() || (!text.Control.empty() && !device->SupportsTessellation()))
+        {
+            PIL_CORE_ERROR("This shader cuts triangles into smaller ones. That needs both stages, and a graphics card that can do it");
+            return nullptr;
+        }
+        auto shader = device->CreateShader({ LiveShaders::GetNewest(text.Vertex), LiveShaders::GetNewest(text.Control), LiveShaders::GetNewest(text.Evaluation),
+                                             LiveShaders::GetNewest(text.Fragment) });
+        LiveShaders::Remember(shader, text);
         return shader;
     }
 

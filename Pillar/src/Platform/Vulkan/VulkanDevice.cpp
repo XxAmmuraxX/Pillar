@@ -171,6 +171,8 @@ namespace Pillar::VK {
         vkGetPhysicalDeviceFeatures(Physical, &available);
         base.samplerAnisotropy = available.samplerAnisotropy;
         Anisotropy = available.samplerAnisotropy;
+        base.tessellationShader = available.tessellationShader;
+        Tessellation = available.tessellationShader;
         base.textureCompressionBC = available.textureCompressionBC;
         CompressedTextures = available.textureCompressionBC;
         VkDeviceCreateInfo device{ VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &f12 };

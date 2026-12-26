@@ -156,6 +156,9 @@ namespace Pillar {
             uint32_t LampMapsPerPicture = 0;
         };
         static Options& GetOptions();
+        // Whether this graphics card, with this graphics API, can give bulbs shadows in this way. If it can't, they get
+        // six pictures.
+        static bool Supports(BulbShadows way);
 
         struct Stats
         {

@@ -3,6 +3,7 @@
 #include "Pillar/Core.h"
 #include "Pillar/Renderer/Buffer.h"
 #include "Pillar/Renderer/DescriptorSet.h"
+#include "Pillar/Renderer/Shader.h"
 #include "Pillar/Renderer/Texture.h"
 #include "Pillar/Renderer/Swapchain.h"
 
@@ -18,7 +19,6 @@ namespace Pillar {
     class Framebuffer;
     class IndexBuffer;
     class Pipeline;
-    class Shader;
     class Texture2D;
     class UniformBuffer;
     class StorageBuffer;
@@ -98,7 +98,10 @@ namespace Pillar {
         virtual std::shared_ptr<UniformBuffer> CreateUniformBuffer(uint32_t size) = 0;
         virtual std::shared_ptr<StorageBuffer> CreateStorageBuffer(uint32_t size) = 0;
         virtual std::shared_ptr<Texture2D> CreateTexture2D(uint32_t width, uint32_t height, const TextureSettings& settings) = 0;
-        virtual std::shared_ptr<Shader> CreateShader(const std::string& vertexSrc, const std::string& fragmentSrc) = 0;
+        virtual std::shared_ptr<Shader> CreateShader(const ShaderText& text) = 0;
+        std::shared_ptr<Shader> CreateShader(const std::string& vertexSrc, const std::string& fragmentSrc) { return CreateShader(ShaderText{ vertexSrc, {}, {}, fragmentSrc }); }
+        // Whether shaders can cut triangles into smaller ones (ShaderStage::Control)
+        virtual bool SupportsTessellation() const { return true; }
         virtual std::unique_ptr<CommandList> CreateCommandList() = 0;
 
         // Applies common validation. See Texture2D::Create.
