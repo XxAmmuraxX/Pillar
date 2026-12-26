@@ -1,6 +1,8 @@
 #include "Pillar/Assets/MeshOptimizer.h"
 #include <meshoptimizer.h>
 #include <algorithm>
+#include <cfloat>
+#include <numeric>
 #include <utility>
 
 namespace Pillar {
@@ -107,6 +109,126 @@ namespace Pillar {
         return simpler;
     }
 
+    // The separate pieces of a mesh, such as the blades of a tuft of grass. meshoptimizer weighs its
+    // errors by area, so to it, a blade that vanishes is next to nothing, although everybody sees it.
+    class Pieces
+    {
+    public:
+        Pieces(const WorkLevel& full, const std::vector<MeshVertex>& vertices, const std::vector<uint32_t>& firstAtPosition)
+            : m_Vertices(vertices), m_First(firstAtPosition), m_Piece(vertices.size())
+        {
+            std::iota(m_Piece.begin(), m_Piece.end(), 0u);
+            for (const auto& part : full.Parts)
+                for (size_t i = 0; i < part.size(); i += 3)
+                    for (const uint32_t other : { part[i + 1], part[i + 2] })
+                    {
+                        const uint32_t a = Find(m_First[part[i]]), b = Find(m_First[other]);
+                        m_Piece[std::max(a, b)] = std::min(a, b);
+                    }
+            for (uint32_t i = 0; i < m_Piece.size(); ++i)
+                m_Piece[i] = Find(m_First[i]);
+            m_Boxes = Measure(full);
+
+            // How wide each piece looks: across its longest line, but no more than its area allows if that is bent.
+            std::vector<glm::vec3> starts(m_Piece.size()), ends(m_Piece.size());
+            std::vector<float> across(m_Piece.size(), 0.0f);
+            const auto forEach = [&](const auto& use) {
+                for (const auto& part : full.Parts)
+                    for (const uint32_t index : part)
+                        use(m_Piece[index], m_Vertices[index].Position);
+            };
+            const auto findFarthest = [&](const std::vector<glm::vec3>& from, std::vector<glm::vec3>& to) {
+                to = from;
+                forEach([&](uint32_t piece, const glm::vec3& place) {
+                    if (glm::distance(place, from[piece]) > glm::distance(to[piece], from[piece]))
+                        to[piece] = place;
+                });
+            };
+            forEach([&](uint32_t piece, const glm::vec3& place) { ends[piece] = place; });
+            findFarthest(ends, starts);
+            findFarthest(starts, ends);
+            forEach([&](uint32_t piece, const glm::vec3& place) {
+                const glm::vec3 line = ends[piece] - starts[piece];
+                const float length = glm::length(line);
+                if (length > 0.0f)
+                    across[piece] = std::max(across[piece], 2.0f * glm::length(glm::cross(line / length, place - starts[piece])));
+            });
+            const std::vector<float> area = MeasureArea(full);
+            m_Area = std::accumulate(area.begin(), area.end(), 0.0f);
+            m_Widths.resize(m_Piece.size());
+            for (size_t i = 0; i < m_Widths.size(); ++i)
+            {
+                const float length = glm::distance(starts[i], ends[i]);
+                m_Widths[i] = length > 0.0f ? std::min(across[i], area[i] / length) : 0.0f;
+            }
+        }
+
+        // How far the ends of a piece have moved, or how wide it is if that is less, for the piece where
+        // that is most. If only half of all surface is left, it has to look half as large before nobody
+        // misses the rest, or a meadow would go bald all at once.
+        float GetError(const WorkLevel& level) const
+        {
+            const std::vector<BoundingBox> boxes = Measure(level);
+            float error = 0.0f;
+            for (size_t i = 0; i < boxes.size(); ++i)
+            {
+                const BoundingBox &full = m_Boxes[i], &now = boxes[i];
+                if (full.Min.x > full.Max.x) // No piece has this number.
+                    continue;
+                float moved = m_Widths[i];
+                if (now.Min.x <= now.Max.x)
+                {
+                    const glm::vec3 low = glm::abs(now.Min - full.Min), high = glm::abs(full.Max - now.Max);
+                    moved = std::min(moved, std::max({ low.x, low.y, low.z, high.x, high.y, high.z }));
+                }
+                error = std::max(error, moved);
+            }
+            const std::vector<float> area = MeasureArea(level);
+            const float left = m_Area > 0.0f ? std::accumulate(area.begin(), area.end(), 0.0f) / m_Area : 1.0f;
+            return error / std::clamp(left, 0.01f, 1.0f);
+        }
+
+    private:
+        uint32_t Find(uint32_t i)
+        {
+            while (m_Piece[i] != i)
+                i = m_Piece[i] = m_Piece[m_Piece[i]];
+            return i;
+        }
+
+        std::vector<BoundingBox> Measure(const WorkLevel& level) const
+        {
+            std::vector<BoundingBox> boxes(m_Piece.size(), { glm::vec3(FLT_MAX), glm::vec3(-FLT_MAX) });
+            for (const auto& part : level.Parts)
+                for (const uint32_t index : part)
+                {
+                    BoundingBox& box = boxes[m_Piece[index]];
+                    box.Min = glm::min(box.Min, m_Vertices[index].Position);
+                    box.Max = glm::max(box.Max, m_Vertices[index].Position);
+                }
+            return boxes;
+        }
+
+        std::vector<float> MeasureArea(const WorkLevel& level) const
+        {
+            std::vector<float> area(m_Piece.size(), 0.0f);
+            for (const auto& part : level.Parts)
+                for (size_t i = 0; i < part.size(); i += 3)
+                {
+                    const glm::vec3 corner = m_Vertices[part[i]].Position;
+                    area[m_Piece[part[i]]] += 0.5f * glm::length(glm::cross(m_Vertices[part[i + 1]].Position - corner, m_Vertices[part[i + 2]].Position - corner));
+                }
+            return area;
+        }
+
+        const std::vector<MeshVertex>& m_Vertices;
+        const std::vector<uint32_t>& m_First; // The first vertex at the same position
+        std::vector<uint32_t> m_Piece;        // By vertex. Each piece has the number of one of its vertices.
+        std::vector<BoundingBox> m_Boxes;
+        std::vector<float> m_Widths;
+        float m_Area = 0.0f; // Of all of them
+    };
+
     MeshData OptimizeMesh(const std::vector<MeshVertex>& vertices, const std::vector<uint32_t>& indices,
                           const std::vector<SubMesh>& subMeshes, const MeshSkin& skin)
     {
@@ -156,12 +278,15 @@ namespace Pillar {
         const glm::vec3 size = plain.Box.Max - plain.Box.Min;
         const float longest = std::max({ size.x, size.y, size.z }), maxError = MaxLevelError * longest;
         const auto boneAttributes = bends ? GetBoneAttributes(unique, uniqueSkin, std::max(longest, 1e-6f)) : std::vector<BoneAttributes>();
+        const Pieces pieces(levels[0], unique, firstAtPosition);
+        std::vector<float> errors = { 0.0f };
         while (levels.back().CountIndices() >= 2 * MinLevelTriangles * 3 && levels.back().Error < maxError)
         {
             WorkLevel simpler = Simplify(levels.back(), unique, boneAttributes, flags, maxError);
             const size_t count = simpler.CountIndices();
             if (count == 0 || static_cast<float>(count) > MaxLevelShare * static_cast<float>(levels.back().CountIndices()))
                 break;
+            errors.push_back(std::max({ errors.back(), simpler.Error, pieces.GetError(simpler) }));
             levels.push_back(std::move(simpler));
         }
 
@@ -170,7 +295,7 @@ namespace Pillar {
         std::vector<MeshLevel> ranges(levels.size());
         for (size_t level = levels.size(); level-- > 0;)
         {
-            ranges[level].Error = levels[level].Error;
+            ranges[level].Error = errors[level];
             for (auto& part : levels[level].Parts)
             {
                 meshopt_optimizeVertexCache(part.data(), part.data(), part.size(), uniqueCount);

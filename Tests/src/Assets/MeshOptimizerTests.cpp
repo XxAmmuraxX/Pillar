@@ -216,6 +216,53 @@ namespace {
         EXPECT_GE(mesh.Levels.size(), 3u);
     }
 
+    // Each blade of grass is a piece of its own, and far narrower than the whole. Leaving one out is
+    // a mistake as large as it is wide, however little area that is.
+    TEST(MeshOptimizerTests, LevelsKnowThatTheyLeaveOutThinPieces)
+    {
+        constexpr int Side = 20;
+        constexpr float Width = 0.008f, Height = 0.25f, Apart = 0.17f;
+        Triangles grass;
+        for (int row = 0; row < Side; ++row)
+        {
+            for (int column = 0; column < Side; ++column)
+            {
+                const glm::vec3 foot(column * Apart, 0.0f, row * Apart), bent(0.0f, 0.0f, 0.08f);
+                for (const float side : { 1.0f, -1.0f })
+                {
+                    const glm::vec3 normal = glm::normalize(glm::vec3(0.0f, 1.0f, side * 0.45f)), half(Width * 0.5f * side, 0.0f, 0.0f);
+                    const glm::vec3 middle = foot + glm::vec3(0.0f, 0.6f * Height, 0.0f) + bent * 0.25f;
+                    const glm::vec3 places[] = { foot - half, foot + half, middle + half * 0.8f, middle - half * 0.8f, foot + glm::vec3(0.0f, Height, 0.0f) + bent };
+                    const uint32_t first = static_cast<uint32_t>(grass.Vertices.size());
+                    for (const glm::vec3& place : places)
+                        grass.Vertices.push_back({ place, normal, glm::vec2(0.0f) });
+                    for (const uint32_t corner : { 0, 1, 2, 0, 2, 3, 3, 2, 4 })
+                        grass.Indices.push_back(first + corner);
+                }
+            }
+        }
+        const MeshData mesh = OptimizeMesh(grass.Vertices, grass.Indices);
+        ASSERT_TRUE(mesh.IsValid());
+        for (size_t level = 1; level < mesh.Levels.size(); ++level)
+        {
+            // How much of each blade is still there
+            std::vector<float> tops(Side * Side, 0.0f);
+            for (const SubMesh& part : mesh.Levels[level].SubMeshes)
+                for (uint32_t i = part.FirstIndex; i < part.FirstIndex + part.IndexCount; ++i)
+                {
+                    const glm::vec3 place = mesh.Unpack(mesh.Indices[i]).Position;
+                    float& top = tops[static_cast<size_t>(std::lround(place.z / Apart - 0.2f)) * Side + static_cast<size_t>(std::lround(place.x / Apart))];
+                    top = std::max(top, place.y);
+                }
+            const auto cut = std::count_if(tops.begin(), tops.end(), [&](float top) { return top < 0.75f * Height; });
+            if (cut > 0)
+                EXPECT_GE(mesh.Levels[level].Error, 0.5f * Width) << "Level " << level << " leaves out " << cut << " blades";
+            // Half of the blades must do until they look half as large, or all would go at once.
+            if (level > 1)
+                EXPECT_GE(mesh.Levels[level].Error, 1.5f * mesh.Levels[level - 1].Error) << level;
+        }
+    }
+
     TEST(MeshOptimizerTests, SmallMeshesKeepOneLevel)
     {
         std::vector<MeshVertex> vertices;
