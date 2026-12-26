@@ -31,6 +31,7 @@ def materials(p):
     p.material("Runner", "carpet", 1.7, color=(0.66, 0.56, 0.54, 1))
     p.material("Floor tiles", "checkers", 1.2)
     p.material("Wall tiles", "tiles", 0.9)
+    p.material("Mirror", None, color=(0.82, 0.81, 0.80, 1), roughness=0.02, extras=dict(metallic=1.0))
     p.material("Radiator", None, color=(0.70, 0.68, 0.62, 1), roughness=0.42)
     p.material("Photographs", "photographs", 1.0, roughness=0.5)
     p.material("Clear glass", None, color=(0.80, 0.86, 0.86, 0.10), roughness=0.05, blend=True, extras=dict(glassy=0.9))

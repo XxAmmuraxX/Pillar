@@ -32,6 +32,8 @@ namespace Pillar {
 		bool CastsShadows = false;
 		// Things closer to the lamp than this cast no shadow, such as its housing or the hand around it.
 		float ShadowStart = 0.1f;
+		// How much of its light one sees on its way through the air, if the camera has LightBeams. 1 is as for all others.
+		float InAir = 1.0f;
 
 		LampComponent() = default;
 		LampComponent(const LampComponent&) = default;

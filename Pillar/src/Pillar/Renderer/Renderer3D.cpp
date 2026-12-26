@@ -6,6 +6,8 @@
 #include "Pillar/Renderer/LampShadows.h"
 #include "Pillar/Renderer/LightXrayPainter.h"
 #include "Pillar/Renderer/RayScene.h"
+#include "Pillar/Renderer/BeamPainter.h"
+#include "Pillar/Renderer/ReflectionPainter.h"
 #include "Pillar/Renderer/SortKeys.h"
 #include "Pillar/Renderer/SunShadows.h"
 #include "Pillar/Renderer/ViewVolume.h"
@@ -30,6 +32,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -60,6 +63,7 @@ namespace Pillar {
             glm::vec4 LampGrid;
             glm::vec4 LampDepth;
             glm::vec4 Corners;
+            glm::vec4 Wet;
             SunShadows::Constants Shadows;
         };
         static_assert(Renderer3D::MaxLamps == LampGrid::MaxLamps);
@@ -100,7 +104,7 @@ namespace Pillar {
             Material* Look;
             uint16_t SubMesh;
             uint16_t Pipeline; // Pass * 16 + (8 if it is like skin) + (4 if it has bones) + CullMode
-            bool Visible, CastsShadow;
+            bool Visible, CastsShadow, IsMirrored; // The last one: mirrors may show it.
 
             uint32_t GetPass() const { return Pipeline >> 4; }
             bool Bends() const { return (Pipeline & 4) != 0; }
@@ -127,7 +131,7 @@ namespace Pillar {
         const Mesh* MeshData = nullptr;
         glm::vec4 Sphere{ 0.0f };
         ObjectRecord Record;
-        bool Visible = false, CastsShadow = false, Mirrored = false, Bends = false;
+        bool Visible = false, CastsShadow = false, IsMirrored = false, Mirrored = false, Bends = false;
 
         // Working memory: the draws in order, for the picture and for the shadow map
         std::vector<SortItem> Order, ShadowOrder;
@@ -167,6 +171,7 @@ namespace Pillar {
             std::array<std::array<std::shared_ptr<Pipeline>, 64>, 2 * AfterDepth> Pipelines;
             std::array<std::shared_ptr<Pipeline>, 8> NumberPipelines;
             std::array<std::array<std::shared_ptr<Pipeline>, 16>, 4> DepthPipelines; // Per kind of image: 8 for cut-out, 4 with bones, and CullMode
+            std::array<std::shared_ptr<Pipeline>, 16> SmoothPipelines; // For Reflections: 8 for cut-out, 4 with bones, and CullMode
             std::array<std::shared_ptr<Pipeline>, 8> ShadowPipelines; // Solid and cut-out, then both with bones, then all of them for bent maps
             std::array<std::shared_ptr<Pipeline>, 4> SkyPipelines;    // One per kind of image
             std::shared_ptr<Framebuffer> ShadowMap, LampShadowMap, NoShadowMap;
@@ -189,8 +194,8 @@ namespace Pillar {
                 std::shared_ptr<RayScene> Rays; // Null until a lamp sends some
                 std::shared_ptr<const DescriptorSet> RaySet; // Like Set, with that
                 std::shared_ptr<const DescriptorSet> WorkSet; // What rays know about lamps and walls
-                std::vector<std::shared_ptr<const Texture2D>> HoleTextures; // Those in RaySet
-                const Framebuffer *ShadowMap = nullptr, *LampShadowMap = nullptr, *BounceLight = nullptr, *Corners = nullptr; // Those in Set
+                std::vector<std::shared_ptr<const Texture2D>> RayTextures; // Those in RaySet
+                std::array<const Framebuffer*, 8> Images{}; // Those in Set
             };
             std::vector<SceneBuffers> Scenes;
             uint32_t ScenesUsed = 0;
@@ -214,6 +219,7 @@ namespace Pillar {
             SceneLight Light;
             SceneSky Sky;
             SceneFog Fog;
+            SceneWetness Wetness;
             bool HasSky = false;
             std::vector<SceneLamp> Lamps, SortedLamps;
             LampGrid Grid;
@@ -226,8 +232,15 @@ namespace Pillar {
             LightXrayPainter Xray;
             CornerShadePainter CornerPainter;
             std::shared_ptr<Framebuffer> Corners; // How dark they are in this picture. Null if they aren't
+            BeamPainter AirPainter;
+            std::shared_ptr<Framebuffer> AirLight, AirDistances; // What the air of this picture throws back, and how far away what is behind it is
+            ReflectionPainter MirrorPainter;
+            std::shared_ptr<Framebuffer> Mirrored[2]; // What solid things and glass mirror in this picture. Null if none of them does
+            ReflectionPainter::Area MirrorAreas[2];   // Where those are
             std::vector<RayScene::Thing> RayThings;
-            std::vector<std::shared_ptr<const Texture2D>> HoleTextures; // Of these things
+            bool HasGlassForRays = false; // Whether any of them is see-through
+            std::vector<std::shared_ptr<const Texture2D>> RayTextures; // Of these things
+            std::unordered_map<const Texture2D*, uint32_t> RayTextureNumbers;
             ViewVolume Volume;
             float PixelsPerUnit = 0.0f; // Of a view that is 1 pixel high, at distance 1
             std::vector<MeshList> Lists; // The first is that of DrawMesh. They are kept for the next picture.
@@ -241,7 +254,8 @@ namespace Pillar {
             std::vector<SortItem> ShadowOrder;
             std::vector<ObjectRecord> ShadowRecords;
             std::shared_ptr<Framebuffer> Image; // Of the finished scene, null if nothing was drawn
-            float ImageAlpha = 1.0f; // 0: only the depth says where something is. 1: the colour has alpha. 2: there is something everywhere
+            float ImageAlpha = 1.0f; // 0: only the depth says where something is. 1: the colour has alpha. 2: there is something everywhere. -1: as 1, and
+                                     // light is also where nothing is
             bool ImageIsToneMapped = false;
             std::shared_ptr<Framebuffer> Glow; // The light of the image, spread. Null without glow
 
@@ -283,11 +297,15 @@ namespace Pillar {
                                                { 10, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                { 11, DescriptorType::SampledTexture, ShaderStage::Fragment },
                                                { 12, DescriptorType::SampledTexture, ShaderStage::Fragment },
-                                               { 13, DescriptorType::SampledTexture, ShaderStage::Fragment } };
+                                               { 13, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                               { 14, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                               { 15, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                               { 16, DescriptorType::SampledTexture, ShaderStage::Fragment },
+                                               { 17, DescriptorType::SampledTexture, ShaderStage::Fragment } };
         const DescriptorSetLayout RayLayout = [] {
             auto bindings = SceneLayout.GetBindings();
             bindings.push_back({ 7, DescriptorType::RayScene, ShaderStage::Fragment });
-            bindings.push_back({ 8, DescriptorType::SampledTexture, ShaderStage::Fragment, RayScene::MaxHoleTextures });
+            bindings.push_back({ 8, DescriptorType::SampledTexture, ShaderStage::Fragment, RayScene::MaxTextures });
             return DescriptorSetLayout(std::move(bindings));
         }();
         const DescriptorSetLayout NumberLayout{ { 0, DescriptorType::UniformBuffer, ShaderStage::AllGraphics } };
@@ -379,6 +397,20 @@ namespace Pillar {
                 pipeline = CreateMeshPipeline(cutout ? (bends ? S::BentMeshDepthCutoutVertex : S::MeshDepthCutoutVertex) : bends ? S::BentMeshDepthVertex : S::MeshDepthVertex,
                                               cutout ? S::MeshDepthCutoutFragment : S::MeshShadowFragment, NumberLayout, static_cast<CullMode>(index & 3), SolidPass, bends,
                                               ImageFormats[image], cutout ? "Cut-out mesh, only depth" : "Mesh, only depth", false, true);
+            }
+            return pipeline.get();
+        }
+
+        // For finding smooth surfaces
+        const Pipeline* GetSmoothPipeline(uint32_t index, uint32_t)
+        {
+            const bool cutout = index >> 4 == CutoutPass, bends = (index & 4) != 0;
+            auto& pipeline = Get().SmoothPipelines[cutout * 8 + (index & 7)];
+            if (!pipeline)
+            {
+                namespace S = EmbeddedShaders;
+                pipeline = CreateMeshPipeline(bends ? S::BentMeshVertex : S::MeshVertex, cutout ? S::MirrorSurfaceCutoutFragment : S::MirrorSurfaceFragment, NumberLayout,
+                                              static_cast<CullMode>(index & 3), SolidPass, bends, ReflectionPainter::SurfaceFormats, "Mesh, how smooth it is");
             }
             return pipeline.get();
         }
@@ -559,22 +591,24 @@ namespace Pillar {
             const auto& lampMap = data.LampMaps.GetMapCount() ? data.LampShadowMap : data.NoShadowMap;
             const BounceLight* bounces = data.View.Bounces;
             const Framebuffer* bounceLight = bounces ? bounces->GetLight().get() : nullptr;
-            if (shadowMap && lampMap && (buffers.ShadowMap != shadowMap.get() || buffers.LampShadowMap != lampMap.get() || buffers.BounceLight != bounceLight ||
-                                         buffers.Corners != data.Corners.get()))
+            const std::array<const Framebuffer*, 8> images{ shadowMap.get(), lampMap.get(), bounceLight, data.Corners.get(), data.Mirrored[0].get(), data.Mirrored[1].get(),
+                                                            data.AirLight.get(), data.AirDistances.get() };
+            if (shadowMap && lampMap && buffers.Images != images)
             {
-                buffers.Corners = data.Corners.get();
-                buffers.ShadowMap = shadowMap.get();
-                buffers.LampShadowMap = lampMap.get();
-                buffers.BounceLight = bounceLight;
+                buffers.Images = images;
                 const auto image = [&](uint32_t binding, const std::shared_ptr<Framebuffer>& (BounceLight::*get)() const) {
                     return bounces ? DescriptorWrite::ColorAttachment(binding, (bounces->*get)()) : DescriptorWrite::Sampled(binding, data.White);
+                };
+                const auto picture = [&](uint32_t binding, const std::shared_ptr<Framebuffer>& target) {
+                    return target ? DescriptorWrite::ColorAttachment(binding, target) : DescriptorWrite::Sampled(binding, data.White);
                 };
                 buffers.Set = DescriptorSet::Create(SceneLayout, { DescriptorWrite::Uniform(0, buffers.Constants), DescriptorWrite::Uniform(1, buffers.Lamps),
                                                                    DescriptorWrite::ShadowMap(2, shadowMap), DescriptorWrite::DepthAttachment(3, shadowMap),
                                                                    DescriptorWrite::ShadowMap(4, lampMap), DescriptorWrite::DepthAttachment(5, lampMap),
                                                                    DescriptorWrite::Uniform(6, buffers.LampShadows), DescriptorWrite::Uniform(9, buffers.Bounce),
                                                                    image(10, &BounceLight::GetLight), image(11, &BounceLight::GetDistances), image(12, &BounceLight::GetPlaces),
-                                                                   data.Corners ? DescriptorWrite::ColorAttachment(13, data.Corners) : DescriptorWrite::Sampled(13, data.White) });
+                                                                   picture(13, data.Corners), picture(14, data.Mirrored[0]), picture(15, data.Mirrored[1]),
+                                                                   picture(16, data.AirLight), picture(17, data.AirDistances) });
                 buffers.RaySet = nullptr;
             }
             const BounceLight::Constants bounce = bounces ? bounces->GetConstants() : BounceLight::Constants();
@@ -613,7 +647,7 @@ namespace Pillar {
             const float length = glm::length(data.Light.Direction);
             scene.ToLight = glm::vec4(length > 0.0f ? -data.Light.Direction / length : glm::vec3(0.0f, 1.0f, 0.0f), 0.0f);
             scene.LightColor = glm::vec4(SrgbToLinear(data.Light.Color) * data.Light.Intensity, std::max(data.View.Exposure, 0.0f));
-            scene.AmbientColor = glm::vec4(SrgbToLinear(data.Light.AmbientColor) * data.Light.AmbientIntensity, static_cast<float>(data.View.Xray.Shows) + (data.View.Xray.WhiteWalls ? 4.0f : 0.0f));
+            scene.AmbientColor = glm::vec4(SrgbToLinear(data.Light.AmbientColor) * data.Light.AmbientIntensity, static_cast<float>(data.View.Xray.Shows) + (data.View.Xray.WhiteWalls ? 8.0f : 0.0f));
             const SceneFog& fog = data.Fog;
             scene.Fog = glm::vec4(SrgbToLinear(fog.Color) * fog.Intensity, std::max(fog.Density, 0.0f));
             scene.FogShape = { fog.Height, std::max(fog.Falloff, 0.0f), std::max(fog.Start, 0.0f), std::clamp(fog.Most, 0.0f, 1.0f) };
@@ -621,7 +655,9 @@ namespace Pillar {
             scene.Forward = glm::vec4(data.Forward, -glm::dot(data.Forward, data.Eye));
             scene.LampGrid = glm::vec4(float(LampGrid::Columns) / size.Width, float(LampGrid::Rows) / size.Height, data.Grid.GetCount(), samples);
             scene.LampDepth = glm::vec4(data.Grid.GetSliceFormula(), 0.0f);
-            scene.Corners = glm::vec4(data.Corners ? data.View.Corners.Strength : 0.0f, std::clamp(data.View.Corners.Lamps, 0.0f, 1.0f), 0.0f, 0.0f);
+            scene.Corners = glm::vec4(data.Corners ? data.View.Corners.Strength : 0.0f, std::clamp(data.View.Corners.Lamps, 0.0f, 1.0f),
+                                      data.Mirrored[0] || data.Mirrored[1] ? data.View.Mirrors.Strength : 0.0f, std::min(data.View.Mirrors.Roughest, 1.0f));
+            scene.Wet = glm::vec4(std::clamp(data.Wetness.Amount, 0.0f, 1.0f), std::clamp(data.Wetness.Puddles, 0.0f, 1.0f), std::max(data.Wetness.PuddleSize, 0.01f), data.AirLight ? 1.0f : 0.0f);
             scene.Shadows = data.Shadows.GetConstants();
             buffers.Constants->SetData(&scene, sizeof(scene));
             return buffers;
@@ -649,7 +685,7 @@ namespace Pillar {
                      glm::vec4(std::clamp(look.OcclusionStrength, 0.0f, 1.0f), std::clamp(look.Glassy, 0.0f, 1.0f),
                                std::clamp(look.Thinness, 0.0f, 1.0f), std::clamp(look.Translucency, 0.0f, 1.0f)),
                      glm::vec4(look.DetailScale, look.DetailNormalTexture ? std::max(look.DetailStrength, 0.0f) : 0.0f,
-                               look.MetallicRoughnessTexture ? 1.0f : 0.0f, 0.0f) };
+                               look.MetallicRoughnessTexture ? 1.0f : 0.0f, std::clamp(look.GetsWet, 0.0f, 1.0f)) };
         }
 
         // Where the first draw is in Order that isn't solid
@@ -715,29 +751,20 @@ namespace Pillar {
 
         uint32_t UploadOrder(Data& data) { return data.Sorted.empty() ? 0 : data.Instances->Upload(data.Sorted.data(), static_cast<uint32_t>(data.Sorted.size())); }
 
-        // Draws everything in Order, after UploadOrder. Neighbours that only differ in their record share a draw call.
-        // beforeSeeThrough is called once, when everything solid has been drawn.
-        void DrawSorted(Data& data, CommandList& commands, uint32_t firstRecord, uint32_t set, const Pipeline* (*getPipeline)(uint32_t, uint32_t),
-                        const std::shared_ptr<const DescriptorSet>& scene,
-                        const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&),
-                        const std::function<void()>& beforeSeeThrough = {})
+        // Draws a part of Order, after UploadOrder. Neighbours that only differ in their record share a draw call. How many calls that took
+        uint32_t DrawRange(Data& data, CommandList& commands, size_t begin, size_t finish, uint32_t firstRecord, uint32_t set, const Pipeline* (*getPipeline)(uint32_t, uint32_t),
+                           const std::shared_ptr<const DescriptorSet>& scene, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
         {
-            const size_t seeThrough = FindSeeThrough(data);
-
+            uint32_t calls = 0;
             const Draw* last = nullptr;
             bool ready = false;
-            for (size_t i = 0, end; i < data.Order.size(); i = end)
+            if (begin < finish)
+                commands.BindVertexBuffer(data.Instances->GetBuffer(), 2);
+            for (size_t i = begin, end; i < finish; i = end)
             {
                 const Draw& draw = data.GetDraw(data.Order[i]);
-                if (i == seeThrough && beforeSeeThrough)
-                    beforeSeeThrough();
-                if (i == 0 || (i == seeThrough && beforeSeeThrough))
-                {
-                    commands.BindVertexBuffer(data.Instances->GetBuffer(), 2);
-                    last = nullptr;
-                }
                 end = i + 1;
-                while (data.Options.Instancing && end < data.Order.size() && data.AreEqual(data.Order[end], data.Order[i]))
+                while (data.Options.Instancing && end < finish && data.AreEqual(data.Order[end], data.Order[i]))
                     ++end;
 
                 const bool newPipeline = !last || last->Pipeline != draw.Pipeline;
@@ -767,13 +794,50 @@ namespace Pillar {
                 last = &draw;
 
                 draw.MeshData->Draw(commands, draw.SubMesh, data.Order[i].Level, static_cast<uint32_t>(end - i), firstRecord + static_cast<uint32_t>(i));
-                ++data.Stats.DrawCalls;
+                ++calls;
             }
-            if (seeThrough == data.Order.size() && beforeSeeThrough)
-                beforeSeeThrough();
+            return calls;
         }
 
-        // Fills what is left of the picture. The image is one of ImageFormats.
+        // The same with everything in Order. beforeSeeThrough is called once, when everything solid has been drawn.
+        void DrawSorted(Data& data, CommandList& commands, uint32_t firstRecord, uint32_t set, const Pipeline* (*getPipeline)(uint32_t, uint32_t),
+                        const std::shared_ptr<const DescriptorSet>& scene, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&),
+                        const std::function<void()>& beforeSeeThrough = {})
+        {
+            const size_t seeThrough = beforeSeeThrough ? FindSeeThrough(data) : data.Order.size();
+            data.Stats.DrawCalls += DrawRange(data, commands, 0, seeThrough, firstRecord, set, getPipeline, scene, getTextures);
+            if (beforeSeeThrough)
+                beforeSeeThrough();
+            data.Stats.DrawCalls += DrawRange(data, commands, seeThrough, data.Order.size(), firstRecord, set, getPipeline, scene, getTextures);
+        }
+
+        SkyConstants GetSkyConstants(const Data& data)
+        {
+            const SceneSky& sky = data.Sky;
+            const glm::mat4& view = data.View.View;
+            const glm::mat4& lens = data.View.Projection;
+            const glm::vec3 right(view[0][0], view[1][0], view[2][0]), up(view[0][1], view[1][1], view[2][1]);
+            const glm::vec3 ahead = data.Forward + right * (lens[2][0] / lens[0][0]) + up * (lens[2][1] / lens[1][1]);
+            SkyConstants constants;
+            constants.Zenith = glm::vec4(SrgbToLinear(sky.ZenithColor) * sky.Intensity, sky.SunSize > 0.0f ? std::cos(sky.SunSize) : 2.0f);
+            constants.Horizon = glm::vec4(SrgbToLinear(sky.HorizonColor) * sky.Intensity, sky.SunGlow);
+            constants.Ground = glm::vec4(SrgbToLinear(sky.GroundColor) * sky.Intensity, std::clamp(sky.Clouds, 0.0f, 1.0f));
+            constants.Right = glm::vec4(right / lens[0][0], sky.Time);
+            constants.Up = glm::vec4(up / lens[1][1], sky.SunBrightness);
+            constants.Ahead = data.View.IsPerspective() ? glm::vec4(ahead, 1.0f) : glm::vec4(data.Forward, 0.0f);
+            return constants;
+        }
+
+        // Finds out how much light the air in front of each pixel throws back.
+        void DrawBeams(Data& data, CommandList& commands, const std::shared_ptr<const DescriptorSet>& set, bool lampsSendRays, const BeamPainter::GetTarget& getTarget)
+        {
+            const SkyConstants sky = GetSkyConstants(data);
+            data.Stats.Beams = data.AirPainter.Draw(commands, { data.View.Beams, data.View.Projection, sky.Right, sky.Up, sky.Ahead, data.Eye, data.Grid,
+                                                                data.HasLampShadows ? data.LampMaps.GetCount() : 0, data.Shadows.GetCount() > 0, lampsSendRays, set, *data.FullscreenTriangle },
+                                                    data.Image, getTarget);
+        }
+
+        // Fills what is left of the picture with the sky, or only with the light in the air if there is none. The image is one of ImageFormats.
         void DrawSky(Data& data, CommandList& commands, uint32_t image, const std::shared_ptr<const DescriptorSet>& scene)
         {
             auto& pipeline = data.SkyPipelines[image];
@@ -792,20 +856,11 @@ namespace Pillar {
                 if (!pipeline)
                     return;
             }
-            const SceneSky& sky = data.Sky;
-            const glm::mat4& view = data.View.View;
-            const glm::mat4& lens = data.View.Projection;
-            const glm::vec3 right(view[0][0], view[1][0], view[2][0]), up(view[0][1], view[1][1], view[2][1]);
-            const glm::vec3 ahead = data.Forward + right * (lens[2][0] / lens[0][0]) + up * (lens[2][1] / lens[1][1]);
-            SkyConstants constants;
-            constants.Zenith = glm::vec4(SrgbToLinear(sky.ZenithColor) * sky.Intensity, sky.SunSize > 0.0f ? std::cos(sky.SunSize) : 2.0f);
-            constants.Horizon = glm::vec4(SrgbToLinear(sky.HorizonColor) * sky.Intensity, sky.SunGlow);
-            constants.Ground = glm::vec4(SrgbToLinear(sky.GroundColor) * sky.Intensity, std::clamp(sky.Clouds, 0.0f, 1.0f));
-            constants.Right = glm::vec4(right / lens[0][0], sky.Time);
-            constants.Up = glm::vec4(up / lens[1][1], sky.SunBrightness);
-            constants.Ahead = data.View.IsPerspective() ? glm::vec4(ahead, 1.0f) : glm::vec4(data.Forward, 0.0f);
             commands.BindPipeline(*pipeline);
             commands.BindDescriptorSet(0, scene);
+            SkyConstants constants = GetSkyConstants(data);
+            if (!data.HasSky)
+                constants.Ground.w = -1.0f;
             commands.SetPushConstants(constants);
             commands.BindVertexBuffer(*data.FullscreenTriangle);
             commands.Draw(3);
@@ -862,7 +917,7 @@ namespace Pillar {
         void PrepareShadows(Data& data, uint32_t height, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
         {
             const glm::vec3 forward = data.Forward, position = data.Eye;
-            if (data.Shadows.GetCount() == 0 && data.Shadows.IsActive()) // No perspective: fit it to what the camera sees
+            if (data.Shadows.GetCount() == 0 && data.Shadows.IsActive() && !data.Order.empty()) // No perspective: fit it to what the camera sees
             {
                 float nearest = INFINITY, farthest = -INFINITY;
                 for (const SortItem& item : data.Order)
@@ -1081,9 +1136,20 @@ namespace Pillar {
         void FindRayThings(Data& data, uint32_t height, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
         {
             data.RayThings.clear();
-            data.HoleTextures.clear();
+            data.RayTextures.clear();
+            data.RayTextureNumbers.clear();
+            data.HasGlassForRays = false;
             const BounceLight* bounces = data.View.Bounces;
-            const bool needsAll = NeedsRays(data.View.Xray), needsLook = bounces || needsAll;
+            const bool hasMirrors = data.Mirrored[0] || data.Mirrored[1], needsAll = NeedsRays(data.View.Xray), needsLook = bounces || needsAll || hasMirrors;
+            // Those that didn't fit get a number that is too high.
+            const auto findNumber = [&](const std::shared_ptr<const Texture2D>& texture) {
+                const auto [known, isNew] = data.RayTextureNumbers.try_emplace(texture.get(), static_cast<uint32_t>(data.RayTextures.size()));
+                if (isNew && known->second < RayScene::MaxTextures)
+                    data.RayTextures.push_back(texture);
+                return known->second;
+            };
+            struct MirrorLook { size_t Thing; const std::shared_ptr<const Texture2D> *Color, *Glow; };
+            std::vector<MirrorLook> looks;
             if (data.LampMaps.GetCount() == 0 && !needsLook)
                 return;
             for (size_t listIndex = 0; listIndex < data.ListCount; ++listIndex)
@@ -1093,7 +1159,8 @@ namespace Pillar {
                 {
                     const Draw& draw = list.Draws[i];
                     const glm::vec4& sphere = list.Spheres[i];
-                    if (!draw.CastsShadow || !(needsAll || (bounces && bounces->Touches(glm::vec3(sphere), sphere.w)) || data.LampMaps.TouchesAny(glm::vec3(sphere), sphere.w)))
+                    const bool isGlass = draw.GetPass() == SeeThroughPass, isMirrored = hasMirrors && draw.IsMirrored && !(isGlass && draw.Bends());
+                    if (!isMirrored && (!draw.CastsShadow || !(needsAll || (bounces && bounces->Touches(glm::vec3(sphere), sphere.w)) || data.LampMaps.TouchesAny(glm::vec3(sphere), sphere.w))))
                         continue;
                     RayScene::Thing& thing = data.RayThings.emplace_back();
                     thing.MeshData = draw.MeshData;
@@ -1102,6 +1169,9 @@ namespace Pillar {
                     thing.Level = ChooseLevel(data, *draw.MeshData, sphere, glm::dot(glm::vec3(sphere) - data.Eye, data.Forward), height);
                     thing.Rows = list.Records[i].Rows;
                     thing.Bends = draw.Bends();
+                    thing.BlocksLight = draw.CastsShadow;
+                    thing.IsGlass = isGlass;
+                    data.HasGlassForRays |= isGlass;
                     if (thing.Bends)
                     {
                         const size_t first = static_cast<size_t>(thing.Rows[0].x) - list.FirstBone;
@@ -1109,13 +1179,9 @@ namespace Pillar {
                     }
                     if (draw.GetPass() == CutoutPass)
                     {
-                        const auto& texture = getTextures(*draw.Look)->GetWrites()[0].Texture;
-                        const auto known = std::find(data.HoleTextures.begin(), data.HoleTextures.end(), texture);
-                        thing.Texture = static_cast<uint32_t>(known - data.HoleTextures.begin());
-                        if (known == data.HoleTextures.end() && thing.Texture < RayScene::MaxHoleTextures)
-                            data.HoleTextures.push_back(texture);
                         const MaterialConstants look = GetConstants(*draw.Look, *draw.MeshData);
-                        thing.HasHoles = thing.Texture < RayScene::MaxHoleTextures;
+                        thing.Texture = findNumber(getTextures(*draw.Look)->GetWrites()[0].Texture);
+                        thing.HasHoles = thing.Texture < RayScene::MaxTextures;
                         thing.TexCoord = look.TexCoord;
                         thing.Alpha = look.BaseColor.a;
                         thing.Cutoff = look.Emissive.w;
@@ -1131,10 +1197,28 @@ namespace Pillar {
                         thing.HasLook = true;
                         thing.TwoSided = look.TwoSided;
                         thing.Color = isUnlit ? glm::vec4(0.0f) : light(look.BaseColor, 1.0f, 0);
-                        thing.Glow = !look.GivesLight ? glm::vec4(0.0f) : isUnlit ? light(look.BaseColor, 1.0f, 0) :
+                        thing.GivesLight = look.GivesLight;
+                        thing.GetsWet = isGlass ? 0.0f : std::clamp(look.GetsWet, 0.0f, 1.0f);
+                        thing.Glow = isUnlit ? light(look.BaseColor, 1.0f, 0) :
                                      look.EmissiveStrength > 0.0f && look.Emissive != glm::vec3(0.0f) ? light(look.Emissive, look.EmissiveStrength, 3) : glm::vec4(0.0f);
+                        if (isGlass)
+                            thing.Alpha = look.BaseColor.a;
+                        if (isMirrored)
+                        {
+                            thing.TexCoord = GetConstants(*draw.Look, *draw.MeshData).TexCoord;
+                            looks.push_back({ data.RayThings.size() - 1, &textures[0].Texture, &textures[isUnlit ? 0 : 3].Texture });
+                        }
                     }
                 }
+            }
+            // All that have holes come first, because nothing can stand in for those.
+            for (const MirrorLook& look : looks)
+            {
+                RayScene::Thing& thing = data.RayThings[look.Thing];
+                if (glm::vec3(thing.Color) != glm::vec3(0.0f))
+                    thing.ColorTexture = std::min(findNumber(*look.Color), RayScene::MaxTextures);
+                if (glm::vec3(thing.Glow) != glm::vec3(0.0f))
+                    thing.GlowTexture = std::min(findNumber(*look.Glow), RayScene::MaxTextures);
             }
             data.Stats.RayThings = static_cast<uint32_t>(data.RayThings.size());
         }
@@ -1156,14 +1240,14 @@ namespace Pillar {
                 scene.LampShadows->SetData(&data.LampShadowConstants, static_cast<uint32_t>(offsetof(LampShadows::Constants, Lamps) + data.LampMaps.GetCount() * sizeof(LampShadows::Constants::Lamp)));
             }
 
-            if (!scene.RaySet || scene.HoleTextures != data.HoleTextures)
+            if (!scene.RaySet || scene.RayTextures != data.RayTextures)
             {
                 auto writes = scene.Set->GetWrites();
                 writes.push_back(DescriptorWrite::Rays(7, scene.Rays));
-                for (uint32_t i = 0; i < RayScene::MaxHoleTextures; ++i)
-                    writes.push_back(DescriptorWrite::Sampled(8, i < data.HoleTextures.size() ? data.HoleTextures[i] : data.White, i));
+                for (uint32_t i = 0; i < RayScene::MaxTextures; ++i)
+                    writes.push_back(DescriptorWrite::Sampled(8, i < data.RayTextures.size() ? data.RayTextures[i] : data.White, i));
                 scene.RaySet = DescriptorSet::Create(RayLayout, std::move(writes));
-                scene.HoleTextures = data.HoleTextures;
+                scene.RayTextures = data.RayTextures;
             }
             return scene.RaySet;
         }
@@ -1172,16 +1256,25 @@ namespace Pillar {
         void FollowLight(Data& data, Data::SceneBuffers& scene, CommandList& commands, const std::shared_ptr<const DescriptorSet>& rays, Extent2D size)
         {
             BounceLight* bounces = rays ? data.View.Bounces : nullptr;
-            const bool works = !rays || data.Colors.Measure(commands, *data.FullscreenTriangle);
-            if (!works || (!bounces && !data.View.Xray.Draws()))
+            const bool works = !rays || data.Colors.Measure(commands, *data.FullscreenTriangle), hasMirrors = rays && (data.Mirrored[0] || data.Mirrored[1]);
+            if (!works || (!bounces && !data.View.Xray.Draws() && !hasMirrors))
                 return;
             if (!scene.Work)
             {
                 scene.Work = UniformBuffer::Create(BounceLight::GetWorkSize());
                 scene.WorkLamps = UniformBuffer::Create(BounceLight::GetLampsSize());
             }
-            const std::vector<SceneLamp> lamps = BounceLight::FindLamps(bounces, data.Lamps);
-            BounceLight::Upload(bounces, lamps, rays ? scene.Rays->GetParts() : 0, *scene.Work, *scene.WorkLamps);
+            std::vector<uint32_t> numbers;
+            const std::vector<SceneLamp> lamps = BounceLight::FindLamps(hasMirrors ? nullptr : bounces, data.Lamps, &numbers);
+            std::vector<glm::vec2> maps(lamps.size(), glm::vec2(-1.0f, 0.0f));
+            if (data.LampMaps.GetMapCount())
+                for (uint32_t i = 0; i < data.LampMaps.GetCount(); ++i)
+                {
+                    const auto lamp = std::lower_bound(numbers.begin(), numbers.end(), data.LampMaps.GetLamp(i));
+                    if (lamp != numbers.end() && *lamp == data.LampMaps.GetLamp(i))
+                        maps[lamp - numbers.begin()] = { i, data.LampMaps.GetSeenMaps(i) };
+                }
+            BounceLight::Upload(bounces, lamps, maps, rays ? scene.Rays->GetParts() : 0, *scene.Work, *scene.WorkLamps);
             if (rays && !scene.WorkSet)
                 scene.WorkSet = DescriptorSet::Create(BounceLight::GetWorkLayout(), { DescriptorWrite::Uniform(0, scene.Work), DescriptorWrite::Uniform(1, scene.WorkLamps),
                                                                                       DescriptorWrite::ColorAttachment(2, data.Colors.GetImage()) });
@@ -1197,6 +1290,108 @@ namespace Pillar {
             const float exposure = std::max(data.View.Exposure, 0.0f) * (data.View.Adapts ? data.View.Adapts->GetExposure() : 1.0f);
             data.Xray.Prepare(commands, { data.View.Xray, rays, rays ? scene.WorkSet : nullptr, RayLayout, scene.Constants, scene.Bounce, scene.Work, scene.WorkLamps, scene.Xray,
                                           bounces, lamps, data.Eye, data.Forward, exposure, size, data.White, *data.FullscreenTriangle });
+        }
+
+        // How rough the smoothest places of a material are, or more than the most if it can't mirror anything
+        float GetSmoothest(const Data& data, const Material& material, float most)
+        {
+            const MaterialData& look = material.GetData();
+            if (look.Shading != MaterialShading::Lit)
+                return INFINITY;
+            // Water is smooth, and a texture can make a material smoother.
+            const bool isWet = data.Wetness.Amount > 0.0f && look.GetsWet > 0.0f && look.Surface != MaterialSurface::SeeThrough;
+            return isWet || look.MetallicRoughnessTexture ? std::min(look.Roughness, most) : look.Roughness;
+        }
+
+        // Sets aside room for what this picture mirrors, if there is anything smooth in it.
+        void PrepareMirrors(Data& data, Extent2D size, const ReflectionPainter::GetTarget& getTarget)
+        {
+            data.Mirrored[0] = data.Mirrored[1] = nullptr;
+            if (!data.View.Mirrors.IsOn())
+                return;
+            const size_t seeThrough = FindSeeThrough(data);
+            const glm::mat4 toPicture = data.View.GetViewProjection();
+            const glm::vec2 whole(size.Width, size.Height);
+            for (const bool isGlass : { false, true })
+            {
+                glm::vec2 low(INFINITY), high(-INFINITY);
+                float roughest = 0.0f;
+                for (size_t i = isGlass ? seeThrough : 0; i < (isGlass ? data.Order.size() : seeThrough); ++i)
+                {
+                    const SortItem& item = data.Order[i];
+                    const Material& look = *data.GetDraw(item).Look;
+                    const float rough = GetSmoothest(data, look, data.View.Mirrors.Roughest);
+                    if (rough > data.View.Mirrors.Roughest)
+                        continue;
+                    roughest = std::max(roughest, rough);
+                    const glm::vec4& ball = data.Lists[item.List].Spheres[item.Index];
+                    for (int corner = 0; corner < 8; ++corner)
+                    {
+                        const glm::vec4 place = toPicture * glm::vec4(glm::vec3(ball) + ball.w * glm::vec3(corner & 1 ? 1 : -1, corner & 2 ? 1 : -1, corner & 4 ? 1 : -1), 1.0f);
+                        // What reaches past the camera can be anywhere.
+                        const glm::vec2 at = glm::vec2(place) / place.w;
+                        low = place.w > 1e-3f ? glm::min(low, at) : glm::vec2(-1.0f);
+                        high = place.w > 1e-3f ? glm::max(high, at) : glm::vec2(1.0f);
+                        if (place.w <= 1e-3f)
+                            break;
+                    }
+                }
+                low = glm::clamp((low * 0.5f + 0.5f) * whole, glm::vec2(0.0f), whole);
+                high = glm::clamp((high * 0.5f + 0.5f) * whole, glm::vec2(0.0f), whole);
+                if (low.x >= high.x || low.y >= high.y)
+                    continue;
+                data.MirrorAreas[isGlass] = { glm::ivec2(low), glm::ivec2(glm::ceil(high)), roughest };
+                data.Mirrored[isGlass] = ReflectionPainter::GetResult(getTarget, size, isGlass);
+            }
+        }
+
+        // Finds out what smooth surfaces mirror, first for solid things and then for the glass in front of them.
+        void DrawMirrors(Data& data, Data::SceneBuffers& scene, CommandList& commands, const std::shared_ptr<const DescriptorSet>& rays, uint32_t firstRecord,
+                         const ReflectionPainter::GetTarget& getTarget, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
+        {
+            const auto& any = data.Mirrored[0] ? data.Mirrored[0] : data.Mirrored[1];
+            if (!any)
+                return;
+            const Extent2D size{ any->GetWidth(), any->GetHeight() };
+            const size_t seeThrough = FindSeeThrough(data);
+            const SkyConstants sky = GetSkyConstants(data);
+            const ReflectionPainter::Scene all{ data.View.Mirrors, data.View.Projection, { sky.Zenith, sky.Horizon, sky.Ground, sky.Right, sky.Up, sky.Ahead },
+                                                data.HasSky, data.HasGlassForRays, data.Options.Shadows && data.Light.CastsShadows, rays, scene.WorkSet, *data.FullscreenTriangle };
+            std::shared_ptr<Framebuffer> solid;
+            for (const bool isGlass : { false, true })
+            {
+                if (isGlass && !data.Mirrored[1])
+                    break;
+                const auto surfaces = ReflectionPainter::GetSurfaces(getTarget, size, isGlass);
+                bool works = surfaces && rays && scene.WorkSet && (!isGlass || solid);
+                if (works)
+                {
+                    RenderPassInfo pass;
+                    pass.Name = "Mirrors: surfaces";
+                    pass.Target = surfaces.get();
+                    pass.ClearColor = pass.ClearDepth = true;
+                    pass.ClearColorValue = { 0.0f, 0.0f, -1.0f, 0.0f }; // Nothing smooth
+                    commands.BeginRenderPass(pass);
+                    if (isGlass)
+                        data.MirrorPainter.DrawDepth(commands, solid, *data.FullscreenTriangle);
+                    data.Stats.MirrorDrawCalls += DrawRange(data, commands, isGlass ? seeThrough : 0, isGlass ? data.Order.size() : seeThrough, firstRecord, 0,
+                                                            [](uint32_t index, uint32_t set) { return index >> 4 == LateDepthPass ? nullptr : GetSmoothPipeline(index, set); },
+                                                            scene.NumberSet, getTextures);
+                    commands.EndRenderPass();
+                    works = !data.Mirrored[isGlass] || data.MirrorPainter.Draw(commands, all, surfaces, isGlass, data.MirrorAreas[isGlass], getTarget);
+                }
+                if (!works && data.Mirrored[isGlass])
+                {
+                    RenderPassInfo pass; // All of it is 0, so nobody has seen anything.
+                    pass.Name = "Mirrors: nothing";
+                    pass.Target = data.Mirrored[isGlass].get();
+                    pass.ClearColor = true;
+                    pass.ClearColorValue = glm::vec4(0.0f);
+                    commands.BeginRenderPass(pass);
+                    commands.EndRenderPass();
+                }
+                solid = surfaces;
+            }
         }
 
         void AddLists(Data& data, size_t count)
@@ -1427,10 +1622,13 @@ namespace Pillar {
         data.Forward = view.GetForward();
         if (view.Bounces && !(BounceLight::IsSupported() && view.Bounces->Begin(data.Eye)))
             data.View.Bounces = nullptr;
+        if (data.View.Mirrors.IsOn() && !(RayScene::IsSupported() && data.MirrorPainter.IsReady(RayLayout)))
+            data.View.Mirrors.Strength = 0.0f;
         data.Light = light;
         data.HasSky = false;
         data.Fog = {};
         data.Fog.Density = 0.0f;
+        data.Wetness.Amount = 0.0f;
         data.Lamps.clear();
         data.PixelsPerUnit = std::abs(view.Projection[1][1]) * 0.5f;
         data.Stats = {};
@@ -1492,6 +1690,14 @@ namespace Pillar {
         if (!data.InScene)
             PIL_CORE_ERROR("Renderer3D::SetFog needs BeginScene");
         data.Fog = fog;
+    }
+
+    void Renderer3D::SetWetness(const SceneWetness& wetness)
+    {
+        auto& data = Get();
+        if (!data.InScene)
+            PIL_CORE_ERROR("Renderer3D::SetWetness needs BeginScene");
+        data.Wetness = wetness;
     }
 
     static bool CanDraw(const Mesh& mesh, uint32_t subMesh)
@@ -1558,9 +1764,11 @@ namespace Pillar {
     {
         list.Visible = !data.Options.Culling || data.Volume.Touches(center, radius);
         const BounceLight* bounces = data.View.Bounces;
-        list.CastsShadow = castsShadow && (data.Shadows.IsActive() || data.LampMaps.GetCount() || bounces || NeedsRays(data.View.Xray));
+        // How far mirrors see is counted from the camera, as if they were right in front of it.
+        list.IsMirrored = data.View.Mirrors.IsOn() && glm::distance(center, data.Eye) < data.View.Mirrors.Reach + radius;
+        list.CastsShadow = castsShadow && (data.Shadows.IsActive() || data.LampMaps.GetCount() || bounces || list.IsMirrored || NeedsRays(data.View.Xray));
         // The shadow of something out of sight may still reach into the picture, and light can bounce off it.
-        if (!list.Visible && !(list.CastsShadow && (data.Shadows.TouchesAny(center, radius) || data.LampMaps.TouchesAny(center, radius) || NeedsRays(data.View.Xray) || (bounces && bounces->Touches(center, radius)))))
+        if (!list.Visible && !list.IsMirrored && !(list.CastsShadow && (data.Shadows.TouchesAny(center, radius) || data.LampMaps.TouchesAny(center, radius) || NeedsRays(data.View.Xray) || (bounces && bounces->Touches(center, radius)))))
         {
             list.Meshes += parts;
             list.Culled += parts;
@@ -1666,32 +1874,37 @@ namespace Pillar {
             ++list.Culled;
         const MaterialData& look = material.GetData();
         const uint32_t pass = look.Surface == MaterialSurface::Solid ? SolidPass : look.Surface == MaterialSurface::Cutout ? CutoutPass : SeeThroughPass;
-        const bool castsShadow = list.CastsShadow && pass != SeeThroughPass;
-        if (!list.Visible && !castsShadow)
+        const bool castsShadow = list.CastsShadow && pass != SeeThroughPass, isMirrored = list.IsMirrored;
+        if (!list.Visible && !castsShadow && !isMirrored)
             return;
-        const auto add = [&](CullMode cull, uint32_t pass) {
+        const auto add = [&](CullMode cull, uint32_t pass, bool isMirrored) {
             if (list.Bends)
                 list.Bent.push_back(static_cast<uint32_t>(list.Draws.size()));
             list.Draws.push_back({ list.MeshData, &material, static_cast<uint16_t>(subMesh),
-                                   static_cast<uint16_t>(pass * 16 + IsLikeSkin(look) * 8 + list.Bends * 4 + static_cast<uint32_t>(cull)), list.Visible, castsShadow });
+                                   static_cast<uint16_t>(pass * 16 + IsLikeSkin(look) * 8 + list.Bends * 4 + static_cast<uint32_t>(cull)), list.Visible, castsShadow, isMirrored });
             list.Spheres.push_back(list.Sphere);
             list.Records.push_back(list.Record);
         };
         const CullMode front = list.Mirrored ? CullMode::Front : CullMode::Back;
         if (pass != SeeThroughPass)
         {
-            add(look.TwoSided ? CullMode::None : front, pass);
+            add(look.TwoSided ? CullMode::None : front, pass, isMirrored);
+            return;
+        }
+        if (!list.Visible)
+        {
+            add(front, pass, isMirrored); // Nobody has to sort it.
             return;
         }
         if (look.TwoSided) // The hidden side first, so that the side in front of it is blended over it.
         {
             list.Distances.push_back(GetSeeThroughDistance(Get(), list, subMesh, true));
-            add(list.Mirrored ? CullMode::Back : CullMode::Front, pass);
+            add(list.Mirrored ? CullMode::Back : CullMode::Front, pass, false);
         }
         list.Distances.push_back(GetSeeThroughDistance(Get(), list, subMesh, false));
-        add(front, pass);
+        add(front, pass, isMirrored);
         if (look.SolidDepth)
-            add(look.TwoSided ? CullMode::None : front, LateDepthPass);
+            add(look.TwoSided ? CullMode::None : front, LateDepthPass, false);
     }
 
     void Renderer3D::EndScene(CommandList& commands, Extent2D size)
@@ -1705,7 +1918,7 @@ namespace Pillar {
         data.InScene = false;
         CountMeshes(data);
         const bool hasMeshes = data.Stats.Meshes != data.Stats.Culled;
-        if ((!hasMeshes && !data.HasSky) || size.IsEmpty())
+        if ((!hasMeshes && !data.HasSky && !data.View.Beams.IsOn()) || size.IsEmpty())
         {
             data.Finished = data.Stats;
             return;
@@ -1714,7 +1927,8 @@ namespace Pillar {
         CreateResources();
         UploadBones(data);
         Sort(data, size.Height);
-        if (hasMeshes)
+        const bool hasBeams = data.View.Beams.IsOn() && data.AirPainter.IsReady(SceneLayout, RayLayout);
+        if (hasMeshes || hasBeams) // Things that nobody sees also throw shadows through the air.
             PrepareShadows(data, size.Height, GetTextures);
         else
         {
@@ -1727,33 +1941,37 @@ namespace Pillar {
             data.Shadows.Clear();
         DrawShadows(data, commands, GetTextures);
         const bool seeThrough = !data.Order.empty() && data.Order.back().Key >> 60 >= SeeThroughPass; // They sort last.
-        const bool smallTarget = data.Options.SmallTarget && !seeThrough;
+        const bool smallTarget = data.Options.SmallTarget && !seeThrough && (data.HasSky || !hasBeams);
         const uint32_t samples = data.Options.Samples > 1 ? 4 : 1;
         const uint32_t image = (smallTarget ? 1 : 0) | (samples > 1 ? 2 : 0);
         const float resolution = std::clamp(data.Options.Resolution, 0.25f, 1.0f);
         data.Image = GetTarget(data, { std::max(1u, static_cast<uint32_t>(size.Width * resolution + 0.5f)),
                                        std::max(1u, static_cast<uint32_t>(size.Height * resolution + 0.5f)) }, ImageFormats[image]);
-        data.ImageAlpha = data.HasSky ? 2.0f : smallTarget ? 0.0f : 1.0f;
+        data.ImageAlpha = data.HasSky ? 2.0f : hasBeams ? -1.0f : smallTarget ? 0.0f : 1.0f;
         if (!data.Image)
             return;
         const auto getTarget = [&data](Extent2D one, const AttachmentFormats& formats, uint32_t which) { return GetTarget(data, one, formats, which); };
         data.Corners = hasMeshes && data.View.Corners.IsOn() && data.CornerPainter.IsReady() ?
             CornerShadePainter::GetResult(getTarget, { data.Image->GetWidth(), data.Image->GetHeight() }) : nullptr;
+        PrepareMirrors(data, { data.Image->GetWidth(), data.Image->GetHeight() }, getTarget);
+        data.AirLight = hasBeams ? BeamPainter::GetResult(getTarget, { data.Image->GetWidth(), data.Image->GetHeight() }) : nullptr;
+        data.AirDistances = data.AirLight ? BeamPainter::GetDistances(getTarget, { data.Image->GetWidth(), data.Image->GetHeight() }) : nullptr;
         auto& scene = UploadScene(data, { data.Image->GetWidth(), data.Image->GetHeight() }, samples);
         std::shared_ptr<const DescriptorSet> rays;
         const bool lampsSendRays = data.UsesRays && data.HasLampShadows;
-        if (lampsSendRays || data.View.Bounces || NeedsRays(data.View.Xray))
+        if (lampsSendRays || data.View.Bounces || data.Mirrored[0] || data.Mirrored[1] || NeedsRays(data.View.Xray))
         {
             FindRayThings(data, size.Height, GetTextures);
             rays = BuildRays(data, scene, commands);
         }
         data.Xray.Forget();
         FollowLight(data, scene, commands, rays, size);
+        const uint32_t firstRecord = UploadOrder(data);
+        DrawMirrors(data, scene, commands, rays, firstRecord, getTarget, GetTextures);
         if (!lampsSendRays)
             rays = nullptr; // The meshes don't need them.
 
-        const uint32_t firstRecord = UploadOrder(data);
-        const bool depthFirst = data.Options.DepthFirst || data.Corners;
+        const bool depthFirst = data.Options.DepthFirst || data.Corners || data.AirLight;
         RenderPassInfo pass;
         pass.Target = data.Image.get();
         pass.ClearDepth = true;
@@ -1766,13 +1984,15 @@ namespace Pillar {
             pass.ClearDepth = false;
             if (data.Corners)
                 data.CornerPainter.Draw(commands, data.View.Corners, data.View.Projection, data.Image, getTarget, *data.FullscreenTriangle);
+            if (data.AirLight)
+                DrawBeams(data, commands, rays ? rays : scene.Set, rays != nullptr, getTarget);
         }
         pass.Name = "3D meshes";
         pass.ClearColor = true;
         pass.ClearColorValue = glm::vec4(0.0f);
         commands.BeginRenderPass(pass);
         DrawSorted(data, commands, firstRecord, image + (rays ? 8 : data.HasLampShadows * 4) + (depthFirst ? AfterDepth : 0), GetPipeline, rays ? rays : scene.Set, GetTextures, [&] {
-            if (data.HasSky)
+            if (data.HasSky || data.AirLight)
                 DrawSky(data, commands, image, scene.Set);
         });
         commands.EndRenderPass();
@@ -1794,7 +2014,7 @@ namespace Pillar {
             const bool drawn = DrawImage(data, commands, true, false);
             commands.EndRenderPass();
             data.Image = drawn ? smooth : nullptr;
-            data.ImageAlpha = 1.0f;
+            data.ImageAlpha = data.ImageAlpha < 0.0f ? -1.0f : 1.0f;
             data.ImageIsToneMapped = true;
         }
         data.Finished = data.Stats;
@@ -1815,7 +2035,7 @@ namespace Pillar {
         CreateResources();
         data.Shadows.Clear();
         data.LampMaps.Clear();
-        data.Corners = nullptr;
+        data.Corners = data.Mirrored[0] = data.Mirrored[1] = data.AirLight = data.AirDistances = nullptr;
         UploadBones(data);
         Sort(data, size.Height);
         const uint32_t firstRecord = UploadOrder(data);

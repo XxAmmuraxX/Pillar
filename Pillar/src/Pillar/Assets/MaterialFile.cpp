@@ -88,6 +88,7 @@ namespace Pillar {
         Read(json, "translucencyColor", material.TranslucencyColor);
         Read(json, "translucencyDepth", material.TranslucencyDepth);
         Read(json, "thinness", material.Thinness);
+        Read(json, "getsWet", material.GetsWet);
         Read(json, "alphaCutoff", material.AlphaCutoff);
         Read(json, "glassy", material.Glassy);
         Read(json, "solidDepth", material.SolidDepth);
@@ -121,6 +122,7 @@ namespace Pillar {
         json["translucencyColor"] = ToJson(material.TranslucencyColor);
         json["translucencyDepth"] = material.TranslucencyDepth;
         json["thinness"] = material.Thinness;
+        json["getsWet"] = material.GetsWet;
         json["alphaCutoff"] = material.AlphaCutoff;
         json["glassy"] = material.Glassy;
         json["solidDepth"] = material.SolidDepth;

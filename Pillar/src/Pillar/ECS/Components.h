@@ -37,6 +37,7 @@
 #include "Pillar/ECS/Components/Rendering/FogComponent.h"
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/SkyComponent.h"
+#include "Pillar/ECS/Components/Rendering/WetnessComponent.h"
 #include "Pillar/ECS/Components/Rendering/AnimationComponent.h"
 #include "Pillar/ECS/Components/Rendering/AnimationClip.h"
 #include "Pillar/ECS/Components/Rendering/AnimationClipBuilder.h"

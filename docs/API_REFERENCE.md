@@ -468,6 +468,7 @@ const Pillar::AssetID id = assets.Add(Pillar::Material::Create(brick));
 | `Emissive`, `EmissiveStrength`, `EmissiveTexture` | Light the surface gives off by itself. It only lights other things if light [bounces](#light-that-bounces) |
 | `GivesLight` | Whether it does so then. Switch it off where a lamp stands for the glow already, or the light counts twice |
 | `AlphaCutoff` | `Cutout` pixels with less alpha than this are missing |
+| `GetsWet` | How much rain gets to it (see [wet ground](#wet-ground)). 0 keeps it dry, such as what is indoors |
 | `Glassy` | For `SeeThrough`. 0 fades everything with alpha. 1 keeps highlights strong and hides more at the edges, like glass and wet skin |
 | `SolidDepth` | For `SeeThrough`. Counts as solid for ink lines and for sprites drawn later: the outline goes around it, and what is inside gets no lines |
 | `TexCoordScale`, `TexCoordOffset` | Repeats and shifts all textures of the material |
@@ -1274,6 +1275,75 @@ camera.Corners.Radius = 0.8f;
 - It takes 0.8 to 1.5 ms on an RTX 4050 in 1920 x 1080. For it, the depth is drawn first (`Options::DepthFirst`), and in places with
   many lamps that saves more than it takes.
 - `Xray.Shows = LightXray::Light::Corners` shows only this: white is all of the light.
+
+#### Mirrors and shiny floors
+
+**Header:** `Pillar/Renderer/Reflections.h`
+
+Smooth surfaces show what is around them. Without this, they only mirror the light from all around, without any shapes in it, and
+a mirror is black. It needs Vulkan and a graphics card that can send rays. Everywhere else nothing changes.
+
+```cpp
+camera.Mirrors.Strength = 1.0f; // Of a CameraComponent. A SceneView has the same
+```
+
+| `Reflections` | Usual | |
+|---|---|---|
+| `Strength` | 0 | 1 is as much as there really would be, and 0 is off |
+| `Roughest` | 0.45 | Surfaces with more `Roughness` don't take part. They mirror hardly any shapes. More takes longer |
+| `Reach` | 150 | How far rays go, in metres. What is farther away counts as sky |
+| `Spread` | 1 | How much rough surfaces blur. 0 makes all of them perfect mirrors |
+
+- A material for a mirror has a `Metallic` of 1, a `Roughness` of 0 and a light `BaseColor`.
+- What a mirror shows has the light of lamps and the sun with shadows, and light that [bounces](#light-that-bounces). A
+  mirror in a mirror only shows a plain colour.
+- See-through things show up in mirrors, and glass mirrors, too. Sprites and light in the air don't show up.
+- It takes 3 ms in a hallway with one mirror and 6.6 ms in a white room where every surface shines a little, on an RTX 4050 in 1920 x 1080.
+- `Xray.Shows = LightXray::Light::Mirrored` shows only this.
+
+#### Wet ground
+
+```cpp
+auto& rain = air.AddComponent<Pillar::WetnessComponent>(); // Or Renderer3D::SetWetness
+rain.Amount = 1.0f;                       // 0 is dry, and 1 is soaked
+rain.Puddles = 0.45f;                     // How much of the ground is under water
+rain.PuddleSize = 3.0f;                   // From one to the next, in metres
+```
+
+- Everything gets darker, and what is flat gets smoother. Puddles stand on flat ground, first where its texture is smooth.
+- It gets everywhere, also indoors. Give materials that should stay dry a `GetsWet` of 0.
+- It works with OpenGL and Vulkan. Streets only mirror lamps and houses when mirrors are on. The highlights of lamps are there without them.
+
+#### Beams of light in the air
+
+**Header:** `Pillar/Renderer/LightBeams.h`
+
+Dust and fog throw back a little of the light that passes through them. So one sees the cone below a street lamp, a beam through a
+window, and the shadows of things in the middle of a room.
+
+```cpp
+camera.Beams.Strength = 1.0f; // Of a CameraComponent. A SceneView has the same
+camera.Beams.Dust = 0.015f;
+```
+
+| `LightBeams` | Usual | |
+|---|---|---|
+| `Strength` | 0 | 1 is about as much as there really would be, and 0 is off |
+| `Dust` | 0.015 | How much of the light clear air throws back in each metre. A `FogComponent` comes on top. With fog, 0 is often enough |
+| `Forward` | 0.5 | How much brighter it is when one looks towards the lamp, from 0 to 0.9 |
+| `Uneven` | 0.3 | How much thicker and thinner the air is from place to place |
+| `Reach` | 80 | How far to look, in metres |
+| `Sun` | 1 | How much of the sun's light takes part |
+| `Steps` | 8 | How often each pixel looks at each lamp. More makes fine beams clearer and takes longer |
+| `Time` | 0 | Seconds, for air that drifts. Somebody has to count them up |
+
+- Only lamps with `CastsShadows` have beams with shapes. The light of others goes through everything, in the air as on walls.
+- A sun without shadows shows nothing, because it would only make everything paler.
+- `LampComponent::InAir` (1) is how much one lamp takes part. 0 leaves it out, for example a hidden lamp that only fills a dark corner.
+- Dust takes no light away, fog does. So more dust never hides what is far away.
+- It works with OpenGL and Vulkan, and takes 0.8 to 2.7 ms on an RTX 4050 in 1920 x 1080. `Stats::Beams` counts the lamps it had to look at.
+- With `BulbShadows::Rays`, it sends rays as well. That takes four times as long and looks the same.
+- `Xray.Shows = LightXray::Light::Air` shows only this.
 
 #### The sky and the air
 
@@ -2745,8 +2815,9 @@ Common 2D math utilities (distance, angle, lerp, etc.).
 | **Rendering** | `SpriteComponent` | Texture, Color, Size, ZIndex, Layer |
 | | `AnimationComponent` | CurrentClipName, PlaybackSpeed, Playing |
 | | `MeshRendererComponent` | MeshID, MaterialIDs, CastsShadow |
-| | `CameraComponent` | OrthographicSize, Primary |
-| | `LampComponent` | Shape, Color, Intensity, Range, Size, InnerAngle, OuterAngle, CastsShadows, ShadowStart |
+| | `CameraComponent` | OrthographicSize, Primary, Finish, Corners, Mirrors, Beams |
+| | `LampComponent` | Shape, Color, Intensity, Range, Size, InnerAngle, OuterAngle, CastsShadows, ShadowStart, InAir |
+| | `WetnessComponent` | Amount, Puddles, PuddleSize |
 | | `Light2DComponent` | Color, Intensity, Radius, CastShadows |
 | | `ShadowCaster2DComponent` | Points, Closed |
 | **Physics** | `RigidbodyComponent` | BodyType, FixedRotation, GravityScale |

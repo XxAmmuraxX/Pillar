@@ -8,7 +8,7 @@ using nlohmann::json;
 bool LampLook::operator==(const LampLook& other) const
 {
 	return On == other.On && Color == other.Color && Strength == other.Strength && Range == other.Range && Size == other.Size && Angle == other.Angle &&
-	       Edge == other.Edge && Shadows == other.Shadows && Start == other.Start && Flicker == other.Flicker && Bulb == other.Bulb;
+	       Edge == other.Edge && Shadows == other.Shadows && Start == other.Start && InAir == other.InAir && Flicker == other.Flicker && Bulb == other.Bulb;
 }
 
 const std::vector<LookEntry>& GetLookEntries()
@@ -26,6 +26,25 @@ const std::vector<LookEntry>& GetLookEntries()
 		{ "Darker corners", "cornerRadius", "How wide##corners2", "How far away something can be and still darken a place", &L::CornerRadius, 0.05f, 3.0f, "%.2f m", true, &L::Corners },
 		{ "Darker corners", "cornerThickness", "Things are thick", "The picture only shows their front. Light gets past behind thin ones, so they leave no dark edge around them.", &L::CornerThickness, 0.02f, 2.0f, "%.2f m", true, &L::Corners },
 		{ "Darker corners", "cornerLamps", "Straight light, too", "Light straight from a lamp has shadows of its own, so 0 is right. More draws everything like with a pencil.", &L::CornerLamps, 0.0f, 1.0f, "%.2f", false, &L::Corners },
+
+		{ "Mirrors", "mirrors", "Mirrors and shiny things", "Mirrors, polished floors, wet streets and glass show what is around them. Each pixel of them sends a ray to find that out. Only with Vulkan.", &L::Mirrors },
+		{ "Mirrors", "mirrorStrength", "How much##mirrors", "1 is as much as there really would be.", &L::MirrorStrength, 0.0f, 3.0f, "%.2f", false, &L::Mirrors },
+		{ "Mirrors", "mirrorSpread", "How blurred", "Rough surfaces blur what they show, the more the farther away it is. 1 is right, and 0 makes everything a perfect mirror.", &L::MirrorSpread, 0.0f, 2.0f, "%.2f", false, &L::Mirrors },
+		{ "Mirrors", "mirrorRoughest", "Up to this rough", "A mirror is 0, and a dry street is almost 1. Rougher ones than this don't take part. More takes longer.", &L::MirrorRoughest, 0.05f, 1.0f, "%.2f", false, &L::Mirrors },
+		{ "Mirrors", "mirrorReach", "As far as##mirrors", "What is farther away than this isn't in any mirror.", &L::MirrorReach, 5.0f, 1000.0f, "%.0f m", true, &L::Mirrors },
+		{ "Mirrors", "wet", "Wet ground", "As after rain: everything is darker and smoother, and puddles stand where the ground is flat.", &L::Wet },
+		{ "Mirrors", "wetAmount", "How wet", "0 is dry, and 1 is soaked.", &L::WetAmount, 0.0f, 1.0f, "%.2f", false, &L::Wet },
+		{ "Mirrors", "wetPuddles", "Puddles", "How much of the ground is under water", &L::WetPuddles, 0.0f, 1.0f, "%.2f", false, &L::Wet },
+		{ "Mirrors", "wetSize", "Puddles are apart", "From one to the next", &L::WetSize, 0.2f, 20.0f, "%.1f m", true, &L::Wet },
+
+		{ "Beams in the air", "beams", "Light in the air", "Dust and fog throw back a little of the light that passes through them. So you see beams, and the shadows of things in the middle of a room.", &L::Beams },
+		{ "Beams in the air", "beamStrength", "How strong##beams", "1 is about as much as there really would be for this much dust.", &L::BeamStrength, 0.0f, 5.0f, "%.2f", true, &L::Beams },
+		{ "Beams in the air", "beamDust", "Dust", "How much of the light clear air throws back in each metre. Fog comes on top.", &L::BeamDust, 0.0f, 0.3f, "%.4f", true, &L::Beams },
+		{ "Beams in the air", "beamForward", "Brighter towards lamps", "Dust sends most light on almost straight. 0 is the same from everywhere.", &L::BeamForward, 0.0f, 0.9f, "%.2f", false, &L::Beams },
+		{ "Beams in the air", "beamUneven", "Uneven", "How much thicker and thinner the air is from place to place. It drifts slowly.", &L::BeamUneven, 0.0f, 1.0f, "%.2f", false, &L::Beams },
+		{ "Beams in the air", "beamSun", "Sun in the air", "How much of the sun's light takes part", &L::BeamSun, 0.0f, 5.0f, "%.2f", true, &L::Beams },
+		{ "Beams in the air", "beamReach", "As far as##beams", "Farther away than this, you see no light in the air.", &L::BeamReach, 5.0f, 500.0f, "%.0f m", true, &L::Beams },
+		{ "Beams in the air", "beamSteps", "How exact##beams", "How often each pixel looks at each lamp on its way. More makes fine beams clearer and takes longer.", &L::BeamSteps, 2.0f, 32.0f, "%.0f", true, &L::Beams },
 
 		{ "Eye", "exposure", "Exposure", "How much light the eye takes in. 2 makes everything twice as bright.", &L::Exposure, 0.05f, 16.0f, "%.2f", true },
 		{ "Eye", "glow", "Glow", "Some of all light spreads on its way through the eye. So lamps glow.", &L::Glow },
@@ -133,7 +152,7 @@ namespace {
 	double Round(float value)
 	{
 		char text[32];
-		std::snprintf(text, sizeof(text), "%.5g", value);
+		std::snprintf(text, sizeof(text), "%.6g", value);
 		return std::strtod(text, nullptr);
 	}
 	json Write(bool value) { return value; }
@@ -169,6 +188,7 @@ namespace {
 		use("edge", a.Edge, b.Edge);
 		use("shadows", a.Shadows, b.Shadows);
 		use("start", a.Start, b.Start);
+		use("inAir", a.InAir, b.InAir);
 		use("flicker", a.Flicker, b.Flicker);
 		use("bulb", a.Bulb, b.Bulb);
 	}

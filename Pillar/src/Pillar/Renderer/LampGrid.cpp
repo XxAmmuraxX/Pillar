@@ -136,7 +136,7 @@ namespace Pillar {
         const glm::mat4 rows = glm::transpose(viewProjection);
         for (uint32_t i = 0; i < m_Count; ++i)
         {
-            const Item& item = m_Items[i];
+            Item& item = m_Items[i];
             m_Constants.Lamps[i] = Pack(*item.Lamp);
 
             std::pair<uint32_t, uint32_t> columns{ 0, Columns }, lines{ 0, Rows };
@@ -149,6 +149,8 @@ namespace Pillar {
                 firstSlice = getSlice(item.Near, -0.01f);
                 lastSlice = getSlice(item.Near + item.Sphere.w * 2.0f, 0.01f);
             }
+            item.InAir = item.Lamp->InAir;
+            item.Tiles = { columns.first, lines.first, columns.second, lines.second };
             const uint32_t word = i / 32, bit = 1u << (i % 32);
             for (uint32_t y = lines.first; y < lines.second; ++y)
                 for (uint32_t x = columns.first; x < columns.second; ++x)

@@ -16,7 +16,7 @@
 ## Features
 
 - **Rendering System** - OpenGL and optional Vulkan 1.3 backends with batched sprites, lighting and post-processing
-- **3D** - Meshes, materials, cameras and sprites in one scene. A sun and lamps with soft shadows and smooth edges, lamps that glow, light that bounces off walls, dark corners, eyes that get used to the dark, with culling, instancing and detail levels
+- **3D** - Meshes, materials, cameras and sprites in one scene. A sun and lamps with soft shadows and smooth edges, lamps that glow, light that bounces off walls, dark corners, mirrors, wet streets, beams of light in dusty air, eyes that get used to the dark, with culling, instancing and detail levels
 - **Editor** - 2D and 3D scenes, undo, prefabs, and import of glTF models from Blender and other programs
 - **Audio System** - OpenAL-Soft backend with 2D/3D spatial audio, WAV loading, and volume/pitch controls
 - **Entity Component System** - EnTT-based ECS with scene management and component architecture

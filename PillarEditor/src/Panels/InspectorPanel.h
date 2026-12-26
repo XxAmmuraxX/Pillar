@@ -33,6 +33,7 @@ namespace PillarEditor {
         void DrawLampComponent(Pillar::Entity entity);
         void DrawSkyComponent(Pillar::Entity entity);
         void DrawFogComponent(Pillar::Entity entity);
+        void DrawWetnessComponent(Pillar::Entity entity);
         void DrawAnimationComponent(Pillar::Entity entity);
         void DrawLight2DComponent(Pillar::Entity entity);
         void DrawShadowCaster2DComponent(Pillar::Entity entity);

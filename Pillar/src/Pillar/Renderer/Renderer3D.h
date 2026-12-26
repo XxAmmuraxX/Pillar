@@ -2,7 +2,9 @@
 
 #include "Pillar/Core.h"
 #include "Pillar/Renderer/CornerShade.h"
+#include "Pillar/Renderer/LightBeams.h"
 #include "Pillar/Renderer/LightXray.h"
+#include "Pillar/Renderer/Reflections.h"
 #include "Pillar/Renderer/RenderFormat.h"
 #include "Pillar/Renderer/SceneFinish.h"
 
@@ -30,6 +32,8 @@ namespace Pillar {
         float Exposure = 1.0f;
         SceneFinish Finish;
         CornerShade Corners; // Darkens corners and creases
+        Reflections Mirrors; // Lets smooth surfaces show what is around them, if the graphics card can send rays
+        LightBeams Beams;    // Lets one see light on its way through dust and fog
         // Gets used to how bright the picture is, and comes on top of the exposure. Must live until EndScene.
         Eye* Adapts = nullptr;
         // Lets light bounce off walls, if the graphics card can send rays. Must live until EndScene.
@@ -80,6 +84,8 @@ namespace Pillar {
         // Things closer to the lamp than this cast none, such as its glass. With six pictures, things between half of
         // this and this can cast one. So give it some more than what is around the lamp needs.
         float ShadowStart = 0.1f;
+        // How much of its light one sees on its way through the air (LightBeams). 1 is as for all others.
+        float InAir = 1.0f;
     };
 
     // How a lamp that shines all around finds out what is in the way of its light
@@ -121,13 +127,21 @@ namespace Pillar {
         float SunFocus = 8.0f;   // How close to the sun one has to look for that. More is closer.
     };
 
+    // How it looks after rain. Water makes porous things darker and everything smoother, and stands in puddles on flat ground.
+    struct SceneWetness
+    {
+        float Amount = 1.0f;      // 0 is dry, and 1 is soaked. MaterialData::GetsWet keeps things dry that are indoors.
+        float Puddles = 0.45f;    // How much of the ground is under water, from 0 to 1. Smooth places of a texture fill first.
+        float PuddleSize = 3.0f;  // From one to the next, in metres
+    };
+
     // Draws meshes. They are collected first, then sorted and drawn in as few draw calls as
     // possible into an image of their own, because light can be brighter than a window can show and
     // an OpenGL window has too little depth precision. Composite then puts that image, with its
     // depth, into the pass that the rest of the scene is drawn in.
     //
     //   Renderer3D::BeginScene(view, light);
-    //   Renderer3D::AddLamp(lamp);                         // And SetSky, and SetFog
+    //   Renderer3D::AddLamp(lamp);                         // And SetSky, SetFog, and SetWetness
     //   Renderer3D::DrawMesh(mesh, 0, material, transform);
     //   Renderer3D::EndScene(commands, { width, height }); // Between render passes.
     //   commands.BeginRenderPass(pass);
@@ -152,8 +166,8 @@ namespace Pillar {
             bool DetailLevels = true; // Use simpler versions of meshes that are small on screen.
             float DetailError = 1.0f; // How many pixels a simpler version may be off.
             // Draw only how far away everything is first. Then no light is worked out for what something else hides. It pays off
-            // where that takes long, and costs a little where there are many small triangles. SceneView::Corners needs it, and
-            // switches it on by itself.
+            // where that takes long, and costs a little where there are many small triangles. SceneView::Corners and
+            // Beams need it, and switch it on by themselves.
             bool DepthFirst = false;
             // Half the bytes per pixel when nothing is see-through. Smooth gradients, mostly blue
             // ones, can show faint steps.
@@ -192,6 +206,8 @@ namespace Pillar {
             uint32_t LampMapsDrawn = 0;   // and how many of them were drawn for this picture.
             uint32_t ShadowDrawCalls = 0; // For all shadow maps. Not part of DrawCalls.
             uint32_t DepthDrawCalls = 0;  // For Options::DepthFirst. Not part of DrawCalls either.
+            uint32_t MirrorDrawCalls = 0; // For finding smooth surfaces (see Reflections). Not part of them either.
+            uint32_t Beams = 0;           // For how many lamps LightBeams had to look through the air, with the sun
             uint32_t RayThings = 0;       // How many parts of objects rays can hit,
             uint32_t RayTriangles = 0;    // and how many triangles had to be sorted for that (see RayScene).
             uint32_t BounceRays = 0;      // How many rays the measuring points of BounceLight have sent
@@ -203,9 +219,10 @@ namespace Pillar {
         // Each pixel only pays for the lamps near it. Add lamps that cast shadows before the meshes, or
         // things the camera can't see will be missing from the shadows.
         static void AddLamp(const SceneLamp& lamp);
-        // Without these there is no sky, and the air is clear. They only count for this scene.
+        // Without these there is no sky, the air is clear, and everything is dry. They only count for this scene.
         static void SetSky(const SceneSky& sky);
         static void SetFog(const SceneFog& fog);
+        static void SetWetness(const SceneWetness& wetness);
         // The mesh and the material must live until EndScene. The object number is what
         // DrawObjectNumbers writes.
         static void DrawMesh(const Mesh& mesh, uint32_t subMesh, Material& material, const Transform& transform,

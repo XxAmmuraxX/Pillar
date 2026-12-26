@@ -11,6 +11,7 @@
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
 #include "Pillar/ECS/Components/Rendering/FogComponent.h"
+#include "Pillar/ECS/Components/Rendering/WetnessComponent.h"
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/SkyComponent.h"
@@ -120,6 +121,36 @@ namespace PillarEditor {
                 Label("Lamps too", "How much of the light that comes straight from lamps and the sun gets darkened, too. 0 is right, and more looks good where lamps have no shadows.");
                 ImGui::SliderFloat("##CornerLamps", &camera.Corners.Lamps, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             }
+            Label("Mirrors", "Lets mirrors, polished floors, wet streets and glass show what is around them. 1 is as much as there really would be, and 0 is off. It needs Vulkan and a graphics card that can send rays.");
+            ImGui::SliderFloat("##Mirrors", &camera.Mirrors.Strength, 0.0f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            if (camera.Mirrors.IsOn())
+            {
+                Label("Up to this rough", "Rougher surfaces than this don't take part. More takes longer.");
+                ImGui::SliderFloat("##MirrorRoughest", &camera.Mirrors.Roughest, 0.05f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                Label("Reach", "What is farther away than this isn't in any mirror.");
+                ImGui::SliderFloat("##MirrorReach", &camera.Mirrors.Reach, 5.0f, 1000.0f, "%.0f m", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+                Label("Blur", "How much rough surfaces blur what they show. 1 is right, and 0 makes everything a perfect mirror.");
+                ImGui::SliderFloat("##MirrorSpread", &camera.Mirrors.Spread, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            }
+            Label("Beams", "Dust and fog throw back some of the light on its way, so one sees the beams of lamps and of the sun. 1 is about as much as there really would be, and 0 is off. Lamps need shadows for beams with shapes.");
+            ImGui::SliderFloat("##Beams", &camera.Beams.Strength, 0.0f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            if (camera.Beams.IsOn())
+            {
+                Label("Dust", "How much of the light clear air throws back in each metre. That of fog comes on top.");
+                ImGui::SliderFloat("##BeamDust", &camera.Beams.Dust, 0.0f, 0.3f, "%.4f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+                Label("Towards lamps", "How much brighter it is when one looks towards the lamp. 0 is the same from everywhere.");
+                ImGui::SliderFloat("##BeamForward", &camera.Beams.Forward, 0.0f, 0.9f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                Label("Uneven", "How much thicker and thinner the air is from place to place");
+                ImGui::SliderFloat("##BeamUneven", &camera.Beams.Uneven, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                Label("Reach", "How far one sees light in the air");
+                ImGui::SliderFloat("##BeamReach", &camera.Beams.Reach, 5.0f, 500.0f, "%.0f m", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+                Label("Sun", "How much of the sun's light takes part");
+                ImGui::SliderFloat("##BeamSun", &camera.Beams.Sun, 0.0f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                Label("Steps", "How often each pixel looks at each lamp on its way. More makes fine beams clearer and takes longer.");
+                int steps = static_cast<int>(camera.Beams.Steps);
+                if (ImGui::SliderInt("##BeamSteps", &steps, 2, 32, "%d", ImGuiSliderFlags_AlwaysClamp))
+                    camera.Beams.Steps = static_cast<uint32_t>(steps);
+            }
             Label("Fixed aspect", "Maintain aspect ratio for pixel-perfect rendering");
             ImGui::Checkbox("##FixedAspect", &camera.FixedAspectRatio);
             ImGui::TreePop();
@@ -224,6 +255,28 @@ namespace PillarEditor {
         ImGui::PopID();
     }
 
+    void InspectorPanel::DrawWetnessComponent(Pillar::Entity entity)
+    {
+        ImGui::PushID("WetnessComponent");
+        const bool open = DrawComponentHeader<Pillar::WetnessComponent>("Wet ground (3D)", entity);
+        if (!open && !entity.HasComponent<Pillar::WetnessComponent>())
+            return; // Component was removed
+
+        if (open)
+        {
+            auto& rain = entity.GetComponent<Pillar::WetnessComponent>();
+            ImGui::TextDisabled("It is everywhere. Materials can stay dry: see \"Gets wet\" there.");
+            Label("How wet", "0 is dry, and 1 is soaked.");
+            ImGui::SliderFloat("##Amount", &rain.Amount, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            Label("Puddles", "How much of the ground is under water. Smooth places of a texture fill first.");
+            ImGui::SliderFloat("##Puddles", &rain.Puddles, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            Label("Puddle size", "From one to the next");
+            ImGui::SliderFloat("##PuddleSize", &rain.PuddleSize, 0.2f, 20.0f, "%.1f m", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+
     void InspectorPanel::DrawLampComponent(Pillar::Entity entity)
     {
         ImGui::PushID("LampComponent");
@@ -265,6 +318,8 @@ namespace PillarEditor {
                 Label("Start", "Things closer to the lamp than this cast none, such as its glass or the hand that holds it.");
                 ImGui::DragFloat("##ShadowStart", &lamp.ShadowStart, 0.01f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             }
+            Label("In the air", "How much of its light one sees on its way through dust and fog, if the camera has beams. 1 is as for all others.");
+            ImGui::SliderFloat("##InAir", &lamp.InAir, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
             ImGui::TreePop();
         }
         ImGui::PopID();
@@ -569,6 +624,8 @@ namespace PillarEditor {
             texture("Glow picture", "##EmissiveTexture", data.EmissiveTexture, "Multiplies the glow");
             Label("Glow gives light", "Where light bounces, what glows also lights what is around it.\nSwitch that off if there is a lamp in the same place.");
             done(ImGui::Checkbox("##GivesLight", &data.GivesLight));
+            Label("Gets wet", "How much rain gets to it, if there is any. 0 keeps it dry, such as what is indoors.");
+            done(ImGui::SliderFloat("##GetsWet", &data.GetsWet, 0.0f, 1.0f, "%.2f"));
             Label("Repeat", "How often the pictures repeat across the surface");
             done(ImGui::DragFloat2("##TexCoordScale", &data.TexCoordScale.x, 0.02f, 0.0f, 0.0f, "%.2f"));
             Label("Shift");

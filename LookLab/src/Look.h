@@ -20,6 +20,7 @@ struct LampLook
 	float Edge = 0.5f;     // How soft that edge is, from 0 to 1
 	bool Shadows = true;   // As far as the look has any (see Look::BeamShadows)
 	float Start = 0.1f;    // What is closer to it casts none, such as its own glass. In metres
+	float InAir = 1.0f;    // How much of its light one sees on its way (see Look::Beams)
 	float Flicker = 0.0f;  // 0 is steady, 1 is a lamp that is about to die.
 	float Bulb = 1.0f;     // How bright its glowing part looks, compared to how the model has it. It lights nothing.
 
@@ -53,6 +54,14 @@ struct Look
 	float BounceStrength = 1.0f, BounceFlat = 0.0f, BounceSpacing = 0.7f, BounceRays = 64.0f;
 	bool Corners = false;      // Little light gets into them (Pillar::CornerShade)
 	float CornerShade = 1.0f, CornerRadius = 0.6f, CornerThickness = 0.25f, CornerLamps = 0.0f;
+	bool Mirrors = false;      // Smooth surfaces show what is around them (Pillar::Reflections)
+	float MirrorStrength = 1.0f, MirrorRoughest = 0.45f, MirrorSpread = 1.0f, MirrorReach = 150.0f;
+
+	bool Wet = false;          // After rain (Pillar::WetnessComponent)
+	float WetAmount = 1.0f, WetPuddles = 0.45f, WetSize = 3.0f;
+
+	bool Beams = false;        // Light on its way through dust and fog (Pillar::LightBeams)
+	float BeamStrength = 1.0f, BeamDust = 0.015f, BeamForward = 0.5f, BeamUneven = 0.3f, BeamReach = 80.0f, BeamSun = 1.0f, BeamSteps = 8.0f;
 
 	// Shadows
 	bool SunShadows = true;

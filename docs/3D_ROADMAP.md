@@ -626,8 +626,15 @@ before mirrors, because all five places need it.
   - [x] Dark corners (`CornerShade`): each pixel looks along three cuts through the picture and notes in 32 bits which directions are blocked. Light gets past behind thin things.
   - [x] Only light from all around gets darker, never that of a lamp or the sun. They have shadows.
   - [x] A camera of a scene keeps the settings, and the editor shows them.
-- [ ] Reflections. Mirrors are black, and polished wood and wet asphalt mirror a flat grey.
-- [ ] Beams of light in dusty or foggy air.
+- [x] Mirrors, polished floors and wet streets (`Reflections`). 0.6 to 6.6 ms, only with Vulkan.
+  - [x] Every pixel of a smooth surface sends rays to where it mirrors, four for a perfect mirror and one for everything else. What they hit gets the light of all lamps, with shadows.
+  - [x] Rough surfaces blur what the rays found, the more the farther away it is. Glass and water take part. A mirror in a mirror only shows a plain colour.
+  - [x] Wet ground (`SceneWetness`, and `WetnessComponent` in a scene): darker, smoother, with puddles where it is flat. Works with OpenGL, too, but nothing is mirrored there.
+  - [ ] Mirrors for OpenGL, by drawing the scene a second time from behind the mirror. With Vulkan that would look no better than rays do.
+- [x] Beams of light in dusty or foggy air (`LightBeams`). 0.8 to 2.7 ms, with OpenGL and Vulkan.
+  - [x] Each pixel looks along its way for the part that a lamp lights, and asks the shadows of that lamp. Sixteen neighbours share what they find, so nothing flickers and nothing lags behind.
+  - [x] Works for lamps, spots and the sun, in front of things, sky, glass and nothing at all.
+  - [ ] Mirrors and puddles don't show the light in the air yet.
 
 | Milliseconds of the graphics card, 1920 x 1080, RTX 4050, Vulkan, Release | None | Six flat | Two bent | Rays |
 |---|---|---|---|---|
@@ -670,6 +677,21 @@ Dark corners, measured in the same way, with everything above switched on:
 | Wide plain | 5.6 | 5.1 | 5.9 |
 
 With OpenGL, the mansion hall went from 15.2 to 12.8 ms, without light that bounces.
+
+Mirrors and beams, measured in the same way, with everything above switched on:
+
+| Milliseconds of the graphics card, 1920 x 1080, RTX 4050, Vulkan, Release | Without | With mirrors | With beams, too |
+|---|---|---|---|
+| Hallway, entrance | 9.3 | 12.3 | 13.7 |
+| Mansion hall, 23 lamps with shadows | 14.8 | 18.5 | 20.9 |
+| Test chamber, 29 lamps with shadows | 12.6 | 19.2 | 21.9 |
+| Foggy street, dry | 6.6 | 10.0 | 10.8 |
+| The same after rain | 6.6 | 11.2 | 12.0 |
+| The same at night, wet | 8.6 | 13.5 | 14.9 |
+| Wide plain | 7.4 | 8.0 | 8.9 |
+
+The test chamber has clean air, so beams are switched off there at first. With OpenGL, beams take 2.5 ms in the mansion hall. When lamps
+send rays for their shadows (`BulbShadows::Rays`), beams do so as well and take 5.6 instead of 1.4 ms in the hallway, and look the same.
 
 ## Later: better 2D
 

@@ -45,7 +45,7 @@ namespace {
 	{
 		if (!from.is_object())
 			return;
-		xray.Shows = static_cast<LightXray::Light>(std::clamp(from.value("shows", static_cast<int>(xray.Shows)), 0, 3));
+		xray.Shows = static_cast<LightXray::Light>(std::clamp(from.value("shows", static_cast<int>(xray.Shows)), 0, static_cast<int>(LightXray::Light::Air)));
 		xray.WhiteWalls = from.value("whiteWalls", xray.WhiteWalls);
 		xray.Lamps = from.value("lamps", xray.Lamps);
 		xray.Rays = from.value("rays", xray.Rays);
@@ -385,6 +385,10 @@ void Lab::Render(const Look& look, Watcher& watcher, const SceneView& view, cons
 	eye.Finish.HideSteps = look.HideSteps;
 	if (look.Corners)
 		eye.Corners = { look.CornerShade, look.CornerRadius, look.CornerThickness, look.CornerLamps };
+	if (look.Mirrors)
+		eye.Mirrors = { look.MirrorStrength, look.MirrorRoughest, look.MirrorReach, look.MirrorSpread };
+	if (look.Beams)
+		eye.Beams = { look.BeamStrength, look.BeamDust, look.BeamForward, look.BeamUneven, look.BeamReach, look.BeamSun, static_cast<uint32_t>(look.BeamSteps + 0.5f), m_Place->GetTime() };
 	if (look.Adapts)
 	{
 		if (!watcher.Sees)

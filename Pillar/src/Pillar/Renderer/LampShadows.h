@@ -78,6 +78,8 @@ namespace Pillar {
         // The number of the lamp that is the first, second... The first one is the most important.
         uint32_t GetLamp(uint32_t index) const { return m_Items[index].Number; }
         Kind GetKind(uint32_t index) const { return m_Items[index].Is; }
+        // One bit for each of its maps that is there, because the camera may see some of its light. After Arrange
+        uint32_t GetSeenMaps(uint32_t index) const { return m_Items[index].Count ? m_Items[index].Seen : 0; }
         // If there are too many lamps, the shadows of the last ones fade before others take their place, so
         // that none disappears all at once.
         float GetStrength(uint32_t index) const;

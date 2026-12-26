@@ -30,8 +30,8 @@ namespace Pillar {
         static bool IsSupported();
         static std::shared_ptr<RayScene> Create();
 
-        // How many textures with holes the shaders know at a time. With more, the rest counts as solid.
-        static constexpr uint32_t MaxHoleTextures = 16;
+        // How many textures the shaders know at a time. With more, the rest counts as solid, or has its average colour.
+        static constexpr uint32_t MaxTextures = 128;
 
         // One part of one object. Rays hit both of its sides.
         struct Thing
@@ -50,6 +50,8 @@ namespace Pillar {
             uint32_t Texture = 0; // Which of the textures that the shader knows
             glm::vec4 TexCoord{ 1.0f, 1.0f, 0.0f, 0.0f }; // Scale and offset for the numbers in the vertex buffer
             float Alpha = 1.0f, Cutoff = 0.0f;
+            bool BlocksLight = true; // Otherwise only mirrors show it.
+            bool IsGlass = false;    // Then only they do, too, and Alpha says how much it hides.
 
             // For shaders that want to know what it is that they have hit (Part in the shaders). Without that, only its holes
             // are known.
@@ -58,6 +60,10 @@ namespace Pillar {
             // How much of the light it gives back, and how much it gives off by itself. The last number says which of the
             // average colours of textures to multiply it with.
             glm::vec4 Color{ 1.0f, 1.0f, 1.0f, 0.0f }, Glow{ 0.0f };
+            bool GivesLight = true; // Otherwise a lamp stands for its glow, and only mirrors show that.
+            // For mirrors: which of the textures that the shader knows have the colours themselves
+            uint32_t ColorTexture = MaxTextures, GlowTexture = MaxTextures;
+            float GetsWet = 0.0f;
         };
         // Takes the place of whatever was in it. The parts of one object that bends must follow each other. Bones are
         // the matrices of all of them, as Mesh::GetBoneUnpackRows makes them.

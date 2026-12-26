@@ -51,6 +51,9 @@ namespace Pillar {
 
         uint32_t GetCount() const { return m_Count; }
         const Constants& GetConstants() const { return m_Constants; }
+        // Which part of the picture a lamp may reach: the first column and row, and those after the last ones
+        const glm::uvec4& GetTiles(uint32_t lamp) const { return m_Items[lamp].Tiles; }
+        float GetInAir(uint32_t lamp) const { return m_Items[lamp].InAir; }
         // How a distance along the view becomes a slice: x * log2(distance) + y * distance + z.
         const glm::vec3& GetSliceFormula() const { return m_SliceFormula; }
 
@@ -60,6 +63,8 @@ namespace Pillar {
             const SceneLamp* Lamp;
             glm::vec4 Sphere; // Around everything it reaches
             float Near;       // Distance of the sphere's nearest point along the view
+            glm::uvec4 Tiles{ 0 };
+            float InAir = 1.0f;
         };
         std::vector<Item> m_Items;
         Constants m_Constants{};

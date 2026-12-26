@@ -10,6 +10,7 @@
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
 #include "Pillar/ECS/Components/Rendering/SkyComponent.h"
+#include "Pillar/ECS/Components/Rendering/WetnessComponent.h"
 #include "Pillar/ECS/Physics/SolidShapes.h"
 #include "Pillar/ECS/PrefabSerializer.h"
 #include "Pillar/Logger.h"
@@ -109,6 +110,7 @@ LampLook Place::GuessLook(const std::string& group)
 		look.Size = 0.3f;
 		look.Angle = 24.0f;
 		look.Edge = 0.7f;
+		look.InAir = 0.25f; // It is right next to the eye.
 		look.On = false;
 	}
 	else if (group == "beam")
@@ -399,6 +401,15 @@ void Place::Apply(const Look& look, Stage& stage) const
 	}
 	else if (air.HasComponent<FogComponent>())
 		air.RemoveComponent<FogComponent>();
+	if (air.HasComponent<WetnessComponent>())
+		air.RemoveComponent<WetnessComponent>();
+	if (look.Wet)
+	{
+		auto& rain = air.AddComponent<WetnessComponent>();
+		rain.Amount = look.WetAmount;
+		rain.Puddles = look.WetPuddles;
+		rain.PuddleSize = look.WetSize;
+	}
 
 	for (const Lamp& one : m_Lamps)
 	{
@@ -414,6 +425,7 @@ void Place::Apply(const Look& look, Stage& stage) const
 		lamp.OuterAngle = glm::radians(std::min(shine.Angle, 85.0f));
 		lamp.InnerAngle = lamp.OuterAngle * (1.0f - std::clamp(shine.Edge, 0.0f, 1.0f));
 		lamp.ShadowStart = shine.Start;
+		lamp.InAir = shine.InAir;
 		lamp.CastsShadows = shine.Shadows && (shine.Angle > 0.0f ? look.BeamShadows : look.BulbShadows);
 		if (one.Mark)
 		{

@@ -72,6 +72,9 @@ namespace Pillar {
         float TranslucencyDepth = 0.02f; // How far light gets, in metres. Giants need more than people.
         float Thinness = 0.0f; // Of the whole thing: 0 is thick, 1 a leaf. The texture can make places thinner.
 
+        // How much rain gets to it (SceneWetness). 0 keeps it dry, such as what is indoors. See-through materials ignore it.
+        float GetsWet = 1.0f;
+
         float AlphaCutoff = 0.5f; // Cutout pixels with less alpha than this are missing.
         // For SeeThrough: at 0, everything fades with alpha, like paint on a window. At 1 it is like
         // glass, water or a wet skin: highlights stay strong however clear it is, and where the

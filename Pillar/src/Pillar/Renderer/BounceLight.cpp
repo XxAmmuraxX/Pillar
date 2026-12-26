@@ -80,20 +80,24 @@ namespace Pillar {
     uint32_t BounceLight::GetLampsSize() { return sizeof(WorkLamps); }
     const DescriptorSetLayout& BounceLight::GetWorkLayout() { return WorkLayout; }
 
-    std::vector<SceneLamp> BounceLight::FindLamps(const BounceLight* bounces, const std::vector<SceneLamp>& all)
+    std::vector<SceneLamp> BounceLight::FindLamps(const BounceLight* bounces, const std::vector<SceneLamp>& all, std::vector<uint32_t>* numbers)
     {
         std::vector<SceneLamp> result;
         for (const SceneLamp& lamp : all)
             if (result.size() < LampGrid::MaxLamps && lamp.Intensity > 0.0f && (!lamp.HasPlace || (lamp.Range > 0.0f && (!bounces || bounces->Touches(lamp.Position, lamp.Range)))))
+            {
                 result.push_back(lamp);
+                if (numbers)
+                    numbers->push_back(static_cast<uint32_t>(&lamp - all.data()));
+            }
         return result;
     }
 
-    void BounceLight::Upload(const BounceLight* bounces, const std::vector<SceneLamp>& all, uint64_t parts, UniformBuffer& workBuffer, UniformBuffer& lampBuffer)
+    void BounceLight::Upload(const BounceLight* bounces, const std::vector<SceneLamp>& all, const std::vector<glm::vec2>& maps, uint64_t parts, UniformBuffer& workBuffer, UniformBuffer& lampBuffer)
     {
         WorkLamps lamps;
         for (size_t i = 0; i < all.size(); ++i)
-            lamps.Lamps[i] = { LampGrid::Pack(all[i]), glm::vec4(all[i].CastsShadows && all[i].HasPlace ? std::max(all[i].ShadowStart, 0.0f) : -1.0f, 0.0f, 0.0f, 0.0f) };
+            lamps.Lamps[i] = { LampGrid::Pack(all[i]), glm::vec4(all[i].CastsShadows && all[i].HasPlace ? std::max(all[i].ShadowStart, 0.0f) : -1.0f, i < maps.size() ? maps[i] : glm::vec2(-1.0f, 0.0f), 0.0f) };
         lampBuffer.SetData(&lamps, static_cast<uint32_t>(std::max<size_t>(all.size(), 1) * sizeof(WorkLamps::Lamp)));
         Work work;
         work.Parts = parts;

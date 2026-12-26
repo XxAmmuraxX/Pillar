@@ -13,7 +13,7 @@
 		{ "name": "From the ledge", "eye": [ -6.2, 3.65, -8.6 ], "target": [ 3.5, 2.6, 4.0 ], "fieldOfView": 70 }
 	],
 	"look": {
-		"glow": true, "hideSteps": true, "bounces": true, "corners": true, "cornerShade": 1.2, "cornerRadius": 1.0, "cornerThickness": 0.4, "adapts": true, "adaptNormal": 0.37, "adaptLimit": 1.0, "sun": false, "bulbShadows": true, "softShadows": true, "exposure": 1.15, "ambient": 0.22, "ambientColor": [ 0.92, 0.97, 1.0 ],
+		"beamDust": 0.006, "glow": true, "hideSteps": true, "bounces": true, "mirrors": true, "corners": true, "cornerShade": 1.2, "cornerRadius": 1.0, "cornerThickness": 0.4, "adapts": true, "adaptNormal": 0.37, "adaptLimit": 1.0, "sun": false, "bulbShadows": true, "softShadows": true, "exposure": 1.15, "ambient": 0.22, "ambientColor": [ 0.92, 0.97, 1.0 ],
 		"groups": {
 			"ceiling": { "color": [ 0.94, 0.97, 1.0 ], "strength": 26, "range": 26, "size": 0.8, "bulb": 6, "angle": 78, "edge": 0.6, "shadows": true },
 			"blue": { "color": [ 0.42, 0.80, 1.0 ], "strength": 0.30, "range": 5, "size": 0.55, "bulb": 6 },

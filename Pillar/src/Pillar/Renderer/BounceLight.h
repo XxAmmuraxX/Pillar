@@ -97,9 +97,10 @@ namespace Pillar {
         static const DescriptorSetLayout& GetWorkLayout();
         static uint32_t GetWorkSize();
         static uint32_t GetLampsSize();
-        static void Upload(const BounceLight* bounces, const std::vector<SceneLamp>& all, uint64_t parts, UniformBuffer& work, UniformBuffer& lamps);
-        // Those of all lamps that matter to anything here, as many as fit
-        static std::vector<SceneLamp> FindLamps(const BounceLight* bounces, const std::vector<SceneLamp>& all);
+        // For each lamp, maps has the number of its shadow maps, or below 0, and one bit for each of them that is there. It may be empty.
+        static void Upload(const BounceLight* bounces, const std::vector<SceneLamp>& all, const std::vector<glm::vec2>& maps, uint64_t parts, UniformBuffer& work, UniformBuffer& lamps);
+        // Those of all lamps that matter to anything here, as many as fit. Numbers gets which ones those are.
+        static std::vector<SceneLamp> FindLamps(const BounceLight* bounces, const std::vector<SceneLamp>& all, std::vector<uint32_t>* numbers = nullptr);
 
         // Moves the boxes to the camera. Call this first, once for each picture. False if there is nothing to work with.
         bool Begin(const glm::vec3& eye);

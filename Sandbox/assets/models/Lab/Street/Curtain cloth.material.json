@@ -39,6 +39,7 @@
   ],
   "translucencyDepth": 0.019999999552965164,
   "thinness": 0.0,
+  "getsWet": 0.0,
   "alphaCutoff": 0.5,
   "glassy": 0.0,
   "solidDepth": false,

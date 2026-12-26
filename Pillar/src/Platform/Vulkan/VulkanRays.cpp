@@ -310,6 +310,7 @@ namespace Pillar::VK {
 
         m_List.clear();
         m_PartList.clear();
+        const uint32_t normals = Mesh::GetAttributeLayout().GetElements()[0].Type == ShaderDataType::Packed10_10_10_2 ? 0 : Part::ByteNormals;
         for (size_t i = 0; i < things.size(); ++i)
         {
             if (!m_Addresses[i])
@@ -324,7 +325,7 @@ namespace Pillar::VK {
             const glm::mat3x4 rows = things[i].Bends ? glm::mat3x4(1.0f) : things[i].Rows;
             static_assert(sizeof(object.transform) == sizeof(rows));
             std::memcpy(&object.transform, &rows, sizeof(rows));
-            object.mask = 0xff;
+            object.mask = things[i].IsGlass ? 4 : things[i].BlocksLight ? 3 : 2; // The same marks as in the shaders (PIL_FIND_THING)
             object.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR |
                            (!hasHoles ? VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR : things[i].Bends ? 0 : VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR);
             object.accelerationStructureReference = m_Addresses[i];
@@ -337,8 +338,8 @@ namespace Pillar::VK {
                 const auto& indices = static_cast<const Indices&>(thing.MeshData->GetIndexBuffer());
                 m_PartList.push_back({ indices.Data.GetAddress(), static_cast<const Vertices&>(thing.MeshData->GetAttributes()).Data.GetAddress(), m_Positions[part],
                                        thing.MeshData->GetLevels()[thing.Level].SubMeshes[thing.SubMesh].FirstIndex, indices.IndexSize, thing.Texture,
-                                       (thing.Bends ? Part::Floats : 0u) | (thing.TwoSided ? Part::TwoSided : 0u), thing.Alpha, thing.Cutoff,
-                                       thing.TexCoord, thing.Color, thing.Glow });
+                                       (thing.Bends ? Part::Floats : 0u) | (thing.TwoSided ? Part::TwoSided : 0u) | normals | (thing.GivesLight ? 0u : Part::HasLamp),
+                                       thing.Alpha, thing.Cutoff, thing.TexCoord, thing.Color, thing.Glow, thing.ColorTexture, thing.GlowTexture, thing.GetsWet, 0.0f });
             }
         }
         if (const auto size = static_cast<uint32_t>(m_PartList.size() * sizeof(Part)))

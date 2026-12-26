@@ -94,11 +94,12 @@ namespace {
     {
         MaterialData data;
         data.Metallic = 0.5f;
-        ReadMaterialSettings(R"({ "translucency": 0.7, "roughness": 0.2, "glassy": "very", "comment": [1, { "a": 2 }] })", data);
+        ReadMaterialSettings(R"({ "translucency": 0.7, "roughness": 0.2, "glassy": "very", "getsWet": 0.25, "comment": [1, { "a": 2 }] })", data);
         EXPECT_EQ(data.Translucency, 0.7f);
         EXPECT_EQ(data.Roughness, 0.2f);
         EXPECT_EQ(data.Metallic, 0.5f);
         EXPECT_EQ(data.Glassy, 0.0f);
+        EXPECT_EQ(data.GetsWet, 0.25f);
         ReadMaterialSettings("not even { json", data);
         ReadMaterialSettings("[]", data);
         EXPECT_EQ(data.Translucency, 0.7f);

@@ -105,6 +105,9 @@ add_executable(PillarTests
     src/Renderer/SceneFinishTests.cpp
     src/Renderer/BounceLightTests.cpp
     src/Renderer/CornerShadeTests.cpp
+    src/Renderer/ReflectionTests.cpp
+    src/Renderer/WetGroundTests.cpp
+    src/Renderer/BeamTests.cpp
     src/Renderer/LampTests.cpp
     src/Renderer/SkinLightTests.cpp
     src/Renderer/PrintEffectTests.cpp

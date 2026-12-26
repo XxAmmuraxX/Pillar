@@ -25,6 +25,7 @@
 #include "Components/Rendering/CameraComponent.h"
 #include "Components/Rendering/DirectionalLightComponent.h"
 #include "Components/Rendering/FogComponent.h"
+#include "Components/Rendering/WetnessComponent.h"
 #include "Components/Rendering/LampComponent.h"
 #include "Components/Rendering/SkyComponent.h"
 #include "Components/Rendering/MeshRendererComponent.h"
@@ -1292,6 +1293,24 @@ namespace Pillar {
 			}
 		);
 
+		registry.Register<WetnessComponent>("wetness",
+			[](Entity e) -> json {
+				if (!e.HasComponent<WetnessComponent>()) return nullptr;
+				const auto& w = e.GetComponent<WetnessComponent>();
+				return json{ { "amount", w.Amount }, { "puddles", w.Puddles }, { "puddleSize", w.PuddleSize } };
+			},
+			[](Entity e, const json& j) {
+				auto& w = e.AddComponent<WetnessComponent>();
+				w.Amount = j.value("amount", w.Amount);
+				w.Puddles = j.value("puddles", w.Puddles);
+				w.PuddleSize = j.value("puddleSize", w.PuddleSize);
+			},
+			[](Entity src, Entity dst) {
+				if (src.HasComponent<WetnessComponent>())
+					dst.AddComponent<WetnessComponent>(src.GetComponent<WetnessComponent>());
+			}
+		);
+
 		registry.Register<LampComponent>("lamp",
 			[](Entity e) -> json {
 				if (!e.HasComponent<LampComponent>()) return nullptr;
@@ -1305,7 +1324,8 @@ namespace Pillar {
 					{ "innerAngle", l.InnerAngle },
 					{ "outerAngle", l.OuterAngle },
 					{ "castsShadows", l.CastsShadows },
-					{ "shadowStart", l.ShadowStart }
+					{ "shadowStart", l.ShadowStart },
+					{ "inAir", l.InAir }
 				};
 			},
 			[](Entity e, const json& j) {
@@ -1319,6 +1339,7 @@ namespace Pillar {
 				l.OuterAngle = j.value("outerAngle", l.OuterAngle);
 				l.CastsShadows = j.value("castsShadows", l.CastsShadows);
 				l.ShadowStart = j.value("shadowStart", l.ShadowStart);
+				l.InAir = j.value("inAir", l.InAir);
 			},
 			[](Entity src, Entity dst) {
 				if (src.HasComponent<LampComponent>())
@@ -1353,6 +1374,19 @@ namespace Pillar {
 						{ "radius", c.Corners.Radius },
 						{ "thickness", c.Corners.Thickness },
 						{ "lamps", c.Corners.Lamps } } },
+					{ "mirrors", {
+						{ "strength", c.Mirrors.Strength },
+						{ "roughest", c.Mirrors.Roughest },
+						{ "reach", c.Mirrors.Reach },
+						{ "spread", c.Mirrors.Spread } } },
+					{ "beams", {
+						{ "strength", c.Beams.Strength },
+						{ "dust", c.Beams.Dust },
+						{ "forward", c.Beams.Forward },
+						{ "uneven", c.Beams.Uneven },
+						{ "reach", c.Beams.Reach },
+						{ "sun", c.Beams.Sun },
+						{ "steps", c.Beams.Steps } } },
 					{ "orthographicSize", c.OrthographicSize },
 					{ "orthographicNear", c.NearClip },
 					{ "orthographicFar", c.FarClip },
@@ -1383,6 +1417,23 @@ namespace Pillar {
 					c.Corners.Radius = corners->value("radius", c.Corners.Radius);
 					c.Corners.Thickness = corners->value("thickness", c.Corners.Thickness);
 					c.Corners.Lamps = corners->value("lamps", c.Corners.Lamps);
+				}
+				if (const auto mirrors = j.find("mirrors"); mirrors != j.end() && mirrors->is_object())
+				{
+					c.Mirrors.Strength = mirrors->value("strength", c.Mirrors.Strength);
+					c.Mirrors.Roughest = mirrors->value("roughest", c.Mirrors.Roughest);
+					c.Mirrors.Reach = mirrors->value("reach", c.Mirrors.Reach);
+					c.Mirrors.Spread = mirrors->value("spread", c.Mirrors.Spread);
+				}
+				if (const auto beams = j.find("beams"); beams != j.end() && beams->is_object())
+				{
+					c.Beams.Strength = beams->value("strength", c.Beams.Strength);
+					c.Beams.Dust = beams->value("dust", c.Beams.Dust);
+					c.Beams.Forward = beams->value("forward", c.Beams.Forward);
+					c.Beams.Uneven = beams->value("uneven", c.Beams.Uneven);
+					c.Beams.Reach = beams->value("reach", c.Beams.Reach);
+					c.Beams.Sun = beams->value("sun", c.Beams.Sun);
+					c.Beams.Steps = beams->value("steps", c.Beams.Steps);
 				}
 				if (j.contains("orthographicSize"))
 					c.OrthographicSize = j["orthographicSize"].get<float>();

@@ -595,7 +595,7 @@ PIL_UNIFORM_BUFFER(0, 0) Scene
     vec4 u_Camera;       // Position and 1, or for a camera without perspective the way to it and 0.
     vec4 u_ToLight;
     vec4 u_LightColor;   // w: how much of all light the camera takes in (SceneView::Exposure).
-    vec4 u_AmbientColor; // w: which light one sees (LightXray::Light), and 4 more if everything is white.
+    vec4 u_AmbientColor; // w: which light one sees (LightXray::Light), and 8 more if everything is white.
     vec4 u_Fog;          // The light it gives back, and how much of it there is per metre (0 without fog).
     vec4 u_FogShape;     // The height where it is that thick, how fast it gets thinner above that, where
                          // it starts, and the most it hides.
@@ -603,7 +603,10 @@ PIL_UNIFORM_BUFFER(0, 0) Scene
     vec4 u_Forward;      // Its dot product with (position, 1) is the distance along the view.
     vec4 u_LampGrid;     // Tiles per pixel, whether there are any lamps, and samples per pixel.
     vec4 u_LampDepth;    // Distance to slice: x * log2(distance) + y * distance + z
-    vec4 u_Corners;      // How dark corners are (0 for not at all), and for how much of the light of lamps that counts, too
+    vec4 u_Corners;      // How dark corners are (0 for not at all), and for how much of the light of lamps that counts, too. Then
+                         // how much there is to see in mirrors (0 for nothing), and how rough a surface may be for that
+    vec4 u_Wet;          // How wet everything is, which part of the ground is under water, and how large puddles are. Then
+                         // whether there is any light in the air (LightBeams)
     vec4 u_ShadowRows[3];   // This and the next three are SunShadows::Constants.
     vec4 u_ShadowPlaces[4];
     vec4 u_ShadowTiles[4];
@@ -646,6 +649,31 @@ float FogShare(vec3 from, vec3 ray, float distance)
 vec3 FogLight(vec3 ray)
 {
     return u_Fog.rgb + u_FogGlow.rgb * pow(max(dot(ray, u_ToLight.xyz), 0.0), u_FogGlow.w);
+}
+)"
+
+    // The light that dust and fog throw back on its way to the camera (see LightBeams). Needs PIL_SCENE_BLOCK.
+#define PIL_AIR_LIGHT R"(
+PIL_TEXTURE(0, 16) sampler2D u_AirLight;     // Half as large as the picture: that light, and how far away it comes from on average
+PIL_TEXTURE(0, 17) sampler2D u_AirDistances; // The same size: how far away the first solid thing is
+
+// All of it up to the first solid thing. That is so far away along the view.
+vec4 ReadAirLight(float ahead)
+{
+    vec2 place = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(place), part = place - corner;
+    ivec2 last = textureSize(u_AirLight, 0) - 1;
+    vec4 sum = vec4(0.0);
+    float all = 0.0;
+    for (int i = 0; i < 4; ++i)
+    {
+        ivec2 way = ivec2(i & 1, i >> 1), pixel = clamp(ivec2(corner) + way, ivec2(0), last);
+        // At the edge of something, only those count that end at the same thing.
+        float off = abs(texelFetch(u_AirDistances, pixel, 0).r - ahead) / (0.1 * abs(ahead) + 0.05);
+        float counts = (way.x == 1 ? part.x : 1.0 - part.x) * (way.y == 1 ? part.y : 1.0 - part.y) * (max(1.0 - off, 0.0) + 1e-3);
+        sum += texelFetch(u_AirLight, pixel, 0) * counts;
+        all += counts;
+    }
+    return sum / max(all, 1e-6);
 }
 )"
 
@@ -757,15 +785,19 @@ layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer Wor
 struct Part
 {
     Words Indices, Corners, Positions;
-    uint FirstIndex, IndexSize, Texture, Flags; // 1: the corners are three plain numbers each. 2: the back looks like the front.
+    // Flags: 1: the corners are three plain numbers each. 2: the back looks like the front. 4: normals are three bytes each.
+    // 8: a lamp stands for its glow.
+    uint FirstIndex, IndexSize, Texture, Flags;
     float Alpha, Cutoff;
     vec4 TexCoord;
     vec4 Color, Glow; // Of light. w: which of the average colours of textures belongs to it
+    uint ColorTexture, GlowTexture; // For mirrors: which of the textures. 128 if it isn't there
+    float GetsWet, Unused;
 };
 layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Parts { Part Data[]; };
 )"
 
-    // Needs u_Parts, u_Things and u_HoleTextures.
+    // Needs u_Parts, u_Things and u_RayTextures.
 #define PIL_FIND_THING R"(
 uint GetIndex(Part part, int triangle, int corner)
 {
@@ -782,7 +814,7 @@ bool IsSolid(int number, int triangle, vec2 place)
 {
     Part part = u_Parts.Data[number];
     vec2 spot = GetCorner(part, triangle, 0) * (1.0 - place.x - place.y) + GetCorner(part, triangle, 1) * place.x + GetCorner(part, triangle, 2) * place.y;
-    return textureLod(u_HoleTextures[PIL_NONUNIFORM(part.Texture)], spot * part.TexCoord.xy + part.TexCoord.zw, 0.0).a * part.Alpha >= part.Cutoff;
+    return textureLod(u_RayTextures[PIL_NONUNIFORM(part.Texture)], spot * part.TexCoord.xy + part.TexCoord.zw, 0.0).a * part.Alpha >= part.Cutoff;
 }
 
 // Goes on until the ray has hit the first thing, or any if its flags say so.
@@ -791,14 +823,31 @@ bool IsSolid(int number, int triangle, vec2 place)
                     rayQueryGetIntersectionPrimitiveIndexEXT(ray, false), rayQueryGetIntersectionBarycentricsEXT(ray, false))) \
             rayQueryConfirmIntersectionEXT(ray)
 
+// Things have marks: 1 is for those that are in the way of light, 2 for all solid ones that a mirror shows, and 4 for glass.
 // How far along this way the first thing is, or far if there is none. The direction has the length 1. With isAny, it may
 // be some other thing than the first.
 float FindThing(vec3 from, float near, vec3 direction, float far, bool isAny)
 {
     rayQueryEXT ray;
-    rayQueryInitializeEXT(ray, u_Things, isAny ? gl_RayFlagsTerminateOnFirstHitEXT : gl_RayFlagsNoneEXT, 0xff, from, near, direction, max(far, near));
+    rayQueryInitializeEXT(ray, u_Things, isAny ? gl_RayFlagsTerminateOnFirstHitEXT : gl_RayFlagsNoneEXT, 1, from, near, direction, max(far, near));
     PIL_FOLLOW(ray);
     return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT ? far : rayQueryGetIntersectionTEXT(ray, true);
+}
+)"
+
+    // From a direction to a place in a square from -1 to 1, and back
+#define PIL_FOLD R"(
+vec2 Unfold(vec3 way)
+{
+    way /= abs(way.x) + abs(way.y) + abs(way.z);
+    return way.y >= 0.0 ? way.xz : (1.0 - abs(way.zx)) * vec2(way.x >= 0.0 ? 1.0 : -1.0, way.z >= 0.0 ? 1.0 : -1.0);
+}
+vec3 Fold(vec2 place)
+{
+    vec3 way = vec3(place.x, 1.0 - abs(place.x) - abs(place.y), place.y);
+    if (way.y < 0.0)
+        way.xz = (1.0 - abs(way.zx)) * vec2(way.x >= 0.0 ? 1.0 : -1.0, way.z >= 0.0 ? 1.0 : -1.0);
+    return normalize(way);
 }
 )"
 
@@ -830,19 +879,7 @@ ivec3 GetPoint(int box, ivec3 slot)
     return low + ((slot - low) & (Points - 1));
 }
 
-// From a direction to a place in a square from -1 to 1, and back
-vec2 Unfold(vec3 way)
-{
-    way /= abs(way.x) + abs(way.y) + abs(way.z);
-    return way.y >= 0.0 ? way.xz : (1.0 - abs(way.zx)) * vec2(way.x >= 0.0 ? 1.0 : -1.0, way.z >= 0.0 ? 1.0 : -1.0);
-}
-vec3 Fold(vec2 place)
-{
-    vec3 way = vec3(place.x, 1.0 - abs(place.x) - abs(place.y), place.y);
-    if (way.y < 0.0)
-        way.xz = (1.0 - abs(way.zx)) * vec2(way.x >= 0.0 ? 1.0 : -1.0, way.z >= 0.0 ? 1.0 : -1.0);
-    return normalize(way);
-}
+)" PIL_FOLD R"(
 vec2 GetTexel(ivec2 tile, vec3 way, int size)
 {
     return (vec2(tile * size) + 0.5 * float(size) + Unfold(way) * (0.5 * float(size) - 1.0)) / vec2(Points.x * Points.y * size, Points.z * 4 * size);
@@ -922,7 +959,7 @@ vec3 GetBounced(int box, vec3 place, vec3 normal, vec3 toCamera, vec3 leans, vec
 #endif
         // Mixing square roots looks more even, because eyes see the dark ones better.
         sum += sqrt(textureLod(u_BounceLight, GetTexel(tile, leans, LightSize), 0.0).rgb) * weight;
-#ifndef BOUNCE_WORK
+#if !defined(BOUNCE_WORK) && !defined(MIRROR_WORK)
         mirrored += sqrt(textureLod(u_BounceLight, GetTexel(tile, mirrors, LightSize), 0.0).rgb) * weight;
 #endif
         total += weight;
@@ -960,12 +997,240 @@ vec3 GetBounced(vec3 place, vec3 normal, vec3 toCamera, vec3 leans, vec3 mirrors
 }
 )"
 
+    // Bumps of a surface. Needs what the vertex shader gives, and the textures of the material.
+#define PIL_BUMPS R"(
+// Finds which way the texture runs across the surface from how both change between neighbouring
+// pixels, so meshes don't have to store it. Detail is the slope of the smaller bumps on top.
+vec3 ApplyNormalMap(vec3 normal, vec2 detail)
+{
+    vec3 dx = dFdx(v_Position), dy = dFdy(v_Position);
+    vec2 uvX = dFdx(v_TexCoord), uvY = dFdy(v_TexCoord);
+    vec3 alongX = cross(dy, normal), alongY = cross(normal, dx);
+    vec3 right = alongX * uvX.x + alongY * uvY.x;
+    vec3 up = alongX * uvX.y + alongY * uvY.y;
+    float size = max(dot(right, right), dot(up, up));
+    if (size == 0.0)
+        return normal; // The texture is not laid out here.
+    // Vulkan counts rows downwards and OpenGL upwards, which would turn the bumps inside out.
+    float side = dot(dx, alongX) < 0.0 ? -1.0 : 1.0;
+
+    vec2 slope = (texture(u_NormalTexture, v_TexCoord).rg * 2.0 - 1.0) * u_Surface.z;
+    float height = sqrt(max(1.0 - dot(slope, slope), 0.0));
+#ifdef SKIN
+    // Small bumps stand on the slopes of the large ones (Barre-Brisebois and Hill, "Blending in Detail").
+    vec3 large = vec3(slope, height + 1.0), small = vec3(-detail, sqrt(max(1.0 - dot(detail, detail), 0.0)));
+    vec3 both = large * (dot(large, small) / large.z) - small;
+    slope = both.xy;
+    height = both.z;
+#endif
+    return normalize((right * slope.x + up * slope.y) * side * inversesqrt(size) + normal * height);
+}
+
+// Where a surface bends within a pixel, or is full of bumps, it mirrors many ways at once. So it counts as rougher there, and doesn't
+// sparkle (Tokuyoshi and Kaplanyan, "Improved Geometric Specular Antialiasing").
+float CalmDown(float roughness, vec3 normal)
+{
+    vec3 dx = dFdx(normal), dy = dFdy(normal);
+    float bends = min(0.5 * (dot(dx, dx) + dot(dy, dy)), 0.18), a = roughness * roughness;
+    return sqrt(sqrt(clamp(a * a + bends, 0.0, 1.0)));
+}
+)"
+
+    // Rain. Water makes porous things darker, fills their bumps, and stands where the ground is lowest. Needs PIL_BUMPS
+#define PIL_WET R"(
+float WetHash(vec2 p)
+{
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+float WetNoise(vec2 p)
+{
+    vec2 cell = floor(p), part = p - cell;
+    part = part * part * part * (part * (part * 6.0 - 15.0) + 10.0);
+    return mix(mix(WetHash(cell), WetHash(cell + vec2(1, 0)), part.x), mix(WetHash(cell + vec2(0, 1)), WetHash(cell + vec2(1, 1)), part.x), part.y);
+}
+
+void MakeWet(vec3 flatNormal, float metallic, inout vec3 color, inout float roughness, inout vec3 normal)
+{
+    float wet = u_Wet.x * u_Detail.w;
+    if (wet <= 0.0)
+        return;
+    float up = smoothstep(0.2, 0.9, flatNormal.y), film = wet * mix(0.4, 1.0, up), near = 0.0, water = 0.0;
+    if (u_Wet.y > 0.0 && up > 0.0)
+    {
+        // How high the ground is here, from about 0 to 1. A texture with smooth places had puddles there already.
+        vec2 at = v_Position.xz / max(u_Wet.z, 0.01);
+        float ground = 0.5 + 1.1 * (WetNoise(at) * 0.6 + WetNoise(at * 2.3 + 17.0) * 0.27 + WetNoise(at * 6.1 + 5.0) * 0.13 - 0.5) + 0.35 * min(roughness - 0.75, 0.0);
+        float edge = max(fwidth(ground), 0.012);
+        near = (1.0 - smoothstep(u_Wet.y, u_Wet.y + 0.22, ground)) * up;
+        water = (1.0 - smoothstep(u_Wet.y - edge, u_Wet.y + edge, ground)) * smoothstep(0.96, 0.99, flatNormal.y) * min(wet * 1.5, 1.0);
+    }
+    float soaks = clamp((roughness - 0.35) / 0.4, 0.0, 1.0) * (1.0 - metallic);
+    color *= mix(1.0, 0.5, soaks * film * (0.75 + 0.25 * near));
+    roughness = mix(roughness, min(roughness, mix(0.32, 0.16, near)), film * up); // Water runs down walls. They get darker, but don't shine.
+    normal = normalize(mix(normal, flatNormal, film * (0.35 + 0.35 * near)));
+    color *= mix(1.0, 0.65, water);
+    roughness = mix(roughness, 0.04, water);
+    normal = normalize(mix(normal, flatNormal, water));
+}
+)"
+
+    // How to read the shadow maps of lamps. Needs u_LampShadows and what belongs to it.
+#define PIL_LAMP_MAPS R"(
+// Where one of the maps of a lamp shows a place
+struct Spot
+{
+    vec2 Tile;   // The middle of that map in the image
+    vec2 Inside; // The place in it, from -1 to 1
+    float Far;   // How far away from the lamp the map says that it is
+    float Along; // How many times larger a pixel is there than at a distance of 1
+    vec3 Axis;   // The way in which that distance is measured
+};
+
+// The map of a beam or of a box that shows this way from the lamp. Any way close to it times the three axes is where the
+// map shows it times how far away it is, and how far that is.
+mat3 FindMap(int lamp, vec3 way, out vec2 tile)
+{
+    int first = lamp * 6;
+    vec3 right = u_LampShadows[first].xyz;
+    if (u_LampShadows[first + 5].x == 0.0)
+    {
+        vec3 up = u_LampShadows[first + 1].xyz;
+        tile = u_LampShadows[first + 2].xy;
+        return mat3(right, up, normalize(cross(up, right)));
+    }
+    // Six maps, like the inside of a box. The longest side says which one it is.
+    vec3 size = abs(way);
+    int axis = size.x >= max(size.y, size.z) ? 0 : size.y >= size.z ? 1 : 2;
+    bool isBack = (axis == 0 ? way.x : axis == 1 ? way.y : way.z) < 0.0;
+    vec4 pair = u_LampShadows[first + 2 + axis];
+    tile = isBack ? pair.zw : pair.xy;
+    float scale = right.x, side = isBack ? -1.0 : 1.0;
+    return axis == 0 ? mat3(0.0, 0.0, scale, 0.0, scale, 0.0, side, 0.0, 0.0) :
+           axis == 1 ? mat3(scale, 0.0, 0.0, 0.0, 0.0, scale, 0.0, side, 0.0) :
+                       mat3(scale, 0.0, 0.0, 0.0, scale, 0.0, 0.0, 0.0, side);
+}
+
+// From is the way from the lamp to the place. Another way close to it says which map it is, because next to the edge
+// of a map both have to use the same one.
+Spot FindSpot(int lamp, vec3 from, vec3 near)
+{
+    int first = lamp * 6;
+    Spot spot;
+    if (u_LampShadows[first + 5].x < 2.0)
+    {
+        mat3 map = FindMap(lamp, near, spot.Tile);
+        vec3 place = from * map;
+        spot.Far = spot.Along = max(place.z, 1e-4);
+        spot.Inside = place.xy / spot.Far;
+        spot.Axis = map[2];
+        return spot;
+    }
+    // Two maps, each bent like what one sees in a mirror ball
+    vec3 right = u_LampShadows[first].xyz, up = u_LampShadows[first + 1].xyz, forward = normalize(cross(up, right));
+    float along = dot(from, forward);
+    bool isBack = dot(near, forward) < 0.0;
+    vec4 pair = u_LampShadows[first + 2];
+    spot.Tile = isBack ? pair.zw : pair.xy;
+    spot.Far = max(length(from), 1e-4);
+    spot.Along = spot.Far + (isBack ? -along : along);
+    spot.Axis = from / spot.Far;
+    spot.Inside = vec2(dot(from, right), dot(from, up)) / spot.Along;
+    return spot;
+}
+
+// HalfSize is that of a map in the image, and margin how many pixels at its edge must not be read.
+vec2 GetPlace(vec2 tile, vec2 inside, float halfSize, float margin)
+{
+    float edge = 1.0 - margin * u_LampShadowInfo.y / halfSize;
+    return tile + clamp(inside, -edge, edge) * halfSize;
+}
+
+// How much of the light of a lamp arrives, from a single look at its map. From is the way from the lamp to the surface.
+float QuickShadow(int lamp, vec3 from, vec3 normal)
+{
+    vec4 info = u_LampShadows[lamp * 6 + 5];
+    Spot spot = FindSpot(lamp, from + normal * (2.0 * u_LampShadows[lamp * 6 + 1].w * length(from)), from);
+    vec2 place = GetPlace(spot.Tile, spot.Inside, info.y, 3.0);
+    return mix(1.0, textureLod(u_LampShadowMap, vec3(place, u_LampShadows[lamp * 6].w / spot.Far), 0.0), info.z);
+}
+)"
+
+    // Needs the constants of the sky.
+#define PIL_SKY_LIGHT R"(
+float Hash(vec2 p)
+{
+    vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float Noise(vec2 p)
+{
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(Hash(i), Hash(i + vec2(1, 0)), f.x), mix(Hash(i + vec2(0, 1)), Hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+// Noise over noise, each layer turned a little so that no grid shows
+float Layers(vec2 p, int count)
+{
+    float sum = 0.0, weight = 0.5, all = 0.0;
+    for (int i = 0; i < count; ++i)
+    {
+        sum += weight * Noise(p);
+        all += weight;
+        weight *= 0.54;
+        p = mat2(1.62, 1.18, -1.18, 1.62) * p + 7.3;
+    }
+    return sum / all;
+}
+
+// The light that comes from there. Without its sun, for what a mirror shows of the sky: there, it is a highlight.
+vec3 GetSkyLight(vec3 ray, bool hasSun)
+{
+    float up = max(ray.y, 0.0), towards = dot(ray, u_ToLight.xyz);
+    vec3 color = mix(u_Zenith.rgb, u_Horizon.rgb, exp(-4.5 * up));
+
+    // The air scatters most of the sun's light straight on, so it shines around the sun.
+    float close = max(towards, 0.0), glow = 0.12 * pow(close, 6.0) + 0.30 * pow(close, 40.0) + 0.9 * pow(close, 400.0);
+    color += u_LightColor.rgb * u_Horizon.w * glow;
+    vec3 sun = hasSun ? u_LightColor.rgb * u_Up.w * smoothstep(u_Zenith.w - 2e-5, u_Zenith.w + 2e-5, towards) : vec3(0.0);
+
+    if (u_Ground.w > 0.0 && ray.y > 0.0)
+    {
+        // A ceiling of clouds. Towards the horizon they get flatter and closer together.
+        vec2 p = ray.xz / (up + 0.12) * 1.3 + vec2(0.012, 0.007) * u_Right.w;
+        float bend = Layers(p * 0.5 + 3.1, 2), heap = Layers(p + 1.3 * bend, 6);
+        float edge = 1.0 - u_Ground.w;
+        float cloud = smoothstep(edge - 0.02, edge + 0.22, heap * 1.25 - 0.12) * smoothstep(0.0, 0.10, up);
+        // The side that the light falls on is where the next bit of cloud is thinner.
+        vec2 aside = normalize(u_ToLight.xz + 1e-4) * 0.16;
+        float lit = clamp(0.5 + 2.6 * (heap - Layers(p + aside + 1.3 * bend, 4)), 0.0, 1.0);
+        vec3 shade = mix(u_Zenith.rgb, u_Horizon.rgb, 0.6) * (0.85 - 0.45 * cloud);
+        vec3 light = u_LightColor.rgb * (0.30 + 0.35 * lit + u_Horizon.w * 1.4 * glow * (1.0 - 0.7 * cloud));
+        color = mix(color, shade + light, cloud);
+        sun *= pow(1.0 - cloud, 6.0);
+    }
+    color += sun;
+    color = mix(color, u_Ground.rgb, smoothstep(0.0, 0.06, -ray.y));
+
+    if (u_Fog.w > 0.0)
+        color = mix(color, FogLight(ray), FogShare(u_Camera.w > 0.0 ? u_Camera.xyz : vec3(0.0, u_FogShape.x, 0.0), ray, 1e6));
+    return color;
+}
+)"
+
     // SKIN is for materials with creases, pores, light that shines through them, or glassy edges.
     // LAMP_SHADOWS is for scenes with lamps that cast shadows. Both make shaders of their own, so that
     // all others don't pay for them.
-#define PIL_MESH_FRAGMENT PIL_MESH_BLOCKS PIL_FOG PIL_BOUNCE_READ R"(
-#ifndef SEE_THROUGH
+#define PIL_MESH_FRAGMENT PIL_MESH_BLOCKS PIL_FOG PIL_BOUNCE_READ PIL_AIR_LIGHT R"(
+#ifdef SEE_THROUGH
+PIL_TEXTURE(0, 15) sampler2D u_Reflected; // What the first glass at each pixel mirrors, and how far away that glass is (see Reflections)
+#else
 PIL_TEXTURE(0, 13) sampler2D u_CornerShade; // How much light from all around gets to each pixel, and how far away that is (see CornerShade)
+PIL_TEXTURE(0, 14) sampler2D u_Reflected;   // What each pixel mirrors, and how far away that is (see Reflections)
 #endif
 layout(location = 0) in vec2 v_TexCoord;
 layout(location = 1) in vec3 v_Position;
@@ -1007,9 +1272,9 @@ PIL_UNIFORM_BUFFER(0, 6) LampShadows
 {
 #ifdef RAYS
     Parts u_Parts;
-    uvec2 u_Unused;
+    uvec2 u_Nothing;
 #else
-    uvec4 u_Unused;
+    uvec4 u_Nothing;
 #endif
     vec4 u_LampShadowInfo; // How many lamps those are, the size of a pixel, as a part of the image, and 1 for soft edges.
                            // With RAYS, the last one is how many rays each lamp gets.
@@ -1017,7 +1282,7 @@ PIL_UNIFORM_BUFFER(0, 6) LampShadows
 };
 #ifdef RAYS
 PIL_RAY_SCENE(0, 7) u_Things;
-PIL_TEXTURE(0, 8) sampler2D u_HoleTextures[16];
+PIL_TEXTURE(0, 8) sampler2D u_RayTextures[128];
 #endif
 #endif
 
@@ -1194,75 +1459,7 @@ float LampShadow(int lamp, vec3 from, vec3 normal, float lift, float share, inou
     return mix(1.0, light, info.z);
 }
 #elif defined(LAMP_SHADOWS)
-// Where one of the maps of a lamp shows a place
-struct Spot
-{
-    vec2 Tile;   // The middle of that map in the image
-    vec2 Inside; // The place in it, from -1 to 1
-    float Far;   // How far away from the lamp the map says that it is
-    float Along; // How many times larger a pixel is there than at a distance of 1
-    vec3 Axis;   // The way in which that distance is measured
-};
-
-// The map of a beam or of a box that shows this way from the lamp. Any way close to it times the three axes is where the
-// map shows it times how far away it is, and how far that is.
-mat3 FindMap(int lamp, vec3 way, out vec2 tile)
-{
-    int first = lamp * 6;
-    vec3 right = u_LampShadows[first].xyz;
-    if (u_LampShadows[first + 5].x == 0.0)
-    {
-        vec3 up = u_LampShadows[first + 1].xyz;
-        tile = u_LampShadows[first + 2].xy;
-        return mat3(right, up, normalize(cross(up, right)));
-    }
-    // Six maps, like the inside of a box. The longest side says which one it is.
-    vec3 size = abs(way);
-    int axis = size.x >= max(size.y, size.z) ? 0 : size.y >= size.z ? 1 : 2;
-    bool isBack = (axis == 0 ? way.x : axis == 1 ? way.y : way.z) < 0.0;
-    vec4 pair = u_LampShadows[first + 2 + axis];
-    tile = isBack ? pair.zw : pair.xy;
-    float scale = right.x, side = isBack ? -1.0 : 1.0;
-    return axis == 0 ? mat3(0.0, 0.0, scale, 0.0, scale, 0.0, side, 0.0, 0.0) :
-           axis == 1 ? mat3(scale, 0.0, 0.0, 0.0, 0.0, scale, 0.0, side, 0.0) :
-                       mat3(scale, 0.0, 0.0, 0.0, scale, 0.0, 0.0, 0.0, side);
-}
-
-// From is the way from the lamp to the place. Another way close to it says which map it is, because next to the edge
-// of a map both have to use the same one.
-Spot FindSpot(int lamp, vec3 from, vec3 near)
-{
-    int first = lamp * 6;
-    Spot spot;
-    if (u_LampShadows[first + 5].x < 2.0)
-    {
-        mat3 map = FindMap(lamp, near, spot.Tile);
-        vec3 place = from * map;
-        spot.Far = spot.Along = max(place.z, 1e-4);
-        spot.Inside = place.xy / spot.Far;
-        spot.Axis = map[2];
-        return spot;
-    }
-    // Two maps, each bent like what one sees in a mirror ball
-    vec3 right = u_LampShadows[first].xyz, up = u_LampShadows[first + 1].xyz, forward = normalize(cross(up, right));
-    float along = dot(from, forward);
-    bool isBack = dot(near, forward) < 0.0;
-    vec4 pair = u_LampShadows[first + 2];
-    spot.Tile = isBack ? pair.zw : pair.xy;
-    spot.Far = max(length(from), 1e-4);
-    spot.Along = spot.Far + (isBack ? -along : along);
-    spot.Axis = from / spot.Far;
-    spot.Inside = vec2(dot(from, right), dot(from, up)) / spot.Along;
-    return spot;
-}
-
-// HalfSize is that of a map in the image, and margin how many pixels at its edge must not be read.
-vec2 GetPlace(vec2 tile, vec2 inside, float halfSize, float margin)
-{
-    float edge = 1.0 - margin * u_LampShadowInfo.y / halfSize;
-    return tile + clamp(inside, -edge, edge) * halfSize;
-}
-
+)" PIL_LAMP_MAPS R"(
 // How much of a lamp that isn't tiny one can see from a place. From is the way there, and normal that of the
 // surface. What is in the way close to the place hides all of the lamp or nothing. What is close to the lamp
 // often hides only a part of it, and so its shadow gets soft (Fernando, "Percentage-Closer Soft Shadows").
@@ -1364,15 +1561,6 @@ float SoftLampShadow(int lamp, vec3 from, vec3 normal, float share, inout float 
     // shadow begins gradually.
     float inside = min(log2(2.0 + soft / least) / steps, float(looks)); // How many could have found it
     return mix(1.0, SmoothEnds(light / float(reads)), min(count / max(0.35 * inside, 1.0), 1.0));
-}
-
-// The same as LampShadow below with a single look at the map. That is enough to know how much a lamp matters here.
-float QuickShadow(int lamp, vec3 from, vec3 normal)
-{
-    vec4 info = u_LampShadows[lamp * 6 + 5];
-    Spot spot = FindSpot(lamp, from + normal * (2.0 * u_LampShadows[lamp * 6 + 1].w * length(from)), from);
-    vec2 place = GetPlace(spot.Tile, spot.Inside, info.y, 3.0);
-    return mix(1.0, textureLod(u_LampShadowMap, vec3(place, u_LampShadows[lamp * 6].w / spot.Far), 0.0), info.z);
 }
 
 // 1 where all of the light of a lamp arrives, and 0 in its shadow. From is the way from the lamp to the surface.
@@ -1479,6 +1667,7 @@ struct Surface
     vec3 Flat;   // The normal without the bumps of the normal map
     float ToEye; // dot(Normal, ToCamera)
     float Roughness;
+    float Glints; // How bright highlights of lamps are. In a mirror, one sees the lamp itself instead.
 #ifdef SKIN
     float Thin;   // From 0 to 1
     vec3 Soft;    // How far light of each colour gets around the edge of the lit side
@@ -1507,7 +1696,7 @@ vec3 Reflect(Surface s, vec3 direction, float lit)
 #ifdef SKIN
     // Light that comes in flat doesn't get into folds (Chan, "Material Advances in Call of Duty: WWII").
     float sharp = clamp(toLight * s.Open, 0.0, 1.0);
-    vec3 glint = highlight * visibility * fresnel * (toLight * sharp * sharp * lit * s.Shine);
+    vec3 glint = highlight * visibility * fresnel * (toLight * sharp * sharp * lit * s.Shine * s.Glints);
 
     // What gets into the surface comes out a little farther on. That carries light over the edge of
     // the lit side, and into shadows whose cause is thin or close.
@@ -1523,7 +1712,7 @@ vec3 Reflect(Surface s, vec3 direction, float lit)
     vec3 behind = s.Through * (away * (0.25 + 0.5 * clamp(-facing, 0.0, 1.0) + ahead * ahead));
     return s.Diffuse * (around * (1.0 - fresnel) + behind) + glint;
 #else
-    return (s.Diffuse * (1.0 - fresnel) + highlight * visibility * fresnel) * (toLight * lit);
+    return (s.Diffuse * (1.0 - fresnel) + highlight * visibility * fresnel * s.Glints) * (toLight * lit);
 #endif
 }
 
@@ -1658,62 +1847,55 @@ vec3 LampLight(Surface s)
     return sum;
 }
 
-// Finds which way the texture runs across the surface from how both change between neighbouring
-// pixels, so meshes don't have to store it. Detail is the slope of the smaller bumps on top.
-vec3 ApplyNormalMap(vec3 normal, vec2 detail)
-{
-    vec3 dx = dFdx(v_Position), dy = dFdy(v_Position);
-    vec2 uvX = dFdx(v_TexCoord), uvY = dFdy(v_TexCoord);
-    vec3 alongX = cross(dy, normal), alongY = cross(normal, dx);
-    vec3 right = alongX * uvX.x + alongY * uvY.x;
-    vec3 up = alongX * uvX.y + alongY * uvY.y;
-    float size = max(dot(right, right), dot(up, up));
-    if (size == 0.0)
-        return normal; // The texture is not laid out here.
-    // Vulkan counts rows downwards and OpenGL upwards, which would turn the bumps inside out.
-    float side = dot(dx, alongX) < 0.0 ? -1.0 : 1.0;
-
-    vec2 slope = (texture(u_NormalTexture, v_TexCoord).rg * 2.0 - 1.0) * u_Surface.z;
-    float height = sqrt(max(1.0 - dot(slope, slope), 0.0));
-#ifdef SKIN
-    // Small bumps stand on the slopes of the large ones (Barre-Brisebois and Hill, "Blending in Detail").
-    vec3 large = vec3(slope, height + 1.0), small = vec3(-detail, sqrt(max(1.0 - dot(detail, detail), 0.0)));
-    vec3 both = large * (dot(large, small) / large.z) - small;
-    slope = both.xy;
-    height = both.z;
-#endif
-    return normalize((right * slope.x + up * slope.y) * side * inversesqrt(size) + normal * height);
-}
-
+)" PIL_BUMPS PIL_WET R"(
 #ifdef CUTOUT
 )" PIL_CUT_OUT R"(
 #endif
 
-#ifndef SEE_THROUGH
-// How much light from all around gets to this place, from 0 to 1. The picture for that has one value per pixel, but at the edge of
-// something, a pixel shows two surfaces. So if this one isn't what the value is for, a neighbour may know better.
-float GetOpenness()
+// A picture may have one value for each pixel, but at the edge of something, a pixel shows two surfaces. This finds the value that
+// belongs to this one: a neighbour may know better. w is how far away that is. In a picture with two numbers, it is the second.
+vec4 FindMine(sampler2D picture, bool hasTwo, float distance)
 {
-    if (u_Corners.x <= 0.0)
-        return 1.0;
-    ivec2 pixel = ivec2(gl_FragCoord.xy), last = textureSize(u_CornerShade, 0) - 1;
-    float distance = dot(u_Forward, vec4(v_Position, 1.0));
-    vec2 best = texelFetch(u_CornerShade, min(pixel, last), 0).rg;
-    float off = abs(best.g - distance);
+    ivec2 pixel = ivec2(gl_FragCoord.xy), last = textureSize(picture, 0) - 1;
+    vec4 best = texelFetch(picture, min(pixel, last), 0);
+    float off = abs((hasTwo ? best.g : best.a) - distance);
     if (off > 0.02 * abs(distance))
         for (int i = 0; i < 4; ++i)
         {
             ivec2 way = i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5);
-            vec2 other = texelFetch(u_CornerShade, clamp(pixel + way, ivec2(0), last), 0).rg;
-            if (abs(other.g - distance) < off)
+            vec4 other = texelFetch(picture, clamp(pixel + way, ivec2(0), last), 0);
+            float apart = abs((hasTwo ? other.g : other.a) - distance);
+            if (apart < off)
             {
-                off = abs(other.g - distance);
+                off = apart;
                 best = other;
             }
         }
-    return pow(max(best.r, 1e-3), u_Corners.x);
+    return hasTwo ? vec4(best.r, 0.0, 0.0, best.g) : best;
+}
+
+#ifndef SEE_THROUGH
+// How much light from all around gets to this place, from 0 to 1
+float GetOpenness()
+{
+    if (u_Corners.x <= 0.0)
+        return 1.0;
+    return pow(max(FindMine(u_CornerShade, true, dot(u_Forward, vec4(v_Position, 1.0))).r, 1e-3), u_Corners.x);
 }
 #endif
+
+// The light that this place mirrors. w: how much of all that it mirrors this is. The rest is up to others.
+vec4 GetReflected(float roughness)
+{
+    float knows = 1.0 - smoothstep(0.75 * u_Corners.w, u_Corners.w, roughness);
+    if (u_Corners.z <= 0.0 || knows <= 0.0)
+        return vec4(0.0);
+    float distance = dot(u_Forward, vec4(v_Position, 1.0));
+    vec4 mine = FindMine(u_Reflected, false, distance);
+    if (mine.a == 0.0 || abs(mine.a - distance) > 0.05 * abs(distance))
+        return vec4(0.0);
+    return vec4(mine.rgb * max(u_Corners.z, 1.0), knows * min(u_Corners.z, 1.0));
+}
 
 // Some light bounces around in a crease, the more the brighter it is (Jimenez, "Practical Realtime Strategies for Accurate
 // Indirect Occlusion").
@@ -1766,18 +1948,25 @@ void main()
             normal = ApplyNormalMap(normal, vec2(0.0));
 #endif
 
+#ifndef SEE_THROUGH
+        MakeWet(flatNormal, metallic, baseColor.rgb, roughness, normal);
+#endif
+
         int shows = int(u_AmbientColor.w); // For looking into how the light works (LightXray)
-        if (shows >= 4)
+        if (shows >= 8)
         {
             baseColor.rgb = vec3(0.8);
             metallic = 0.0;
-            shows -= 4;
+            shows -= 8;
         }
 
         // Metals tint what they mirror and have no colour of their own. Everything else mirrors 4 %.
         vec3 diffuse = baseColor.rgb * (1.0 - metallic);
         vec3 mirrored = mix(vec3(0.04), baseColor.rgb, metallic);
         float toEye = max(dot(normal, toCamera), 1e-4);
+        if (u_Corners.z > 0.0)
+            roughness = CalmDown(roughness, normal);
+        vec4 reflected = GetReflected(roughness);
 
         float facing = dot(normal, u_ToLight.xyz), lit = 1.0;
 #ifdef SKIN
@@ -1794,7 +1983,7 @@ void main()
         shine *= mix(1.0, 1.0 / max(alpha, 1e-3), u_Skin.y);
 #endif
         vec3 through = u_Through.rgb * (thin * u_Skin.w); // Of light that no map measures
-        Surface s = Surface(normal, toCamera, diffuse, mirrored, flatNormal, toEye, roughness, thin,
+        Surface s = Surface(normal, toCamera, diffuse, mirrored, flatNormal, toEye, roughness, 1.0, thin,
                             0.4 * u_Skin.w * sqrt(u_Through.rgb), through, inversesqrt(1.0 - min(open, 0.999)), shine);
         if (u_ShadowInfo.x > 0.0)
         {
@@ -1805,11 +1994,12 @@ void main()
         vec3 direct = Reflect(s, u_ToLight.xyz, lit) * u_LightColor.rgb;
         s.Through = through;
 #else
-        Surface s = Surface(normal, toCamera, diffuse, mirrored, flatNormal, toEye, roughness);
+        Surface s = Surface(normal, toCamera, diffuse, mirrored, flatNormal, toEye, roughness, 1.0);
         if (u_ShadowInfo.x > 0.0 && facing > 0.0)
             lit = SunShadow(flatNormal, 0.0);
         vec3 direct = Reflect(s, u_ToLight.xyz, lit) * u_LightColor.rgb;
 #endif
+        s.Glints = mix(1.0, smoothstep(0.05, 0.15, roughness), reflected.w); // See the end of MirrorRaysFragment.
         if (u_LampGrid.z > 0.0)
             direct += LampLight(s);
 
@@ -1853,18 +2043,41 @@ void main()
             around = bounced * u_BounceInfo.y + around * max(left, u_BounceInfo.z);
             aroundMirrored = fromMirror * (u_BounceInfo.y / (0.75 + 0.25 * reflect(-toCamera, normal).y)) + aroundMirrored * max(left, u_BounceInfo.z);
         }
-        vec3 ambient = diffuse * around + (mirrored * sky.x + sky.y) * mirroredSky * aroundMirrored;
+#ifdef SKIN
+        reflected.rgb *= shine;
+#endif
+        vec3 ambient = diffuse * around + (mirrored * sky.x + sky.y) * mix(mirroredSky * aroundMirrored, reflected.rgb, reflected.w);
 
         color = shows == 1 ? direct : shows == 2 ? ambient : direct + ambient;
+        if (shows == 4)
+        {
+            o_Color = vec4(min((mirrored * sky.x + sky.y) * reflected.rgb * (reflected.w * u_LightColor.w), vec3(60000.0)), 1.0);
+#ifdef SEE_THROUGH
+            o_Color *= alpha;
+#endif
+            return;
+        }
     }
 
     color += ToLinear(texture(u_EmissiveTexture, v_TexCoord).rgb) * u_Emissive.rgb;
+    float ahead = dot(u_Forward, vec4(v_Position, 1.0));
+    vec3 way = u_Camera.w > 0.0 ? v_Position - u_Camera.xyz : -u_Camera.xyz * ahead;
+    float distance = length(way);
     if (u_Fog.w > 0.0)
     {
-        vec3 way = u_Camera.w > 0.0 ? v_Position - u_Camera.xyz : -u_Camera.xyz * dot(u_Forward, vec4(v_Position, 1.0));
-        float distance = length(way);
         vec3 ray = way / max(distance, 1e-4);
         color = mix(color, FogLight(ray), FogShare(v_Position - way, ray, distance));
+    }
+    int seen = int(u_AmbientColor.w) & 7; // LightXray::Light
+    if (seen == 5)
+        color = vec3(0.0);
+    if (u_Wet.w > 0.0 && seen != 2)
+    {
+        vec4 air = ReadAirLight(ahead);
+#ifdef SEE_THROUGH
+        air.rgb *= smoothstep(0.0, 2.0, distance / max(air.a, 1e-3)); // Only what is in front of the glass
+#endif
+        color += air.rgb;
     }
     color = min(color * u_LightColor.w, vec3(60000.0)); // Brighter than this doesn't fit into the image.
 #ifdef SEE_THROUGH
@@ -1908,7 +2121,7 @@ void main()
     // Everything that rays need to find out how much light comes from where they go
 #define PIL_BOUNCE_WORK PIL_SCENE_BLOCK PIL_FOG PIL_PARTS R"(
 PIL_RAY_SCENE(0, 7) u_Things;
-PIL_TEXTURE(0, 8) sampler2D u_HoleTextures[16];
+PIL_TEXTURE(0, 8) sampler2D u_RayTextures[128];
 )" PIL_BOUNCE_READ R"(
 PIL_UNIFORM_BUFFER(1, 0) Work
 {
@@ -1921,7 +2134,8 @@ PIL_UNIFORM_BUFFER(1, 0) Work
 PIL_UNIFORM_BUFFER(1, 1) WorkLamps
 {
     // Position and 1 / range^2, or below 0 for a sun and then the way to it; colour and offset of the beam; the way the beam goes times
-    // its scale, and size^2; and where shadows start, or below 0 without any.
+    // its scale, and size^2; and where shadows start, or below 0 without any, the number of its shadow maps, or below 0 without any, and
+    // one bit for each of those that is there.
     vec4 u_WorkLamps[4 * 128];
 };
 PIL_TEXTURE(1, 2) sampler2D u_Averages; // The average colours of textures
@@ -1951,7 +2165,7 @@ vec3 GetPosition(Part part, int triangle, int corner)
 bool FindHit(vec3 from, vec3 direction, float far, out Hit hit)
 {
     rayQueryEXT ray;
-    rayQueryInitializeEXT(ray, u_Things, gl_RayFlagsNoneEXT, 0xff, from, 0.0, direction, far);
+    rayQueryInitializeEXT(ray, u_Things, gl_RayFlagsNoneEXT, 1, from, 0.0, direction, far);
     PIL_FOLLOW(ray);
     if (rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT)
         return false;
@@ -1966,7 +2180,7 @@ bool FindHit(vec3 from, vec3 direction, float far, out Hit hit)
     hit.IsBehind = (part.Flags & 2u) == 0u && !rayQueryGetIntersectionFrontFaceEXT(ray, true);
     // White paint gives back 90 % at most. More would let the light grow forever.
     hit.Color = min(part.Color.rgb * texelFetch(u_Averages, ivec2(int(part.Color.w), 0), 0).rgb, vec3(0.9));
-    hit.Glow = part.Glow.rgb * texelFetch(u_Averages, ivec2(int(part.Glow.w), 0), 0).rgb;
+    hit.Glow = (part.Flags & 8u) != 0u ? vec3(0.0) : part.Glow.rgb * texelFetch(u_Averages, ivec2(int(part.Glow.w), 0), 0).rgb;
     return true;
 }
 
@@ -2267,6 +2481,394 @@ void main()
         ++found;
     }
     o_Sum.yw /= max(total, 1e-6);
+}
+)";
+
+    // ========================================================================
+    // Reflections - Used by ReflectionPainter
+    // ========================================================================
+
+    // First, a picture of all smooth surfaces: which way they face, with all bumps, and how rough they are.
+#define PIL_MIRROR_SURFACE PIL_MESH_BLOCKS PIL_FOLD R"(
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 1) in vec3 v_Position;
+layout(location = 2) in vec3 v_Normal;
+
+PIL_TEXTURE(1, 0) sampler2D u_BaseColorTexture;
+PIL_TEXTURE(1, 1) sampler2D u_MetallicRoughnessTexture;
+PIL_TEXTURE(1, 2) sampler2D u_NormalTexture;
+
+layout(location = 0) out vec4 o_Surface; // The normal, unfolded; the roughness, or below 0 if it mirrors nothing; and how far away it is
+)" PIL_BUMPS PIL_WET R"(
+#ifdef CUTOUT
+)" PIL_CUT_OUT R"(
+#endif
+
+void main()
+{
+#ifdef CUTOUT
+    CutOut(texture(u_BaseColorTexture, v_TexCoord).a * u_BaseColor.a);
+#endif
+    int flags = int(u_Surface.w);
+    vec3 toCamera = normalize(u_Camera.xyz - v_Position * u_Camera.w), flatNormal = normalize(v_Normal);
+    if ((flags & 2) != 0 && dot(flatNormal, toCamera) < 0.0)
+        flatNormal = -flatNormal;
+    vec3 normal = u_Surface.z > 0.0 ? ApplyNormalMap(flatNormal, vec2(0.0)) : flatNormal;
+    vec2 surface = texture(u_MetallicRoughnessTexture, v_TexCoord).bg * u_Surface.xy;
+    float roughness = clamp(surface.y, 0.0, 1.0);
+    vec3 color = vec3(0.0);
+    MakeWet(flatNormal, surface.x, color, roughness, normal);
+    roughness = CalmDown(roughness, normal);
+    float distance = clamp(dot(u_Forward, vec4(v_Position, 1.0)), -60000.0, 60000.0);
+    o_Surface = vec4(0.0, 0.0, -1.0, distance);
+    if ((flags & 1) != 0 || roughness > u_Corners.w)
+        return;
+    // A bump may lean so far that it would mirror what is behind the surface. In reality, another bump is in front of that.
+    vec3 way = reflect(-toCamera, normal);
+    float up = dot(way, flatNormal);
+    if (up < 0.01)
+        normal = normalize(normalize(way + flatNormal * (0.01 - up)) + toCamera);
+    o_Surface = vec4(Unfold(normal), roughness, distance);
+}
+)"
+    constexpr const char* MirrorSurfaceFragment = "#version 450 core\n" PIL_MIRROR_SURFACE;
+    constexpr const char* MirrorSurfaceCutoutFragment = "#version 450 core\n#define CUTOUT\n" PIL_MIRROR_SURFACE;
+
+    // The first six are those of the sky.
+#define PIL_MIRROR_CONSTANTS R"(
+PIL_PUSH_CONSTANTS Mirror
+{
+    vec4 u_Zenith, u_Horizon, u_Ground;
+    vec4 u_Right, u_Up, u_Ahead; // From the middle of the picture to its sides, and into it
+    vec4 u_Lens;   // How to get from depth to distance; how many pixels an angle of 1 is; and 1 if there is a sky, 2 more if
+                   // there is glass, and 4 more if the sun has shadows
+    vec4 u_Mirror; // How rough a surface may be, how far rays go, how much they are spread, and the number of this step
+};
+
+float ToDistance(float depth) { return u_Ahead.w > 0.0 ? u_Lens.y / (depth + u_Lens.x) : (depth + u_Lens.x) * u_Lens.y; }
+// Where it is, counted from the camera. The place in the picture goes from -1 to 1.
+vec3 GetPlace(vec2 place, float distance)
+{
+    vec3 side = u_Right.xyz * place.x + u_Up.xyz * place.y;
+    return u_Ahead.w > 0.0 ? (u_Ahead.xyz + side) * distance : u_Ahead.xyz * distance + side;
+}
+)"
+
+    constexpr const char* MirrorVertex = R"(#version 450 core
+layout(location = 0) in vec2 a_Position;
+layout(location = 0) out vec2 v_Place;
+
+void main()
+{
+    v_Place = a_Position;
+    gl_Position = vec4(a_Position, 0.0, 1.0);
+}
+)";
+
+    // Glass is only drawn where nothing solid is in front of it. This puts the depth of all that into its picture.
+    constexpr const char* MirrorDepthFragment = R"(#version 450 core
+PIL_TEXTURE(0, 0) sampler2D u_Depth;
+layout(location = 0) out vec4 o_Surface;
+
+void main()
+{
+    o_Surface = vec4(0.0, 0.0, -1.0, 0.0);
+    gl_FragDepth = texelFetch(u_Depth, ivec2(gl_FragCoord.xy), 0).r;
+}
+)";
+
+    // Then each pixel of them sends one ray to where it mirrors, as if all were perfect mirrors. So there is no grain. The light that
+    // comes from there, and how far the ray went. Below 0, there is no mirror.
+    constexpr const char* MirrorRaysFragment = "#version 460 core\n#extension GL_EXT_ray_query : require\n#extension GL_EXT_buffer_reference : require\n#define MIRROR_WORK\n"
+        PIL_BOUNCE_WORK PIL_MIRROR_CONSTANTS PIL_SKY_LIGHT R"(
+PIL_TEXTURE(0, 4) sampler2DShadow u_LampShadowMap;
+PIL_UNIFORM_BUFFER(0, 6) LampShadows
+{
+    uvec4 u_Nothing;
+    vec4 u_LampShadowInfo;
+    vec4 u_LampShadows[6 * 128];
+};
+)" PIL_LAMP_MAPS R"(
+PIL_TEXTURE(2, 0) sampler2D u_Surfaces;
+PIL_TEXTURE(2, 1) sampler2D u_Depth;
+
+layout(location = 0) in vec2 v_Place;
+layout(location = 0) out vec4 o_Light;
+
+vec3 ToLinear(vec3 color)
+{
+    return mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)), greaterThan(color, vec3(0.04045)));
+}
+
+vec3 GetNormal(Part part, int triangle, int corner)
+{
+    uint word = part.Corners.Data[GetIndex(part, triangle, corner) * 2u];
+    return (part.Flags & 4u) != 0u ? unpackSnorm4x8(word).xyz : vec3(ivec3(word << 22, word << 12, word << 2) >> 22) / 511.0;
+}
+
+vec4 ReadColor(uint number, vec4 average, vec2 spot, float detail)
+{
+    if (number >= 128u)
+        return vec4(average.rgb * texelFetch(u_Averages, ivec2(int(average.w), 0), 0).rgb, 1.0);
+    vec2 size = vec2(textureSize(u_RayTextures[PIL_NONUNIFORM(number)], 0));
+    vec4 texel = textureLod(u_RayTextures[PIL_NONUNIFORM(number)], spot, 0.5 * log2(max(detail * size.x * size.y, 1.0)));
+    return vec4(average.rgb * ToLinear(texel.rgb), texel.a);
+}
+
+// What a mirror shows of the first thing along this way, with its texture. Wide is how large a pixel is at the start, and for each metre.
+// Alpha is how much it hides of what is behind it.
+bool FindSeen(vec3 from, vec3 direction, float far, vec2 wide, uint mark, out Hit hit, out float alpha)
+{
+    float near = 0.0;
+    for (int i = 0; i < 4; ++i)
+    {
+        rayQueryEXT ray;
+        rayQueryInitializeEXT(ray, u_Things, gl_RayFlagsNoneEXT, mark, from, near, direction, far);
+        PIL_FOLLOW(ray);
+        if (rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT)
+            return false;
+        int triangle = rayQueryGetIntersectionPrimitiveIndexEXT(ray, true);
+        Part part = u_Parts.Data[rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionGeometryIndexEXT(ray, true)];
+        hit.Distance = rayQueryGetIntersectionTEXT(ray, true);
+        if ((part.Flags & 2u) == 0u && !rayQueryGetIntersectionFrontFaceEXT(ray, true))
+        {
+            near = hit.Distance * 1.0001 + 1e-4; // Nobody sees the back of something that has none.
+            continue;
+        }
+        mat4x3 toWorld = rayQueryGetIntersectionObjectToWorldEXT(ray, true);
+        vec3 a = GetPosition(part, triangle, 0), b = GetPosition(part, triangle, 1), c = GetPosition(part, triangle, 2);
+        vec3 flatNormal = cross(mat3(toWorld) * (b - a), mat3(toWorld) * (c - a));
+        float size = length(flatNormal);
+        flatNormal *= (dot(flatNormal, direction) > 0.0 ? -1.0 : 1.0) / max(size, 1e-20);
+        vec2 inside = rayQueryGetIntersectionBarycentricsEXT(ray, true);
+        vec3 parts = vec3(1.0 - inside.x - inside.y, inside);
+        hit.Place = from + direction * hit.Distance;
+        hit.Normal = flatNormal;
+        if ((part.Flags & 1u) == 0u) // Those of a thing that bends still stand the way they did before.
+        {
+            vec3 normal = GetNormal(part, triangle, 0) * parts.x + GetNormal(part, triangle, 1) * parts.y + GetNormal(part, triangle, 2) * parts.z;
+            normal = normal * mat3(rayQueryGetIntersectionWorldToObjectEXT(ray, true));
+            hit.Normal = normalize(dot(normal, flatNormal) < 0.0 ? -normal : normal);
+        }
+        vec2 first = GetCorner(part, triangle, 0), second = GetCorner(part, triangle, 1), third = GetCorner(part, triangle, 2);
+        vec2 spot = (first * parts.x + second * parts.y + third * parts.z) * part.TexCoord.xy + part.TexCoord.zw;
+        // How much of the texture one pixel covers here
+        vec2 u = (second - first) * part.TexCoord.xy, v = (third - first) * part.TexCoord.xy;
+        float across = wide.x + wide.y * hit.Distance, detail = abs(u.x * v.y - u.y * v.x) / max(size, 1e-12) * across * across / max(abs(dot(flatNormal, direction)), 0.05);
+        vec4 color = ReadColor(part.ColorTexture, part.Color, spot, detail);
+        hit.Color = min(color.rgb, vec3(0.95));
+        alpha = mark == 4u ? color.a * part.Alpha : 1.0;
+        hit.Color *= 1.0 - 0.5 * u_Wet.x * part.GetsWet * (0.4 + 0.6 * smoothstep(0.2, 0.9, hit.Normal.y));
+        hit.Glow = part.Glow.rgb == vec3(0.0) ? vec3(0.0) : ReadColor(part.GlowTexture, part.Glow, spot, detail).rgb;
+        hit.IsBehind = (part.Flags & 8u) != 0u; // Here it means that a lamp stands for its glow.
+        return true;
+    }
+    return false;
+}
+
+// How much of the light of a lamp arrives. Its shadow maps know, where the camera sees any of its light. Elsewhere, a ray has to find out.
+float GetArriving(int lamp, vec3 place, vec3 normal, vec3 direction, float distance)
+{
+    vec4 info = u_WorkLamps[lamp * 4 + 3];
+    if (info.x < 0.0)
+        return 1.0;
+    int map = int(info.y);
+    if (map >= 0)
+    {
+        vec3 from = -direction * distance, size = abs(from);
+        float kind = u_LampShadows[map * 6 + 5].x;
+        int axis = size.x >= max(size.y, size.z) ? 0 : size.y >= size.z ? 1 : 2;
+        int face = kind == 0.0 ? 0 : kind == 1.0 ? axis * 2 + (from[axis] < 0.0 ? 1 : 0) :
+                   dot(from, cross(u_LampShadows[map * 6 + 1].xyz, u_LampShadows[map * 6].xyz)) < 0.0 ? 1 : 0;
+        if ((int(info.z) >> face & 1) != 0)
+            return QuickShadow(map, from, normal);
+    }
+    return Arrives(lamp, place, direction, distance) ? 1.0 : 0.0;
+}
+
+// Which part of the glow of a lamp to show in something rough. The highlight of the lamp is there already, but only where its beam
+// goes, and not beyond its range. Everywhere else, one still sees the bulb.
+float GetGlowShare(Hit hit, vec3 mirror, float roughness)
+{
+    float covered = 0.0, nearest = 1.0;
+    for (int lamp = 0; lamp < int(u_Work.x); ++lamp)
+    {
+        vec4 from = u_WorkLamps[lamp * 4];
+        vec3 way = from.xyz - mirror, toLamp;
+        float apart = distance(from.xyz, hit.Place), far, size2 = dot(way, way) + u_WorkLamps[lamp * 4 + 2].w;
+        if (from.w < 0.0 || apart > nearest)
+            continue;
+        nearest = apart;
+        vec3 color = u_WorkLamps[lamp * 4 + 1].rgb, one = GetLamp(lamp, mirror, normalize(way), toLamp, far);
+        covered = clamp(max(one.r, max(one.g, one.b)) * size2 / max(max(color.r, max(color.g, color.b)), 1e-6), 0.0, 1.0);
+    }
+    // On dull things, that would only be a stain.
+    return mix(1.0, (1.0 - covered) * (1.0 - smoothstep(0.2, 0.4, roughness)), smoothstep(0.05, 0.15, roughness));
+}
+
+// The light that comes from there. The way goes on from the mirror, which is so far away from the camera, and so rough.
+vec3 GetSeenLight(Hit hit, vec3 direction, float distance, float roughness)
+{
+    vec3 light = vec3(0.0), start = hit.Place + hit.Normal * (0.002 + 0.0005 * (distance + hit.Distance)), toLamp, unused;
+    float facing = dot(hit.Normal, u_ToLight.xyz), far, left;
+    if (facing > 0.0 && dot(u_LightColor.rgb, vec3(1.0)) > 0.0 && ((int(u_Lens.w) & 4) == 0 || FindThing(start, 0.0, u_ToLight.xyz, u_Work.w, true) >= u_Work.w))
+        light += u_LightColor.rgb * facing;
+    for (int lamp = 0; lamp < int(u_Work.x); ++lamp)
+    {
+        vec3 one = GetLamp(lamp, start, hit.Normal, toLamp, far);
+        if (max(one.r, max(one.g, one.b)) * u_LightColor.w > 0.0005) // Less than that, nobody sees.
+            light += one * GetArriving(lamp, start, hit.Normal, toLamp, far);
+    }
+    vec3 around = GetBounced(start, hit.Normal, -direction, hit.Normal, hit.Normal, unused, left);
+    around += u_AmbientColor.rgb * ((0.75 + 0.25 * hit.Normal.y) * (u_BounceInfo.x > 0.0 ? max(left, u_BounceInfo.z) : 1.0));
+    // A smooth mirror shows the lamp itself. On rough ones, its highlight does that.
+    vec3 glow = hit.Glow * (hit.IsBehind && hit.Glow != vec3(0.0) ? GetGlowShare(hit, hit.Place - direction * hit.Distance, roughness) : 1.0);
+    return hit.Color * (light + around) + 0.016 * around + glow; // Even dull things mirror a little.
+}
+
+// What one sees there: the first solid thing or the sky, and the first glass in front of that. w is how far away it is.
+vec4 GetSeen(vec3 place, vec3 direction, float distance, float roughness, vec2 wide)
+{
+    Hit hit;
+    float alpha;
+    vec4 seen;
+    if (FindSeen(place, direction, u_Mirror.y, wide, 2u, hit, alpha))
+        seen = vec4(AddFog(GetSeenLight(hit, direction, distance, roughness), place, direction, hit.Distance), hit.Distance);
+    else
+        seen = vec4((int(u_Lens.w) & 1) != 0 ? GetSkyLight(direction, false) : AddFog(GetSky(direction), place, direction, 10000.0), 10000.0);
+    if ((int(u_Lens.w) & 2) != 0 && FindSeen(place, direction, min(seen.a, u_Mirror.y), wide, 4u, hit, alpha))
+    {
+        seen.rgb = mix(seen.rgb, AddFog(GetSeenLight(hit, direction, distance, roughness), place, direction, hit.Distance), alpha);
+        seen.a = mix(seen.a, hit.Distance, alpha);
+    }
+    return vec4(min(seen.rgb, vec3(1000.0)), seen.a);
+}
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    vec4 surface = texelFetch(u_Surfaces, pixel, 0);
+    vec2 step = vec2(dFdx(v_Place.x), dFdy(v_Place.y));
+    o_Light = vec4(0.0, 0.0, 0.0, -1.0);
+    if (surface.z < 0.0)
+        return;
+    float distance = ToDistance(texelFetch(u_Depth, pixel, 0).r);
+    vec3 eye = u_Camera.xyz;
+    if (u_Ahead.w == 0.0) // Without perspective, the scene doesn't know the place of the camera, but this one is in its middle.
+        eye = -(u_Right.xyz * u_ViewProjection[3][0] + u_Up.xyz * u_ViewProjection[3][1] + u_Forward.xyz * u_Forward.w);
+    vec3 way = GetPlace(v_Place, distance), normal = Fold(surface.xy);
+    vec3 lift = normal * (0.001 + 0.0005 * distance);
+
+    // A rough surface sees a wider spot. A coarser picture of the texture is right for it.
+    vec2 wide = vec2(distance / u_Lens.z, 1.0 / u_Lens.z + 0.5 * surface.z * surface.z);
+    if (surface.z > 0.035)
+    {
+        o_Light = GetSeen(eye + way + lift, reflect(u_Ahead.w > 0.0 ? normalize(way) : u_Ahead.xyz, normal), distance, surface.z, wide);
+        return;
+    }
+    // In a perfect mirror, one would see the steps of all edges. So each pixel looks four times, at places that are a bit apart.
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 4; ++i)
+    {
+        vec2 place = v_Place + step * (vec2(i & 1, i >> 1) * 0.5 - 0.25 + vec2(i >> 1, 1 - (i & 1)) * 0.25 - 0.125);
+        vec3 look = u_Ahead.w > 0.0 ? normalize(GetPlace(place, 1.0)) : u_Ahead.xyz, side = GetPlace(place, distance);
+        // Where that meets the mirror
+        side += look * (dot(way - side, normal) / min(dot(look, normal), -0.02));
+        sum += GetSeen(eye + side + lift, reflect(look, normal), distance, surface.z, wide * vec2(0.5, 1.0));
+    }
+    o_Light = sum * 0.25;
+}
+)";
+
+    // Smaller and smaller pictures of that. w is how much of a pixel is a mirror.
+    constexpr const char* MirrorShrinkFragment = "#version 450 core\n" PIL_MIRROR_CONSTANTS R"(
+PIL_TEXTURE(0, 0) sampler2D u_Larger;
+layout(location = 0) out vec4 o_Light;
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy) * 2, last = textureSize(u_Larger, 0) - 1;
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 4; ++i)
+    {
+        vec4 one = texelFetch(u_Larger, min(pixel + ivec2(i & 1, i >> 1), last), 0);
+        sum += u_Mirror.w > 0.0 ? one : one.a < 0.0 ? vec4(0.0) : vec4(one.rgb, 1.0);
+    }
+    o_Light = sum * 0.25;
+}
+)";
+
+    // A rough surface mirrors a whole bundle of ways. What it sees is what pixels around it have found out, over an area that grows with
+    // the roughness and with how far away the mirrored thing is. So the foot of a chair stays sharp where it touches the floor. This
+    // is McGuire's idea ("Ray-Traced Irradiance Fields", GTC 2019). On a floor, that area is higher than wide.
+    constexpr const char* MirrorSpreadFragment = "#version 450 core\n" PIL_MIRROR_CONSTANTS PIL_FOLD R"(
+PIL_TEXTURE(0, 0) sampler2D u_Surfaces;
+PIL_TEXTURE(0, 1) sampler2D u_Light;
+PIL_TEXTURE(0, 2) sampler2D u_Half;
+PIL_TEXTURE(0, 3) sampler2D u_Quarter;
+PIL_TEXTURE(0, 4) sampler2D u_Eighth;
+PIL_TEXTURE(0, 5) sampler2D u_Sixteenth;
+PIL_TEXTURE(0, 6) sampler2D u_ThirtySecond;
+
+layout(location = 0) in vec2 v_Place;
+layout(location = 0) out vec4 o_Light;
+
+vec4 ReadLevel(int level, vec2 spot)
+{
+    return level == 1 ? textureLod(u_Half, spot, 0.0) : level == 2 ? textureLod(u_Quarter, spot, 0.0) : level == 3 ? textureLod(u_Eighth, spot, 0.0) :
+           level == 4 ? textureLod(u_Sixteenth, spot, 0.0) : textureLod(u_ThirtySecond, spot, 0.0);
+}
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy), last = textureSize(u_Light, 0) - 1;
+    vec2 step = vec2(dFdx(v_Place.x), dFdy(v_Place.y)); // To the next pixel. The rows of a picture can go up or down.
+    vec4 surface = texelFetch(u_Surfaces, pixel, 0), mine = texelFetch(u_Light, pixel, 0);
+    o_Light = vec4(0.0);
+    if (surface.z < 0.0)
+        return;
+    float distance = surface.w;
+    o_Light = vec4(mine.rgb, distance);
+
+    // How wide the bundle is: half of the light stays within this angle.
+    float angle = 2.0 * surface.z * surface.z * u_Mirror.z;
+    float far = u_Ahead.w > 0.0 ? mine.a / (abs(distance) + mine.a) : mine.a;
+    float radius = min(u_Lens.z * angle * far * 1.5, 0.25 * float(last.y));
+    if (radius < 0.4)
+        return;
+
+    vec3 place = GetPlace(v_Place, distance), normal = Fold(surface.xy), look = u_Ahead.w > 0.0 ? normalize(place) : u_Ahead.xyz;
+    // The bundle is as high as that, but narrow where one looks along the surface.
+    vec3 away = normal - look * dot(normal, look);
+    vec2 along = vec2(dot(away, u_Right.xyz) / dot(u_Right.xyz, u_Right.xyz), dot(away, u_Up.xyz) / dot(u_Up.xyz, u_Up.xyz)) / step;
+    along = length(along) > 1e-6 ? normalize(along) : vec2(0.0, 1.0);
+    float narrow = max(abs(dot(normal, look)), 0.08);
+    vec2 aside = vec2(-along.y, along.x) * narrow;
+
+    // Each look covers a spot of its own. Larger spots come from smaller pictures.
+    int level = int(clamp(log2(max(radius * max(0.42 * sqrt(narrow), 0.2), 1.0)) + 0.5, 0.0, 5.0)), count = radius < 4.0 ? 8 : 16;
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < count; ++i)
+    {
+        float out01 = sqrt((float(i) + 0.5) / float(count)), turn = 2.3999632 * float(i);
+        vec2 at = gl_FragCoord.xy + (along * cos(turn) + aside * sin(turn)) * (out01 * radius);
+        ivec2 other = clamp(ivec2(at), ivec2(0), last);
+        vec4 there = texelFetch(u_Surfaces, other, 0);
+        if (there.z < 0.0 || any(notEqual(ivec2(floor(at)), other)))
+            continue;
+        // Only the same surface knows the same.
+        vec4 light = texelFetch(u_Light, other, 0);
+        vec3 way = GetPlace(v_Place + (vec2(other - pixel)) * step, there.w) - place;
+        float off = abs(dot(way, normal)) / (0.01 * abs(distance) + 0.15 * length(way) + 1e-4);
+        float weight = max(1.0 - off, 0.0) * smoothstep(0.7, 0.95, dot(Fold(there.xy), normal));
+        // The bundle is narrower where it meets something closer.
+        float reach = clamp((u_Ahead.w > 0.0 ? light.a / (abs(there.w) + light.a) : light.a) / max(far, 1e-6), 0.05, 1.0);
+        float outside = out01 / reach;
+        weight *= exp(-1.5 * outside * outside);
+        sum += (level == 0 ? vec4(light.rgb, 1.0) : ReadLevel(level, at / vec2(last + 1))) * weight;
+    }
+    if (sum.a > 1e-3)
+        o_Light.rgb = mix(mine.rgb, sum.rgb / sum.a, clamp(radius - 0.4, 0.0, 1.0));
 }
 )";
 
@@ -2992,9 +3594,329 @@ void main()
 #undef PIL_MESH_SHADOW_VERTEX
 #undef PIL_MESH_SHADOW_CONSTANTS
 #undef PIL_MESH_FRAGMENT
+#undef PIL_MIRROR_SURFACE
+#undef PIL_MIRROR_CONSTANTS
+#undef PIL_BUMPS
+#undef PIL_WET
 #undef PIL_MESH_VERTEX
 #undef PIL_MESH_ROWS
 #undef PIL_MESH_BLOCKS
+
+    // ---- Beams: light on its way through dust and fog (LightBeams) ----
+
+#define PIL_BEAM_CONSTANTS R"(
+PIL_PUSH_CONSTANTS Beams
+{
+    vec4 u_Right; // From the middle of the picture to its right side, and how strong the beams are
+    vec4 u_Up;    // To its upper side, and how much of the light goes straight on
+    vec4 u_Ahead; // Into it, and 1 for a camera with perspective
+    vec4 u_Eye;   // Where the camera is, and how far to look
+    vec4 u_Air;   // How much of the light it throws back per metre, how uneven it is, seconds, and how often to look
+    vec4 u_Lamp;  // Its number, or how much of the sun counts; how many lamps have shadows; and how to get from depth to distance
+};
+)"
+
+    // One distance for four pixels: the nearest and the farthest one take turns. So at the edge of something, there are always
+    // neighbours for both sides. An average would be a place where nothing is.
+#define PIL_BEAM_DISTANCES R"(
+layout(location = 0) out float o_Distance;
+
+float Get(ivec2 pixel) { return texelFetch(u_Depth, min(pixel, LAST), 0).r; }
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy) * 2;
+    vec4 depth = vec4(Get(pixel), Get(pixel + ivec2(1, 0)), Get(pixel + ivec2(0, 1)), Get(pixel + ivec2(1, 1)));
+    bool takesNear = ((int(gl_FragCoord.x) + int(gl_FragCoord.y)) & 1) == 0;
+    float one = takesNear ? max(max(depth.x, depth.y), max(depth.z, depth.w)) : min(min(depth.x, depth.y), min(depth.z, depth.w));
+    o_Distance = one <= 0.0 ? 65000.0 : min(u_Ahead.w > 0.0 ? u_Lamp.w / (one + u_Lamp.z) : (one + u_Lamp.z) * u_Lamp.w, 65000.0);
+}
+)"
+    constexpr const char* BeamDistancesFragment = "#version 450 core\n" PIL_BEAM_CONSTANTS R"(
+PIL_TEXTURE(0, 0) sampler2D u_Depth;
+#define LAST (textureSize(u_Depth, 0) - 1)
+)" PIL_BEAM_DISTANCES;
+    constexpr const char* BeamDistancesSamplesFragment = "#version 450 core\n" PIL_BEAM_CONSTANTS R"(
+PIL_TEXTURE(0, 0) sampler2DMS u_Depth;
+#define LAST (textureSize(u_Depth) - 1)
+)" PIL_BEAM_DISTANCES;
+#undef PIL_BEAM_DISTANCES
+
+    // Follows the way from the camera through each pixel, and adds up the light that the air throws back to the camera from there.
+#define PIL_BEAM_WORK PIL_SCENE_BLOCK PIL_FOG PIL_BEAM_CONSTANTS R"(
+PIL_TEXTURE(1, 0) sampler2D u_Distances;
+
+layout(location = 0) in vec2 v_Place;
+layout(location = 0) out vec4 o_Light; // And how far away it is, times how bright
+
+// 16 neighbours look at 16 places between one step and the next. Together they see everything (see BeamSmoothFragment).
+float GetFirstStep()
+{
+    int x = int(gl_FragCoord.x) & 3, y = int(gl_FragCoord.y) & 3, both = x ^ y;
+    return (float((both & 1) * 8 + (y & 1) * 4 + (both & 2) + (y >> 1)) + 0.5) / 16.0;
+}
+
+// The way through this pixel, and the part of it that is worth a look: up to the first thing, but not too far.
+void GetWay(out vec3 from, out vec3 way, out float near, out float far)
+{
+    vec3 aside = u_Right.xyz * v_Place.x + u_Up.xyz * v_Place.y;
+    from = u_Eye.xyz;
+    way = u_Ahead.xyz;
+    near = 0.0;
+    far = texelFetch(u_Distances, ivec2(gl_FragCoord.xy), 0).r;
+    if (u_Ahead.w > 0.0)
+    {
+        way += aside;
+        float longer = length(way);
+        way /= longer;
+        far *= longer;
+    }
+    else
+    {
+        from += aside;
+        near = (1.0 + u_Lamp.z) * u_Lamp.w; // Where the picture begins
+    }
+    // Not quite up to the surface. Along a wall that a lamp shines past, its map can't tell for the last centimetres of air whether
+    // they are in front of the wall.
+    far = min(far - 0.04, near + u_Eye.w);
+}
+
+float Wisp(vec3 p)
+{
+    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
+// How much of the light the air throws back here, per metre
+float GetThickness(vec3 place, float distance)
+{
+    float thick = u_Air.x;
+    if (u_Fog.w > 0.0 && distance > u_FogShape.z)
+        thick += u_Fog.w * exp(min(-u_FogShape.y * (place.y - u_FogShape.x), 60.0));
+    if (u_Air.y > 0.0)
+    {
+        // It drifts slowly.
+        vec3 p = place * 0.7 + vec3(0.09, -0.03, 0.06) * u_Air.z, cell = floor(p), part = p - cell;
+        part = part * part * (3.0 - 2.0 * part);
+        vec4 low = vec4(Wisp(cell), Wisp(cell + vec3(1, 0, 0)), Wisp(cell + vec3(0, 1, 0)), Wisp(cell + vec3(1, 1, 0)));
+        vec4 high = vec4(Wisp(cell + vec3(0, 0, 1)), Wisp(cell + vec3(1, 0, 1)), Wisp(cell + vec3(0, 1, 1)), Wisp(cell + vec3(1, 1, 1)));
+        vec4 four = mix(low, high, part.z);
+        vec2 two = mix(four.xy, four.zw, part.y);
+        thick *= 1.0 + u_Air.y * (2.5 * mix(two.x, two.y, part.x) - 1.25);
+    }
+    return max(thick, 0.0);
+}
+
+// Most of the light goes on almost straight, so it is brighter towards the lamp. The rest goes everywhere. 1 on average.
+float GetTurned(float straight)
+{
+    float g = u_Up.w;
+    return 0.35 + 0.65 * (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * straight, 1e-4), 1.5);
+}
+
+// Surfaces are as bright as the light that falls on them, and a place in the air throws light back in all directions of a ball.
+// That is where the 4 comes from. Fog hides some of it on its way to the camera.
+void Finish(vec3 color, float sum, float distances)
+{
+    vec3 light = color * (0.25 * u_Right.w * sum);
+    o_Light = vec4(min(light, vec3(30000.0)), min((light.r + light.g + light.b) * distances / max(sum, 1e-12), 60000.0));
+}
+)"
+
+#define PIL_BEAM_LAMP PIL_BEAM_WORK R"(
+PIL_UNIFORM_BUFFER(0, 1) Lamps
+{
+    vec4 u_Lamps[3 * 128];
+    uvec4 u_LampTiles[32 * 18];
+    uvec4 u_LampSlices[64];
+};
+PIL_TEXTURE(0, 4) sampler2DShadow u_LampShadowMap;
+#ifdef RAYS
+)" PIL_PARTS R"(
+#endif
+PIL_UNIFORM_BUFFER(0, 6) LampShadows
+{
+#ifdef RAYS
+    Parts u_Parts;
+    uvec2 u_Nothing;
+#else
+    uvec4 u_Nothing;
+#endif
+    vec4 u_LampShadowInfo;
+    vec4 u_LampShadows[6 * 128];
+};
+#ifdef RAYS
+PIL_RAY_SCENE(0, 7) u_Things;
+PIL_TEXTURE(0, 8) sampler2D u_RayTextures[128];
+)" PIL_FIND_THING R"(
+#else
+)" PIL_LAMP_MAPS R"(
+#endif
+
+// How much of the light arrives at a place in the air. From is the way from the lamp to it.
+float GetShadow(int lamp, vec3 from, float distance)
+{
+    if (lamp >= int(u_Lamp.y))
+        return 1.0;
+    float strength = u_LampShadows[lamp * 6 + 5].z, start = u_LampShadows[lamp * 6].w;
+#ifdef RAYS
+    float far = distance - start;
+    bool isFree = far <= 0.0 || FindThing(u_Lamps[3 * lamp].xyz + from, 0.0, -from / distance, far, true) >= far;
+    return isFree ? 1.0 : 1.0 - strength;
+#else
+    Spot spot = FindSpot(lamp, from, from);
+    vec2 place = GetPlace(spot.Tile, spot.Inside, u_LampShadows[lamp * 6 + 5].y, 1.0);
+    // Where light passes along a wall, a pixel of the map covers a long piece of it. So the air right behind something counts as
+    // a little farther away, or it would be lit in stripes.
+    float behind = 0.02 + 6.0 * u_LampShadows[lamp * 6 + 1].w * spot.Along;
+    return mix(1.0, textureLod(u_LampShadowMap, vec3(place, start / (spot.Far + behind)), 0.0), strength);
+#endif
+}
+
+void main()
+{
+    o_Light = vec4(0.0);
+    int lamp = int(u_Lamp.x), steps = int(u_Air.w);
+    vec4 place = u_Lamps[3 * lamp], color = u_Lamps[3 * lamp + 1], beam = u_Lamps[3 * lamp + 2];
+    vec3 from, way;
+    float near, far;
+    GetWay(from, way, near, far);
+
+    // The part of the way that is inside of the ball of its light
+    vec3 toLamp = place.xyz - from;
+    float closest = dot(toLamp, way), aside = max(dot(toLamp, toLamp) - closest * closest, 0.0), inside = 1.0 / place.w - aside;
+    if (inside <= 0.0)
+        return;
+    inside = sqrt(inside);
+    near = max(near, closest - inside);
+    far = min(far, closest + inside);
+
+    // And inside of the cone. A cone has two halves that meet at the lamp, and only one of them is lit.
+    float scale = length(beam.xyz), edge = scale > 0.0 ? -color.w / scale : -1.0; // The cosine of its angle
+    if (edge > 0.0)
+    {
+        vec3 axis = beam.xyz / scale;
+        float along = dot(way, axis), start = -dot(toLamp, axis), a = along * along - edge * edge;
+        a = abs(a) < 1e-6 ? -1e-6 : a;
+        float b = along * start + edge * edge * closest, c = start * start - edge * edge * dot(toLamp, toLamp), root = b * b - a * c;
+        if (root <= 0.0)
+            return;
+        root = sqrt(root);
+        float one = (-b - root) / a, two = (-b + root) / a;
+        if (a < 0.0)
+        {
+            if (start - along * b / a <= 0.0)
+                return;
+            near = max(near, min(one, two));
+            far = min(far, max(one, two));
+        }
+        else if (along > 0.0)
+            near = max(near, max(one, two));
+        else
+            far = min(far, min(one, two));
+    }
+    if (near >= far)
+        return;
+
+    // The light gets weaker with the square of the distance. So the steps are equally wide as seen from the lamp, which makes them
+    // short close to it, and each of them counts the same (Kulla and Fajardo, "Importance Sampling Techniques for Path Tracing in
+    // Participating Media").
+    float size = max(beam.w, 1e-4), apart = sqrt(aside + size);
+    float first = atan((near - closest) / apart), last = atan((far - closest) / apart), wide = (last - first) / float(steps);
+    float sum = 0.0, distances = 0.0, start = GetFirstStep();
+    for (int i = 0; i < steps; ++i)
+    {
+        float distance = closest + apart * tan(first + (float(i) + start) * wide);
+        vec3 at = from + way * distance, beyond = at - place.xyz;
+        float squared = dot(beyond, beyond), away = sqrt(max(squared, 1e-8));
+        float window = clamp(1.0 - squared * squared * place.w * place.w, 0.0, 1.0), inBeam = clamp(dot(beyond / away, beam.xyz) + color.w, 0.0, 1.0);
+        float light = window * inBeam;
+        if (light <= 0.0)
+            continue;
+        light *= light * GetThickness(at, distance) * GetTurned(-dot(beyond, way) / away) * GetShadow(lamp, beyond, away);
+        if (u_Fog.w > 0.0)
+            light *= 1.0 - FogShare(from, way, distance);
+        sum += light;
+        distances += light * distance;
+    }
+    Finish(color.rgb, sum * wide / apart, distances * wide / apart);
+}
+)"
+    constexpr const char* BeamLampFragment = "#version 450 core\n" PIL_BEAM_LAMP;
+    constexpr const char* BeamLampRaysFragment = "#version 460 core\n#extension GL_EXT_ray_query : require\n#extension GL_EXT_buffer_reference : require\n#define RAYS\n" PIL_BEAM_LAMP;
+
+    constexpr const char* BeamSunFragment = "#version 450 core\n" PIL_BEAM_WORK R"(
+PIL_TEXTURE(0, 2) sampler2DShadow u_ShadowMap;
+
+// 1 in the sun and 0 in the shadow
+float GetSun(vec3 place)
+{
+    vec3 turned = place * mat3(u_ShadowRows[0].xyz, u_ShadowRows[1].xyz, u_ShadowRows[2].xyz);
+    for (int i = 0; i < int(u_ShadowInfo.x); ++i)
+    {
+        vec4 area = u_ShadowPlaces[i], tile = u_ShadowTiles[i];
+        vec2 inside = (turned.xy - area.xy) * area.w;
+        if (max(abs(inside.x), abs(inside.y)) < 1.0 - 2.0 * u_ShadowInfo.z / tile.z && turned.z >= area.z)
+        {
+            float behind = 0.02 + 6.0 * u_ShadowInfo.z / (tile.z * area.w); // As for lamps
+            return textureLod(u_ShadowMap, vec3(tile.xy + inside * tile.z, (turned.z - behind - area.z) * tile.w), 0.0);
+        }
+    }
+    return 1.0;
+}
+
+void main()
+{
+    vec3 from, way;
+    float near, far;
+    GetWay(from, way, near, far);
+    // Beyond that, nothing has a shadow.
+    far = min(far, u_ShadowInfo.y / max(dot(way, u_Forward.xyz), 1e-3));
+    int steps = int(u_Air.w) * 2;
+    float sum = 0.0, distances = 0.0, start = GetFirstStep();
+    for (int i = 0; i < steps && far > near; ++i)
+    {
+        // Shorter steps where the camera is. Each counts as much as it is long.
+        float part = (float(i) + start) / float(steps), distance = near + (far - near) * part * (0.3 + 0.7 * part);
+        vec3 at = from + way * distance;
+        float light = (0.3 + 1.4 * part) * GetThickness(at, distance) * GetSun(at);
+        if (u_Fog.w > 0.0)
+            light *= 1.0 - FogShare(from, way, distance);
+        sum += light;
+        distances += light * distance;
+    }
+    float longer = max(far - near, 0.0) / float(steps);
+    Finish(u_LightColor.rgb * (u_Lamp.x * GetTurned(dot(u_ToLight.xyz, way))), sum * longer, distances * longer);
+}
+)";
+
+    // Mixes what 16 neighbours have found. The outer pixels of these 5 x 5 count half, so each of the 16 places counts the same. Those
+    // that end at something else don't count.
+    constexpr const char* BeamSmoothFragment = R"(#version 450 core
+PIL_TEXTURE(0, 0) sampler2D u_Light;
+PIL_TEXTURE(0, 1) sampler2D u_Distances;
+layout(location = 0) out vec4 o_Light;
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy), last = textureSize(u_Light, 0) - 1;
+    float mine = texelFetch(u_Distances, pixel, 0).r, near = 0.1 * abs(mine) + 0.1, all = 0.0;
+    vec4 sum = vec4(0.0);
+    for (int y = -2; y <= 2; ++y)
+        for (int x = -2; x <= 2; ++x)
+        {
+            ivec2 other = pixel + ivec2(x, y);
+            if (other != clamp(other, ivec2(0), last))
+                continue;
+            float counts = (abs(x) == 2 ? 0.5 : 1.0) * (abs(y) == 2 ? 0.5 : 1.0) * max(1.0 - abs(texelFetch(u_Distances, other, 0).r - mine) / near, 0.0);
+            sum += texelFetch(u_Light, other, 0) * counts;
+            all += counts;
+        }
+    sum /= max(all, 1e-6);
+    o_Light = vec4(sum.rgb, sum.a / max(sum.r + sum.g + sum.b, 1e-9));
+}
+)";
 
     // The sky, wherever there is no mesh. It is part of the scene: its light has no upper end, and fog lies before it.
 #define PIL_SKY_CONSTANTS R"(
@@ -3002,7 +3924,7 @@ PIL_PUSH_CONSTANTS Sky
 {
     vec4 u_Zenith;  // The light from straight above, and how large the sun is (the cosine of its radius)
     vec4 u_Horizon; // The light from the horizon, and how much the air around the sun shines
-    vec4 u_Ground;  // The light from below, and how much of the sky is covered by clouds
+    vec4 u_Ground;  // The light from below, and how much of the sky is covered by clouds. Less than 0: there is no sky
     vec4 u_Right;   // From the middle of the picture to its right side, and seconds for the clouds
     vec4 u_Up;      // To its upper side, and how much brighter than its light the sun itself is
     vec4 u_Ahead;   // Into it, and 1 for a camera with perspective
@@ -3021,75 +3943,30 @@ void main()
 }
 )";
 
-    constexpr const char* SkyFragment = "#version 450 core\n" PIL_SCENE_BLOCK PIL_SKY_CONSTANTS PIL_FOG R"(
+    constexpr const char* SkyFragment = "#version 450 core\n" PIL_SCENE_BLOCK PIL_SKY_CONSTANTS PIL_FOG PIL_SKY_LIGHT PIL_AIR_LIGHT R"(
 layout(location = 0) in vec3 v_Ray;
 
 layout(location = 0) out vec4 o_Color;
 
-float Hash(vec2 p)
-{
-    vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-}
-
-float Noise(vec2 p)
-{
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(Hash(i), Hash(i + vec2(1, 0)), f.x), mix(Hash(i + vec2(0, 1)), Hash(i + vec2(1, 1)), f.x), f.y);
-}
-
-// Noise over noise, each layer turned a little so that no grid shows
-float Layers(vec2 p, int count)
-{
-    float sum = 0.0, weight = 0.5, all = 0.0;
-    for (int i = 0; i < count; ++i)
-    {
-        sum += weight * Noise(p);
-        all += weight;
-        weight *= 0.54;
-        p = mat2(1.62, 1.18, -1.18, 1.62) * p + 7.3;
-    }
-    return sum / all;
-}
-
 void main()
 {
-    vec3 ray = normalize(v_Ray);
-    float up = max(ray.y, 0.0), towards = dot(ray, u_ToLight.xyz);
-    vec3 color = mix(u_Zenith.rgb, u_Horizon.rgb, exp(-4.5 * up));
-
-    // The air scatters most of the sun's light straight on, so it shines around the sun.
-    float close = max(towards, 0.0), glow = 0.12 * pow(close, 6.0) + 0.30 * pow(close, 40.0) + 0.9 * pow(close, 400.0);
-    color += u_LightColor.rgb * u_Horizon.w * glow;
-    vec3 sun = u_LightColor.rgb * u_Up.w * smoothstep(u_Zenith.w - 2e-5, u_Zenith.w + 2e-5, towards);
-
-    if (u_Ground.w > 0.0 && ray.y > 0.0)
+    int seen = int(u_AmbientColor.w) & 7;
+    if (u_Ground.w < 0.0) // No sky, only light in the air. It hides nothing, so it has no alpha.
     {
-        // A ceiling of clouds. Towards the horizon they get flatter and closer together.
-        vec2 p = ray.xz / (up + 0.12) * 1.3 + vec2(0.012, 0.007) * u_Right.w;
-        float bend = Layers(p * 0.5 + 3.1, 2), heap = Layers(p + 1.3 * bend, 6);
-        float edge = 1.0 - u_Ground.w;
-        float cloud = smoothstep(edge - 0.02, edge + 0.22, heap * 1.25 - 0.12) * smoothstep(0.0, 0.10, up);
-        // The side that the light falls on is where the next bit of cloud is thinner.
-        vec2 aside = normalize(u_ToLight.xz + 1e-4) * 0.16;
-        float lit = clamp(0.5 + 2.6 * (heap - Layers(p + aside + 1.3 * bend, 4)), 0.0, 1.0);
-        vec3 shade = mix(u_Zenith.rgb, u_Horizon.rgb, 0.6) * (0.85 - 0.45 * cloud);
-        vec3 light = u_LightColor.rgb * (0.30 + 0.35 * lit + u_Horizon.w * 1.4 * glow * (1.0 - 0.7 * cloud));
-        color = mix(color, shade + light, cloud);
-        sun *= pow(1.0 - cloud, 6.0);
+        o_Color = vec4(seen == 2 ? vec3(0.0) : min(ReadAirLight(65000.0).rgb * u_LightColor.w, vec3(60000.0)), 0.0);
+        return;
     }
-    color += sun;
-    color = mix(color, u_Ground.rgb, smoothstep(0.0, 0.06, -ray.y));
-
-    if (u_Fog.w > 0.0)
-        color = mix(color, FogLight(ray), FogShare(u_Camera.w > 0.0 ? u_Camera.xyz : vec3(0.0, u_FogShape.x, 0.0), ray, 1e6));
+    vec3 color = seen == 5 ? vec3(0.0) : GetSkyLight(normalize(v_Ray), true);
+    if (u_Wet.w > 0.0 && seen != 2)
+        color += ReadAirLight(65000.0).rgb;
     o_Color = vec4(min(color * u_LightColor.w, vec3(60000.0)), 1.0);
 }
 )";
 
 #undef PIL_SKY_CONSTANTS
+#undef PIL_SKY_LIGHT
+#undef PIL_AIR_LIGHT
+#undef PIL_FOLD
 #undef PIL_FOG
 #undef PIL_BOUNCE_READ
 #undef PIL_XRAY_FIELDS
@@ -3100,6 +3977,10 @@ void main()
 #undef PIL_BOUNCE_SUM
 #undef PIL_PARTS
 #undef PIL_FIND_THING
+#undef PIL_LAMP_MAPS
+#undef PIL_BEAM_CONSTANTS
+#undef PIL_BEAM_WORK
+#undef PIL_BEAM_LAMP
 #undef PIL_SCENE_BLOCK
 
     // Puts the image Renderer3D drew into another render pass, depth included.
@@ -3121,7 +4002,8 @@ layout(location = 0) in vec2 v_TexCoord;
 
 PIL_PUSH_CONSTANTS Composite
 {
-    // x: 0 when the colour has no alpha. Then depth says where there is a mesh. 2 when it is everywhere.
+    // x: 0 when the colour has no alpha. Then depth says where there is a mesh. 2 when it is everywhere. -1 when it has alpha,
+    // and light is also where nothing is.
     // y: 1 when the tone curve has been applied already.
     // z: 1 to write amounts of light, for another shader, and not what a screen expects.
     // w: 1 when the image is smaller than the target.
@@ -3185,9 +4067,11 @@ vec4 ToneMap(vec4 color)
     // What glows is missing where it comes from. So the picture as a whole gets no brighter.
     light = mix(light, glow, u_Finish.x);
     around = glow * u_Finish.x; // Glow is also seen where nothing is.
+    if (color.a <= 0.0)
+        around += color.rgb * (1.0 - u_Finish.x);
 #else
     if (color.a <= 0.0)
-        return vec4(0.0);
+        return vec4(u_Image.x < 0.0 ? Develop(color.rgb) : vec3(0.0), 0.0);
 #endif
     float peak = max(max(light.r, light.g), light.b);
     // A highlight on clear glass is brighter than the glass is there. It hides what is behind it
@@ -3209,18 +4093,24 @@ vec3 ToScreen(vec3 light)
 #ifdef SAMPLES
 // Averages what the samples look like, not how bright they are. One very bright sample would
 // otherwise outshine the others, and the edge would be as jagged as before.
-vec4 Average(ivec2 pixel, out float farthest)
+// Light where nothing is goes into a sum of its own.
+vec4 Average(ivec2 pixel, out float farthest, out vec3 air)
 {
     vec4 sum = vec4(0.0);
+    air = vec3(0.0);
     // So that a sprite behind an edge isn't cut off by a line of background.
     farthest = 1.0;
     for (int i = 0; i < 4; ++i)
     {
         vec4 color = texelFetch(u_Color, pixel, i);
         float depth = texelFetch(u_Depth, pixel, i).r;
-        if (u_Image.x != 1.0)
+        if (abs(u_Image.x) != 1.0)
             color.a = depth > 0.0 || u_Image.x > 1.0 ? 1.0 : 0.0;
-        sum += ToneMap(color) * 0.25;
+        vec4 shown = ToneMap(color) * 0.25;
+        if (u_Image.x < 0.0 && u_Image.z == 0.0 && color.a <= 0.0)
+            air += ToScreen(shown.rgb * 4.0) * 0.25;
+        else
+            sum += shown;
         farthest = min(farthest, depth);
     }
     return sum;
@@ -3247,25 +4137,30 @@ float DepthBetween()
 
 void main()
 {
+    // Glow and light in the air also lie over what is drawn behind this image.
+    bool hasMore = u_Finish.x > 0.0;
+    vec3 air = vec3(0.0);
 #ifdef SAMPLES
     float depth;
-    vec4 color = Average(ivec2(v_TexCoord * vec2(textureSize(u_Color))), depth);
+    vec4 color = Average(ivec2(v_TexCoord * vec2(textureSize(u_Color))), depth, air);
 #else
+    hasMore = hasMore || u_Image.x < 0.0;
     vec4 color = texture(u_Color, v_TexCoord);
     float depth = u_Image.w > 0.0 ? DepthBetween() : texture(u_Depth, v_TexCoord).r;
-    if (u_Image.x != 1.0)
+    if (abs(u_Image.x) != 1.0)
         color.a = depth > 0.0 || u_Image.x > 1.0 ? 1.0 : 0.0;
     if (u_Image.y == 0.0)
         color = ToneMap(color);
 #endif
-    bool hasGlow = u_Finish.x > 0.0; // It may lie over what is drawn behind this image.
-    if (color.a <= 0.0 && !(hasGlow && max(color.r, max(color.g, color.b)) > 0.0))
+    vec3 any = color.rgb + air;
+    if (color.a <= 0.0 && max(any.r, max(any.g, any.b)) <= 0.0)
         discard;
 
     if (u_Image.z == 0.0)
     {
         vec3 shown = color.a > 0.0 ? ToScreen(color.rgb / color.a) * color.a : vec3(0.0);
-        color.rgb = hasGlow && color.a < 1.0 ? mix(ToScreen(color.rgb), shown, color.a) : shown;
+        color.rgb = hasMore && color.a < 1.0 ? mix(ToScreen(color.rgb), shown, color.a) : shown;
+        color.rgb += air;
         if (u_Finish.z > 0.0)
         {
             // A screen only knows 256 steps from black to white. In a dark, smooth wall one can see each of them as a line.
@@ -3273,7 +4168,7 @@ void main()
             float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
             vec3 noises = fract(noise + vec3(0.0, 1.0 / 3.0, 2.0 / 3.0)) * 2.0 - 1.0;
             noises = sign(noises) * (1.0 - sqrt(1.0 - abs(noises)));
-            color.rgb += noises * clamp(color.rgb * 255.0, 0.0, 1.0) * (color.a * u_Finish.z / 255.0);
+            color.rgb += noises * clamp(color.rgb * 255.0, 0.0, 1.0) * ((u_Image.x < 0.0 ? 1.0 : color.a) * u_Finish.z / 255.0);
         }
     }
     o_Color = color;

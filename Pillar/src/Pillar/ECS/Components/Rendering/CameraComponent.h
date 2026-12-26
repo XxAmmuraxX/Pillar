@@ -2,6 +2,8 @@
 
 #include "Pillar/Renderer/Projection.h"
 #include "Pillar/Renderer/CornerShade.h"
+#include "Pillar/Renderer/LightBeams.h"
+#include "Pillar/Renderer/Reflections.h"
 #include "Pillar/Renderer/SceneFinish.h"
 
 #include <glm/glm.hpp>
@@ -37,6 +39,8 @@ namespace Pillar {
 		float Exposure = 1.0f;           // How much light it takes in. 2 makes meshes and their sky twice as bright.
 		SceneFinish Finish;              // Glow around lamps, and how bright light ends up on the screen. Only for meshes and their sky
 		CornerShade Corners;             // Dark corners and creases, where little light gets to. Only for meshes
+		Reflections Mirrors;             // Mirrors, shiny floors and glass that show what is around them. Only for meshes
+		LightBeams Beams;                // Light that one sees on its way through dust and fog
 		bool Primary = true;             // Is this the primary/active camera?
 		bool FixedAspectRatio = false;   // Keep aspect ratio fixed (for pixel-perfect games)
 

@@ -7,6 +7,7 @@
 #include "Pillar/ECS/Components/Rendering/CameraComponent.h"
 #include "Pillar/ECS/Components/Rendering/DirectionalLightComponent.h"
 #include "Pillar/ECS/Components/Rendering/FogComponent.h"
+#include "Pillar/ECS/Components/Rendering/WetnessComponent.h"
 #include "Pillar/ECS/Components/Rendering/LampComponent.h"
 #include "Pillar/ECS/Components/Rendering/SkyComponent.h"
 #include "Pillar/ECS/Components/Rendering/MeshRendererComponent.h"
@@ -37,6 +38,8 @@ namespace Pillar {
 				view.Exposure = camera.Exposure;
 				view.Finish = camera.Finish;
 				view.Corners = camera.Corners;
+				view.Mirrors = camera.Mirrors;
+				view.Beams = camera.Beams;
 				return view;
 			}
 		return std::nullopt;
@@ -98,6 +101,7 @@ namespace Pillar {
 			}
 			lamp.CastsShadows = light.CastsShadows;
 			lamp.ShadowStart = light.ShadowStart;
+			lamp.InAir = light.InAir;
 			Renderer3D::AddLamp(lamp);
 		}
 
@@ -130,6 +134,11 @@ namespace Pillar {
 		{
 			Renderer3D::SetFog({ air.Color, air.Intensity, air.Density, scene.ComputeWorldTransform(entity)[3].y, air.Falloff, air.Start,
 			                     air.Most, air.SunGlow, air.SunFocus });
+			break;
+		}
+		for (auto [entity, rain] : registry.view<WetnessComponent>().each())
+		{
+			Renderer3D::SetWetness({ rain.Amount, rain.Puddles, rain.PuddleSize });
 			break;
 		}
 	}

@@ -101,6 +101,39 @@ the light from all around gets into corners, creases, and below things. The ligh
 For it, the lab draws how far away everything is before anything else. That is *Distances first* under *Edges and details*. It
 changes nothing that you see, and in the mansion hall it saves a quarter of the time.
 
+## Mirrors, shiny floors and wet streets
+
+The buttons *Off* and *On* are under *Compare*, and the sliders under *Mirrors*. Everything smooth shows what is around it: the
+mirrors in the hallway, polished stone, glass and water. This needs Vulkan. Each pixel sends a ray to find out what it mirrors.
+
+| Slider | |
+|---|---|
+| How much | 1 is as much as there really would be. The mansion hall has 2, because its floor should shine |
+| How blurred | Rough surfaces blur what they show, the more the farther away it is |
+| Up to this rough | A mirror is 0, and a dry street is almost 1. Rougher ones don't take part |
+| As far as | What is farther away isn't in any mirror |
+
+*Wet ground* is right below, and works with OpenGL, too. It is best seen in the foggy street, in the looks *Night* and *After rain*.
+*How wet*, *Puddles* and *Puddles are apart* change the water.
+
+## Beams in the air
+
+The buttons *Off* and *On* are under *Compare*, and the sliders under *Beams in the air*. Dust and fog throw back a little of the
+light that passes through them. So you see the cone below a lamp, the moon through a window, and shadows in the middle of a room.
+
+| Slider | |
+|---|---|
+| How strong | 1 is about as much as there really would be |
+| Dust | How dusty the air is. Fog comes on top, so the street has no dust |
+| Brighter towards lamps | Dust sends most light on almost straight |
+| Uneven | The air is thicker and thinner from place to place, and drifts slowly |
+| Sun in the air | How much of the sun's light takes part |
+| As far as | Farther away than this, you see no light in the air |
+| How exact | More makes fine beams clearer and takes longer |
+
+Each lamp has a slider *In the air*, under *Lamps*. The moon in the hallway has 30, or nobody would see its beam. The test chamber has
+clean air, so there the beams are off at first.
+
 ## Light X-ray
 
 It shows how light gets to where it is. **L** switches it on and off, and its buttons are in the panel above *Compare*.
@@ -114,10 +147,12 @@ It shows how light gets to where it is. **L** switches it on and off, and its bu
 | Rays of a point | Everything that the most important one for this spot looks at |
 | Only straight, Only bounced | Leaves out the other half of the light |
 | Only corners | How much light gets into each corner. White is all of it |
+| Only mirrored | Only what smooth surfaces show of what is around them |
+| Only in the air | Only the light that dust and fog throw back |
 | White walls | Paints everything white, so that one only sees the light |
 
 **K** holds the spot, so that you can walk around it and look at its rays from the side. All but *Lamps*, *Only straight*,
-*Only bounced*, *Only corners* and *White walls* needs Vulkan. F12 leaves the X-ray out of its pictures.
+*Only bounced*, *Only corners*, *Only in the air* and *White walls* needs Vulkan. F12 leaves the X-ray out of its pictures.
 
 ## Moving and trying things
 

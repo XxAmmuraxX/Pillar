@@ -59,7 +59,7 @@ namespace Pillar {
 		// Gives every LampComponent to Renderer3D, and every DirectionalLightComponent that is not
 		// the sun.
 		static void CollectLamps(Scene& scene);
-		// Gives the SkyComponent and the FogComponent to Renderer3D, if there are any.
+		// Gives the SkyComponent, the FogComponent and the WetnessComponent to Renderer3D, if there are any.
 		static void CollectAir(Scene& scene);
 	};
 

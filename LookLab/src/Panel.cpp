@@ -74,7 +74,7 @@ void Lab::DrawPanel()
 				                         (std::string(section) == "Lamps" && m_Now.LampGroups != m_Before.LampGroups);
 				if (isDifferent)
 					ImGui::PushStyleColor(ImGuiCol_Text, Different);
-				const bool startsOpen = std::string(section) == "Light that bounces" || std::string(section) == "Darker corners" || std::string(section) == "Eye" || std::string(section) == "Lamps" || std::string(section) == "Sun and sky light" || std::string(section) == "Shadows";
+				const bool startsOpen = std::string(section) == "Light that bounces" || std::string(section) == "Darker corners" || std::string(section) == "Mirrors" || std::string(section) == "Beams in the air" || std::string(section) == "Eye" || std::string(section) == "Lamps" || std::string(section) == "Sun and sky light" || std::string(section) == "Shadows";
 				isOpen = ImGui::CollapsingHeader(section, startsOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0);
 				if (isDifferent)
 					ImGui::PopStyleColor();
@@ -277,6 +277,39 @@ void Lab::DrawComparison()
 		if (Pick(corners ? "On##corners" : "Off##corners", m_Now.Corners == corners))
 			m_Now.Corners = corners;
 	}
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Mirrors and shiny things:");
+	ImGui::BeginDisabled(!BounceLight::IsSupported());
+	for (const bool mirrors : { false, true })
+	{
+		ImGui::SameLine();
+		if (Pick(mirrors ? "On##mirrors" : "Off##mirrors", m_Now.Mirrors == mirrors))
+			m_Now.Mirrors = mirrors;
+	}
+	ImGui::EndDisabled();
+	if (!BounceLight::IsSupported())
+	{
+		ImGui::SameLine();
+		ImGui::TextColored(Quiet, "(needs Vulkan)");
+	}
+
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Wet ground:");
+	for (const bool wet : { false, true })
+	{
+		ImGui::SameLine();
+		if (Pick(wet ? "On##wet" : "Off##wet", m_Now.Wet == wet))
+			m_Now.Wet = wet;
+	}
+
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Beams in the air:");
+	for (const bool beams : { false, true })
+	{
+		ImGui::SameLine();
+		if (Pick(beams ? "On##beams" : "Off##beams", m_Now.Beams == beams))
+			m_Now.Beams = beams;
+	}
 
 	if (ImGui::Button("Save this look"))
 	{
@@ -370,6 +403,8 @@ void Lab::DrawXray()
 	show("Only straight", LightXray::Light::Straight, "Only what comes straight from lamps and the sun");
 	show("Only bounced", LightXray::Light::Bounced, "Only what comes from walls and from the sky");
 	show("Only corners", LightXray::Light::Corners, "Not light at all, but how much of it gets into each corner: white is all of it. Needs the darker corners to be on.");
+	show("Only mirrored", LightXray::Light::Mirrored, "Only what mirrors, floors and glass show of what is around them. Needs mirrors to be on.");
+	show("Only in the air", LightXray::Light::Air, "Only what dust and fog throw back of the light that passes through them. Needs beams in the air to be on.");
 	turn("White walls", m_Xray.WhiteWalls, "As if everything was painted white. Then one only sees the light.");
 
 	if (!canRay)
@@ -604,6 +639,7 @@ void Lab::DrawLamps()
 				slide("Soft edge", lamp.Edge, 0.0f, 1.0f, "%.2f", "", false);
 			ImGui::Checkbox("Casts shadows", &lamp.Shadows);
 			slide("Shadows start at", lamp.Start, 0.005f, 1.0f, "%.3f m", "What is closer to the lamp casts none, such as its own glass.", true);
+			slide("In the air", lamp.InAir, 0.0f, 50.0f, "%.2f times", "How much of its light you see on its way through dust and fog, if there are beams in the air. 1 is as for all others.");
 			slide("Flickers", lamp.Flicker, 0.0f, 1.0f, "%.2f", "", false);
 			slide("Bulb", lamp.Bulb, 0.0f, 500.0f, "%.1f times", "How bright its glowing part looks. It lights nothing, but the brighter it is, the more glow there is around it.");
 			ImGui::TreePop();

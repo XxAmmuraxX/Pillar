@@ -104,13 +104,16 @@ namespace Pillar::VK {
         // What a shader can find out about a part. The same as in the shaders (PIL_PARTS)
         struct Part
         {
-            enum : uint32_t { Floats = 1, TwoSided = 2 }; // Its corners are three plain numbers each. / Its back looks like its front.
+            // Its corners are three plain numbers each. / Its back looks like its front. / Its normals are bytes. / A lamp stands for its glow.
+            enum : uint32_t { Floats = 1, TwoSided = 2, ByteNormals = 4, HasLamp = 8 };
             VkDeviceAddress Indices, Corners, Positions;
             uint32_t FirstIndex, IndexSize, Texture, Flags;
             float Alpha, Cutoff;
             glm::vec4 TexCoord, Color, Glow;
+            uint32_t ColorTexture, GlowTexture;
+            float GetsWet, Unused;
         };
-        static_assert(sizeof(Part) == 96);
+        static_assert(sizeof(Part) == 112);
         std::unique_ptr<Buffer> m_Parts;
         std::vector<Part> m_PartList;
         uint32_t m_Capacity = 0, m_Sorted = 0;
