@@ -73,7 +73,7 @@ void Lab::DrawPanel()
 				                         (std::string(section) == "Lamps" && m_Now.LampGroups != m_Before.LampGroups);
 				if (isDifferent)
 					ImGui::PushStyleColor(ImGuiCol_Text, Different);
-				const bool startsOpen = std::string(section) == "Eye" || std::string(section) == "Lamps" || std::string(section) == "Sun and sky light";
+				const bool startsOpen = std::string(section) == "Eye" || std::string(section) == "Lamps" || std::string(section) == "Sun and sky light" || std::string(section) == "Shadows";
 				isOpen = ImGui::CollapsingHeader(section, startsOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0);
 				if (isDifferent)
 					ImGui::PopStyleColor();
@@ -108,7 +108,7 @@ void Lab::DrawPanel()
 			MeasureCosts();
 		Explain("Turns each switch off and on for a moment, and writes next to it how long the graphics card needs for it");
 		ImGui::SeparatorText("Keys");
-		ImGui::TextColored(Quiet, "W A S D Q E: move,  Shift: quickly,  Ctrl: slowly\nRight mouse button: look around.  Tab: the mouse looks around until Tab\nF: walk or fly.  T: torch.  1 to 9: views.  F5 to F9: places\n"
+		ImGui::TextColored(Quiet, "W A S D Q E: move,  Shift: quickly,  Ctrl: slowly\nRight mouse button: look around.  Tab: the mouse looks around until Tab\nF: walk or fly.  T: torch.  C: next kind of bulb shadows\n1 to 9: views.  F5 to F9: places\n"
 		                          "B: before or now.  V: both.  N: before becomes like now\nEnter: put the last thing here again.  G: move it.  X: away with it\nR: everything here as it came.  Z: time stands still\nP: show me.  F12: take all pictures\nEsc: leave");
 	}
 	ImGui::End();
@@ -215,6 +215,21 @@ void Lab::DrawComparison()
 			ImGui::SetNextItemWidth(110.0f);
 			ImGui::SliderFloat("##difference", &m_Difference, 1.0f, 30.0f, "%.0f times", ImGuiSliderFlags_Logarithmic);
 		}
+	}
+	ImGui::TextUnformatted("Bulb shadows (C):");
+	const char* ways[] = { "None", "Six flat", "Two bent", "Rays" };
+	for (int way = 0; way < 4; ++way)
+	{
+		const bool isPossible = way == 0 || Renderer3D::Supports(static_cast<BulbShadows>(way - 1));
+		ImGui::SameLine();
+		ImGui::BeginDisabled(!isPossible);
+		if (Pick(ways[way], way == (m_Now.BulbShadows ? m_Now.ShadowWay + 1 : 0)))
+		{
+			m_Now.BulbShadows = way > 0;
+			if (way > 0)
+				m_Now.ShadowWay = way - 1;
+		}
+		ImGui::EndDisabled();
 	}
 
 	if (ImGui::Button("Save this look"))

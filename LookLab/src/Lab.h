@@ -62,6 +62,7 @@ private:
 	void MeasureCosts();
 	void MeasureTimes();
 	void StartAgain(Pillar::RendererAPI api);
+	void NextBulbShadows(); // None, and then all ways that this graphics card can do
 	void Tour(float dt);
 
 	void SaveSession() const;

@@ -41,7 +41,8 @@ The lab always has two complete looks: **before** and **now**. The panel changes
 
 ## Three ways to do the shadows of bulbs
 
-In the panel under *Shadows*, *How a bulb does it*:
+**C** goes through them, from none to rays. The panel has buttons for them under *Compare*, and everything else about shadows is
+under *Shadows*.
 
 | Way | |
 |---|---|
@@ -97,6 +98,7 @@ The lab reads `LookLab/do.json` as soon as somebody writes it. Everything in it 
 | `show` | `"now"`, `"before"` or `"both"` |
 | `things`, `clear` | What to put here, and whether everything else goes first |
 | `still`, `fly`, `say` | Stops time, flies, shows a message |
+| `renderer` | `"vulkan"` or `"opengl"`: starts again with that one, at the same spot |
 
 For pictures without anybody watching, set these before starting it: `LAB_PICTURES` (a folder), and if you like `LAB_PLACE`,
 `LAB_VIEW` (counted from 1) and `LAB_DO` (a file like the one above). With `PILLAR_WINDOW=hidden` nobody notices it.

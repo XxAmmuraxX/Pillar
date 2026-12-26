@@ -269,14 +269,14 @@ void Lab::Do(const json& order)
 		m_You.SetFlying(true);
 		m_You.PutAt({ (*eye)[0], (*eye)[1], (*eye)[2] }, { target[0], target[1], target[2] });
 	}
+	if (order.value("beforeIsNow", false))
+		m_Before = m_Now, m_Photo.reset();
 	if (order.value("usual", false))
 		m_Now = m_Before = m_Place->Usual;
 	if (const std::string name = order.value("look", std::string()); !name.empty()) // One with a name, from the file of the place
 		for (const auto& [other, look] : m_Place->Looks)
 			if (other == name)
 				m_Now = look;
-	if (order.value("beforeIsNow", false))
-		m_Before = m_Now, m_Photo.reset();
 	FromJson(order.value("before", json::object()), m_Before);
 	FromJson(order.value("now", json::object()), m_Now);
 	if (order.contains("show"))
@@ -288,6 +288,9 @@ void Lab::Do(const json& order)
 	if (order.contains("fly"))
 		m_You.SetFlying(order["fly"].get<bool>());
 	m_Message = order.value("say", std::string());
+	if (const std::string renderer = order.value("renderer", std::string()); renderer == "vulkan" || renderer == "opengl")
+		if (const RendererAPI api = renderer == "vulkan" ? RendererAPI::Vulkan : RendererAPI::OpenGL; api != Renderer::GetAPI())
+			StartAgain(api);
 }
 
 void Lab::LookAtOrders()
@@ -388,6 +391,8 @@ void Lab::HandleKeys()
 		m_Photo.reset();
 		Say("\"Before\" is now the same as \"now\"");
 	}
+	if (pressed(PIL_KEY_C))
+		NextBulbShadows();
 	if (pressed(PIL_KEY_T))
 		m_Now.LampGroups["torch"].On = !m_Now.LampGroups["torch"].On;
 	if (pressed(PIL_KEY_F))
@@ -735,6 +740,20 @@ bool Lab::LoadSession(const json& session)
 	m_You.FieldOfView = session.value("fieldOfView", 60.0f);
 	m_You.SetFlying(session.value("flies", true));
 	return true;
+}
+
+void Lab::NextBulbShadows()
+{
+	const char* names[] = { "Bulbs cast no shadows", "Shadows of bulbs: six flat pictures", "Shadows of bulbs: two bent pictures", "Shadows of bulbs: rays" };
+	int way = m_Now.BulbShadows ? m_Now.ShadowWay + 1 : 0;
+	do
+		way = (way + 1) % 4;
+	while (way > 0 && !Renderer3D::Supports(static_cast<BulbShadows>(way - 1)));
+	m_Now.BulbShadows = way > 0;
+	if (way > 0)
+		m_Now.ShadowWay = way - 1;
+	m_News.clear();
+	Say(names[way]);
 }
 
 void Lab::StartAgain(RendererAPI api)

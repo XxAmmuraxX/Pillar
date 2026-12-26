@@ -843,8 +843,19 @@ float SunShadow(vec3 normal, float lift)
 }
 
 #ifdef LAMP_SHADOWS
-// Another number for every pixel, so that neighbours look at other points (Jimenez, "Next Generation Post Processing")
-float GetNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
+// Four neighbours share what they find. Each looks at the points of a spiral of its own, a quarter further round and a bit
+// farther out than that of the one before. Together that is one even pattern, which is much smoother than four that know
+// nothing of each other. The next four turn it another way (Jimenez, "Next Generation Post Processing").
+vec2 g_FirstPoint;
+float g_Step; // Between 0 and 1: how far the first point is on the way to the second one
+void PreparePoints()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    int number = (pixel.x & 1) + 2 * (pixel.y & 1);
+    g_Step = (float(number) + 0.5) * 0.25;
+    float angle = 6.2831853 * fract(52.9829189 * fract(dot(vec2(pixel >> 1), vec2(0.06711056, 0.00583715)))) + 1.5707963 * float(number);
+    g_FirstPoint = vec2(cos(angle), sin(angle));
+}
 
 // Each next point is 137.5 degrees farther round. That fills a circle evenly (Vogel's spiral).
 const mat2 NextPoint = mat2(-0.73736888, 0.67549029, -0.67549029, -0.73736888);
@@ -884,11 +895,6 @@ float FindThing(vec3 from, float near, vec3 direction, float far, bool isAny)
 vec3 g_AcrossX, g_AcrossY;
 float g_Above, g_TooClose;
 
-// Four neighbours share what they find. Each sends its rays in a spiral of its own, a quarter further round than that of the
-// one before. Together that is one even pattern, which is much smoother than four that know nothing of each other.
-vec2 g_FirstPoint;
-float g_Corner;
-
 // Whether nothing is on this way
 bool IsFree(vec3 from, vec3 direction, float far) { return FindThing(from, g_TooClose, direction, far, true) >= far; }
 
@@ -901,10 +907,6 @@ void PrepareRays()
     g_Above = 0.002 + 0.5 * size;
     g_TooClose = 2.5 * size;
     // Where the surface turns away from the camera, the next pixel can be on another side of it.
-    ivec2 pixel = ivec2(gl_FragCoord.xy);
-    g_Corner = float((pixel.x & 1) + 2 * (pixel.y & 1)) + 0.5;
-    float angle = 6.2831853 * fract(52.9829189 * fract(dot(vec2(pixel >> 1), vec2(0.06711056, 0.00583715)))) + 1.5707963 * g_Corner;
-    g_FirstPoint = vec2(cos(angle), sin(angle));
     g_AcrossX *= min(2.0 * size / max(sizeX, 1e-6), 1.0);
     g_AcrossY *= min(2.0 * size / max(sizeY, 1e-6), 1.0);
 }
@@ -928,7 +930,7 @@ float LampShadow(int lamp, vec3 from, vec3 normal, float lift, float share, inou
         int rays = max(int(u_LampShadowInfo.w) / (share > 0.25 ? 1 : 4), 1); // Four neighbours share what they find.
         for (int i = 0; i < rays; ++i)
         {
-            vec2 aside = turn * sqrt((4.0 * float(i) + g_Corner) / float(4 * rays));
+            vec2 aside = turn * sqrt((float(i) + g_Step) / float(rays));
             turn = NextPoint * turn;
             vec3 across = 0.7 * (g_AcrossX * aside.y - g_AcrossY * aside.x);
             vec3 beside = way + (right * aside.x + up * aside.y) * radius - across;
@@ -939,7 +941,7 @@ float LampShadow(int lamp, vec3 from, vec3 normal, float lift, float share, inou
         int more = light > 0.0 && light < float(rays) ? 4 * rays : 0;
         for (int i = 0; i < more; ++i)
         {
-            vec2 aside = turn * sqrt((4.0 * float(i) + g_Corner) / float(4 * more));
+            vec2 aside = turn * sqrt((float(i) + g_Step) / float(more));
             turn = NextPoint * turn;
             vec3 across = 0.7 * (g_AcrossX * aside.y - g_AcrossY * aside.x);
             vec3 beside = way + (right * aside.x + up * aside.y) * radius - across;
@@ -1048,16 +1050,14 @@ float SoftLampShadow(int lamp, vec3 from, vec3 normal, float share, inout float 
     mat3 map = isBent ? mat3(1.0) : FindMap(lamp, from, tile);
     vec3 ahead = way * map, aheadX = right * map, aheadY = up * map;
 
-    float angle = GetNoise() * 6.2831853;
-    vec2 turn = vec2(cos(angle), sin(angle));
-
     // First: how far away is what hides the lamp, on average?
     int looks = share > 0.25 ? 12 : 6;
+    vec2 turn = g_FirstPoint;
     float sum = 0.0, count = 0.0;
     for (int i = 0; i < looks; ++i)
     {
         // Mostly near the middle: only what is close to the lamp can be far aside.
-        float share = (float(i) + 0.5) / float(looks), far = share * share * reach;
+        float share = (float(i) + g_Step) / float(looks), far = share * share * reach;
         vec2 aside = turn * far;
         turn = NextPoint * turn;
         vec3 place = isInside ? ahead + aheadX * aside.x + aheadY * aside.y : vec3(0.0);
@@ -1096,7 +1096,7 @@ float SoftLampShadow(int lamp, vec3 from, vec3 normal, float share, inout float 
     float light = 0.0;
     for (int i = 0; i < reads; ++i)
     {
-        vec2 aside = turn * (sqrt((float(i) + 0.5) / float(reads)) * soft);
+        vec2 aside = turn * (sqrt((float(i) + g_Step) / float(reads)) * soft);
         turn = NextPoint * turn;
         vec3 place = isInside ? ahead + aheadX * aside.x + aheadY * aside.y : vec3(0.0);
         vec2 read;
@@ -1338,6 +1338,7 @@ vec3 LampLight(Surface s)
 
     vec3 sum = vec3(0.0);
 #ifdef LAMP_SHADOWS
+    PreparePoints();
 #ifdef RAYS
     PrepareRays();
 #endif
