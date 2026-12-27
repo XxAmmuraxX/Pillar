@@ -42,6 +42,7 @@ namespace Pillar {
             {
                 LampGrid::Constants::Lamp Light;
                 glm::vec4 Shadow;
+                glm::vec4 Bulb;
             };
             Lamp Lamps[LampGrid::MaxLamps];
         };
@@ -93,11 +94,12 @@ namespace Pillar {
         return result;
     }
 
-    void BounceLight::Upload(const BounceLight* bounces, const std::vector<SceneLamp>& all, const std::vector<glm::vec2>& maps, uint64_t parts, UniformBuffer& workBuffer, UniformBuffer& lampBuffer)
+    void BounceLight::Upload(const BounceLight* bounces, const std::vector<SceneLamp>& all, const std::vector<glm::vec2>& maps, const std::vector<glm::vec4>& bulbs, uint64_t parts, UniformBuffer& workBuffer, UniformBuffer& lampBuffer)
     {
         WorkLamps lamps;
         for (size_t i = 0; i < all.size(); ++i)
-            lamps.Lamps[i] = { LampGrid::Pack(all[i]), glm::vec4(all[i].CastsShadows && all[i].HasPlace ? std::max(all[i].ShadowStart, 0.0f) : -1.0f, i < maps.size() ? maps[i] : glm::vec2(-1.0f, 0.0f), 0.0f) };
+            lamps.Lamps[i] = { LampGrid::Pack(all[i]), glm::vec4(all[i].CastsShadows && all[i].HasPlace ? std::max(all[i].ShadowStart, 0.0f) : -1.0f, i < maps.size() ? maps[i] : glm::vec2(-1.0f, 0.0f), std::max(all[i].InAir, 0.0f)),
+                               i < bulbs.size() ? bulbs[i] : glm::vec4(0.0f) };
         lampBuffer.SetData(&lamps, static_cast<uint32_t>(std::max<size_t>(all.size(), 1) * sizeof(WorkLamps::Lamp)));
         Work work;
         work.Parts = parts;

@@ -1294,11 +1294,16 @@ camera.Mirrors.Strength = 1.0f; // Of a CameraComponent. A SceneView has the sam
 | `Reach` | 150 | How far rays go, in metres. What is farther away counts as sky |
 | `Spread` | 1 | How much rough surfaces blur. 0 makes all of them perfect mirrors |
 
-- A material for a mirror has a `Metallic` of 1, a `Roughness` of 0 and a light `BaseColor`.
+- A material for a mirror has a `Metallic` of 1, a `Roughness` of 0 and a light `BaseColor`. A perfectly clean one looks like a hole in
+  the wall. What makes it look like glass: a frame that sticks out, a slanted edge, dark spots in the textures for colour and metal, and
+  a see-through pane with dust in front of it. `Art/Lab/Hallway.py` has two of them.
 - What a mirror shows has the light of lamps and the sun with shadows, and light that [bounces](#light-that-bounces). A
   mirror in a mirror only shows a plain colour.
-- See-through things show up in mirrors, and glass mirrors, too. Sprites and light in the air don't show up.
-- It takes 3 ms in a hallway with one mirror and 6.6 ms in a white room where every surface shines a little, on an RTX 4050 in 1920 x 1080.
+- See-through things show up in mirrors, and glass mirrors, too. So does the light of lamps in the air, but not that of the sun. Sprites
+  don't show up.
+- For long streaks on a wet street, the engine must know which lamp stands for which bulb. That is so if the material of the bulb has
+  `GivesLight` off, and its lamp is less than a metre away from it. The bulb must be a submesh of its own.
+- It takes 3.5 ms in a hallway with one mirror and 6.3 ms on a wet street at night, on an RTX 4050 in 1920 x 1080.
 - `Xray.Shows = LightXray::Light::Mirrored` shows only this.
 
 #### Wet ground
@@ -1341,7 +1346,7 @@ camera.Beams.Dust = 0.015f;
 - A sun without shadows shows nothing, because it would only make everything paler.
 - `LampComponent::InAir` (1) is how much one lamp takes part. 0 leaves it out, for example a hidden lamp that only fills a dark corner.
 - Dust takes no light away, fog does. So more dust never hides what is far away.
-- It works with OpenGL and Vulkan, and takes 0.8 to 2.7 ms on an RTX 4050 in 1920 x 1080. `Stats::Beams` counts the lamps it had to look at.
+- It works with OpenGL and Vulkan, and takes 0.8 to 2.5 ms on an RTX 4050 in 1920 x 1080, or up to 4.3 where many things mirror it. `Stats::Beams` counts the lamps it had to look at.
 - With `BulbShadows::Rays`, it sends rays as well. That takes four times as long and looks the same.
 - `Xray.Shows = LightXray::Light::Air` shows only this.
 

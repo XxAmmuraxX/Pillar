@@ -424,6 +424,129 @@ namespace BackendTests {
         EXPECT_NEAR(see(here, true), see(here, false), 6);
     }
 
+    // A small bulb far away, as over a wet street, and its lamp a little below it. Left is what covers the left half of the wall, or null.
+    static const glm::vec3 kBulb(0.0f, 1.0f, 1.5f);
+    static MaterialData GlowingBulb(float strength)
+    {
+        MaterialData data;
+        data.BaseColor = { 0, 0, 0, 1 };
+        data.Emissive = glm::vec3(1.0f);
+        data.EmissiveStrength = strength;
+        data.GivesLight = false;
+        return data;
+    }
+    static SceneLamp LampThatLooksAway(float intensity = 0.2f)
+    {
+        SceneLamp lamp;
+        lamp.Position = kBulb - glm::vec3(0, 0.15f, 0);
+        lamp.Direction = { 0, 1, 0 };
+        lamp.OuterAngle = 0.5f;
+        lamp.InnerAngle = 0.4f;
+        lamp.Range = 40.0f;
+        lamp.CastsShadows = false;
+        lamp.Intensity = intensity;
+        return lamp;
+    }
+
+    TEST_P(ReflectionTest, ASmallBulbMakesAsMuchLightAsRaysWouldFind)
+    {
+        // Without a lamp that stands for the bulb, rays find it and what they find gets blurred. That works well for a surface that isn't
+        // too rough. With the lamp, it is worked out for each pixel. Both must be about as bright.
+        const auto rough = Mirror(0.2f);
+        Mirrors() = Quad;
+        const auto see = [&](bool hasLamp) {
+            MaterialData data = GlowingBulb(12.0f);
+            data.GivesLight = !hasLamp;
+            const auto bulb = Material::Create(data);
+            const auto picture = Draw([&] {
+                if (hasLamp)
+                    Renderer3D::AddLamp(LampThatLooksAway());
+                Renderer3D::DrawMesh(*Cube, 0, *bulb, Block(kBulb, glm::vec3(0.16f)), Renderer3D::NoObject, false);
+                DrawMirror(*rough);
+            });
+            float sum = 0.0f;
+            for (const Color& pixel : picture)
+                sum += SrgbToLinear(glm::vec3(pixel[0] / 255.0f)).r;
+            return sum;
+        };
+        const float found = see(false), workedOut = see(true);
+        EXPECT_GT(found, 5.0f);
+        EXPECT_GT(workedOut, found * 0.6f);
+        EXPECT_LT(workedOut, found * 1.7f);
+        Mirrors().reset();
+    }
+
+    TEST_P(ReflectionTest, ABulbInAPuddleDoesntShineOnTheGroundAroundIt)
+    {
+        // The left half of a rough wall is a mirror in which one sees the bulb, or it isn't. For the right half, that must not matter.
+        const auto bulb = Material::Create(GlowingBulb(30.0f)), rough = Mirror(0.3f), smooth = Mirror(0.0f);
+        Mirrors() = Quad;
+        const auto see = [&](bool hasPuddle) {
+            return Draw([&] {
+                Renderer3D::AddLamp(LampThatLooksAway());
+                Renderer3D::DrawMesh(*Cube, 0, *bulb, Block(kBulb - glm::vec3(0.25f, 0, 0), glm::vec3(0.16f)), Renderer3D::NoObject, false);
+                Renderer3D::DrawMesh(*Quad, 0, hasPuddle ? *smooth : *rough, Block({ -3, 0, -3 }, { 6, 12, 1 }), Renderer3D::NoObject, false);
+                Renderer3D::DrawMesh(*Quad, 0, *rough, Block({ 3, 0, -3 }, { 6, 12, 1 }), Renderer3D::NoObject, false);
+            });
+        };
+        const auto with = see(true), without = see(false);
+        int most = 0, brightest = 0, bulbPixels = 0;
+        for (uint32_t y = 0; y < kWide; ++y)
+        {
+            for (uint32_t x = kWide / 2 + 1; x < kWide; ++x)
+            {
+                most = std::max(most, std::abs(int(At(with, x, y)[0]) - int(At(without, x, y)[0])));
+                brightest = std::max(brightest, int(At(with, x, y)[0]));
+            }
+            for (uint32_t x = 0; x < kWide / 2; ++x)
+                bulbPixels += At(with, x, y)[0] == 255;
+        }
+        EXPECT_GT(bulbPixels, 4) << "One must see the bulb in the left half.";
+        EXPECT_GT(brightest, 40) << "The rough half has a streak of its own.";
+        EXPECT_LE(most, 3);
+        Mirrors().reset();
+    }
+
+    TEST_P(ReflectionTest, SomethingInBetweenHidesABulb)
+    {
+        const auto bulb = Material::Create(GlowingBulb(30.0f)), rough = Mirror(0.3f), black = Paint(glm::vec3(0.0f));
+        Mirrors() = Quad;
+        const auto see = [&](bool isHidden) {
+            const auto picture = Draw([&] {
+                Renderer3D::AddLamp(LampThatLooksAway());
+                Renderer3D::DrawMesh(*Cube, 0, *bulb, Block(kBulb, glm::vec3(0.16f)), Renderer3D::NoObject, false);
+                if (isHidden)
+                    Renderer3D::DrawMesh(*Cube, 0, *black, Block({ 0, 0, 0.6f }, { 12, 12, 0.1f }), Renderer3D::NoObject, false);
+                DrawMirror(*rough);
+            });
+            int brightest = 0;
+            for (const Color& pixel : picture)
+                brightest = std::max(brightest, int(pixel[0]));
+            return brightest;
+        };
+        EXPECT_GT(see(false), 60);
+        EXPECT_LE(see(true), 1);
+        Mirrors().reset();
+    }
+
+    TEST_P(ReflectionTest, LightInTheAirIsInTheMirror)
+    {
+        View.Beams.Strength = 1.0f;
+        View.Beams.Dust = 0.05f;
+        View.Beams.Uneven = 0.0f;
+        // Its light stays behind the camera, so that one only sees it in the mirror.
+        ExpectSame([&](const glm::mat4& where) {
+            SceneLamp beam;
+            beam.Position = where * glm::vec4(0.3f, 1.6f, 1.6f, 1.0f);
+            beam.Direction = glm::mat3(where) * glm::vec3(0.0f, -1.0f, 0.1f);
+            beam.OuterAngle = 0.45f;
+            beam.InnerAngle = 0.3f;
+            beam.Intensity = 30.0f;
+            beam.Range = 12.0f;
+            Renderer3D::AddLamp(beam);
+        }, 16, 0.05f, "A beam");
+    }
+
     TEST_P(ReflectionTest, RoughThingsAloneCostNothing)
     {
         Light.AmbientIntensity = 0.5f;

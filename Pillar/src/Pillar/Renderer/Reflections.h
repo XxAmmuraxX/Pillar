@@ -6,7 +6,8 @@ namespace Pillar {
     // the light from all around, without any shapes in it.
     //
     // Every pixel of a smooth surface sends one ray to where it mirrors. Rough surfaces blur what those rays have found, the more the
-    // farther away it is. It needs a graphics card that can send rays, and Vulkan.
+    // farther away it is. Small bulbs would get lost in that, so rough surfaces look at each lamp whose bulb has a material without
+    // GivesLight. It needs a graphics card that can send rays, and Vulkan.
     //
     //   view.Mirrors.Strength = 1.0f;
     struct Reflections

@@ -19,7 +19,7 @@ namespace Pillar {
         constexpr uint32_t Levels = 5; // Smaller pictures, each half as large as the one before
 
         // Numbers for GetTarget, which no other step uses
-        enum Which : uint32_t { SurfacesTarget = 10, ResultTarget = 12, RaysTarget = 14, SmallerTarget = 16 };
+        enum Which : uint32_t { SurfacesTarget = 10, ResultTarget = 12, RaysTarget = 14, SmallerTarget = 16, BulbsTarget = 17 };
 
         DescriptorSetLayout Textures(uint32_t count)
         {
@@ -55,8 +55,9 @@ namespace Pillar {
             };
             create(Depth, "Mirrors, depth", S::MirrorDepthFragment, { Textures(1) }, SurfaceFormats);
             create(Rays, "Mirrors, rays", S::MirrorRaysFragment, { rayLayout, BounceLight::GetWorkLayout(), Textures(2) }, Lights);
+            create(Bulbs, "Mirrors, bulbs", S::MirrorBulbsFragment, { rayLayout, BounceLight::GetWorkLayout(), Textures(2) }, Lights);
             create(Shrink, "Mirrors, smaller", S::MirrorShrinkFragment, { Textures(1) }, Lights);
-            create(Spread, "Mirrors, spread", S::MirrorSpreadFragment, { Textures(2 + Levels) }, Lights);
+            create(Spread, "Mirrors, spread", S::MirrorSpreadFragment, { Textures(3 + Levels) }, Lights);
         }
         return std::all_of(std::begin(m_Pipelines), std::end(m_Pipelines), [](const auto& pipeline) { return pipeline != nullptr; });
     }
@@ -97,14 +98,16 @@ namespace Pillar {
             if (!smaller[i])
                 return false;
         }
-        if (!rays || !result)
+        // Only what isn't smooth needs them. In a mirror, one sees the bulb itself.
+        const auto bulbs = scene.HasBulbs && area.Roughest > 0.05f ? getTarget(size, Lights, BulbsTarget) : rays;
+        if (!rays || !result || !bulbs)
             return false;
 
         const bool isPerspective = lens[2][3] != 0.0f;
         Constants constants{ scene.Sky[0], scene.Sky[1], scene.Sky[2], scene.Sky[3], scene.Sky[4], scene.Sky[5] };
         // Depth to distance: w / (depth + z), or without perspective (depth + z) * w
         const glm::vec2 toDistance = isPerspective ? glm::vec2(lens[2][2], lens[3][2]) : glm::vec2(-lens[3][2], -1.0f / lens[2][2]);
-        constants.Lens = { toDistance, pixels, (scene.HasSky ? 1.0f : 0.0f) + (scene.HasGlass ? 2.0f : 0.0f) + (scene.SunHasShadows ? 4.0f : 0.0f) };
+        constants.Lens = { toDistance, pixels, (scene.HasSky ? 1.0f : 0.0f) + (scene.HasGlass ? 2.0f : 0.0f) + (scene.SunHasShadows ? 4.0f : 0.0f) + (bulbs != rays ? 8.0f : 0.0f) };
         constants.Mirror = { scene.Look.Roughest, scene.Look.Reach, spread, 0.0f };
 
         // Times is how much smaller than the picture this one is, as a power of 2.
@@ -120,7 +123,7 @@ namespace Pillar {
                                 std::min<uint32_t>(high.y, to->GetHeight()) - std::min<uint32_t>(low.y, to->GetHeight()));
             const auto& sets = m_Pipelines[step]->GetSpecification().Layout.Sets;
             commands.BindPipeline(*m_Pipelines[step]);
-            if (step == Rays)
+            if (step == Rays || step == Bulbs)
             {
                 commands.BindDescriptorSet(0, scene.RaySet);
                 commands.BindDescriptorSet(1, scene.WorkSet);
@@ -140,6 +143,9 @@ namespace Pillar {
         std::vector<DescriptorWrite> all{ DescriptorWrite::ColorAttachment(0, surfaces), DescriptorWrite::ColorAttachment(1, rays) };
         for (uint32_t i = 0; i < Levels; ++i)
             all.push_back(DescriptorWrite::ColorAttachment(2 + i, i < levels ? smaller[i] : rays));
+        all.push_back(DescriptorWrite::ColorAttachment(2 + Levels, bulbs));
+        if (bulbs != rays)
+            draw(Bulbs, "Mirrors: bulbs", bulbs, 0, 0.0f, { DescriptorWrite::ColorAttachment(0, surfaces), DescriptorWrite::DepthAttachment(1, surfaces) });
         draw(Spread, "Mirrors: spread", result, 0, 0.0f, std::move(all));
         return true;
     }

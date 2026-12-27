@@ -64,6 +64,7 @@ namespace Pillar {
             glm::vec4 LampDepth;
             glm::vec4 Corners;
             glm::vec4 Wet;
+            glm::vec4 Dusty;
             SunShadows::Constants Shadows;
         };
         static_assert(Renderer3D::MaxLamps == LampGrid::MaxLamps);
@@ -238,7 +239,9 @@ namespace Pillar {
             std::shared_ptr<Framebuffer> Mirrored[2]; // What solid things and glass mirror in this picture. Null if none of them does
             ReflectionPainter::Area MirrorAreas[2];   // Where those are
             std::vector<RayScene::Thing> RayThings;
+            std::vector<glm::vec4> Bulbs; // Those of them that glow and have a lamp for it: the middle and the radius
             bool HasGlassForRays = false; // Whether any of them is see-through
+            bool HasBulbs = false;        // Whether any of Bulbs has a lamp that shines
             std::vector<std::shared_ptr<const Texture2D>> RayTextures; // Of these things
             std::unordered_map<const Texture2D*, uint32_t> RayTextureNumbers;
             ViewVolume Volume;
@@ -658,6 +661,8 @@ namespace Pillar {
             scene.Corners = glm::vec4(data.Corners ? data.View.Corners.Strength : 0.0f, std::clamp(data.View.Corners.Lamps, 0.0f, 1.0f),
                                       data.Mirrored[0] || data.Mirrored[1] ? data.View.Mirrors.Strength : 0.0f, std::min(data.View.Mirrors.Roughest, 1.0f));
             scene.Wet = glm::vec4(std::clamp(data.Wetness.Amount, 0.0f, 1.0f), std::clamp(data.Wetness.Puddles, 0.0f, 1.0f), std::max(data.Wetness.PuddleSize, 0.01f), data.AirLight ? 1.0f : 0.0f);
+            const LightBeams& beams = data.View.Beams;
+            scene.Dusty = glm::vec4(data.AirLight ? beams.Strength : 0.0f, std::max(beams.Dust, 0.0f), std::clamp(beams.Forward, 0.0f, 0.9f), beams.Reach);
             scene.Shadows = data.Shadows.GetConstants();
             buffers.Constants->SetData(&scene, sizeof(scene));
             return buffers;
@@ -1136,9 +1141,10 @@ namespace Pillar {
         void FindRayThings(Data& data, uint32_t height, const std::shared_ptr<const DescriptorSet>& (*getTextures)(Material&))
         {
             data.RayThings.clear();
+            data.Bulbs.clear();
             data.RayTextures.clear();
             data.RayTextureNumbers.clear();
-            data.HasGlassForRays = false;
+            data.HasGlassForRays = data.HasBulbs = false;
             const BounceLight* bounces = data.View.Bounces;
             const bool hasMirrors = data.Mirrored[0] || data.Mirrored[1], needsAll = NeedsRays(data.View.Xray), needsLook = bounces || needsAll || hasMirrors;
             // Those that didn't fit get a number that is too high.
@@ -1201,6 +1207,16 @@ namespace Pillar {
                         thing.GetsWet = isGlass ? 0.0f : std::clamp(look.GetsWet, 0.0f, 1.0f);
                         thing.Glow = isUnlit ? light(look.BaseColor, 1.0f, 0) :
                                      look.EmissiveStrength > 0.0f && look.Emissive != glm::vec3(0.0f) ? light(look.Emissive, look.EmissiveStrength, 3) : glm::vec4(0.0f);
+                        if (!thing.GivesLight && !thing.Bends && glm::vec3(thing.Glow) != glm::vec3(0.0f))
+                        {
+                            const Mesh::Place& part = draw.MeshData->GetPlace(draw.SubMesh);
+                            // Only what is as thick as it is wide. Otherwise it is a tube, or many bulbs.
+                            if (!part.Pulls.empty() && part.Front > 0.2f * part.Radius)
+                            {
+                                const float size = glm::length(glm::vec3(thing.Rows[0].x, thing.Rows[1].x, thing.Rows[2].x));
+                                data.Bulbs.emplace_back(glm::vec4(glm::vec3(part.Pulls[0].second), 1.0f) * thing.Rows, 0.8f * size * part.Radius);
+                            }
+                        }
                         if (isGlass)
                             thing.Alpha = look.BaseColor.a;
                         if (isMirrored)
@@ -1274,7 +1290,19 @@ namespace Pillar {
                     if (lamp != numbers.end() && *lamp == data.LampMaps.GetLamp(i))
                         maps[lamp - numbers.begin()] = { i, data.LampMaps.GetSeenMaps(i) };
                 }
-            BounceLight::Upload(bounces, lamps, maps, rays ? scene.Rays->GetParts() : 0, *scene.Work, *scene.WorkLamps);
+            // Each bulb belongs to the lamp that is closest to it.
+            std::vector<glm::vec4> bulbs(lamps.size(), glm::vec4(0.0f));
+            for (const glm::vec4& bulb : data.Bulbs)
+            {
+                const auto apart = [&](const SceneLamp& lamp) { return lamp.HasPlace ? glm::distance(lamp.Position, glm::vec3(bulb)) : FLT_MAX; };
+                const auto closest = std::min_element(lamps.begin(), lamps.end(), [&](const SceneLamp& a, const SceneLamp& b) { return apart(a) < apart(b); });
+                if (closest != lamps.end() && apart(*closest) < 1.0f)
+                {
+                    bulbs[closest - lamps.begin()] = bulb;
+                    data.HasBulbs = true;
+                }
+            }
+            BounceLight::Upload(bounces, lamps, maps, bulbs, rays ? scene.Rays->GetParts() : 0, *scene.Work, *scene.WorkLamps);
             if (rays && !scene.WorkSet)
                 scene.WorkSet = DescriptorSet::Create(BounceLight::GetWorkLayout(), { DescriptorWrite::Uniform(0, scene.Work), DescriptorWrite::Uniform(1, scene.WorkLamps),
                                                                                       DescriptorWrite::ColorAttachment(2, data.Colors.GetImage()) });
@@ -1356,7 +1384,7 @@ namespace Pillar {
             const size_t seeThrough = FindSeeThrough(data);
             const SkyConstants sky = GetSkyConstants(data);
             const ReflectionPainter::Scene all{ data.View.Mirrors, data.View.Projection, { sky.Zenith, sky.Horizon, sky.Ground, sky.Right, sky.Up, sky.Ahead },
-                                                data.HasSky, data.HasGlassForRays, data.Options.Shadows && data.Light.CastsShadows, rays, scene.WorkSet, *data.FullscreenTriangle };
+                                                data.HasSky, data.HasGlassForRays, data.HasBulbs, data.Options.Shadows && data.Light.CastsShadows, rays, scene.WorkSet, *data.FullscreenTriangle };
             std::shared_ptr<Framebuffer> solid;
             for (const bool isGlass : { false, true })
             {

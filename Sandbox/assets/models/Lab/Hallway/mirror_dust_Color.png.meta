@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "mirror_dust_Color.png",
+    "hash": "820ed8b7803504d2"
+  },
+  "formatVersion": 1,
+  "id": "7f496c2745ff3789",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

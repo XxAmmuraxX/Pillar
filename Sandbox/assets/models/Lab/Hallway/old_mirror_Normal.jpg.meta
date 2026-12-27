@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "old_mirror_Normal.jpg (normal map)",
+    "hash": "9817a4047682a536"
+  },
+  "formatVersion": 1,
+  "id": "d3a874c24eb86c3c",
+  "type": "texture",
+  "texture": {
+    "usage": "normal",
+    "filter": "smooth",
+    "compress": true
+  }
+}

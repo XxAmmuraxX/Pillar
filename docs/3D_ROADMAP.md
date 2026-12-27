@@ -626,15 +626,16 @@ before mirrors, because all five places need it.
   - [x] Dark corners (`CornerShade`): each pixel looks along three cuts through the picture and notes in 32 bits which directions are blocked. Light gets past behind thin things.
   - [x] Only light from all around gets darker, never that of a lamp or the sun. They have shadows.
   - [x] A camera of a scene keeps the settings, and the editor shows them.
-- [x] Mirrors, polished floors and wet streets (`Reflections`). 0.6 to 6.6 ms, only with Vulkan.
+- [x] Mirrors, polished floors and wet streets (`Reflections`). 0.6 to 6.3 ms, only with Vulkan.
   - [x] Every pixel of a smooth surface sends rays to where it mirrors, four for a perfect mirror and one for everything else. What they hit gets the light of all lamps, with shadows.
   - [x] Rough surfaces blur what the rays found, the more the farther away it is. Glass and water take part. A mirror in a mirror only shows a plain colour.
+  - [x] Small bulbs are worked out for each pixel and each lamp, and a ray finds out whether one would see them from there. So a wet street has a streak below every lamp, and not only next to a puddle that shows one. A puddle has a weak one around its bulb, too.
+  - [x] Mirrors and puddles show the light in the air, but not yet that of the sun.
   - [x] Wet ground (`SceneWetness`, and `WetnessComponent` in a scene): darker, smoother, with puddles where it is flat. Works with OpenGL, too, but nothing is mirrored there.
   - [ ] Mirrors for OpenGL, by drawing the scene a second time from behind the mirror. With Vulkan that would look no better than rays do.
-- [x] Beams of light in dusty or foggy air (`LightBeams`). 0.8 to 2.7 ms, with OpenGL and Vulkan.
+- [x] Beams of light in dusty or foggy air (`LightBeams`). 0.8 to 4.3 ms, with OpenGL and Vulkan.
   - [x] Each pixel looks along its way for the part that a lamp lights, and asks the shadows of that lamp. Sixteen neighbours share what they find, so nothing flickers and nothing lags behind.
   - [x] Works for lamps, spots and the sun, in front of things, sky, glass and nothing at all.
-  - [ ] Mirrors and puddles don't show the light in the air yet.
 
 | Milliseconds of the graphics card, 1920 x 1080, RTX 4050, Vulkan, Release | None | Six flat | Two bent | Rays |
 |---|---|---|---|---|
@@ -682,13 +683,13 @@ Mirrors and beams, measured in the same way, with everything above switched on:
 
 | Milliseconds of the graphics card, 1920 x 1080, RTX 4050, Vulkan, Release | Without | With mirrors | With beams, too |
 |---|---|---|---|
-| Hallway, entrance | 9.3 | 12.3 | 13.7 |
-| Mansion hall, 23 lamps with shadows | 14.8 | 18.5 | 20.9 |
-| Test chamber, 29 lamps with shadows | 12.6 | 19.2 | 21.9 |
-| Foggy street, dry | 6.6 | 10.0 | 10.8 |
-| The same after rain | 6.6 | 11.2 | 12.0 |
-| The same at night, wet | 8.6 | 13.5 | 14.9 |
-| Wide plain | 7.4 | 8.0 | 8.9 |
+| Hallway, entrance | 9.5 | 13.1 | 14.9 |
+| Mansion hall, 23 lamps with shadows | 14.8 | 19.7 | 22.2 |
+| Test chamber, 29 lamps with shadows | 12.5 | 18.4 | 22.6 |
+| Foggy street, dry | 6.6 | 10.2 | 11.0 |
+| The same after rain | 6.6 | 11.4 | 12.2 |
+| The same at night, wet | 8.6 | 14.9 | 16.7 |
+| Wide plain | 7.3 | 8.0 | 8.8 |
 
 The test chamber has clean air, so beams are switched off there at first. With OpenGL, beams take 2.5 ms in the mansion hall. When lamps
 send rays for their shadows (`BulbShadows::Rays`), beams do so as well and take 5.6 instead of 1.4 ms in the hallway, and look the same.

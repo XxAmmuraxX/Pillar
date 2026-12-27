@@ -71,6 +71,7 @@ namespace Pillar {
         { "MirrorVertex", ShaderStage::Vertex, EmbeddedShaders::MirrorVertex },
         { "MirrorDepthFragment", ShaderStage::Fragment, EmbeddedShaders::MirrorDepthFragment },
         { "MirrorRaysFragment", ShaderStage::Fragment, EmbeddedShaders::MirrorRaysFragment },
+        { "MirrorBulbsFragment", ShaderStage::Fragment, EmbeddedShaders::MirrorBulbsFragment },
         { "MirrorShrinkFragment", ShaderStage::Fragment, EmbeddedShaders::MirrorShrinkFragment },
         { "MirrorSpreadFragment", ShaderStage::Fragment, EmbeddedShaders::MirrorSpreadFragment },
         { "BeamDistancesFragment", ShaderStage::Fragment, EmbeddedShaders::BeamDistancesFragment },

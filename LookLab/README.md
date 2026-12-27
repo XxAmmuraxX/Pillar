@@ -114,7 +114,8 @@ mirrors in the hallway, polished stone, glass and water. This needs Vulkan. Each
 | As far as | What is farther away isn't in any mirror |
 
 *Wet ground* is right below, and works with OpenGL, too. It is best seen in the foggy street, in the looks *Night* and *After rain*.
-*How wet*, *Puddles* and *Puddles are apart* change the water.
+*How wet*, *Puddles* and *Puddles are apart* change the water. At night, every lamp draws a streak of light on the wet road, wherever
+you stand. In a puddle you see the bulb itself, with a weak streak around it.
 
 ## Beams in the air
 

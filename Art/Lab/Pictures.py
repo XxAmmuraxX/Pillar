@@ -168,6 +168,74 @@ def plain_plaster(size, seed=1300):
     return sheet
 
 
+def old_mirror(size, seed=1400):
+    """The silver behind old glass, twice as high as wide. It covers a whole mirror. Damp has eaten it away along the edges, and there are
+    dark spots. Only a mirror as clean as new looks like a hole in the wall."""
+    sheet = Sheet("old_mirror", 2 * size, size, 0.62, (0.86, 0.87, 0.835), 0.02)
+    y, x = np.mgrid[0:2 * size, 0:size].astype(np.float32) / size
+    x, y = x * 0.62, y * 0.62
+    edge = np.minimum(np.minimum(x, 0.62 - x), np.minimum(y, 1.24 - y))              # Metres to the border
+    low = np.exp(-y / 0.30)                                                          # Damp comes from below.
+    slow, mid, fine = sheet.noise(seed, 0.9, 2, 24), sheet.noise(seed + 1, 0.7, 12, 120), sheet.noise(seed + 2, 0.2, 90, 500)
+    sheet.tone(1.0 + 0.012 * slow)
+    haze = level(slow + 0.4 * mid - edge / 0.07 + 0.6 * low, -0.6, 1.6)              # Not gone yet, but dull and brown
+    gone = level(0.9 * mid + 0.5 * slow + 0.35 * fine - edge / 0.016 + 0.9 * low, 0.35, 1.0)
+    spots = np.zeros_like(x)
+    random = np.random.default_rng(seed + 3)
+    for _ in range(260):
+        side = random.random()
+        u, v = random.random(2)
+        if side < 0.75:                                                              # Most of them are close to an edge.
+            near = random.exponential(0.035)
+            u, v = [(near / 0.62, v), (1 - near / 0.62, v), (u, near / 1.24), (u, 1 - near / 1.24)][int(random.integers(4))]
+        where, a, b = sheet.patch(u, v, 0.012)
+        wide = random.uniform(0.0006, 0.0026) * (1.6 if random.random() < 0.12 else 1.0)
+        spots[where] = np.maximum(spots[where], np.exp(-((a * a + b * b) / wide ** 2) ** 1.4) * random.uniform(0.5, 1.0))
+    sheet.paint((0.62, 0.56, 0.44), 0.55 * haze)
+    dirt = np.clip(0.94 * gone + 0.85 * spots, 0, 1)
+    sheet.paint((0.10, 0.075, 0.055), 0.96 * dirt)
+    sheet.metal = (1.0 - dirt).astype(np.float32)
+    sheet.rough = np.clip(0.02 + 0.05 * haze ** 2 + 0.34 * dirt, 0.02, 0.5).astype(np.float32)
+    return sheet
+
+
+def mirror_dust(size, folder):
+    """What lies on the front of a mirror: dust, more of it below, where a cloth went over it, where drops ran down, and where somebody's
+    fingers have been. Twice as high as wide, with holes. Gives one file."""
+    from PIL import Image
+    rows, columns = 2 * size, size
+    y, x = np.mgrid[0:rows, 0:columns].astype(np.float32) / size * 0.62
+    edge = np.minimum(np.minimum(x, 0.62 - x), np.minimum(y, 1.24 - y))
+    slow, fine = noise(rows, columns, 1500, 1.0, 2, 30), noise(rows, columns, 1501, 0.6, 30, 200)
+    dust = 0.050 + 0.018 * slow + 0.13 * np.exp(-y / 0.07) + 0.09 * np.exp(-edge / 0.022)
+    # A cloth, in wide arcs. It takes most of the dust and leaves a line of it at its edge.
+    for cx, cy, radius, wide, strong in ((0.05, 0.30, 0.42, 0.060, 0.70), (0.12, 0.55, 0.36, 0.055, 0.55), (0.62, 0.72, 0.40, 0.062, 0.62)):
+        off = np.hypot(x - cx, y - cy) - radius + 0.006 * slow
+        lines = 0.92 + 0.08 * np.sin(off * 420.0 + 3.0 * slow)
+        dust *= 1.0 - strong * lines * level(-np.abs(off), -wide, -wide * 0.7)
+        dust += 0.035 * np.exp(-((np.abs(off) - wide) / 0.0035) ** 2) * level(edge, 0.02, 0.06)
+    # Drops that ran down and dried
+    random = np.random.default_rng(1502)
+    for _ in range(9):
+        cx, top, length = random.uniform(0.04, 0.58), random.uniform(0.35, 1.15), random.uniform(0.10, 0.45)
+        off = x - cx - 0.0016 * np.sin(y * 60.0 + cx * 90.0)
+        along = level(top - y, 0.0, 0.004) * level(y - top + length, 0.0, 0.05)
+        dust += along * (0.085 * np.exp(-((np.abs(off) - 0.0021) / 0.0008) ** 2) - 0.020 * np.exp(-(off / 0.0018) ** 2))
+    # Four fingers
+    for k, (cx, top, length) in enumerate(((0.395, 0.700, 0.13), (0.420, 0.716, 0.16), (0.445, 0.712, 0.15), (0.468, 0.692, 0.11))):
+        t = np.clip((top - y) / length, 0.0, 1.0)
+        off = x - cx - 0.030 * t * t
+        inside = level(-np.abs(off), -0.0085, -0.0060) * level(top - y, -0.004, 0.004) * level(y - top + length, 0.0, 0.05)
+        dust = dust * (1.0 - 0.85 * inside) + 0.05 * np.exp(-((np.abs(off) - 0.0088) / 0.0012) ** 2) * level(top - y, 0.0, 0.01) * level(y - top + length, 0.0, 0.04)
+    dust *= 1.0 + 0.10 * fine
+    page = np.empty((rows, columns, 4), np.float32)
+    page[..., :3] = (0.80, 0.765, 0.69)
+    page[..., 3] = np.clip(dust, 0.0, 0.5)
+    file = Path(folder) / "mirror_dust_Color.png"
+    Image.fromarray((np.clip(page, 0, 1) * 255 + np.random.default_rng(1503).random((rows, columns, 1))).astype(np.uint8)[::-1]).save(file)
+    return file
+
+
 # --- The test chamber ------------------------------------------------------------------------------------------------------
 
 def white_panel(size, seed=2000):
@@ -732,7 +800,7 @@ def patches(size, folder):
     return file
 
 
-PLAIN = dict(signs=signs, paintings=paintings, patches=patches)                    # Those that are only a colour
+PLAIN = dict(signs=signs, paintings=paintings, patches=patches, mirror_dust=mirror_dust)                    # Those that are only a colour
 
 
 if __name__ == "__main__":

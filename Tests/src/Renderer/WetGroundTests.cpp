@@ -215,6 +215,48 @@ namespace BackendTests {
         EXPECT_LT(at(film, kWide / 2), at(wet, kWide / 2));
     }
 
+    TEST_P(WetGroundTest, ABulbShinesAroundItselfInAPuddle)
+    {
+        if (!RayScene::IsSupported())
+            GTEST_SKIP() << "This graphics card can't send rays.";
+        // Water is never quite still. So there is a weak streak above and below the bulb, but none in a floor that is as smooth and dry.
+        MaterialData data = Stone();
+        data.BaseColor = { 0, 0, 0, 1 };
+        const auto ground = Material::Create(data);
+        data.Roughness = 0.04f;
+        const auto polished = Material::Create(data);
+        data.Emissive = glm::vec3(1.0f);
+        data.EmissiveStrength = 60.0f;
+        data.GivesLight = false;
+        const auto bulb = Material::Create(data);
+        Light.AmbientIntensity = 0.0f;
+        Ahead.Mirrors.Strength = 1.0f;
+        const auto see = [&](float amount, Material& floor) {
+            Wetness.Amount = amount;
+            Wetness.Puddles = 1.0f;
+            const auto picture = Draw(Ahead, [&] {
+                SceneLamp lamp;
+                lamp.Position = { 0, 3.8f, -9.0f };
+                lamp.Direction = { 0, -1, 0 };
+                lamp.OuterAngle = 0.3f;
+                lamp.InnerAngle = 0.2f;
+                lamp.CastsShadows = false;
+                lamp.Range = 20.0f;
+                lamp.Intensity = 1.0f;
+                Renderer3D::AddLamp(lamp);
+                Renderer3D::DrawMesh(*Cube, 0, floor, Block({ 0, -0.5f, 0 }, { 80, 1, 80 }));
+                Renderer3D::DrawMesh(*Cube, 0, *bulb, Block({ 0, 4.0f, -9.0f }, glm::vec3(0.3f)));
+            });
+            // In the column of the bulb, how many pixels are neither dark nor the bulb
+            int count = 0;
+            for (uint32_t y = 0; y < kWide; ++y)
+                count += picture[y * kWide + kWide / 2] > 0.004f && picture[y * kWide + kWide / 2] < 0.9f;
+            return count;
+        };
+        const int inWater = see(1.0f, *ground), inPolish = see(0.0f, *polished);
+        EXPECT_GT(inWater, inPolish + 8);
+    }
+
     TEST_P(WetGroundTest, AComponentWetsTheScene)
     {
         Scene scene("Rain");

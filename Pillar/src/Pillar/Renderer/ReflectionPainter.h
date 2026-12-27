@@ -30,7 +30,7 @@ namespace Pillar {
             const Reflections& Look;
             const glm::mat4& Projection;
             std::array<glm::vec4, 6> Sky;
-            bool HasSky, HasGlass, SunHasShadows; // The second one: whether there is glass for mirrors to show
+            bool HasSky, HasGlass, HasBulbs, SunHasShadows; // Whether there is glass for mirrors to show, and things that glow and have a lamp
             std::shared_ptr<const DescriptorSet> RaySet, WorkSet;
             const VertexBuffer& Triangle;
         };
@@ -53,7 +53,7 @@ namespace Pillar {
         bool Draw(CommandList& commands, const Scene& scene, const std::shared_ptr<Framebuffer>& surfaces, bool isGlass, const Area& area, const GetTarget& getTarget);
 
     private:
-        enum Step { Depth, Rays, Shrink, Spread, StepCount };
+        enum Step { Depth, Rays, Bulbs, Shrink, Spread, StepCount };
         std::shared_ptr<Pipeline> m_Pipelines[StepCount];
         bool m_HasTried = false;
     };

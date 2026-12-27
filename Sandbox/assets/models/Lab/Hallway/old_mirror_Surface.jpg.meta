@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "old_mirror_Surface.jpg (data)",
+    "hash": "a031259f49aeed98"
+  },
+  "formatVersion": 1,
+  "id": "ebdd3f11556caf09",
+  "type": "texture",
+  "texture": {
+    "usage": "data",
+    "filter": "smooth",
+    "compress": true
+  }
+}

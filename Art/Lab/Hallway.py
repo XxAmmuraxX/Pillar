@@ -31,7 +31,8 @@ def materials(p):
     p.material("Runner", "carpet", 1.7, color=(0.66, 0.56, 0.54, 1))
     p.material("Floor tiles", "checkers", 1.2)
     p.material("Wall tiles", "tiles", 0.9)
-    p.material("Mirror", None, color=(0.82, 0.81, 0.80, 1), roughness=0.02, extras=dict(metallic=1.0))
+    p.material("Mirror", "old_mirror", 1.0, extras=dict(metallic=1.0))
+    p.material("Mirror dust", "mirror_dust", 1.0, roughness=1.0, blend=True)
     p.material("Radiator", None, color=(0.70, 0.68, 0.62, 1), roughness=0.42)
     p.material("Photographs", "photographs", 1.0, roughness=0.5)
     p.material("Clear glass", None, color=(0.80, 0.86, 0.86, 0.10), roughness=0.05, blend=True, extras=dict(glassy=0.9))
@@ -154,10 +155,50 @@ def loose_page(shape, at, yaw, wide=0.20, high=0.28, seed=0):
     shape.sheet("Pages", points @ turn(yaw).T + vec(at))
 
 
+def old_glass(shape, width, height, z, edge=0.024, slope=0.10, seed=1, flip=False):
+    """A mirror around the origin, with a ground edge that leans outwards. Old glass isn't quite flat: everything in it bends a little when
+    one walks past, and that is how one knows that it is a mirror. z: of its outer border"""
+    w, h = width / 2, height / 2
+    top = z + edge * slope
+    random = np.random.default_rng(seed)
+    waves = [(random.uniform(0, math.tau), math.tau / random.uniform(0.28, 0.80), random.uniform(0, math.tau), random.uniform(0.0014, 0.0030)) for _ in range(6)]
+    def add(points, normals, triangles):
+        points = np.asarray(points, float)
+        uv = points[:, :2] / (width, height) + 0.5
+        if flip:
+            uv[:, 0] = 1.0 - uv[:, 0]
+        shape.add("Mirror", points, unit(np.asarray(normals, float)), uv, triangles)
+    columns, rows = max(round(width / 0.07), 4), max(round(height / 0.07), 4)
+    x, y = np.meshgrid(np.linspace(-w + edge, w - edge, columns + 1), np.linspace(-h + edge, h - edge, rows + 1))
+    lean = np.zeros((*x.shape, 2))
+    for turned, often, start, strong in waves:
+        lean += (np.cos((x * math.cos(turned) + y * math.sin(turned)) * often + start) * strong)[..., None] * (math.cos(turned), math.sin(turned))
+    a = (np.arange(rows)[:, None] * (columns + 1) + np.arange(columns)).ravel()
+    add(np.stack([x, y, np.full_like(x, top)], -1).reshape(-1, 3), np.concatenate([lean, np.ones((*x.shape, 1))], -1).reshape(-1, 3),
+        np.concatenate([np.stack([a, a + 1, a + columns + 2], 1), np.stack([a, a + columns + 2, a + columns + 1], 1)]))
+    corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
+        out = vec((ax + bx) / 2 * slope, (ay + by) / 2 * slope, 1.0)
+        add([(ax * w, ay * h, z), (bx * w, by * h, z), (bx * (w - edge), by * (h - edge), top), (ax * (w - edge), ay * (h - edge), top)], [out] * 4, [(0, 1, 2), (0, 2, 3)])
+    shape.quad("Mirror dust", (-w, -h, top + 0.0012), (width, 0, 0), (0, height, 0), whole=(1, 0, -1, 1) if flip else (0, 0, 1, 1))
+
+
+def tall_mirror(width=0.62, height=1.15):
+    """In a deep gilt frame. Its back is at z = 0"""
+    shape = Shape(205)
+    w, h = width / 2, height / 2
+    old_glass(shape, width, height, 0.010)
+    profile = [(-0.078, 0.0), (-0.078, 0.020), (-0.070, 0.029), (-0.060, 0.029), (-0.052, 0.022), (-0.042, 0.036), (-0.030, 0.046), (-0.018, 0.045), (-0.010, 0.036), (-0.007, 0.030), (0.0, 0.030), (0.0, 0.006)]
+    shape.sweep("Gold frame", profile, [(-w, -h, 0), (-w, h, 0), (w, h, 0), (w, -h, 0)], Z, closed=True)
+    shape.box("Dark wood", (-w - 0.074, -h - 0.074, -0.004), (w + 0.074, h + 0.074, 0.004), grain=1)
+    return shape
+
+
 def bath_mirror():
     shape = Shape(206)
-    shape.box("Mirror", (-0.24, -0.32, 0.0), (0.24, 0.32, 0.012), skip="-z", bevel=0.006)
-    for x, y in ((-0.2, 0.32), (0.2, 0.32), (-0.2, -0.32), (0.2, -0.32)):
+    shape.box("Steel", (-0.24, -0.29, 0.0), (0.24, 0.29, 0.007), skip="-z")
+    old_glass(shape, 0.48, 0.58, 0.007, edge=0.018, seed=2, flip=True)
+    for x, y in ((-0.2, 0.29), (0.2, 0.29), (-0.2, -0.29), (0.2, -0.29)):
         shape.box("Steel", (x - 0.014, y - 0.012, 0.0), (x + 0.014, y + 0.012, 0.018), skip="-z", bevel=0.003)
     return shape
 
@@ -409,13 +450,14 @@ def furnish(p, hallway, hall, bathroom):
     pair = p.shape("Soft | Shoes")
     Things.shoes(pair, (HALL[1] - 0.24, 0, -10.95), -80)
     Things.shoes(pair, (HALL[1] - 0.26, 0, -11.35), -98, "Brown cloth", 0.8)
-    p.thing("Tall mirror", Things.mirror(0.62, 1.15, cracked=False), hall.on((HALL[0], -10.55), 1.50, 0.0))
+    # It hangs on a wire, above the rail, so its upper edge is farther from the wall.
+    p.thing("Tall mirror", tall_mirror(), hall.on((HALL[0], -10.55), 1.66, 0.022, tilt=1.6))
     mat = p.shape("Doormat")
     mat.box("Brown cloth", (6.25 - 0.42, 0.0, HALL[2] + 0.16), (6.25 + 0.42, 0.016, HALL[2] + 0.72), grain=0, bevel=0.005, skip="-y")
 
     # The bathroom
     p.thing("Basin", Things.basin(), bathroom.on((3.75, -6.75), 0.0, 0.012))
-    p.thing("Bathroom mirror", bath_mirror(), bathroom.on((3.75, -6.75), 1.62, 0.0))
+    p.thing("Bathroom mirror", bath_mirror(), bathroom.on((3.75, -6.75), 1.775, 0.0))
     p.thing("Toilet", Things.toilet(), bathroom.on((2.95, -5.35), 0.0, 0.012))
     tub, water = Things.bathtub(1.55, 0.70)
     p.thing("Bathtub", tub, place((HALF + 0.32 + 0.40, 0.0, -6.35), 90))

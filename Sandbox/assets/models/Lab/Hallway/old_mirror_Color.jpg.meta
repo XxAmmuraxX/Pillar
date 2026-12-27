@@ -1,0 +1,15 @@
+{
+  "importedFrom": {
+    "model": "Hallway.glb",
+    "part": "old_mirror_Color.jpg",
+    "hash": "1d0801f4e440c835"
+  },
+  "formatVersion": 1,
+  "id": "1f7693394213938c",
+  "type": "texture",
+  "texture": {
+    "usage": "color",
+    "filter": "smooth",
+    "compress": true
+  }
+}

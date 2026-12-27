@@ -95,6 +95,7 @@ class Sheet:
         self.height = np.zeros((rows, columns), np.float32)
         self.rough = np.full((rows, columns), rough, np.float32)
         self.open = np.ones((rows, columns), np.float32)
+        self.metal = np.zeros((rows, columns), np.float32)          # Times that of the material
 
     def noise(self, seed, *how, **more):
         return noise(self.rows, self.columns, seed, *how, **more)
@@ -144,7 +145,7 @@ class Sheet:
         """small: the surface picture has fewer pixels, because nobody sees the difference. Returns the three files."""
         files = []
         normal = self.normals(strength) * 0.5 + 0.5
-        surface = np.stack([self.open, self.rough, np.zeros_like(self.rough)], 2)
+        surface = np.stack([self.open, self.rough, self.metal], 2)
         for kind, values, less in (("Color", self.color, 1), ("Normal", normal, normal_small), ("Surface", surface, small)):
             image = Image.fromarray((np.clip(values, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)[::-1])
             if less > 1:

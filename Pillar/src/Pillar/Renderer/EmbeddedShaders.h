@@ -607,6 +607,8 @@ PIL_UNIFORM_BUFFER(0, 0) Scene
                          // how much there is to see in mirrors (0 for nothing), and how rough a surface may be for that
     vec4 u_Wet;          // How wet everything is, which part of the ground is under water, and how large puddles are. Then
                          // whether there is any light in the air (LightBeams)
+    vec4 u_Dusty;        // How strong that is, how much dust there is per metre, how much brighter it is towards a lamp, and how
+                         // far to look. The first is 0 without.
     vec4 u_ShadowRows[3];   // This and the next three are SunShadows::Constants.
     vec4 u_ShadowPlaces[4];
     vec4 u_ShadowTiles[4];
@@ -2134,9 +2136,10 @@ PIL_UNIFORM_BUFFER(1, 0) Work
 PIL_UNIFORM_BUFFER(1, 1) WorkLamps
 {
     // Position and 1 / range^2, or below 0 for a sun and then the way to it; colour and offset of the beam; the way the beam goes times
-    // its scale, and size^2; and where shadows start, or below 0 without any, the number of its shadow maps, or below 0 without any, and
-    // one bit for each of those that is there.
-    vec4 u_WorkLamps[4 * 128];
+    // its scale, and size^2; and where shadows start, or below 0 without any, the number of its shadow maps, or below 0 without any,
+    // one bit for each of those that is there, and how much of it one sees in the air. Then where the thing that glows is, and its
+    // radius, or 0 if nothing does or it isn't one bulb.
+    vec4 u_WorkLamps[5 * 128];
 };
 PIL_TEXTURE(1, 2) sampler2D u_Averages; // The average colours of textures
 
@@ -2204,7 +2207,7 @@ float GetChance(uvec2 pixel)
 // How bright one lamp is at a place that faces this way, if nothing is between them
 vec3 GetLamp(int lamp, vec3 place, vec3 normal, out vec3 direction, out float distance)
 {
-    vec4 from = u_WorkLamps[lamp * 4], color = u_WorkLamps[lamp * 4 + 1], beam = u_WorkLamps[lamp * 4 + 2];
+    vec4 from = u_WorkLamps[lamp * 5], color = u_WorkLamps[lamp * 5 + 1], beam = u_WorkLamps[lamp * 5 + 2];
     if (from.w < 0.0)
     {
         direction = from.xyz;
@@ -2221,7 +2224,7 @@ vec3 GetLamp(int lamp, vec3 place, vec3 normal, out vec3 direction, out float di
 
 bool Arrives(int lamp, vec3 place, vec3 direction, float distance)
 {
-    float start = u_WorkLamps[lamp * 4 + 3].x;
+    float start = u_WorkLamps[lamp * 5 + 3].x;
     return start < 0.0 || FindThing(place, 0.0, direction, distance - start, true) >= distance - start;
 }
 
@@ -2541,7 +2544,7 @@ PIL_PUSH_CONSTANTS Mirror
     vec4 u_Zenith, u_Horizon, u_Ground;
     vec4 u_Right, u_Up, u_Ahead; // From the middle of the picture to its sides, and into it
     vec4 u_Lens;   // How to get from depth to distance; how many pixels an angle of 1 is; and 1 if there is a sky, 2 more if
-                   // there is glass, and 4 more if the sun has shadows
+                   // there is glass, 4 more if the sun has shadows, and 8 more if there is a picture of bulbs
     vec4 u_Mirror; // How rough a surface may be, how far rays go, how much they are spread, and the number of this step
 };
 
@@ -2577,10 +2580,9 @@ void main()
 }
 )";
 
-    // Then each pixel of them sends one ray to where it mirrors, as if all were perfect mirrors. So there is no grain. The light that
-    // comes from there, and how far the ray went. Below 0, there is no mirror.
-    constexpr const char* MirrorRaysFragment = "#version 460 core\n#extension GL_EXT_ray_query : require\n#extension GL_EXT_buffer_reference : require\n#define MIRROR_WORK\n"
-        PIL_BOUNCE_WORK PIL_MIRROR_CONSTANTS PIL_SKY_LIGHT R"(
+    // What comes along a ray from a mirror
+#define PIL_MIRROR_HEAD "#version 460 core\n#extension GL_EXT_ray_query : require\n#extension GL_EXT_buffer_reference : require\n#define MIRROR_WORK\n"
+#define PIL_MIRROR_WORK PIL_BOUNCE_WORK PIL_MIRROR_CONSTANTS PIL_SKY_LIGHT R"(
 PIL_TEXTURE(0, 4) sampler2DShadow u_LampShadowMap;
 PIL_UNIFORM_BUFFER(0, 6) LampShadows
 {
@@ -2669,7 +2671,7 @@ bool FindSeen(vec3 from, vec3 direction, float far, vec2 wide, uint mark, out Hi
 // How much of the light of a lamp arrives. Its shadow maps know, where the camera sees any of its light. Elsewhere, a ray has to find out.
 float GetArriving(int lamp, vec3 place, vec3 normal, vec3 direction, float distance)
 {
-    vec4 info = u_WorkLamps[lamp * 4 + 3];
+    vec4 info = u_WorkLamps[lamp * 5 + 3];
     if (info.x < 0.0)
         return 1.0;
     int map = int(info.y);
@@ -2686,29 +2688,48 @@ float GetArriving(int lamp, vec3 place, vec3 normal, vec3 direction, float dista
     return Arrives(lamp, place, direction, distance) ? 1.0 : 0.0;
 }
 
-// Which part of the glow of a lamp to show in something rough. The highlight of the lamp is there already, but only where its beam
-// goes, and not beyond its range. Everywhere else, one still sees the bulb.
-float GetGlowShare(Hit hit, vec3 mirror, float roughness)
+// How much of the glow of a lamp its own highlight shows in something rough. That is only where its beam goes, and not beyond its
+// range. Everywhere else, one still sees the bulb.
+float GetCovered(int lamp, vec3 mirror)
 {
-    float covered = 0.0, nearest = 1.0;
+    vec3 way = u_WorkLamps[lamp * 5].xyz - mirror, color = u_WorkLamps[lamp * 5 + 1].rgb, toLamp;
+    float far;
+    vec3 one = GetLamp(lamp, mirror, normalize(way), toLamp, far);
+    return clamp(max(one.r, max(one.g, one.b)) * (dot(way, way) + u_WorkLamps[lamp * 5 + 2].w) / max(max(color.r, max(color.g, color.b)), 1e-6), 0.0, 1.0);
+}
+
+// Rays find large glowing things, such as a lit ceiling, and what they find gets blurred. But a rough street mirrors a bulb over many
+// metres, and hardly any of the rays from there would hit it. For those, MirrorBulbsFragment works it out: 1 if it is that small.
+float GetSmallness(int lamp, float distance, float roughness)
+{
+    float radius = u_WorkLamps[lamp * 5 + 4].w;
+    return radius > 0.0 ? 1.0 - smoothstep(0.4, 1.6, radius / (max(distance, 0.01) * max(roughness * roughness, 0.001))) : 0.0;
+}
+
+// Which part of the glow of a lamp a ray shows. IsBulb: rough surfaces next to this one mustn't take it for their own.
+float GetGlowShare(Hit hit, vec3 mirror, float roughness, out bool isBulb)
+{
+    float nearest = 1.0;
+    int closest = -1;
     for (int lamp = 0; lamp < int(u_Work.x); ++lamp)
     {
-        vec4 from = u_WorkLamps[lamp * 4];
-        vec3 way = from.xyz - mirror, toLamp;
-        float apart = distance(from.xyz, hit.Place), far, size2 = dot(way, way) + u_WorkLamps[lamp * 4 + 2].w;
-        if (from.w < 0.0 || apart > nearest)
+        float apart = distance(u_WorkLamps[lamp * 5].xyz, hit.Place);
+        if (u_WorkLamps[lamp * 5].w < 0.0 || apart > nearest)
             continue;
         nearest = apart;
-        vec3 color = u_WorkLamps[lamp * 4 + 1].rgb, one = GetLamp(lamp, mirror, normalize(way), toLamp, far);
-        covered = clamp(max(one.r, max(one.g, one.b)) * size2 / max(max(color.r, max(color.g, color.b)), 1e-6), 0.0, 1.0);
+        closest = lamp;
     }
-    // On dull things, that would only be a stain.
-    return mix(1.0, (1.0 - covered) * (1.0 - smoothstep(0.2, 0.4, roughness)), smoothstep(0.05, 0.15, roughness));
+    float far = distance(hit.Place, mirror), rough = 1.0 - smoothstep(0.2, 0.4, roughness); // On dull things, that would only be a stain.
+    isBulb = closest >= 0 && GetSmallness(closest, far, 0.3) > 0.5;
+    if (closest >= 0)
+        rough *= (1.0 - GetCovered(closest, mirror)) * (1.0 - GetSmallness(closest, far, roughness));
+    return mix(1.0, rough, smoothstep(0.05, 0.15, roughness));
 }
 
 // The light that comes from there. The way goes on from the mirror, which is so far away from the camera, and so rough.
-vec3 GetSeenLight(Hit hit, vec3 direction, float distance, float roughness)
+vec3 GetSeenLight(Hit hit, vec3 direction, float distance, float roughness, out bool isBulb)
 {
+    isBulb = false;
     vec3 light = vec3(0.0), start = hit.Place + hit.Normal * (0.002 + 0.0005 * (distance + hit.Distance)), toLamp, unused;
     float facing = dot(hit.Normal, u_ToLight.xyz), far, left;
     if (facing > 0.0 && dot(u_LightColor.rgb, vec3(1.0)) > 0.0 && ((int(u_Lens.w) & 4) == 0 || FindThing(start, 0.0, u_ToLight.xyz, u_Work.w, true) >= u_Work.w))
@@ -2722,25 +2743,75 @@ vec3 GetSeenLight(Hit hit, vec3 direction, float distance, float roughness)
     vec3 around = GetBounced(start, hit.Normal, -direction, hit.Normal, hit.Normal, unused, left);
     around += u_AmbientColor.rgb * ((0.75 + 0.25 * hit.Normal.y) * (u_BounceInfo.x > 0.0 ? max(left, u_BounceInfo.z) : 1.0));
     // A smooth mirror shows the lamp itself. On rough ones, its highlight does that.
-    vec3 glow = hit.Glow * (hit.IsBehind && hit.Glow != vec3(0.0) ? GetGlowShare(hit, hit.Place - direction * hit.Distance, roughness) : 1.0);
+    vec3 glow = hit.Glow * (hit.IsBehind && hit.Glow != vec3(0.0) ? GetGlowShare(hit, hit.Place - direction * hit.Distance, roughness, isBulb) : 1.0);
     return hit.Color * (light + around) + 0.016 * around + glow; // Even dull things mirror a little.
 }
 
-// What one sees there: the first solid thing or the sky, and the first glass in front of that. w is how far away it is.
-vec4 GetSeen(vec3 place, vec3 direction, float distance, float roughness, vec2 wide)
+// The light in the air on the way from a mirror to what it shows, as in BeamLampFragment, only with fewer looks. The first of them
+// is so far on its way to the second.
+vec3 GetLightOnTheWay(vec3 from, vec3 way, float far, float first)
 {
+    vec3 all = vec3(0.0);
+    if (u_Dusty.x <= 0.0)
+        return all;
+    far = min(far - 0.04, u_Dusty.w);
+    for (int lamp = 0; lamp < int(u_Work.x); ++lamp)
+    {
+        vec4 place = u_WorkLamps[lamp * 5], color = u_WorkLamps[lamp * 5 + 1], beam = u_WorkLamps[lamp * 5 + 2];
+        vec3 toLamp = place.xyz - from;
+        float closest = dot(toLamp, way), aside = max(dot(toLamp, toLamp) - closest * closest, 0.0), inside = 1.0 / max(place.w, 1e-8) - aside;
+        float strength = u_WorkLamps[lamp * 5 + 3].w;
+        if (place.w < 0.0 || inside <= 0.0 || strength <= 0.0)
+            continue;
+        inside = sqrt(inside);
+        float near = max(0.0, closest - inside), end = min(far, closest + inside);
+        if (near >= end)
+            continue;
+        float apart = sqrt(aside + max(beam.w, 1e-4)), start = atan((near - closest) / apart), wide = (atan((end - closest) / apart) - start) / 4.0, sum = 0.0;
+        for (int i = 0; i < 4; ++i)
+        {
+            float distance = closest + apart * tan(start + (float(i) + first) * wide);
+            vec3 at = from + way * distance, beyond = at - place.xyz;
+            float squared = dot(beyond, beyond), away = sqrt(max(squared, 1e-8));
+            float window = clamp(1.0 - squared * squared * place.w * place.w, 0.0, 1.0), light = window * clamp(dot(beyond / away, beam.xyz) + color.w, 0.0, 1.0);
+            if (light <= 0.0)
+                continue;
+            float thick = u_Dusty.y, straight = -dot(beyond, way) / away, g = u_Dusty.z;
+            if (u_Fog.w > 0.0 && distance > u_FogShape.z)
+                thick += u_Fog.w * exp(min(-u_FogShape.y * (at.y - u_FogShape.x), 60.0));
+            light *= light * thick * (0.35 + 0.65 * (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * straight, 1e-4), 1.5));
+            sum += light * GetArriving(lamp, at, vec3(0.0), -beyond / away, away) * (u_Fog.w > 0.0 ? 1.0 - FogShare(from, way, distance) : 1.0);
+        }
+        all += color.rgb * (0.25 * u_Dusty.x * strength * sum * wide / apart);
+    }
+    return all;
+}
+)"
+
+    // Then each pixel of them sends one ray to where it mirrors, as if all were perfect mirrors. So there is no grain. The light that
+    // comes from there, and how far the ray went. -1: there is no mirror. Below that, it is 2 more and there is a bulb.
+    constexpr const char* MirrorRaysFragment = PIL_MIRROR_HEAD PIL_MIRROR_WORK R"(
+// What one sees there: the first solid thing or the sky, and the first glass in front of that. w is how far away it is.
+vec4 GetSeen(vec3 place, vec3 direction, float distance, float roughness, vec2 wide, float first, inout bool hasBulb)
+{
+    bool isBulb = false;
     Hit hit;
     float alpha;
     vec4 seen;
     if (FindSeen(place, direction, u_Mirror.y, wide, 2u, hit, alpha))
-        seen = vec4(AddFog(GetSeenLight(hit, direction, distance, roughness), place, direction, hit.Distance), hit.Distance);
+        seen = vec4(AddFog(GetSeenLight(hit, direction, distance, roughness, isBulb), place, direction, hit.Distance), hit.Distance);
     else
         seen = vec4((int(u_Lens.w) & 1) != 0 ? GetSkyLight(direction, false) : AddFog(GetSky(direction), place, direction, 10000.0), 10000.0);
     if ((int(u_Lens.w) & 2) != 0 && FindSeen(place, direction, min(seen.a, u_Mirror.y), wide, 4u, hit, alpha))
     {
-        seen.rgb = mix(seen.rgb, AddFog(GetSeenLight(hit, direction, distance, roughness), place, direction, hit.Distance), alpha);
+        bool isGlowing;
+        seen.rgb = mix(seen.rgb, AddFog(GetSeenLight(hit, direction, distance, roughness, isGlowing), place, direction, hit.Distance), alpha);
         seen.a = mix(seen.a, hit.Distance, alpha);
+        isBulb = isBulb || isGlowing;
     }
+    hasBulb = hasBulb || isBulb;
+    if (roughness < 0.07) // Mirrors, windows and puddles. In a polished floor, nobody sees it.
+        seen.rgb += GetLightOnTheWay(place, direction, seen.a, first) * (1.0 - smoothstep(0.05, 0.07, roughness));
     return vec4(min(seen.rgb, vec3(1000.0)), seen.a);
 }
 
@@ -2761,9 +2832,15 @@ void main()
 
     // A rough surface sees a wider spot. A coarser picture of the texture is right for it.
     vec2 wide = vec2(distance / u_Lens.z, 1.0 / u_Lens.z + 0.5 * surface.z * surface.z);
+    bool hasBulb = false;
+    ivec2 cell = pixel & 3;
+    int both = cell.x ^ cell.y; // 16 neighbours look at 16 places on their way.
+    float first = (float((both & 1) * 8 + (cell.y & 1) * 4 + (both & 2) + (cell.y >> 1)) + 0.5) / 16.0;
     if (surface.z > 0.035)
     {
-        o_Light = GetSeen(eye + way + lift, reflect(u_Ahead.w > 0.0 ? normalize(way) : u_Ahead.xyz, normal), distance, surface.z, wide);
+        o_Light = GetSeen(eye + way + lift, reflect(u_Ahead.w > 0.0 ? normalize(way) : u_Ahead.xyz, normal), distance, surface.z, wide, first, hasBulb);
+        if (hasBulb)
+            o_Light.a = -2.0 - o_Light.a;
         return;
     }
     // In a perfect mirror, one would see the steps of all edges. So each pixel looks four times, at places that are a bit apart.
@@ -2774,9 +2851,62 @@ void main()
         vec3 look = u_Ahead.w > 0.0 ? normalize(GetPlace(place, 1.0)) : u_Ahead.xyz, side = GetPlace(place, distance);
         // Where that meets the mirror
         side += look * (dot(way - side, normal) / min(dot(look, normal), -0.02));
-        sum += GetSeen(eye + side + lift, reflect(look, normal), distance, surface.z, wide * vec2(0.5, 1.0));
+        sum += GetSeen(eye + side + lift, reflect(look, normal), distance, surface.z, wide * vec2(0.5, 1.0), fract(first + float(i) * 0.25), hasBulb);
     }
     o_Light = sum * 0.25;
+    if (hasBulb)
+        o_Light.a = -2.0 - o_Light.a;
+}
+)";
+
+    // Then, how rough surfaces mirror bulbs: as a long streak on a wet street. It is worked out for each lamp, and a ray finds out
+    // whether one would see it from there. So the streak doesn't depend on what the pixels around have found.
+    constexpr const char* MirrorBulbsFragment = PIL_MIRROR_HEAD PIL_MIRROR_WORK R"(
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    vec4 surface = texelFetch(u_Surfaces, pixel, 0);
+    o_Light = vec4(0.0);
+    float share = smoothstep(0.05, 0.15, surface.z);
+    vec3 normal = Fold(surface.xy);
+    // A puddle shows the bulb itself. But water is never quite still, and the rough ground below it shines as well. So there is a
+    // weaker streak around the bulb, too.
+    float water = 0.28 * u_Wet.x * (1.0 - share) * smoothstep(0.9, 0.98, normal.y);
+    if (surface.z < 0.0 || share + water <= 0.0)
+        return;
+    float rough = mix(0.2, surface.z, share);
+    float distance = ToDistance(texelFetch(u_Depth, pixel, 0).r);
+    vec3 eye = u_Camera.xyz;
+    if (u_Ahead.w == 0.0)
+        eye = -(u_Right.xyz * u_ViewProjection[3][0] + u_Up.xyz * u_ViewProjection[3][1] + u_Forward.xyz * u_Forward.w);
+    vec3 way = GetPlace(v_Place, distance), place = eye + way + normal * (0.001 + 0.0005 * distance);
+    vec3 toEye = -(u_Ahead.w > 0.0 ? normalize(way) : u_Ahead.xyz);
+    for (int lamp = 0; lamp < int(u_Work.x); ++lamp)
+    {
+        vec4 bulb = u_WorkLamps[lamp * 5 + 4];
+        vec3 toLamp = bulb.xyz - place;
+        float squared = dot(toLamp, toLamp), size2 = bulb.w * bulb.w;
+        if (bulb.w <= 0.0 || squared > u_Mirror.y * u_Mirror.y || dot(toLamp, normal) <= 0.0)
+            continue;
+        float far = sqrt(squared);
+        toLamp /= far;
+        // How much of the bundle of ways that a rough surface mirrors ends at the bulb (GGX)
+        vec3 middle = normalize(toLamp + toEye);
+        float wide = min(rough * rough * u_Mirror.z + 0.5 * bulb.w / far, 1.0), up = dot(normal, middle), bend = up * up * (wide * wide - 1.0) + 1.0;
+        float part = min(size2 * wide * wide / (4.0 * max(dot(toEye, middle), 0.02) * squared * bend * bend), 1.0);
+        vec3 color = u_WorkLamps[lamp * 5 + 1].rgb;
+        // A bulb glows about as much as its lamp shines. Very little of that, nobody sees, and most pixels are done here.
+        float visible = smoothstep(0.01, 0.04, part * max(color.r, max(color.g, color.b)) / size2 * u_LightColor.w);
+        if (visible <= 0.0)
+            continue;
+        part *= visible * (share * GetSmallness(lamp, far, rough) * (1.0 - GetCovered(lamp, place)) + water);
+        Hit hit;
+        float alpha;
+        if (part <= 1e-7 || !FindSeen(place, toLamp, far + bulb.w, vec2(0.1), 2u, hit, alpha) || !hit.IsBehind || far - hit.Distance > 2.0 * bulb.w)
+            continue;
+        o_Light.rgb += hit.Glow * (part * (u_Fog.w > 0.0 ? 1.0 - FogShare(place, toLamp, far) : 1.0));
+    }
+    o_Light.rgb = min(o_Light.rgb, vec3(1000.0));
 }
 )";
 
@@ -2809,6 +2939,7 @@ PIL_TEXTURE(0, 3) sampler2D u_Quarter;
 PIL_TEXTURE(0, 4) sampler2D u_Eighth;
 PIL_TEXTURE(0, 5) sampler2D u_Sixteenth;
 PIL_TEXTURE(0, 6) sampler2D u_ThirtySecond;
+PIL_TEXTURE(0, 7) sampler2D u_Bulbs;
 
 layout(location = 0) in vec2 v_Place;
 layout(location = 0) out vec4 o_Light;
@@ -2824,11 +2955,13 @@ void main()
     ivec2 pixel = ivec2(gl_FragCoord.xy), last = textureSize(u_Light, 0) - 1;
     vec2 step = vec2(dFdx(v_Place.x), dFdy(v_Place.y)); // To the next pixel. The rows of a picture can go up or down.
     vec4 surface = texelFetch(u_Surfaces, pixel, 0), mine = texelFetch(u_Light, pixel, 0);
+    mine.a = mine.a < -1.5 ? -2.0 - mine.a : mine.a;
     o_Light = vec4(0.0);
     if (surface.z < 0.0)
         return;
     float distance = surface.w;
-    o_Light = vec4(mine.rgb, distance);
+    vec3 bulbs = u_Lens.w >= 8.0 ? texelFetch(u_Bulbs, pixel, 0).rgb : vec3(0.0);
+    o_Light = vec4(mine.rgb + bulbs, distance);
 
     // How wide the bundle is: half of the light stays within this angle.
     float angle = 2.0 * surface.z * surface.z * u_Mirror.z;
@@ -2858,6 +2991,12 @@ void main()
             continue;
         // Only the same surface knows the same.
         vec4 light = texelFetch(u_Light, other, 0);
+        if (light.a < -1.5)
+        {
+            if (surface.z > 0.1)
+                continue; // A bulb, in a puddle. This surface isn't as smooth, and has a streak of its own (MirrorBulbsFragment).
+            light.a = -2.0 - light.a;
+        }
         vec3 way = GetPlace(v_Place + (vec2(other - pixel)) * step, there.w) - place;
         float off = abs(dot(way, normal)) / (0.01 * abs(distance) + 0.15 * length(way) + 1e-4);
         float weight = max(1.0 - off, 0.0) * smoothstep(0.7, 0.95, dot(Fold(there.xy), normal));
@@ -2868,7 +3007,7 @@ void main()
         sum += (level == 0 ? vec4(light.rgb, 1.0) : ReadLevel(level, at / vec2(last + 1))) * weight;
     }
     if (sum.a > 1e-3)
-        o_Light.rgb = mix(mine.rgb, sum.rgb / sum.a, clamp(radius - 0.4, 0.0, 1.0));
+        o_Light.rgb = mix(mine.rgb, sum.rgb / sum.a, clamp(radius - 0.4, 0.0, 1.0)) + bulbs;
 }
 )";
 
@@ -2933,7 +3072,7 @@ void main()
         if (place >= int(u_XrayRays.z))
             return;
         int lamp = int(u_XrayLamps[place / 4][place % 4]);
-        vec4 where = u_WorkLamps[lamp * 4], color = u_WorkLamps[lamp * 4 + 1], beam = u_WorkLamps[lamp * 4 + 2];
+        vec4 where = u_WorkLamps[lamp * 5], color = u_WorkLamps[lamp * 5 + 1], beam = u_WorkLamps[lamp * 5 + 2];
         light = color.rgb;
         if (dot(light, vec3(1.0)) <= 0.0)
             return;
@@ -2942,7 +3081,7 @@ void main()
         float height = mix(1.0, edge, (float(ray) + 0.5) / float(rays)), beside = sqrt(max(1.0 - height * height, 0.0)), turn = float(ray) * 2.39996323;
         vec3 axis = scale > 0.0 ? beam.xyz / scale : vec3(0.0, 1.0, 0.0), side = normalize(abs(axis.y) < 0.9 ? cross(axis, vec3(0.0, 1.0, 0.0)) : cross(axis, vec3(1.0, 0.0, 0.0)));
         way = axis * height + (side * cos(turn) + cross(axis, side) * sin(turn)) * beside;
-        float start = u_WorkLamps[lamp * 4 + 3].x;
+        float start = u_WorkLamps[lamp * 5 + 3].x;
         from = where.xyz + way * (start < 0.0 ? 0.05 : start);
         far = inversesqrt(where.w);
         seed = uint(lamp * 977 + ray);
@@ -3034,7 +3173,7 @@ void main()
             if (lamp >= int(u_Work.x))
                 return;
             light = GetLamp(lamp, place, hit.Normal, direction, distance);
-            start = u_WorkLamps[lamp * 4 + 3].x;
+            start = u_WorkLamps[lamp * 5 + 3].x;
         }
         float strength = light.r + light.g + light.b, far = distance - max(start, 0.0);
         if (strength < 1e-4)
@@ -3048,7 +3187,7 @@ void main()
 
     // Lines and balls over the finished picture
 #define PIL_XRAY_DRAW "#version 450 core\n" PIL_SCENE_BLOCK PIL_BOUNCE_BOXES "PIL_UNIFORM_BUFFER(1, 0)" PIL_XRAY_FIELDS R"(
-PIL_UNIFORM_BUFFER(1, 1) WorkLamps { vec4 u_WorkLamps[4 * 128]; };
+PIL_UNIFORM_BUFFER(1, 1) WorkLamps { vec4 u_WorkLamps[5 * 128]; };
 PIL_UNIFORM_BUFFER(1, 2) Work
 {
     uvec4 u_Unused;
@@ -3111,7 +3250,7 @@ void main()
             along = vec2(0.0, distance(a, b));
             float strength = abs(lamp.w);
             if (lamp.w > 0.0)
-                color = vec4(GetTint(line == 128 ? u_LightColor.rgb : u_WorkLamps[line * 4 + 1].rgb), 0.4 + 0.6 * strength);
+                color = vec4(GetTint(line == 128 ? u_LightColor.rgb : u_WorkLamps[line * 5 + 1].rgb), 0.4 + 0.6 * strength);
             else if (lamp.w < 0.0)
                 color = vec4(1.0, 0.16, 0.1, 0.45 + 0.45 * strength), runs = -1.0;
             wide = 1.5 + 2.5 * strength;
@@ -3142,7 +3281,7 @@ void main()
     else if (kind == 2) // What a lamp can reach
     {
         int rank = line / 96, side = line % 96, lamp = int(u_XrayLamps[rank / 4][rank % 4]);
-        vec4 where = u_WorkLamps[lamp * 4], light = u_WorkLamps[lamp * 4 + 1], beam = u_WorkLamps[lamp * 4 + 2];
+        vec4 where = u_WorkLamps[lamp * 5], light = u_WorkLamps[lamp * 5 + 1], beam = u_WorkLamps[lamp * 5 + 2];
         if (where.w > 0.0 && dot(light.rgb, vec3(1.0)) > 0.0)
         {
             float range = inversesqrt(where.w), scale = length(beam.xyz), turn = float(side % 32) * (6.2831853 / 32.0), next = turn + 6.2831853 / 32.0;
@@ -3258,12 +3397,12 @@ void main()
     float size, pixels = 2.0;
     if (int(u_Turn.x) == 0) // Lamps
     {
-        vec4 where = u_WorkLamps[number * 4], light = u_WorkLamps[number * 4 + 1];
+        vec4 where = u_WorkLamps[number * 5], light = u_WorkLamps[number * 5 + 1];
         if (where.w < 0.0)
             return;
         bool isOn = dot(light.rgb, vec3(1.0)) > 0.0;
         middle = where.xyz;
-        size = clamp(sqrt(u_WorkLamps[number * 4 + 2].w), 0.03, 0.12);
+        size = clamp(sqrt(u_WorkLamps[number * 5 + 2].w), 0.03, 0.12);
         v_Color = isOn ? vec4(GetTint(light.rgb), 1.0) : vec4(0.25, 0.25, 0.25, 1.0);
         pixels = 5.0;
     }
@@ -3596,6 +3735,8 @@ void main()
 #undef PIL_MESH_FRAGMENT
 #undef PIL_MIRROR_SURFACE
 #undef PIL_MIRROR_CONSTANTS
+#undef PIL_MIRROR_HEAD
+#undef PIL_MIRROR_WORK
 #undef PIL_BUMPS
 #undef PIL_WET
 #undef PIL_MESH_VERTEX
